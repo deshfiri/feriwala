@@ -1,5 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import { LifeBuoy, PenLine, Settings } from 'lucide-react';
+import { useState } from 'react';
 import DataTable from '@/components/data-table/data-table';
 import NativeSelect from '@/components/forms/native-select';
 import PageContainer from '@/components/page-container';
@@ -12,6 +13,7 @@ import {
     TicketTabs,
     useAgo,
 } from '@/components/support/support-ui';
+import TicketBulkActions from '@/components/support/ticket-bulk-actions';
 import { Button } from '@/components/ui/button';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
@@ -48,6 +50,9 @@ type Props = {
     can: { settings: boolean; signature: boolean };
 };
 
+/** Waited longer than a day: the waiting time is drawn as a warning. */
+const DAY = 86_400_000;
+
 /**
  * Banij's support queue: the tickets this person may see — their departments'
  * and their own, or every one for a supervisor — with the counts that matter
@@ -65,6 +70,23 @@ export default function AdminSupportIndex({
     const { setFilter } = useTableQuery({
         only: ['tickets', 'filters', 'counts'],
     });
+    const [selected, setSelected] = useState<Set<string | number>>(new Set());
+
+    // How long the partner has waited for our reply: "45 min", "3 h", "2 d".
+    const waited = (since: string) => {
+        const minutes = Math.max(
+            1,
+            Math.floor((Date.now() - new Date(since).getTime()) / 60_000),
+        );
+
+        return minutes < 60
+            ? t('support.waiting.minutes', { count: minutes })
+            : minutes < 1440
+              ? t('support.waiting.hours', { count: Math.floor(minutes / 60) })
+              : t('support.waiting.days', {
+                    count: Math.floor(minutes / 1440),
+                });
+    };
 
     const select = (
         key: keyof Filters,
@@ -72,15 +94,16 @@ export default function AdminSupportIndex({
         choices: SupportOption[],
         allLabel: string,
         extra: SupportOption[] = [],
+        width = 'sm:w-32',
     ) => (
         <NativeSelect
             size="sm"
+            className={width}
             aria-label={label}
             value={(filters[key] as string | null) ?? ''}
             onChange={(event) =>
                 setFilter(key, event.target.value || undefined)
             }
-            className="sm:w-40"
         >
             <option value="">{allLabel}</option>
             {[...extra, ...choices].map((choice) => (
@@ -96,10 +119,12 @@ export default function AdminSupportIndex({
             key: 'subject',
             header: t('support.columns.ticket'),
             cell: (row) => (
-                <div className="min-w-0">
+                // Bounded, so a long subject or reply shortens with "…" and the
+                // table fits the card: the last column is never cut off.
+                <div className="max-w-[16rem] min-w-0 2xl:max-w-[34rem]">
                     <Link
                         href={show(row.id)}
-                        className="inline-flex items-center gap-2 font-medium underline-offset-4 hover:underline"
+                        className="flex max-w-full items-center gap-2 font-medium underline-offset-4 hover:underline"
                     >
                         {row.unread && (
                             <span
@@ -121,9 +146,14 @@ export default function AdminSupportIndex({
             key: 'partner',
             header: t('support.partner'),
             cell: (row) => (
-                <div className="flex min-w-0 items-center gap-2">
+                <div className="flex max-w-40 min-w-0 items-center gap-2 2xl:max-w-60">
                     <PersonAvatar name={row.partner ?? ''} size="sm" />
-                    <span className="truncate text-sm">{row.partner}</span>
+                    <span
+                        className="truncate text-sm"
+                        title={row.partner ?? undefined}
+                    >
+                        {row.partner}
+                    </span>
                 </div>
             ),
         },
@@ -131,19 +161,20 @@ export default function AdminSupportIndex({
             key: 'status',
             header: t('support.columns.status'),
             cell: (row) => (
-                <div className="flex flex-wrap gap-1">
-                    <StatusPill
-                        tone={row.status_tone}
-                        label={row.status_label}
-                    />
-                    {row.priority && row.priority !== 'normal' && (
-                        <StatusPill
-                            tone={row.priority_tone ?? 'neutral'}
-                            label={row.priority_label ?? row.priority}
-                        />
-                    )}
-                </div>
+                <StatusPill tone={row.status_tone} label={row.status_label} />
             ),
+        },
+        {
+            key: 'priority',
+            header: t('support.columns.priority'),
+            priority: 'secondary',
+            cell: (row) =>
+                row.priority ? (
+                    <StatusPill
+                        tone={row.priority_tone ?? 'neutral'}
+                        label={row.priority_label ?? row.priority}
+                    />
+                ) : null,
         },
         {
             key: 'assignee',
@@ -175,15 +206,35 @@ export default function AdminSupportIndex({
             key: 'activity',
             header: t('support.columns.last_activity'),
             cell: (row) => (
-                <span
-                    className="text-sm whitespace-nowrap"
-                    title={new Date(row.last_activity_at).toLocaleString(
-                        locale,
-                        { dateStyle: 'medium', timeStyle: 'short' },
+                <div className="grid">
+                    <span
+                        className="text-sm whitespace-nowrap"
+                        title={new Date(row.last_activity_at).toLocaleString(
+                            locale,
+                            { dateStyle: 'medium', timeStyle: 'short' },
+                        )}
+                    >
+                        {ago(row.last_activity_at)}
+                    </span>
+                    {/* How long the partner has waited for our reply. */}
+                    {row.waiting_since && (
+                        <span
+                            className={
+                                Date.now() -
+                                    new Date(row.waiting_since).getTime() >
+                                DAY
+                                    ? 'text-warning text-xs font-medium whitespace-nowrap'
+                                    : 'text-muted-foreground text-xs whitespace-nowrap'
+                            }
+                            title={t('support.waiting.title')}
+                            data-test="ticket-waiting"
+                        >
+                            {t('support.waiting.label', {
+                                time: waited(row.waiting_since),
+                            })}
+                        </span>
                     )}
-                >
-                    {ago(row.last_activity_at)}
-                </span>
+                </div>
             ),
         },
     ];
@@ -274,8 +325,19 @@ export default function AdminSupportIndex({
                     columns={columns}
                     paginator={tickets}
                     rowKey={(row) => row.id}
+                    selection={{ selected, onChange: setSelected }}
+                    inlineFilters
+                    bulkActions={(ids) => (
+                        <TicketBulkActions
+                            ids={[...ids].map(String)}
+                            statuses={options.statuses}
+                            agents={options.agents}
+                            priorities={options.priorities}
+                            onDone={() => setSelected(new Set())}
+                        />
+                    )}
                     caption={t('nav.support_tickets')}
-                    searchPlaceholder={t('support.admin_search')}
+                    searchPlaceholder={t('support.filter.search')}
                     onlyReload={['tickets', 'filters', 'counts']}
                     activeFilters={
                         [
@@ -288,48 +350,54 @@ export default function AdminSupportIndex({
                         ].filter(Boolean).length
                     }
                     filters={
-                        <div className="flex flex-wrap gap-2">
+                        <>
                             {select(
                                 'status',
                                 t('support.columns.status'),
                                 options.statuses,
-                                t('support.all_statuses'),
+                                t('support.filter.status'),
                                 [
                                     {
                                         value: 'active',
                                         label: t('support.active'),
                                     },
                                 ],
+                                'sm:w-28',
                             )}
                             {select(
                                 'priority',
                                 t('support.fields.priority'),
                                 options.priorities,
-                                t('support.all_priorities'),
+                                t('support.filter.priority'),
+                                [],
+                                'sm:w-24',
                             )}
                             {select(
                                 'category',
                                 t('support.fields.category'),
                                 options.categories,
-                                t('support.all_categories'),
+                                t('support.filter.category'),
+                                [],
+                                'sm:w-32',
                             )}
                             {select(
                                 'department',
                                 t('support.fields.department'),
                                 options.departments,
-                                t('support.all_departments'),
+                                t('support.filter.department'),
                                 [
                                     {
                                         value: 'none',
                                         label: t('support.no_department'),
                                     },
                                 ],
+                                'sm:w-36',
                             )}
                             {select(
                                 'assignee',
                                 t('support.columns.agent'),
                                 options.agents,
-                                t('support.all_agents'),
+                                t('support.filter.agent'),
                                 [
                                     {
                                         value: 'me',
@@ -340,8 +408,9 @@ export default function AdminSupportIndex({
                                         label: t('support.unassigned'),
                                     },
                                 ],
+                                'sm:w-24',
                             )}
-                            <label className="flex items-center gap-2 text-sm">
+                            <label className="flex items-center gap-2 text-sm whitespace-nowrap">
                                 <input
                                     type="checkbox"
                                     checked={filters.unread}
@@ -355,10 +424,11 @@ export default function AdminSupportIndex({
                                     }
                                     className="accent-brand"
                                 />
-                                {t('support.unread_only')}
+                                {t('support.filter.unread')}
                             </label>
                             <NativeSelect
                                 size="sm"
+                                className="sm:w-28"
                                 aria-label={t('support.sort')}
                                 value={filters.sort}
                                 onChange={(event) =>
@@ -369,16 +439,15 @@ export default function AdminSupportIndex({
                                             : undefined,
                                     )
                                 }
-                                className="sm:w-44"
                             >
                                 <option value="activity">
-                                    {t('support.sort_activity')}
+                                    {t('support.filter.sort_activity')}
                                 </option>
                                 <option value="created">
-                                    {t('support.sort_created')}
+                                    {t('support.filter.sort_created')}
                                 </option>
                             </NativeSelect>
-                        </div>
+                        </>
                     }
                     renderCard={(row) => (
                         // The whole card opens the ticket, as a list's cards
