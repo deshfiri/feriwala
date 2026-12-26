@@ -121,7 +121,7 @@ it('lists the restrictions for the app up front', function () {
     restrictionEnforce($this, $this->account, [RestrictedFeature::ContentLibrary], RestrictionLength::UntilRemoved);
     Sanctum::actingAs($this->owner);
 
-    $this->getJson(route('mobile.v1.me'))
+    $this->getJson(route('mobile.v1.auth.me'))
         ->assertOk()
         ->assertJsonPath('data.restrictions.0.feature', 'content_library')
         ->assertJsonPath('data.restrictions.0.ends_at', null)
