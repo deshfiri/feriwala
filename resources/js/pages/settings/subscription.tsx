@@ -240,7 +240,7 @@ function CurrentTerm({
                         </p>
                     )}
 
-                <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm md:grid-cols-5">
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm md:grid-cols-4">
                     {subscription.started_at && (
                         <Detail label={t('package.subscription.started')}>
                             {date(subscription.started_at)}
@@ -265,10 +265,6 @@ function CurrentTerm({
                             <MoneyAmount amount={subscription.paid} />
                         </Detail>
                     )}
-
-                    <Detail label={t('package.subscription.source')}>
-                        {subscription.source_label}
-                    </Detail>
                 </dl>
 
                 {includes.length > 0 && (
