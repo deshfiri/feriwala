@@ -6,6 +6,7 @@ use App\Domain\Billing\Data\ActivationQuote;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Package\Models\Package;
 use App\Domain\Package\Models\UserPackage;
+use App\Domain\Package\PackageCard;
 use App\Http\Resources\Mobile\MoneyResource;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -28,6 +29,7 @@ class PackageResource extends JsonResource
      *     validity_days: int|null,
      *     required_deposit: MoneyResource,
      *     features: list<array{key: string, label: string, value: mixed, type: string}>,
+     *     card: array{badge: string|null, short_description: string|null, builds_on: string|null, lines: array<int, string>, is_lifetime: bool, validity_days: int|null},
      *     is_active: bool,
      *     active_term: array{status: string, label: string, tone: string, expires_at: string|null}|null
      * }
@@ -55,6 +57,14 @@ class PackageResource extends JsonResource
                 'value' => $package->feature($feature),
                 'type' => $feature->type()->value,
             ], $this->resource['features']),
+            /**
+             * What the package's card says, in the account's language (D136):
+             * a badge such as "Best value" (or null), the short line, the
+             * package it says it includes ("Everything in :builds_on, plus"),
+             * its lines in order, and `is_lifetime` when it never ends, shown
+             * as "One-time payment, yours for life".
+             */
+            'card' => app(PackageCard::class)->present($package),
             /** Whether this account is on this package now: a paid term that still grants its features. */
             'is_active' => $term !== null,
             /**

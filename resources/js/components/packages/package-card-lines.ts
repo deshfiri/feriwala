@@ -1,0 +1,100 @@
+/**
+ * The lines a card shows when none are written (D136), worked out from what
+ * the package allows, for the editor's preview while it is being changed.
+ *
+ * The same rules and the same lines as `App\Domain\Package\PackageCard`, which
+ * is what partners are shown; `package-card-lines.test.ts` holds the two to
+ * the same answers.
+ */
+
+/** A setting as the editor holds it: '1'/'0', a whole number, '' or 'unlimited'. */
+export type EditorFeatures = Record<string, string>;
+
+type Translate = (
+    key: string,
+    replace?: Record<string, string | number>,
+) => string;
+
+const on = (features: EditorFeatures, key: string) => features[key] === '1';
+
+/** Null when unlimited; otherwise the whole number, blank reading as 0. */
+const limit = (features: EditorFeatures, key: string): number | null =>
+    features[key] === 'unlimited' ? null : Number(features[key] || 0);
+
+export function automaticCardLines(
+    features: EditorFeatures,
+    t: Translate,
+): string[] {
+    const lines: string[] = [];
+
+    if (on(features, 'wholesale_enabled')) {
+        lines.push(t('package.card.auto.wholesale'));
+    }
+
+    if (on(features, 'dedicated_website')) {
+        const websites = limit(features, 'website_limit');
+
+        lines.push(
+            websites === null
+                ? t('package.card.auto.websites_unlimited')
+                : t('package.card.auto.websites', { count: websites }),
+        );
+
+        const domain = on(features, 'domain_included');
+        const hosting = on(features, 'hosting_included');
+        const domainMonths = limit(features, 'domain_validity_months');
+        const hostingMonths = limit(features, 'hosting_validity_months');
+
+        if (domain && hosting && domainMonths === hostingMonths) {
+            lines.push(
+                freeFor('package.card.auto.domain_hosting', domainMonths, t),
+            );
+        } else {
+            if (domain) {
+                lines.push(
+                    freeFor('package.card.auto.domain', domainMonths, t),
+                );
+            }
+
+            if (hosting) {
+                lines.push(
+                    freeFor('package.card.auto.hosting', hostingMonths, t),
+                );
+            }
+        }
+    }
+
+    if (on(features, 'partner_selling_enabled')) {
+        const products = limit(features, 'product_publish_limit');
+
+        if (products === null) {
+            lines.push(t('package.card.auto.products_unlimited'));
+        } else if (products > 0) {
+            lines.push(t('package.card.auto.products', { count: products }));
+        }
+    }
+
+    // The owner's own login is not a staff seat, so two staff is three logins.
+    const staff = limit(features, 'staff_limit');
+
+    lines.push(
+        staff === null
+            ? t('package.card.auto.logins_unlimited')
+            : t('package.card.auto.logins', { count: staff + 1 }),
+    );
+
+    return lines;
+}
+
+function freeFor(key: string, months: number | null, t: Translate): string {
+    if (months === null) {
+        return t(`${key}_forever`);
+    }
+
+    const length =
+        months % 12 === 0
+            ? t('package.card.auto.years', { count: months / 12 })
+            : t('package.card.auto.months', { count: months });
+
+    return t(key, { length });
+}

@@ -27,7 +27,16 @@ export type PackageRow = {
     id: string;
     name: string;
     short_description: string | null;
+    short_description_bn: string | null;
     description: string | null;
+
+    /** What the card says (D136). */
+    badge: string | null;
+    badge_bn: string | null;
+    card_lines: PackageCardLine[];
+    /** The slug of the package this card says it includes. */
+    builds_on: string | null;
+    builds_on_name: string | null;
 
     /** Formatted server-side, for display, and the form's own default value. */
     fee: Money;
@@ -53,8 +62,11 @@ export type PackageRow = {
 
     subscriptions_count: number;
 
-    /** Raw stored values, keyed by PackageFeature. */
-    features: Record<string, string | null>;
+    /**
+     * What the package grants, keyed by PackageFeature, for the settings the
+     * editor offers: a limit of null is unlimited (D136).
+     */
+    features: Record<string, boolean | number | string | null>;
     charges: PackageChargeRow[];
     blockers: PackageBlockers;
 
@@ -109,4 +121,17 @@ export type AccountSubscriptionRow = {
         /** Null on a limit means unlimited; zero means none at all (§8.1). */
         value: boolean | number | string | null;
     }[];
+};
+
+/** One line a package's card carries, in English and Bangla (D136). */
+export type PackageCardLine = { en: string; bn: string | null };
+
+/** What a package's card says to a partner, in their language (D136). */
+export type PackageCardFace = {
+    badge: string | null;
+    short_description: string | null;
+    builds_on: string | null;
+    lines: string[];
+    is_lifetime: boolean;
+    validity_days: number | null;
 };

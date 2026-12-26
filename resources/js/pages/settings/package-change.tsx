@@ -3,6 +3,7 @@ import { useState } from 'react';
 import Heading from '@/components/heading';
 import MoneyAmount from '@/components/money-amount';
 import Notice from '@/components/notice';
+import PackageCard from '@/components/packages/package-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
@@ -14,6 +15,7 @@ import CheckoutCoupon, {
     type GivenCoupon,
 } from '@/components/checkout-coupon';
 import { isPositive, type Money } from '@/lib/money';
+import type { PackageCardFace } from '@/types';
 import GatewayFxNote, { type GatewayFx } from '@/components/gateway-fx-note';
 
 type Excess = {
@@ -45,6 +47,8 @@ type Option = {
     quote: { is_payable: boolean; total: Money };
     /** This package's own coupon outcome: a code can fit one and not another (D124). */
     coupon: CheckoutCouponOutcome | null;
+    /** What the package's card says (D136). */
+    card: PackageCardFace;
 };
 
 type Props = {
@@ -154,211 +158,210 @@ export default function PackageChange({
                         {t('package.change.none')}
                     </p>
                 ) : (
-                    <ul className="space-y-3">
+                    <ul className="grid gap-4 sm:gap-5 lg:grid-cols-2">
                         {options.map((option) => (
                             <li
                                 key={option.slug}
-                                className="bg-card space-y-3 rounded-xl border p-4"
+                                className="flex min-w-0 flex-col"
                             >
-                                <header className="flex flex-wrap items-start justify-between gap-3">
-                                    <div className="min-w-0">
-                                        <h2 className="font-medium">
-                                            {option.package}
-                                        </h2>
-                                        <p className="text-muted-foreground text-sm">
-                                            {t('package.change.effective')}{' '}
-                                            {date(option.effective_from)}
-                                        </p>
-                                    </div>
-
-                                    <StatusPill
-                                        tone={
-                                            option.direction === 'upgrade'
-                                                ? 'success'
-                                                : 'neutral'
-                                        }
-                                        label={option.direction_label}
-                                    />
-                                </header>
-
-                                <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
-                                    <div>
-                                        <dt className="text-muted-foreground text-xs">
-                                            {t('package.change.line', {
-                                                package: option.package,
-                                            })}
-                                        </dt>
-                                        <dd>
-                                            <MoneyAmount
-                                                amount={option.gross_fee}
-                                            />
-                                        </dd>
-                                    </div>
-
-                                    {isPositive(option.credit) && (
-                                        <div>
-                                            <dt className="text-muted-foreground text-xs">
-                                                {t('package.change.credit')}
-                                            </dt>
-                                            <dd>
-                                                <MoneyAmount
-                                                    amount={option.credit}
-                                                    direction="credit"
-                                                    showSign
-                                                />
-                                            </dd>
-                                        </div>
-                                    )}
-
-                                    <div>
-                                        <dt className="text-muted-foreground text-xs">
-                                            {t('package.change.payable')}
-                                        </dt>
-                                        <dd className="font-medium">
-                                            <MoneyAmount
-                                                amount={option.payable}
-                                            />
-                                        </dd>
-                                    </div>
-
-                                    {option.coupon?.accepted === true &&
-                                        option.coupon.discount !== null && (
-                                            <div>
-                                                <dt className="text-muted-foreground text-xs">
-                                                    {t('billing.coupons.line', {
-                                                        code:
-                                                            option.coupon
-                                                                .code ?? '',
-                                                    })}
-                                                </dt>
-                                                <dd>
-                                                    <MoneyAmount
-                                                        amount={
-                                                            option.coupon
-                                                                .discount
-                                                        }
-                                                        direction="credit"
-                                                        showSign
-                                                    />
-                                                </dd>
-                                            </div>
-                                        )}
-
-                                    {isPositive(option.additional_deposit) && (
-                                        <div>
-                                            <dt className="text-muted-foreground text-xs">
-                                                {t('package.change.deposit')}
-                                            </dt>
-                                            <dd>
-                                                <MoneyAmount
-                                                    amount={
-                                                        option.additional_deposit
+                                <PackageCard
+                                    className="flex-1"
+                                    name={option.package}
+                                    face={option.card}
+                                    data-test={`change-${option.slug}`}
+                                    price={
+                                        <MoneyAmount
+                                            amount={
+                                                option.coupon?.accepted === true
+                                                    ? option.quote.total
+                                                    : option.payable
+                                            }
+                                            size="inherit"
+                                        />
+                                    }
+                                    priceNote={
+                                        <>
+                                            <p className="text-foreground flex flex-wrap items-center gap-2">
+                                                <StatusPill
+                                                    tone={
+                                                        option.direction ===
+                                                        'upgrade'
+                                                            ? 'success'
+                                                            : 'neutral'
+                                                    }
+                                                    label={
+                                                        option.direction_label
                                                     }
                                                 />
-                                            </dd>
-                                        </div>
-                                    )}
-                                </dl>
-
-                                {option.coupon !== null && (
-                                    <p
-                                        className={
-                                            option.coupon.accepted
-                                                ? 'text-sm font-medium'
-                                                : 'text-muted-foreground text-sm'
-                                        }
-                                    >
-                                        {option.coupon.accepted ? (
-                                            <>
-                                                {t('package.change.to_pay')}{' '}
-                                                <MoneyAmount
-                                                    amount={option.quote.total}
-                                                />
-                                            </>
-                                        ) : (
-                                            option.coupon.reason
-                                        )}
-                                    </p>
-                                )}
-
-                                {!option.is_allowed && (
-                                    <div className="space-y-1 rounded-lg border border-dashed p-3 text-sm">
-                                        <p className="font-medium">
-                                            {t('package.change.blocked')}
-                                        </p>
-                                        <ul className="text-muted-foreground space-y-0.5">
-                                            {option.downgrade.excess.map(
-                                                (item) => (
-                                                    <li key={item.feature}>
+                                                <span>
+                                                    {t(
+                                                        'package.change.effective',
+                                                    )}{' '}
+                                                    {date(
+                                                        option.effective_from,
+                                                    )}
+                                                </span>
+                                            </p>
+                                            {isPositive(option.credit) && (
+                                                <p>
+                                                    {t(
+                                                        'package.change.price_less_credit',
+                                                        {
+                                                            price: option
+                                                                .gross_fee
+                                                                .formatted,
+                                                            credit: option
+                                                                .credit
+                                                                .formatted,
+                                                        },
+                                                    )}
+                                                </p>
+                                            )}
+                                            {option.coupon?.accepted === true &&
+                                                option.coupon.discount !==
+                                                    null && (
+                                                    <p>
                                                         {t(
-                                                            'package.change.must_remove',
+                                                            'package.change.coupon_saves',
                                                             {
-                                                                label: item.label,
-                                                                current:
-                                                                    item.current,
-                                                                limit: item.new_limit,
-                                                                count: item.must_remove,
+                                                                code:
+                                                                    option
+                                                                        .coupon
+                                                                        .code ??
+                                                                    '',
+                                                                amount: option
+                                                                    .coupon
+                                                                    .discount
+                                                                    .formatted,
                                                             },
                                                         )}
-                                                    </li>
-                                                ),
-                                            )}
-                                        </ul>
-                                    </div>
-                                )}
-
-                                {option.is_allowed && (
-                                    <Form
-                                        {...store.form()}
-                                        options={{ preserveScroll: true }}
-                                        onSubmit={() =>
-                                            setChoosing(option.slug)
-                                        }
-                                    >
-                                        {({ processing, errors }) => (
-                                            <>
-                                                <input
-                                                    type="hidden"
-                                                    name="package"
-                                                    value={option.slug}
-                                                />
-                                                {/* One gateway is chosen for
-                                                    the whole page; the server
-                                                    validates it against what is
-                                                    actually available. */}
-                                                <input
-                                                    type="hidden"
-                                                    name="gateway"
-                                                    value={gateway}
-                                                />
-
-                                                <GatewayFxNote
-                                                    fx={gateways[0]?.fx}
-                                                />
-
-                                                {errors.package && (
-                                                    <p className="text-danger mb-2 text-sm font-medium">
-                                                        {errors.package}
                                                     </p>
                                                 )}
+                                            {option.coupon !== null &&
+                                                !option.coupon.accepted && (
+                                                    <p>
+                                                        {option.coupon.reason}
+                                                    </p>
+                                                )}
+                                            {isPositive(
+                                                option.additional_deposit,
+                                            ) && (
+                                                <p>
+                                                    {t(
+                                                        'package.card.includes_deposit',
+                                                        {
+                                                            fee: option
+                                                                .additional_deposit
+                                                                .formatted,
+                                                        },
+                                                    )}
+                                                </p>
+                                            )}
+                                        </>
+                                    }
+                                    action={
+                                        option.is_allowed ? (
+                                            <Form
+                                                {...store.form()}
+                                                options={{
+                                                    preserveScroll: true,
+                                                }}
+                                                onSubmit={() =>
+                                                    setChoosing(option.slug)
+                                                }
+                                            >
+                                                {({ processing, errors }) => (
+                                                    <>
+                                                        <input
+                                                            type="hidden"
+                                                            name="package"
+                                                            value={option.slug}
+                                                        />
+                                                        {/* One gateway is chosen for
+                                                            the whole page; the server
+                                                            validates it against what
+                                                            is actually available. */}
+                                                        <input
+                                                            type="hidden"
+                                                            name="gateway"
+                                                            value={gateway}
+                                                        />
 
-                                                <Button
-                                                    type="submit"
-                                                    size="sm"
-                                                    className="w-full sm:w-auto"
-                                                    disabled={
-                                                        payerAddress !== null ||
-                                                        (processing &&
-                                                            choosing ===
-                                                                option.slug)
-                                                    }
-                                                >
-                                                    {t('package.change.choose')}
-                                                </Button>
-                                            </>
-                                        )}
-                                    </Form>
-                                )}
+                                                        <GatewayFxNote
+                                                            fx={gateways[0]?.fx}
+                                                        />
+
+                                                        {errors.package && (
+                                                            <p className="text-danger mb-2 text-sm font-medium">
+                                                                {errors.package}
+                                                            </p>
+                                                        )}
+
+                                                        <Button
+                                                            type="submit"
+                                                            className="w-full"
+                                                            data-tall=""
+                                                            variant={
+                                                                option.card
+                                                                    .badge
+                                                                    ? 'default'
+                                                                    : 'outline'
+                                                            }
+                                                            disabled={
+                                                                payerAddress !==
+                                                                    null ||
+                                                                (processing &&
+                                                                    choosing ===
+                                                                        option.slug)
+                                                            }
+                                                        >
+                                                            {t(
+                                                                'package.change.choose_named',
+                                                                {
+                                                                    name: option.package,
+                                                                },
+                                                            )}
+                                                        </Button>
+                                                    </>
+                                                )}
+                                            </Form>
+                                        ) : (
+                                            <Notice
+                                                tone="warning"
+                                                inset
+                                                data-test="change-blocked"
+                                            >
+                                                <p className="font-medium">
+                                                    {t(
+                                                        'package.change.blocked',
+                                                    )}
+                                                </p>
+                                                <ul className="mt-1 space-y-0.5">
+                                                    {option.downgrade.excess.map(
+                                                        (item) => (
+                                                            <li
+                                                                key={
+                                                                    item.feature
+                                                                }
+                                                            >
+                                                                {t(
+                                                                    'package.change.must_remove',
+                                                                    {
+                                                                        label: item.label,
+                                                                        current:
+                                                                            item.current,
+                                                                        limit: item.new_limit,
+                                                                        count: item.must_remove,
+                                                                    },
+                                                                )}
+                                                            </li>
+                                                        ),
+                                                    )}
+                                                </ul>
+                                            </Notice>
+                                        )
+                                    }
+                                />
                             </li>
                         ))}
                     </ul>

@@ -107,6 +107,40 @@ enum PackageFeature: string
     }
 
     /**
+     * The features the package editor offers, in the order it shows them
+     * (D136): only those Banij actually checks somewhere.
+     *
+     * The rest stay in the enum, and in any package or subscription that
+     * already holds them, but are not offered: SMS, courier, fulfilment and
+     * report access are read nowhere; orders per month, API access and the
+     * support level were only words on a card; and connecting outside stores
+     * was closed to partners by D30. Offering a setting that does nothing is
+     * how a package comes to promise what the software does not do.
+     *
+     * @return array<int, self>
+     */
+    public static function editable(): array
+    {
+        return [
+            self::WholesaleEnabled,
+            self::PartnerSellingEnabled,
+            self::DedicatedWebsite,
+            self::WebsiteLimit,
+            self::DomainIncluded,
+            self::DomainValidityMonths,
+            self::HostingIncluded,
+            self::HostingValidityMonths,
+            self::ProductPublishLimit,
+            self::StaffLimit,
+        ];
+    }
+
+    public function isEditable(): bool
+    {
+        return in_array($this, self::editable(), true);
+    }
+
+    /**
      * What an account gets when a package says nothing about this feature.
      *
      * Facilities default **off** and limits default to **zero**, so a package

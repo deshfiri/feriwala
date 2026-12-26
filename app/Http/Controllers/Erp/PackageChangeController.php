@@ -21,6 +21,7 @@ use App\Domain\Package\Data\PackageChangePlan;
 use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Package\Models\Package;
 use App\Domain\Package\Models\UserPackage;
+use App\Domain\Package\PackageCard;
 use App\Domain\Package\PackageChangePlanner;
 use App\Domain\Package\Queries\AccountHoldings;
 use App\Http\Controllers\Controller;
@@ -66,6 +67,7 @@ class PackageChangeController extends Controller
         protected PackageCouponPicker $picker,
         protected CouponFinder $finder,
         protected ReserveCoupon $reserveCoupon,
+        protected PackageCard $cards,
     ) {}
 
     public function index(Request $request, PaymentGatewayManager $gateways, CollectPayerAddress $payerAddress): Response|RedirectResponse
@@ -81,7 +83,7 @@ class PackageChangeController extends Controller
 
         $options = Package::query()
             ->available()
-            ->with(['features', 'charges'])
+            ->with(['features', 'charges', 'buildsOn'])
             ->whereKeyNot($current->package_id)
             ->orderBy('fee')
             ->get()
@@ -92,6 +94,8 @@ class PackageChangeController extends Controller
 
                 return array_merge($plan->toArray(), [
                     'slug' => $package->slug,
+                    // What the package's card says (D136).
+                    'card' => $this->cards->present($package),
                     'quote' => $this->quoteFor($plan, $account, $coupon)->toArray(),
                     'coupon' => $coupon?->toArray(),
                 ]);

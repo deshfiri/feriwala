@@ -33,7 +33,7 @@ class PackageController extends Controller
 
         $packages = Package::query()
             ->withTrashed()
-            ->with(['features', 'charges'])
+            ->with(['features', 'charges', 'buildsOn'])
             ->withCount('subscriptions')
             ->orderBy('sort_order')
             ->orderBy('id')
@@ -47,7 +47,15 @@ class PackageController extends Controller
                 'id' => $package->slug,
                 'name' => $package->name,
                 'short_description' => $package->short_description,
+                'short_description_bn' => $package->short_description_bn,
                 'description' => $package->description,
+
+                // What the card says (D136).
+                'badge' => $package->badge,
+                'badge_bn' => $package->badge_bn,
+                'card_lines' => $package->card_lines ?? [],
+                'builds_on' => $package->buildsOn?->slug,
+                'builds_on_name' => $package->buildsOn?->name,
 
                 // Rendered by MoneyAmount for display, and by MoneyInput's
                 // `.decimal` for the edit form's default value (§36.1).
@@ -73,8 +81,10 @@ class PackageController extends Controller
 
                 'subscriptions_count' => $package->subscriptions_count,
 
-                'features' => $package->features
-                    ->mapWithKeys(fn ($row) => [$row->feature => $row->value])
+                // What the package grants, as it reads: a limit of null is
+                // unlimited, a feature never set reads as its default.
+                'features' => collect(PackageFeature::editable())
+                    ->mapWithKeys(fn (PackageFeature $feature) => [$feature->value => $package->feature($feature)])
                     ->all(),
 
                 'charges' => $package->charges->map(fn (PackageCharge $charge) => [
@@ -100,11 +110,12 @@ class PackageController extends Controller
                 ],
             ]),
 
+            // Only the settings Banij actually checks (D136).
             'features' => array_map(fn (PackageFeature $feature) => [
                 'key' => $feature->value,
                 'label' => $feature->label(),
                 'type' => $feature->type()->value,
-            ], PackageFeature::cases()),
+            ], PackageFeature::editable()),
 
             'charge_types' => SavePackageRequest::CHARGE_TYPES,
             'frequencies' => SavePackageRequest::FREQUENCIES,
@@ -145,6 +156,18 @@ class PackageController extends Controller
         );
 
         return back()->with('success', __('Package updated.'));
+    }
+
+    /**
+     * Start a new package from this one (D136), off sale until it is ready.
+     */
+    public function copy(Request $request, Package $package, ManagePackages $manage): RedirectResponse
+    {
+        Gate::authorize('create', Package::class);
+
+        $copy = $manage->copy($package, $this->actor($request));
+
+        return back()->with('success', __('package.copy.done', ['name' => $copy->name]));
     }
 
     /**
