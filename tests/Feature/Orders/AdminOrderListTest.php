@@ -3,6 +3,7 @@
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Order\Enums\AdminOrderTab;
+use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\OrderStatus;
@@ -115,6 +116,73 @@ it('counts each tab and shows only that tab\'s orders', function () {
     $this->actingAs($this->manager)
         ->get(route('admin.orders.index', ['tab' => 'cancelled']))
         ->assertInertia(fn (Assert $page) => $page->has('orders.data', 1)->where('orders.data.0.reference', $cancelled->reference));
+});
+
+it('offers only the statuses each section is managed by, with how many, each under its home tab', function () {
+    adminOrderListOrder();
+    adminOrderListOrder();
+    adminOrderListOrder(['status' => OrderStatus::Draft]);
+    adminOrderListMove(adminOrderListOrder(), OrderStatus::OnHold);
+    adminOrderListMove(adminOrderListOrder(), OrderStatus::Cancelled);
+    // Already being packed, and still reading Payment pending: Processing's, not Pending's.
+    $packing = adminOrderListOrder(['fulfillment_status' => OrderFulfillmentStatus::Processing]);
+    expect($packing->refresh()->stage)->toBe(OrderStage::Processing);
+
+    // "All": every section's statuses some order has, by tab, none that nobody
+    // has, each counting only the orders in its own section.
+    $this->actingAs($this->manager)
+        ->get(route('admin.orders.index'))
+        ->assertInertia(fn (Assert $page) => $page->where('statuses', [
+            ['value' => 'draft', 'count' => 1, 'group' => 'pending'],
+            ['value' => 'payment_pending', 'count' => 2, 'group' => 'pending'],
+            ['value' => 'on_hold', 'count' => 1, 'group' => 'on_hold'],
+            ['value' => 'cancelled', 'count' => 1, 'group' => 'cancelled'],
+        ]));
+
+    // And choosing one finds what it counted.
+    $this->actingAs($this->manager)
+        ->get(route('admin.orders.index', ['status' => 'payment_pending']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('orders.data', 2)
+            ->where('orders.data', fn ($rows) => ! collect($rows)->pluck('reference')->contains($packing->reference)));
+
+    // A tab offers only its own statuses.
+    $this->actingAs($this->manager)
+        ->get(route('admin.orders.index', ['tab' => 'pending']))
+        ->assertInertia(fn (Assert $page) => $page->where('statuses', [
+            ['value' => 'draft', 'count' => 1, 'group' => 'pending'],
+            ['value' => 'payment_pending', 'count' => 2, 'group' => 'pending'],
+        ]));
+
+    // Processing holds the packing order, yet Payment pending is not a status it is managed by.
+    $this->actingAs($this->manager)
+        ->get(route('admin.orders.index', ['tab' => 'processing']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('orders.data', 1)
+            ->where('statuses', []));
+
+    // The status chosen stays offered, even when no order in the tab has it.
+    $this->actingAs($this->manager)
+        ->get(route('admin.orders.index', ['tab' => 'cancelled', 'status' => 'refunded']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('orders.data', 0)
+            ->where('statuses', [
+                ['value' => 'cancelled', 'count' => 1, 'group' => 'cancelled'],
+                ['value' => 'refunded', 'count' => 0, 'group' => 'cancelled'],
+            ]));
+
+    // Narrowed by the other filters, like the tab counts.
+    $this->actingAs($this->manager)
+        ->get(route('admin.orders.index', ['search' => 'nobody-has-this']))
+        ->assertInertia(fn (Assert $page) => $page->where('statuses', []));
+});
+
+it('gives every status a home tab', function () {
+    $tabs = array_map(fn (AdminOrderTab $tab) => $tab->value, AdminOrderTab::cases());
+
+    foreach (OrderStatus::cases() as $status) {
+        expect($tabs)->toContain($status->homeStage()->value);
+    }
 });
 
 it('narrows the tab counts by the other filters', function () {

@@ -158,9 +158,6 @@ export default function AssignPackageDialog({
                                             id="assign-expires"
                                             name="expires_at"
                                         />
-                                        <p className="text-muted-foreground text-xs">
-                                            {t('package.assign.expires_help')}
-                                        </p>
                                         <InputError
                                             message={errors.expires_at}
                                         />

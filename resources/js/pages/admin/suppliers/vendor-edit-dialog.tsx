@@ -10,6 +10,7 @@ import CountryPicker from '@/components/forms/country-picker';
 import DateField from '@/components/forms/date-field';
 import FormField from '@/components/forms/form-field';
 import IdDocumentFields, {
+    kycInput,
     type KycFill,
 } from '@/components/kyc/id-document-fields';
 import type { KycFacts } from '@/components/kyc/submitted-kyc';
@@ -92,22 +93,12 @@ export default function VendorEditDialog({
     const [picked, setPicked] = useState<Record<string, boolean>>({});
     const f = (key: string) => t(`supplier.onboarding.fields.${key}`);
 
-    // A KYC answer, filled in here into their KYC (D133): what it holds now
-    // shows as the hint, and typing replaces it; left empty, it stays.
+    // A KYC answer, filled in here: into their KYC while it is open (D133),
+    // kept as typed in by staff otherwise (D134). What is on record now shows
+    // as the hint, and typing replaces it; left empty, it stays.
     const kyc = kycFill ?? { open: false, fields: [] };
-    const kycState = (key: string) => {
-        const asked = kyc.fields.includes(key);
-
-        return {
-            disabled: !asked || !kyc.open,
-            // Why it cannot be filled in, in the box itself (no small print).
-            reason: !asked
-                ? t('account.profile_edit.kyc.not_asked')
-                : !kyc.open
-                  ? t('account.profile_edit.kyc.locked')
-                  : null,
-        };
-    };
+    const kycState = (key: string, now?: string | null) =>
+        kycInput(kyc, key, now, t('account.profile_edit.kyc.given'));
     const kycNumber = (
         key: 'bin_number',
         label: string,
@@ -122,7 +113,7 @@ export default function VendorEditDialog({
                     {...field}
                     name={`kyc[${key}]`}
                     placeholder={
-                        kycState(key).reason ?? facts?.[key]?.preview ?? ''
+                        kycState(key, facts?.[key]?.preview).placeholder
                     }
                     disabled={kycState(key).disabled}
                     autoComplete="off"

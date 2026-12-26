@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\ContactVerificationController;
 use App\Http\Controllers\Admin\ManagedSupplierController;
+use App\Http\Controllers\Admin\StaffEnteredDetailController;
 use App\Http\Controllers\Admin\SupplierAllocationController;
 use App\Http\Controllers\Admin\SupplierCompletionController;
 use App\Http\Controllers\Admin\SupplierController;
@@ -62,6 +63,8 @@ Route::post('vendors/{supplier}/kyc-update', SupplierKycUpdateRequestController:
     ->name('suppliers.kyc-update');
 Route::get('vendors/{supplier}/kyc/evidence-value', [SupplierController::class, 'revealValue'])
     ->name('suppliers.kyc.evidence-value');
+Route::get('vendors/{supplier}/entered-details/{field}', [StaffEnteredDetailController::class, 'vendor'])
+    ->name('suppliers.entered-detail');
 Route::post('vendors/{supplier}/approval', [SupplierController::class, 'approve'])->name('suppliers.approval.store');
 Route::post('vendors/{supplier}/rejection', [SupplierController::class, 'reject'])->name('suppliers.rejection.store');
 Route::post('vendors/{supplier}/suspension', [SupplierController::class, 'suspend'])->name('suppliers.suspension.store');
