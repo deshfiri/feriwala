@@ -831,7 +831,6 @@ export default function AdminSupplierListingShow({
                                 <FormField
                                     label={t('supplier.admin.listings.reason')}
                                     error={form.errors.reason}
-                                    required
                                 >
                                     {(field) => (
                                         <ReasonTextarea

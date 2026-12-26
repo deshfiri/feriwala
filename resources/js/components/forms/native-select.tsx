@@ -1,6 +1,14 @@
 import { ChevronDown } from 'lucide-react';
-import type { ComponentProps } from 'react';
+import { useRef, type ChangeEvent, type ComponentProps } from 'react';
 import { cn } from '@/lib/utils';
+
+/** What a select holds, the same for one choice and for several. */
+const chosen = (select: HTMLSelectElement): string =>
+    select.multiple
+        ? Array.from(select.selectedOptions, (option) => option.value).join(
+              '\u0000',
+          )
+        : select.value;
 
 /**
  * A native `<select>` dressed as the rest of the form controls.
@@ -17,14 +25,52 @@ import { cn } from '@/lib/utils';
  *
  * `size="sm"` matches the table toolbar, where the search field and buttons are
  * all 32px tall; there it is as wide as its longest choice, up to 288px.
+ *
+ * A choice is taken the moment it is made. Picking from the list sends two
+ * events, `input` and then `change`, and React tells `onChange` only of the
+ * second. Anything that drew the form again in between (a form that watches
+ * its fields as they are typed, as the Edit details pop-up does) put a
+ * controlled select back to the value it was still being given: the picked
+ * reason fell back to "Choose a reason…" (2026-12-27). So `onChange` is told
+ * on `input`, before anything can draw, and the `change` that follows with
+ * the same choice is not told again.
  */
+type InputEventOf = Parameters<
+    NonNullable<ComponentProps<'select'>['onInput']>
+>[0];
+
 export default function NativeSelect({
     className,
     size = 'default',
+    onChange,
+    onInput,
     ...props
 }: Omit<ComponentProps<'select'>, 'size'> & {
     size?: 'sm' | 'default';
 }) {
+    // The choice already told on `input`, until its `change` arrives.
+    const told = useRef<string | null>(null);
+
+    const handleInput = (event: InputEventOf) => {
+        onInput?.(event);
+
+        if (onChange) {
+            told.current = chosen(event.currentTarget);
+            onChange(event as unknown as ChangeEvent<HTMLSelectElement>);
+        }
+    };
+
+    const handleChange = (event: ChangeEvent<HTMLSelectElement>) => {
+        const already = told.current;
+        told.current = null;
+
+        if (already !== null && already === chosen(event.currentTarget)) {
+            return;
+        }
+
+        onChange?.(event);
+    };
+
     return (
         <div
             className={cn(
@@ -46,6 +92,8 @@ export default function NativeSelect({
                     size === 'sm' ? 'h-8' : 'h-9',
                 )}
                 {...props}
+                onInput={handleInput}
+                onChange={handleChange}
             />
 
             <ChevronDown

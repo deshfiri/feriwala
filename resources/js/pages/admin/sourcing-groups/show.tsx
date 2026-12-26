@@ -222,7 +222,6 @@ export default function SourcingGroupShow({
                                                 errors.reason ?? errors.group
                                             }
                                             className="min-w-64 flex-1"
-                                            required
                                         >
                                             {(field) => (
                                                 <ReasonTextarea
@@ -806,7 +805,6 @@ function MappingForm({
                     <FormField
                         label={t('sourcing.form.reason')}
                         error={errors.reason ?? errors.group}
-                        required
                     >
                         {(field) => (
                             <ReasonTextarea

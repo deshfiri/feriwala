@@ -27,6 +27,61 @@ use Inertia\Testing\AssertableInertia as Assert;
  * edited on its own; the round read-only on the KYC tab.
  */
 
+describe('a vendor whose other card has gaps on record', function () {
+    it('still saves the Personal card, leaving the gaps as they are, with the reason picked', function () {
+        $supplier = Supplier::factory()->create([
+            'business_type' => null,
+            'country_code' => 'BD',
+        ]);
+
+        $this->actingAs(testPlatformStaff(PlatformRole::SupplierManager), 'web')
+            ->put(route('admin.suppliers.details.update', $supplier), [
+                'contact_person_name' => 'Rahim Uddin',
+                'mobile' => (string) $supplier->mobile,
+                'alternative_mobile' => '',
+                'country_code' => 'BD',
+                'reason' => 'Updated to match the verified documents.',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $supplier->refresh();
+
+        expect($supplier->contact_person_name)->toBe('Rahim Uddin')
+            ->and($supplier->business_type)->toBeNull()
+            ->and(DB::table('audit_logs')->where('auditable_id', $supplier->id)->where('action', 'like', 'supplier.%')->latest('id')->value('reason'))
+            ->toBe('Updated to match the verified documents.');
+    });
+
+    it('still asks for the business type on the card that holds it', function () {
+        $supplier = Supplier::factory()->create(['business_type' => null, 'country_code' => 'BD']);
+
+        $this->actingAs(testPlatformStaff(PlatformRole::SupplierManager), 'web')
+            ->put(route('admin.suppliers.details.update', $supplier), [
+                'business_name' => 'Rahim Traders',
+                'business_type' => '',
+                'reason' => 'Correcting account details.',
+            ])
+            ->assertSessionHasErrors('business_type');
+
+        expect($supplier->refresh()->business_name)->not->toBe('Rahim Traders');
+    });
+
+    it('refuses a save with no reason', function () {
+        $supplier = Supplier::factory()->create(['business_type' => 'sole_proprietorship', 'country_code' => 'BD']);
+
+        $this->actingAs(testPlatformStaff(PlatformRole::SupplierManager), 'web')
+            ->put(route('admin.suppliers.details.update', $supplier), [
+                'contact_person_name' => 'Rahim Uddin',
+                'mobile' => (string) $supplier->mobile,
+                'country_code' => 'BD',
+                'reason' => '',
+            ])
+            ->assertSessionHasErrors('reason');
+
+        expect($supplier->refresh()->contact_person_name)->not->toBe('Rahim Uddin');
+    });
+});
+
 const ACCOUNT_CARDS_NID = '1990123456789';
 
 beforeEach(function () {

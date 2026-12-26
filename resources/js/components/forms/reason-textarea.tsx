@@ -65,6 +65,28 @@ export default function ReasonTextarea({
         initialKey ?? (initial !== '' ? OTHER : ''),
     );
 
+    // A controlled caller that sets the reason itself (cleared after a save,
+    // the same window opened again for another row) is followed, so the list
+    // never shows one reason while the form holds another.
+    const [given, setGiven] = useState(value);
+
+    if (value !== given) {
+        setGiven(value);
+
+        if (value !== undefined) {
+            const text = String(value);
+            const key = keys.find((item) => textOf(item) === text);
+            const shown =
+                choice !== '' && choice !== OTHER ? textOf(choice) : null;
+
+            // Under "Other" the box shows what is typed, whatever it is:
+            // choosing "Other" itself empties the value.
+            if (choice !== OTHER && shown !== text) {
+                setChoice(key ?? (text !== '' ? OTHER : ''));
+            }
+        }
+    }
+
     const preset = choice !== '' && choice !== OTHER ? textOf(choice) : null;
 
     const emit = (text: string) =>
