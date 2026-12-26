@@ -1,21 +1,17 @@
 import { Form, Head } from '@inertiajs/react';
-import { Check, Infinity as InfinityIcon, Minus } from 'lucide-react';
 import SubmitButton from '@/components/forms/submit-button';
 import MoneyAmount from '@/components/money-amount';
 import OnboardingSteps from '@/components/onboarding/onboarding-steps';
+import PackageCard from '@/components/packages/package-card';
+import PackageComparison, {
+    type ComparisonRow,
+} from '@/components/packages/package-comparison';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import StatusPill from '@/components/status-pill';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 import type { Money } from '@/lib/money';
-
-type Feature = {
-    key: string;
-    label: string;
-    value: boolean | number | string | null;
-    type: 'boolean' | 'limit' | 'text';
-};
+import type { PackageCardFace } from '@/types';
 
 type PackageOption = {
     slug: string;
@@ -24,24 +20,30 @@ type PackageOption = {
     description?: string | null;
     fee: Money;
     activation_total: Money;
+    /** Parts of today's total besides the package itself, when there are any. */
+    registration_fee?: Money | null;
+    wallet_deposit?: Money | null;
     validity_days: number | null;
     required_deposit: Money;
-    features: Feature[];
+    /** What the card says, in the partner's language (D136). */
+    card: PackageCardFace;
 };
 
 /**
- * Package selection and comparison (§8.2).
+ * Package selection and comparison (§8.2, D136).
  *
- * Each card leads with the **total payable today**, not the package fee alone.
- * The registration fee is charged alongside it (§5.1), and showing only the
- * package price would understate every option and surprise the user at
- * checkout.
+ * One card per package, the badged one outlined, each leading with the
+ * **total payable today**, not the package fee alone: the registration fee is
+ * charged alongside it (§5.1), and the card says so in a line of its own.
+ * Under the cards, every package side by side.
  */
 export default function Packages({
     packages,
+    comparison = [],
     selected_slug,
 }: {
     packages: PackageOption[];
+    comparison?: ComparisonRow[];
     selected_slug: string | null;
 }) {
     const { t } = useTranslation();
@@ -50,26 +52,86 @@ export default function Packages({
         <>
             <Head title={t('package.choose.page_title')} />
 
-            <PageContainer width="form">
-                <OnboardingSteps />
-                <PageHeader
-                    title={t('package.choose.title')}
-                    description={t('package.choose.help')}
-                />
+            <PageContainer>
+                <div className="mx-auto w-full max-w-3xl space-y-4 sm:space-y-6">
+                    <OnboardingSteps />
+                    <PageHeader
+                        title={t('package.choose.title')}
+                        description={t('package.choose.help')}
+                    />
+                </div>
 
                 {packages.length === 0 ? (
                     <p className="text-muted-foreground py-10 text-center text-sm">
                         {t('package.choose.empty')}
                     </p>
                 ) : (
-                    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                        {packages.map((option) => (
-                            <PackageCard
-                                key={option.slug}
-                                option={option}
-                                isSelected={option.slug === selected_slug}
+                    <div className="mx-auto w-full max-w-6xl space-y-6 sm:space-y-8">
+                        <div
+                            className={cn(
+                                'grid gap-4 sm:gap-5',
+                                packages.length === 2 && 'md:grid-cols-2',
+                                packages.length >= 3 &&
+                                    'md:grid-cols-2 lg:grid-cols-3',
+                            )}
+                        >
+                            {packages.map((option) => (
+                                <Option
+                                    key={option.slug}
+                                    option={option}
+                                    isSelected={option.slug === selected_slug}
+                                    anySelected={selected_slug !== null}
+                                />
+                            ))}
+                        </div>
+
+                        {packages.length > 1 && (
+                            <PackageComparison
+                                rows={comparison}
+                                columns={packages.map((option) => ({
+                                    name: option.name,
+                                    highlighted:
+                                        selected_slug !== null
+                                            ? option.slug === selected_slug
+                                            : Boolean(option.card.badge),
+                                    price: (
+                                        <MoneyAmount
+                                            amount={option.activation_total}
+                                            size="inherit"
+                                        />
+                                    ),
+                                    term: option.card.is_lifetime
+                                        ? t('package.compare.lifetime')
+                                        : t('package.compare.days', {
+                                              count:
+                                                  option.card.validity_days ??
+                                                  0,
+                                          }),
+                                    action: (
+                                        <ChooseButton
+                                            option={option}
+                                            isSelected={
+                                                option.slug === selected_slug
+                                            }
+                                            anySelected={selected_slug !== null}
+                                            label={
+                                                option.slug === selected_slug
+                                                    ? t(
+                                                          'package.choose.continue',
+                                                      )
+                                                    : t(
+                                                          'package.compare.choose',
+                                                      )
+                                            }
+                                            ariaLabel={t(
+                                                'package.choose.choose_this',
+                                                { name: option.name },
+                                            )}
+                                        />
+                                    ),
+                                }))}
                             />
-                        ))}
+                        )}
                     </div>
                 )}
             </PageContainer>
@@ -77,129 +139,109 @@ export default function Packages({
     );
 }
 
-function PackageCard({
+function Option({
     option,
     isSelected,
+    anySelected,
 }: {
     option: PackageOption;
     isSelected: boolean;
+    anySelected: boolean;
 }) {
     const { t } = useTranslation();
 
     return (
-        <section
-            className={cn(
-                'bg-card flex flex-col rounded-xl border p-4 shadow-sm sm:p-5',
-                isSelected
-                    ? 'border-brand ring-brand/20 ring-2'
-                    : 'border-border',
-            )}
-        >
-            <div className="flex items-start justify-between gap-2">
-                <h2 className="font-semibold">{option.name}</h2>
-                {isSelected && (
-                    <StatusPill
-                        tone="info"
-                        label={t('package.choose.chosen')}
-                    />
-                )}
-            </div>
-
-            {option.short_description && (
-                <p className="text-muted-foreground mt-1 text-sm">
-                    {option.short_description}
-                </p>
-            )}
-
-            {/* Included services and terms, as the admin wrote them (D39). */}
-            {option.description && (
-                <p className="text-muted-foreground mt-2 text-xs whitespace-pre-line">
-                    {option.description}
-                </p>
-            )}
-
-            <div className="mt-4 space-y-0.5">
-                <MoneyAmount amount={option.activation_total} size="large" />
-                <p className="text-muted-foreground text-xs">
-                    {t('package.choose.payable_today')} ·{' '}
-                    {t('package.choose.package_fee', {
-                        fee: option.fee.formatted,
-                    })}
-                    {option.validity_days &&
-                        ` ${t('package.choose.for_days', { days: option.validity_days })}`}
-                </p>
-            </div>
-
-            <dl className="divide-border mt-4 flex-1 divide-y text-sm">
-                {option.features.map((feature) => (
-                    <div
-                        key={feature.key}
-                        className="flex items-center justify-between gap-3 py-2"
-                    >
-                        <dt className="text-muted-foreground text-xs">
-                            {feature.label}
-                        </dt>
-                        <dd className="text-right text-sm font-medium">
-                            <FeatureValue feature={feature} />
-                        </dd>
-                    </div>
-                ))}
-            </dl>
-
-            <Form
-                action={`/packages/${option.slug}/select`}
-                method="post"
-                className="mt-4"
-            >
-                {({ processing }) => (
-                    <SubmitButton
-                        processing={processing}
-                        variant={isSelected ? 'outline' : 'default'}
-                        className="w-full"
-                    >
-                        {isSelected
+        <PackageCard
+            className="h-full"
+            name={option.name}
+            face={option.card}
+            selected={isSelected}
+            anySelected={anySelected}
+            data-test={`package-${option.slug}`}
+            price={
+                <MoneyAmount amount={option.activation_total} size="inherit" />
+            }
+            priceNote={
+                (option.registration_fee || option.wallet_deposit) && (
+                    <>
+                        {option.registration_fee && (
+                            <p>
+                                {t('package.card.includes_registration', {
+                                    fee: option.registration_fee.formatted,
+                                })}
+                            </p>
+                        )}
+                        {option.wallet_deposit && (
+                            <p>
+                                {t('package.card.includes_deposit', {
+                                    fee: option.wallet_deposit.formatted,
+                                })}
+                            </p>
+                        )}
+                    </>
+                )
+            }
+            footer={
+                // The terms, in the admin's own words (D39 step 2).
+                option.description && (
+                    <p className="text-muted-foreground border-border mt-5 border-t pt-4 text-sm whitespace-pre-line">
+                        {option.description}
+                    </p>
+                )
+            }
+            action={
+                <ChooseButton
+                    option={option}
+                    isSelected={isSelected}
+                    anySelected={anySelected}
+                    label={
+                        isSelected
                             ? t('package.choose.continue')
                             : t('package.choose.choose_this', {
                                   name: option.name,
-                              })}
-                    </SubmitButton>
-                )}
-            </Form>
-        </section>
+                              })
+                    }
+                />
+            }
+        />
     );
 }
 
-function FeatureValue({ feature }: { feature: Feature }) {
-    const { t } = useTranslation();
+/** Choosing a package, from its card or from the bottom of its column. */
+function ChooseButton({
+    option,
+    isSelected,
+    anySelected,
+    label,
+    ariaLabel,
+}: {
+    option: PackageOption;
+    isSelected: boolean;
+    /** Once one is chosen, only its button is filled, badge or not. */
+    anySelected: boolean;
+    label: string;
+    /** For a short label: the package it chooses, said in full. */
+    ariaLabel?: string;
+}) {
+    const highlighted = Boolean(option.card.badge);
 
-    if (feature.type === 'boolean') {
-        return feature.value ? (
-            <span className="text-success inline-flex items-center gap-1">
-                <Check className="size-3.5" aria-hidden="true" />
-                <span className="sr-only">{t('package.choose.included')}</span>
-            </span>
-        ) : (
-            <span className="text-muted-foreground inline-flex items-center gap-1">
-                <Minus className="size-3.5" aria-hidden="true" />
-                <span className="sr-only">
-                    {t('package.choose.not_included')}
-                </span>
-            </span>
-        );
-    }
-
-    if (feature.type === 'limit') {
-        // Null means unlimited; zero means none. Showing "0" for unlimited
-        // would be exactly backwards.
-        return feature.value === null ? (
-            <span className="inline-flex items-center gap-1">
-                <InfinityIcon className="size-3.5" aria-hidden="true" />
-                <span className="sr-only">{t('package.choose.unlimited')}</span>
-            </span>
-        ) : (
-            <span className="tabular-nums">{String(feature.value)}</span>
-        );
-    }
-
-    return <span className="capitalize">{String(feature.value ?? '—')}</span>;
+    return (
+        <Form action={`/packages/${option.slug}/select`} method="post">
+            {({ processing }) => (
+                <SubmitButton
+                    processing={processing}
+                    variant={
+                        isSelected || (highlighted && !anySelected)
+                            ? 'default'
+                            : 'outline'
+                    }
+                    className="w-full"
+                    data-tall=""
+                    aria-label={ariaLabel}
+                >
+                    {label}
+                </SubmitButton>
+            )}
+        </Form>
+    );
 }

@@ -1,0 +1,79 @@
+name: packages-apply
+
+# Actions → packages-apply → Run workflow. Waits for approval in the
+# `production` environment, then runs scripts/packages-apply.sh on the server:
+# a database backup, then the step (D136). CHANGES DATA. Run `packages` (the
+# dry run) for the same step first and read what it says.
+#   - lineup: sets up Banij Wholesale, Banij Pro (the package named in "pro",
+#     changed in place) and Banij Enterprise, and removes every other package
+#     (one someone is still on is hidden and taken off sale instead).
+#     Customers are not moved by this.
+#   - terms: gives the named package's current customers its current terms:
+#     lifetime, nothing lowered, unpaid renewals closed, nothing charged or
+#     sent. Prints a batch to undo it with.
+#   - undo: puts back what the batch in "batch" changed.
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: lineup, terms or undo
+        type: choice
+        options: ['lineup', 'terms', 'undo']
+      pro:
+        description: Slug of the package current customers are on (lineup and terms)
+        required: false
+        default: ''
+      batch:
+        description: The batch to undo (undo only)
+        required: false
+        default: ''
+      confirm:
+        description: Type APPLY to go ahead
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Back up, then apply
+        env:
+          STEP: ${{ inputs.step }}
+          PRO: ${{ inputs.pro }}
+          BATCH: ${{ inputs.batch }}
+          CONFIRM: ${{ inputs.confirm }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          if [ "$CONFIRM" != 'APPLY' ]; then echo "Type APPLY to go ahead. Nothing was changed."; exit 1; fi
+          case "$PRO$BATCH" in *[!a-zA-Z0-9-]*) echo "The slug and batch may hold only letters, digits and -."; exit 1;; esac
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" \
+            -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=30 \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "f=\$(mktemp) && cat > \"\$f\" && DEPLOY_PATH=$(printf '%q' "${DEPLOY_PATH:-/var/www/banij}") STEP=$STEP PRO=$PRO BATCH=$BATCH bash \"\$f\"; rc=\$?; rm -f \"\$f\"; exit \$rc" \
+            < scripts/packages-apply.sh
+
+      - name: Forget the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

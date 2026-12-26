@@ -6,7 +6,10 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Package\Enums\SubscriptionSource;
 use App\Domain\Package\Enums\UserPackageStatus;
+use App\Domain\Package\Models\Package;
 use App\Domain\Package\Models\UserPackage;
+use App\Domain\Package\PackageCard;
+use App\Domain\Package\PackageComparison;
 
 /**
  * What an account's own subscription looks like to them (§8.2, §8.4).
@@ -50,7 +53,29 @@ class AccountSubscription
             ? $pointed
             : $account->packages()->whereIn('status', $live)->latest('id')->first();
 
-        return $subscription === null ? null : $this->present($subscription, withFeatures: true);
+        if ($subscription === null) {
+            return null;
+        }
+
+        $row = $this->present($subscription, withFeatures: true);
+
+        // What it includes, said as its card says it (D136), and the rule that
+        // a paid package moves only up.
+        $row['card'] = app(PackageCard::class)->forSubscription($subscription);
+        // What the term includes, in the comparison's groups and words.
+        $terms = $subscription->terms();
+        $row['includes'] = $terms === null ? [] : app(PackageComparison::class)->included(
+            fn (PackageFeature $feature) => $terms->feature($feature),
+        );
+        $row['is_paid_package'] = $subscription->isPaidPackage();
+        // The package's price, as it was sold to this account.
+        $row['price'] = $subscription->terms()?->fee->jsonSerialize();
+        $row['can_upgrade'] = $subscription->package !== null && Package::query()
+            ->available()
+            ->where('fee', '>', $subscription->terms()?->fee->toDecimal() ?? '0')
+            ->exists();
+
+        return $row;
     }
 
     /**

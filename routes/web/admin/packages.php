@@ -48,6 +48,9 @@ Route::patch('packages/{package}/active', [PackageController::class, 'setActive'
     ->name('packages.active');
 Route::post('packages/{package}/archive', [PackageController::class, 'archive'])
     ->name('packages.archive');
+// A new package started from this one, off sale until it is ready (D136).
+Route::post('packages/{package}/copy', [PackageController::class, 'copy'])
+    ->name('packages.copy');
 
 /*
  * Coupon Management (D124): Banij's package and wholesale coupons, each on its

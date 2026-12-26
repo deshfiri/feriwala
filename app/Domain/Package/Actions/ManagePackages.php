@@ -8,6 +8,7 @@ use App\Domain\Kyc\Models\KycDocumentType;
 use App\Domain\Kyc\Models\KycDocumentTypeScope;
 use App\Domain\Package\Entitlements;
 use App\Domain\Package\Enums\PackageFeature;
+use App\Domain\Package\Enums\PackageFeatureType;
 use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Package\Exceptions\PackageInUse;
 use App\Domain\Package\Models\Package;
@@ -35,6 +36,13 @@ use Illuminate\Database\DatabaseManager;
  */
 class ManagePackages
 {
+    /**
+     * What the editor sends for a limit with no cap (D136). A blank box used
+     * to read as unlimited on screen and save as none at all, so unlimited is
+     * now said in so many words.
+     */
+    public const UNLIMITED = 'unlimited';
+
     public function __construct(
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
@@ -63,15 +71,18 @@ class ManagePackages
     }
 
     /**
+     * Null features or charges leave them as they are: taking a package off
+     * sale changes only that, and must not empty what the package grants.
+     *
      * @param  array<string, mixed>  $attributes
-     * @param  array<string, mixed>  $features
-     * @param  array<int, array<string, mixed>>  $charges
+     * @param  array<string, mixed>|null  $features
+     * @param  array<int, array<string, mixed>>|null  $charges
      */
     public function update(
         Package $package,
         array $attributes,
-        array $features,
-        array $charges,
+        ?array $features,
+        ?array $charges,
         User $by,
     ): Package {
         return $this->database->transaction(function () use ($package, $attributes, $features, $charges, $by) {
@@ -79,8 +90,13 @@ class ManagePackages
 
             $package->fill($attributes)->save();
 
-            $this->syncFeatures($package, $features);
-            $this->syncCharges($package, $charges);
+            if ($features !== null) {
+                $this->syncFeatures($package, $features);
+            }
+
+            if ($charges !== null) {
+                $this->syncCharges($package, $charges);
+            }
 
             $this->record(
                 'package.updated',
@@ -95,6 +111,48 @@ class ManagePackages
     }
 
     /**
+     * Start a new package from this one (D136): every setting, charge and
+     * card line copied, under a new name, off sale and not listed until
+     * someone has looked it over. Subscribers, coupons and rules naming the
+     * original stay with the original.
+     */
+    public function copy(Package $package, User $by): Package
+    {
+        return $this->database->transaction(function () use ($package, $by) {
+            $package->loadMissing(['features', 'charges']);
+
+            $copy = $package->replicate(['public_id', 'slug', 'sort_order', 'subscriptions_count']);
+            $copy->forceFill([
+                'name' => __('package.copy.name', ['name' => $package->name]),
+                'slug' => $this->freeSlug($package->slug.'-copy'),
+                'is_active' => false,
+                'is_public' => false,
+                'sort_order' => $this->nextSortOrder(),
+            ])->save();
+
+            foreach ($package->features as $row) {
+                $copy->features()->create(['feature' => $row->feature, 'value' => $row->value]);
+            }
+
+            foreach ($package->charges as $charge) {
+                $copy->charges()->create([
+                    'charge_type' => $charge->charge_type,
+                    'currency_code' => $charge->currency_code,
+                    'amount' => $charge->amount,
+                    'frequency' => $charge->frequency,
+                ]);
+            }
+
+            $this->record('package.copied', $copy, $by, after: [
+                'copied_from' => $package->slug,
+                ...$copy->getAttributes(),
+            ]);
+
+            return $copy->refresh();
+        });
+    }
+
+    /**
      * Take a package off sale without retiring it.
      *
      * Deliberately unguarded. Accounts already on it keep their entitlements —
@@ -105,7 +163,7 @@ class ManagePackages
      */
     public function setActive(Package $package, bool $isActive, User $by): Package
     {
-        return $this->update($package, ['is_active' => $isActive], [], [], $by);
+        return $this->update($package, ['is_active' => $isActive], null, null, $by);
     }
 
     /**
@@ -221,11 +279,14 @@ class ManagePackages
                 continue;
             }
 
+            // A row holding null is an explicit "unlimited" for a limit.
+            $stored = $value === self::UNLIMITED && $feature->type() === PackageFeatureType::Limit
+                ? null
+                : $feature->type()->serialise($feature->type()->cast((string) $value));
+
             $package->features()->create([
                 'feature' => $feature->value,
-                'value' => $feature->type()->serialise(
-                    $feature->type()->cast((string) $value)
-                ),
+                'value' => $stored,
             ]);
         }
 
@@ -253,6 +314,19 @@ class ManagePackages
         }
 
         $package->unsetRelation('charges');
+    }
+
+    protected function freeSlug(string $base): string
+    {
+        $slug = $base;
+        $number = 2;
+
+        while (Package::query()->withTrashed()->where('slug', $slug)->exists()) {
+            $slug = "{$base}-{$number}";
+            $number++;
+        }
+
+        return $slug;
     }
 
     protected function nextSortOrder(): int

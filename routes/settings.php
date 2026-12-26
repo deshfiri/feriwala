@@ -117,6 +117,9 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
         ->name('subscription.change.index');
     Route::post('settings/subscription/change', [PackageChangeController::class, 'store'])
         ->name('subscription.change.store');
+    // The checkout for one move up, the same page as buying a package (D136).
+    Route::get('settings/subscription/change/{package:slug}/checkout', [PackageChangeController::class, 'checkout'])
+        ->name('subscription.change.checkout');
     // A coupon code for an upgrade (D124): kept, never spent until payment.
     Route::post('settings/subscription/change/coupon', [PackageChangeController::class, 'applyCoupon'])
         ->middleware('throttle:coupon-codes')
