@@ -11,7 +11,10 @@ const t = translatorOf({
     package: {
         card: {
             auto: {
-                wholesale: 'Buy from Banij at wholesale prices',
+                wholesale:
+                    'Wholesale Buying: buy from Banij at wholesale prices',
+                partner_selling:
+                    'Partner Selling: Banij packs and delivers every order',
                 websites:
                     '{1} Your own website, set up by Banij|[2,*] :count websites, set up by Banij',
                 websites_unlimited: 'Unlimited websites, set up by Banij',
@@ -22,10 +25,8 @@ const t = translatorOf({
                 domain_forever: 'Domain free, with no end date',
                 hosting: 'Hosting free for :length',
                 hosting_forever: 'Hosting free, with no end date',
-                products:
-                    '{1} Sell 1 product. Banij packs and delivers every order|[2,*] Sell up to :count products. Banij packs and delivers every order',
-                products_unlimited:
-                    'Sell unlimited products. Banij packs and delivers every order',
+                products: '{1} Sell 1 product|[2,*] Sell up to :count products',
+                products_unlimited: 'Sell unlimited products',
                 logins: '{1} 1 staff login|[2,*] :count staff logins',
                 logins_unlimited: 'Unlimited staff logins',
                 content_library:
@@ -83,10 +84,11 @@ describe('automaticCardLines', () => {
                 t,
             ),
         ).toEqual([
-            'Buy from Banij at wholesale prices',
+            'Wholesale Buying: buy from Banij at wholesale prices',
             '2 websites, set up by Banij',
             'Domain and hosting free for 2 years',
-            'Sell unlimited products. Banij packs and delivers every order',
+            'Partner Selling: Banij packs and delivers every order',
+            'Sell unlimited products',
             '2 staff logins',
         ]);
     });
@@ -102,7 +104,7 @@ describe('automaticCardLines', () => {
                 },
                 t,
             ),
-        ).toEqual(['Buy from Banij at wholesale prices']);
+        ).toEqual(['Wholesale Buying: buy from Banij at wholesale prices']);
     });
 
     it('splits domain and hosting when they run for different times', () => {

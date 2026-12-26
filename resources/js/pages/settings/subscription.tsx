@@ -208,7 +208,7 @@ function CurrentTerm({
                         </p>
                     )}
 
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm md:grid-cols-4">
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm md:grid-cols-4">
                     {subscription.started_at && (
                         <Detail label={t('package.subscription.started')}>
                             {date(subscription.started_at)}
@@ -236,7 +236,11 @@ function CurrentTerm({
                 {lines.length > 0 && (
                     <div className="border-border space-y-3 border-t pt-5">
                         <h3 className="text-sm font-semibold">
-                            {t('package.subscription.what_you_get')}
+                            {subscription.card?.builds_on
+                                ? t('package.card.everything_in', {
+                                      name: subscription.card.builds_on,
+                                  })
+                                : t('package.subscription.what_you_get')}
                         </h3>
 
                         <ul

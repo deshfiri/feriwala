@@ -118,7 +118,7 @@ enum PackageFeature: string
             self::ApiAccess => 'API access',
             self::FulfillmentEnabled => 'Fulfillment service',
             self::CourierEnabled => 'Courier service',
-            self::WholesaleEnabled => 'Bulk wholesale purchasing',
+            self::WholesaleEnabled => 'Wholesale Buying',
             self::PartnerSellingEnabled => 'Partner Selling',
             self::SupportLevel => 'Support level',
             self::ReportAccess => 'Report access',

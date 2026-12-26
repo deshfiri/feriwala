@@ -65,6 +65,8 @@ export function automaticCardLines(
     }
 
     if (on(features, 'partner_selling_enabled')) {
+        lines.push(t('package.card.auto.partner_selling'));
+
         const products = limit(features, 'product_publish_limit');
 
         if (products === null) {

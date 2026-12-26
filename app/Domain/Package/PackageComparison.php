@@ -39,9 +39,11 @@ class PackageComparison
         $groups = [
             'buying' => [
                 'wholesale' => fn (Package $package) => $this->yesNo($on($package, PackageFeature::WholesaleEnabled)),
+                'wholesale_prices' => fn (Package $package) => $this->yesNo($on($package, PackageFeature::WholesaleEnabled)),
             ],
             'selling' => [
                 'partner_selling' => fn (Package $package) => $this->yesNo($sells($package)),
+                'no_stock' => fn (Package $package) => $this->yesNo($sells($package)),
                 'delivery' => fn (Package $package) => $this->yesNo($sells($package)),
                 'products' => fn (Package $package) => $sells($package)
                     ? $this->count($package->feature(PackageFeature::ProductPublishLimit))

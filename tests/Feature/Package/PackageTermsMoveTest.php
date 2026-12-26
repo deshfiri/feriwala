@@ -254,11 +254,17 @@ describe('setting up the three packages', function () {
             ->and($pro->fee->toDecimal())->toBe('49500.00')
             ->and($pro->validity_days)->toBeNull()
             ->and($pro->badge)->toBe('Best value')
+            // Pro: everything in Wholesale (Wholesale Buying), plus Partner Selling first.
             ->and($pro->builds_on_package_id)->toBe($wholesale->id)
+            ->and($pro->card_lines[0]['en'])->toBe('Partner Selling: Banij packs and delivers every order')
+            ->and($wholesale->card_lines[0]['en'])->toBe('Wholesale Buying: buy from Banij at wholesale prices')
+            ->and(collect($wholesale->card_lines)->pluck('en')->filter(fn ($line) => str_contains($line, 'Partner Selling'))->all())->toBe([])
             ->and($pro->feature(PackageFeature::ProductPublishLimit))->toBeNull()
             ->and($wholesale->fee->toDecimal())->toBe('990.00')
             ->and($enterprise->fee->toDecimal())->toBe('99500.00')
+            // Enterprise: everything in Pro, plus what it adds (owner, 2026-12-26).
             ->and($enterprise->builds_on_package_id)->toBe($pro->id)
+            ->and($enterprise->card_lines[0]['en'])->toBe('A dedicated business consultant to help your business grow')
             ->and($enterprise->feature(PackageFeature::WebsiteLimit))->toBe(2)
             // Still on the same package, and still on what they bought until moved.
             ->and($customer->fresh()->package_id)->toBe($pro->id)

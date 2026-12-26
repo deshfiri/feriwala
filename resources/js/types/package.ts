@@ -126,6 +126,8 @@ export type AccountSubscriptionRow = {
     card?: {
         name: string;
         badge: string | null;
+        /** The package this one builds on: "Everything in …, plus:". */
+        builds_on: string | null;
         lines: string[];
         is_lifetime: boolean;
     };

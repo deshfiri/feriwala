@@ -260,10 +260,11 @@ describe('the card', function () {
         ]);
 
         expect(app(PackageCard::class)->present($package->fresh('features'), 'en')['lines'])->toBe([
-            'Buy from Banij at wholesale prices',
+            'Wholesale Buying: buy from Banij at wholesale prices',
             '2 websites, set up by Banij',
             'Domain and hosting free for 2 years',
-            'Sell unlimited products. Banij packs and delivers every order',
+            'Partner Selling: Banij packs and delivers every order',
+            'Sell unlimited products',
             // Staff only: the owner's own login is not counted.
             '2 staff logins',
         ]);
@@ -272,6 +273,7 @@ describe('the card', function () {
     it('says what Banij does for them, the ad budget in dollars', function () {
         $package = packageBuilderPackage(features: [
             PackageFeature::WholesaleEnabled->value => '0',
+            PackageFeature::PartnerSellingEnabled->value => '0',
             PackageFeature::StaffLimit->value => '0',
             PackageFeature::ContentLibrary->value => '1',
             PackageFeature::PremiumSupport->value => '1',
@@ -338,17 +340,23 @@ describe('choosing a package', function () {
                 ->where('packages.1.card.builds_on', 'Banij Wholesale')
                 ->where('packages.1.card.is_lifetime', true)
                 ->where('comparison', fn ($rows) => collect($rows)->pluck('key')->all() === [
-                    'wholesale',
-                    'partner_selling', 'delivery', 'products', 'own_price', 'payments', 'take_orders', 'fraud_protection', 'wallet',
+                    'wholesale', 'wholesale_prices',
+                    'partner_selling', 'no_stock', 'delivery', 'products', 'own_price', 'payments', 'take_orders', 'fraud_protection', 'wallet',
                     'website_setup', 'websites', 'domain', 'hosting', 'coupons', 'ad_tracking', 'customer_updates',
                     'content_library', 'training',
                     'logins', 'premium_support', 'one_to_one_support', 'dedicated_consultant',
                     'ad_budget',
                 ])
-                ->where('comparison.0.group_label', 'Buying')
-                ->where('comparison.10.key', 'websites')
-                ->where('comparison.10.cells.0.kind', 'no')
-                ->where('comparison.10.cells.1.text', '1'),
+                ->where('comparison.0.group_label', 'Wholesale Buying')
+                ->where('comparison.0.label', 'Wholesale Buying')
+                ->where('comparison.0.cells.0.kind', 'yes')
+                ->where('comparison.2.group_label', 'Partner Selling & Fulfillment')
+                ->where('comparison.2.label', 'Partner Selling')
+                // Partner Selling is never Banij Wholesale's.
+                ->where('comparison.2.cells.0.kind', 'no')
+                ->where('comparison.12.key', 'websites')
+                ->where('comparison.12.cells.0.kind', 'no')
+                ->where('comparison.12.cells.1.text', '1'),
             );
     });
 
@@ -389,7 +397,7 @@ describe('choosing a package', function () {
 });
 
 describe('your package', function () {
-    it('shows the partner their package as its card, every line it builds on, and only a move up', function () {
+    it('shows the partner their package as its card, the one it builds on by name, and only a move up', function () {
         $wholesale = packageBuilderPackage(['name' => 'Banij Wholesale', 'slug' => 'banij-wholesale', 'fee' => Money::fromDecimal('990.00', Currency::BDT), 'card_lines' => [
             ['en' => 'Buy from Banij at wholesale prices', 'bn' => null],
         ]]);
@@ -403,7 +411,8 @@ describe('your package', function () {
             ->get(route('subscription.show'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('current.card.lines', ['Buy from Banij at wholesale prices', 'Your own website, set up by Banij'])
+                ->where('current.card.lines', ['Your own website, set up by Banij'])
+                ->where('current.card.builds_on', 'Banij Wholesale')
                 ->where('current.card.badge', 'Best value')
                 ->where('current.is_paid_package', true)
                 ->where('current.can_upgrade', true)

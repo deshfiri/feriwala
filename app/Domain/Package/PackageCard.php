@@ -53,13 +53,15 @@ class PackageCard
     /**
      * What a partner's own term includes, as its card says it (D136).
      *
-     * Every line from the package and the ones it builds on, so the partner
-     * reads all they have, not only what this one adds. When the term holds
+     * The package's own lines and, when it builds on another, that package's
+     * name, so the page reads as its card does: "Everything in Banij Pro,
+     * plus:" and what this one adds (a base package's "first year" never
+     * sits beside this one's "2 years"). When the term holds
      * something other than the package says today (§8.3: a package edited
      * after it was bought), the lines are worked out from the term itself, so
      * the page never promises what the account does not hold.
      *
-     * @return array{name: string, badge: string|null, lines: array<int, string>, is_lifetime: bool}
+     * @return array{name: string, badge: string|null, builds_on: string|null, lines: array<int, string>, is_lifetime: bool}
      */
     public function forSubscription(UserPackage $subscription, ?string $locale = null): array
     {
@@ -70,23 +72,15 @@ class PackageCard
         $drifted = $package === null || $terms === null || collect(PackageFeature::editable())
             ->contains(fn (PackageFeature $one) => $terms->feature($one) !== $package->feature($one));
 
-        if ($drifted) {
-            $lines = $terms === null ? [] : $this->automaticFrom(fn (PackageFeature $one) => $terms->feature($one));
-        } else {
-            $lines = [];
-            $chain = [];
-
-            for ($one = $package; $one !== null && ! in_array($one->id, $chain, true); $one = $one->buildsOn) {
-                $chain[] = $one->id;
-                $lines = [...$this->lines($one, $bangla), ...$lines];
-            }
-
-            $lines = array_values(array_unique($lines));
-        }
+        $lines = $drifted
+            ? ($terms === null ? [] : $this->automaticFrom(fn (PackageFeature $one) => $terms->feature($one)))
+            : $this->lines($package, $bangla);
 
         return [
             'name' => (string) ($terms->name ?? $package?->name),
             'badge' => $package === null ? null : $this->pick($package->badge, $package->badge_bn, $bangla),
+            // Lines worked out from the term are complete on their own.
+            'builds_on' => $drifted ? null : $package->buildsOn?->name,
             'lines' => $lines,
             'is_lifetime' => $subscription->expires_at === null,
         ];
@@ -142,6 +136,8 @@ class PackageCard
         }
 
         if ($feature(PackageFeature::PartnerSellingEnabled) === true) {
+            $lines[] = __('package.card.auto.partner_selling');
+
             $products = $feature(PackageFeature::ProductPublishLimit);
 
             if ($products === null) {
