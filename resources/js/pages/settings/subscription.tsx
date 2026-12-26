@@ -1,6 +1,6 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { Check, PackageOpen, Sparkles } from 'lucide-react';
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
@@ -151,6 +151,20 @@ function CurrentTerm({
             year: 'numeric',
         });
     const includes = subscription.includes ?? [];
+    // The rows under their group, in the comparison's order.
+    const groups = includes.reduce<
+        { key: string; label: string; rows: typeof includes }[]
+    >((all, row) => {
+        const last = all[all.length - 1];
+
+        if (last?.key === row.group) {
+            last.rows.push(row);
+        } else {
+            all.push({ key: row.group, label: row.group_label, rows: [row] });
+        }
+
+        return all;
+    }, []);
 
     return (
         <SectionCard
@@ -246,41 +260,43 @@ function CurrentTerm({
                         </h3>
 
                         {/* The comparison's groups and rows, for this
-                            package alone: what it has, never what it has not. */}
+                            package alone: what it has, never what it has not.
+                            The groups side by side, so the list stays short. */}
                         <div
-                            className="overflow-hidden rounded-xl border text-sm"
+                            className="gap-x-8 text-sm md:columns-2 xl:columns-3"
                             data-test="package-includes"
                         >
-                            {includes.map((row, index) => (
-                                <Fragment key={row.key}>
-                                    {row.group !==
-                                        includes[index - 1]?.group && (
-                                        <p
-                                            className={cn(
-                                                'bg-muted/60 text-foreground px-4 pt-3.5 pb-2 text-xs font-semibold tracking-wide uppercase',
-                                                index > 0 &&
-                                                    'border-border border-t',
-                                            )}
-                                        >
-                                            {row.group_label}
-                                        </p>
-                                    )}
-                                    <div className="border-border flex items-center justify-between gap-4 border-t px-4 py-2.5">
-                                        <span className="flex min-w-0 items-start gap-2.5">
-                                            <Check
-                                                className="text-brand mt-0.5 size-4 shrink-0"
-                                                strokeWidth={3}
-                                                aria-hidden="true"
-                                            />
-                                            <span>{row.label}</span>
-                                        </span>
-                                        {row.kind !== 'yes' && (
-                                            <span className="shrink-0 font-medium tabular-nums">
-                                                {row.text}
-                                            </span>
-                                        )}
-                                    </div>
-                                </Fragment>
+                            {groups.map((group, index) => (
+                                <section
+                                    key={group.key}
+                                    className={cn(index > 0 && 'mt-4')}
+                                >
+                                    <h4 className="text-muted-foreground border-border break-after-avoid border-b pb-1.5 text-xs font-semibold tracking-wide uppercase">
+                                        {group.label}
+                                    </h4>
+                                    <ul>
+                                        {group.rows.map((row) => (
+                                            <li
+                                                key={row.key}
+                                                className="border-border flex break-inside-avoid items-start justify-between gap-3 border-b py-1.5"
+                                            >
+                                                <span className="flex min-w-0 items-start gap-2">
+                                                    <Check
+                                                        className="text-brand mt-0.5 size-4 shrink-0"
+                                                        strokeWidth={3}
+                                                        aria-hidden="true"
+                                                    />
+                                                    <span>{row.label}</span>
+                                                </span>
+                                                {row.kind !== 'yes' && (
+                                                    <span className="shrink-0 font-medium tabular-nums">
+                                                        {row.text}
+                                                    </span>
+                                                )}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </section>
                             ))}
                         </div>
                     </div>
