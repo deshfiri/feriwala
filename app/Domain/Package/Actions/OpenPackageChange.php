@@ -3,6 +3,9 @@
 namespace App\Domain\Package\Actions;
 
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Billing\Actions\SettleWalletPart;
+use App\Domain\Billing\Enums\PaymentStatus;
+use App\Domain\Billing\Models\Payment;
 use App\Domain\Package\Enums\SubscriptionSource;
 use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Package\Models\Package;
@@ -34,6 +37,7 @@ class OpenPackageChange
     public function __construct(
         protected PackageChangePlanner $planner,
         protected DatabaseManager $database,
+        protected SettleWalletPart $walletParts,
     ) {}
 
     /**
@@ -133,6 +137,20 @@ class OpenPackageChange
             // Through the machine, not by assignment: PendingPayment is allowed
             // to become Superseded and nothing else here is.
             $subscription->transitionTo(UserPackageStatus::Superseded)->save();
+
+            // Wallet money set aside for the move left behind comes back now,
+            // not when its payment runs out (D139).
+            $unpaid = Payment::query()
+                ->where('payable_type', $subscription->getMorphClass())
+                ->where('payable_id', $subscription->id)
+                ->whereNull('wallet_part_of_payment_id')
+                ->whereIn('status', [PaymentStatus::Draft, PaymentStatus::Initiated])
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($unpaid as $payment) {
+                $this->walletParts->giveBack($payment);
+            }
         }
     }
 }
