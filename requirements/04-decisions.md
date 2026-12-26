@@ -3968,3 +3968,14 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **Shown.** The partner's order page shows "Set aside from wallet" and "Pay online" until it is paid, then "Paid from wallet" and "Paid online", and the wallet part's own invoice. Staff see the wallet part's amount, status and reference on the order.
 - **Mobile app.** The checkout carries `wallet_part`; confirming takes `pay_part_from_wallet` and `wallet_part`, placing takes `wallet_part` (MOBILE_PAYMENTS.md).
 - **Built so other purchases can use it.** The wallet part is not tied to orders; package payments may use it later under a decision of their own.
+
+## D139 — A move up to a bigger package can be paid from the wallet, or part from it and the rest online (2026-12-26) — **extends D136; uses D138's way of setting money aside (architecture-locked: wallet settlement — asked for by the Project Owner)**
+
+**Asked for by the Project Owner on 2026-12-26:** "when upgrading … do the payment from online or from wallet; if want to adjust balance from the wallet and remaining for online".
+
+- **The upgrade checkout** offers, beside the gateways: **Wallet** for the whole price when its spendable balance covers it (chosen first then), greyed out with "Not enough in your wallet for all of it" when it does not; and, for a short wallet, **"Use ৳… from my wallet"**, the rest paid online, with the wallet balance, the part paid from the wallet and the part paid online shown before paying. The button says what is paid: "Pay ৳… from wallet", or the online part.
+- **Wallet only:** the payment is recorded, the wallet debited once (ledger type PackageFeeDebit, keyed `order-wallet-payment:<payment>` so a refund finds it) and the payment marked paid under the same per-payment lock a gateway confirmation takes; the move up applies at once. No billing address is asked for.
+- **Part wallet, part online:** D138's split. The wallet part is a payment of its own, its money reserved while the payer is at the gateway, spent only when the online part is confirmed, given back when it fails, is cancelled or runs out. A part-wallet payment always has a deadline (the configured one, else a day), so money is never set aside without an end. The sweep that closes overdue payments closes a wallet part only with its online payment and gives its money back; starting another move, or paying again, first gives back what an earlier unpaid attempt set aside. The part shown is checked again against what the wallet can spend when paying.
+- **Who:** the wallet is spent by the account owner only (the permission to change the account), never by a staff member, whole or in part.
+- **Never** for a wallet deposit line (money going into the wallet), and never for a payment of nothing.
+- **Not yet:** the first package bought at sign-up, renewals (lifetime packages have none) and the mobile app's upgrade, which keep paying online.
