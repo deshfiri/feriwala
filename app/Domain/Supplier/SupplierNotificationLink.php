@@ -32,6 +32,8 @@ final class SupplierNotificationLink
                 ? route('supplier.learning.show', $id('video'))
                 : route('supplier.learning.index'),
             str_starts_with($event, 'restriction.') => route('supplier.dashboard'),
+            // A support ticket's own page (D137).
+            str_starts_with($event, 'support.ticket.') && $id('ticket') !== null => route('supplier.support.show', $id('ticket')),
             str_starts_with($event, 'supplier.kyc_') || str_starts_with($event, 'supplier.reverif') => route('supplier.kyc.create'),
             default => null,
         };

@@ -39,7 +39,7 @@ export default function TicketConversation({
     messages: SupportMessage[];
     history: SupportHistoryEntry[];
     olderMessages: number;
-    viewer: 'partner' | 'staff';
+    viewer: 'partner' | 'vendor' | 'staff';
 }) {
     const { t, locale } = useTranslation();
     const ago = useAgo();
@@ -188,7 +188,11 @@ export default function TicketConversation({
                                             <span className="text-muted-foreground">
                                                 {staff
                                                     ? t('support.from_banij')
-                                                    : t('support.from_partner')}
+                                                    : message.from === 'vendor'
+                                                      ? t('support.from_vendor')
+                                                      : t(
+                                                            'support.from_partner',
+                                                        )}
                                             </span>
                                         )}
                                         {message.internal && (
@@ -342,7 +346,7 @@ function dayLabel(
 
 function historyLine(
     entry: SupportHistoryEntry,
-    viewer: 'partner' | 'staff',
+    viewer: 'partner' | 'vendor' | 'staff',
     t: (key: string, replace?: Record<string, string>) => string,
 ): string {
     const who = viewer === 'staff' && entry.actor ? entry.actor : '';

@@ -4,6 +4,7 @@ import {
     ClipboardList,
     GraduationCap,
     LayoutGrid,
+    LifeBuoy,
     Settings,
     ShieldCheck,
     ShoppingBag,
@@ -34,6 +35,7 @@ import { index as payoutMethods } from '@/routes/supplier/payout-methods';
 import { edit as profile } from '@/routes/supplier/profile';
 import { edit as security } from '@/routes/supplier/security';
 import { index as stock } from '@/routes/supplier/stock';
+import { index as supportTickets } from '@/routes/supplier/support';
 import { quickView, show as wallet } from '@/routes/supplier/wallet';
 import { index as withdrawals } from '@/routes/supplier/withdrawals';
 import type {
@@ -189,6 +191,8 @@ export default function SupplierLayout({
                         ? [entry(t('supplier.nav.addresses'), addresses())]
                         : []),
                 ]),
+                // Support tickets with Banij, approved or not (D137).
+                entry(t('nav.support'), supportTickets(), LifeBuoy),
                 {
                     ...entry(
                         t('supplier.nav.notifications'),

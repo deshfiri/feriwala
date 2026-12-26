@@ -5,6 +5,7 @@ namespace App\Domain\SupportTicket;
 use App\Domain\Account\Enums\AccountPermission;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Catalog\Policies\CatalogPolicy;
+use App\Domain\Supplier\Models\Supplier;
 use App\Domain\SupportTicket\Models\SupportTicket;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -34,6 +35,21 @@ class SupportTicketAccess
         return $account !== null
             && $account->id === $ticket->business_account_id
             && $this->partnerMay($user, $account);
+    }
+
+    /**
+     * A vendor reaches only its own tickets (D137). Any vendor that can sign
+     * in may ask for help, approved or not: that is when help is needed most.
+     */
+    public function vendorOwns(Supplier $supplier, SupportTicket $ticket): bool
+    {
+        return $ticket->supplier_id !== null && $ticket->supplier_id === $supplier->id;
+    }
+
+    /** The partner's or the vendor's own ticket, whichever is asking. */
+    public function customerOwns(User|Supplier $who, SupportTicket $ticket): bool
+    {
+        return $who instanceof Supplier ? $this->vendorOwns($who, $ticket) : $this->partnerOwns($who, $ticket);
     }
 
     public function isStaff(User $user): bool

@@ -2,6 +2,7 @@
 
 namespace App\Domain\SupportTicket\Actions;
 
+use App\Domain\Supplier\Models\Supplier;
 use App\Domain\SupportTicket\Enums\SupportTicketStatus;
 use App\Domain\SupportTicket\Exceptions\SupportTicketRefused;
 use App\Domain\SupportTicket\Models\SupportTicket;
@@ -73,9 +74,9 @@ class ChangeSupportTicketStatus
         return $moved;
     }
 
-    public function closeByPartner(User $actor, SupportTicket $ticket, string $reason): SupportTicket
+    public function closeByPartner(User|Supplier $actor, SupportTicket $ticket, string $reason): SupportTicket
     {
-        if (! $this->access->partnerOwns($actor, $ticket)) {
+        if (! $this->access->customerOwns($actor, $ticket)) {
             throw SupportTicketRefused::because('not_allowed');
         }
 
@@ -103,9 +104,9 @@ class ChangeSupportTicketStatus
         return $closed;
     }
 
-    public function reopenByPartner(User $actor, SupportTicket $ticket, ?string $reason = null): SupportTicket
+    public function reopenByPartner(User|Supplier $actor, SupportTicket $ticket, ?string $reason = null): SupportTicket
     {
-        if (! $this->access->partnerOwns($actor, $ticket)) {
+        if (! $this->access->customerOwns($actor, $ticket)) {
             throw SupportTicketRefused::because('not_allowed');
         }
 
@@ -136,7 +137,7 @@ class ChangeSupportTicketStatus
         return SupportTicket::query()->lockForUpdate()->findOrFail($ticket->id);
     }
 
-    protected function move(SupportTicket $ticket, SupportTicketStatus $to, User $actor, ?string $reason): void
+    protected function move(SupportTicket $ticket, SupportTicketStatus $to, User|Supplier $actor, ?string $reason): void
     {
         $from = $ticket->status;
         $now = CarbonImmutable::now();
@@ -157,10 +158,10 @@ class ChangeSupportTicketStatus
         $this->event($ticket, $actor, SupportTicketEvent::STATUS, $from->value, $to->value, $reason, true);
     }
 
-    protected function event(SupportTicket $ticket, User $actor, string $type, ?string $from, ?string $to, ?string $reason, bool $public): void
+    protected function event(SupportTicket $ticket, User|Supplier $actor, string $type, ?string $from, ?string $to, ?string $reason, bool $public): void
     {
         $ticket->events()->create([
-            'actor_id' => $actor->id,
+            'actor_id' => $actor instanceof User ? $actor->id : null,
             'type' => $type,
             'from_value' => $from,
             'to_value' => $to,

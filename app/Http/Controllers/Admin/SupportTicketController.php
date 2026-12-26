@@ -114,7 +114,7 @@ class SupportTicketController extends Controller
     {
         return array_values(SupportNotificationDelivery::query()
             ->where('support_ticket_id', $ticket->id)
-            ->with(['user:id,name', 'agent:id,name', 'sms'])
+            ->with(['user:id,name', 'supplier:id,business_name', 'agent:id,name', 'sms'])
             ->latest('id')
             ->limit(200)
             ->get()
@@ -126,7 +126,7 @@ class SupportTicketController extends Controller
                     'channel' => $delivery->channel,
                     'channel_label' => __('support.deliveries.channels.'.$delivery->channel),
                     'kind' => __('support.deliveries.kinds.'.$delivery->kind->value),
-                    'recipient_name' => $delivery->user?->name,
+                    'recipient_name' => $delivery->user->name ?? $delivery->supplier?->business_name,
                     'recipient' => $delivery->recipient,
                     'agent' => $delivery->agent?->name,
                     'status' => $status->value,

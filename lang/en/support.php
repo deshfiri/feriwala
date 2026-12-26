@@ -130,6 +130,7 @@ return [
         'you' => 'You',
         'banij' => 'Banij support',
         'partner' => 'Partner',
+        'vendor' => 'Vendor',
         'note' => 'Internal note',
         'files' => 'Sent files',
     ],
@@ -193,8 +194,10 @@ return [
     'no_response_yet' => 'No reply yet',
     'internal_help' => 'Only Banij staff see internal notes. The partner is never told about them.',
     'public_help' => 'The partner sees this reply and is notified.',
+    'public_help_vendor' => 'The vendor sees this reply and is notified.',
     'internal_toggle' => 'Internal note',
     'agent_placeholder' => 'Reply to the partner…',
+    'agent_placeholder_vendor' => 'Reply to the vendor…',
     'note_placeholder' => 'Note for the team…',
     'add_note' => 'Add note',
     'then' => 'Then',
@@ -213,8 +216,10 @@ return [
     // The ticket screens: who wrote what, and where it stands.
     'from_banij' => 'Banij support',
     'from_partner' => 'Partner',
+    'from_vendor' => 'Vendor',
     'message_count' => ':count messages',
     'reply_to_partner' => 'Reply to partner',
+    'reply_to_vendor' => 'Reply to vendor',
     'opened_ago' => 'Opened :when',
     'manage' => 'Manage ticket',
     'save' => 'Save',
@@ -243,6 +248,8 @@ return [
     // Beside a ticket: the partner who raised it.
     'partner_panel' => [
         'title' => 'Partner',
+        // A vendor's ticket (D137).
+        'vendor' => 'Vendor',
         'account' => 'Account',
         'orders' => 'Orders (:count)',
         'wallet' => 'Wallet',

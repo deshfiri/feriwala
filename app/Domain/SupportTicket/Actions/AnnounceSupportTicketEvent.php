@@ -3,6 +3,7 @@
 namespace App\Domain\SupportTicket\Actions;
 
 use App\Domain\Account\Enums\AccountPermission;
+use App\Domain\Supplier\Models\Supplier;
 use App\Domain\SupportTicket\Enums\SupportNotificationKind;
 use App\Domain\SupportTicket\Models\SupportTicket;
 use App\Models\User;
@@ -33,14 +34,17 @@ class AnnounceSupportTicketEvent
     {
         $this->after(function () use ($ticket) {
             $this->send($this->staffFor($ticket), 'support.ticket.opened', $ticket, 'opened');
-            $this->send(collect([$ticket->creator]), 'support.ticket.received', $ticket, 'opened');
+            $this->send($this->openerOf($ticket), 'support.ticket.received', $ticket, 'opened');
             $this->partners->handle($ticket, SupportNotificationKind::Created, 'opened', $this->partnersFor($ticket));
         });
     }
 
     public function partnerReplied(SupportTicket $ticket, string $messageId): void
     {
-        $this->after(fn () => $this->send($this->staffFor($ticket), 'support.ticket.partner_replied', $ticket, $messageId));
+        // Staff are told who it was: a partner or a vendor (D137).
+        $event = $ticket->isVendors() ? 'support.ticket.vendor_replied' : 'support.ticket.partner_replied';
+
+        $this->after(fn () => $this->send($this->staffFor($ticket), $event, $ticket, $messageId));
     }
 
     /** An agent's public reply: the partner side hears, with the reply itself in the email. */
@@ -109,13 +113,29 @@ class AnnounceSupportTicketEvent
     }
 
     /**
-     * The person who opened it, and every member of the business who may manage
-     * support, without repeats.
+     * Who opened it: the partner's member, or the vendor itself.
      *
-     * @return Collection<int, User>
+     * @return Collection<int, User|Supplier>
+     */
+    protected function openerOf(SupportTicket $ticket): Collection
+    {
+        $opener = $ticket->isVendors() ? $ticket->supplier : $ticket->creator;
+
+        return $opener === null ? collect() : collect([$opener]);
+    }
+
+    /**
+     * The person who opened it, and every member of the business who may manage
+     * support, without repeats. A vendor's ticket has the vendor alone (D137).
+     *
+     * @return Collection<int, User|Supplier>|Collection<int, User>
      */
     protected function partnersFor(SupportTicket $ticket): Collection
     {
+        if ($ticket->isVendors()) {
+            return $this->openerOf($ticket);
+        }
+
         $members = User::query()
             ->whereIn('id', DB::table('business_account_members')
                 ->where('business_account_id', $ticket->business_account_id)
@@ -123,11 +143,17 @@ class AnnounceSupportTicketEvent
             ->get()
             ->filter(fn (User $user) => $user->accountRole()?->hasPermission(AccountPermission::ManageSupport) ?? false);
 
-        return $members->push($ticket->creator)->unique('id')->values();
+        $people = array_values($members->all());
+
+        if ($ticket->creator !== null) {
+            $people[] = $ticket->creator;
+        }
+
+        return collect($people)->unique('id')->values();
     }
 
     /**
-     * @param  Collection<int, User>  $recipients
+     * @param  Collection<int, User|Supplier>|Collection<int, User>  $recipients
      */
     protected function send(Collection $recipients, string $event, SupportTicket $ticket, string $occurrence): void
     {

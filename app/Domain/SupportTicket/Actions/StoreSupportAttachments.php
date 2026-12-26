@@ -5,6 +5,7 @@ namespace App\Domain\SupportTicket\Actions;
 use App\Domain\Storage\Actions\StoreManagedFile;
 use App\Domain\Storage\Enums\StorageVisibility;
 use App\Domain\Storage\Exceptions\UnacceptableFile;
+use App\Domain\Supplier\Models\Supplier;
 use App\Domain\SupportTicket\Exceptions\SupportTicketRefused;
 use App\Domain\SupportTicket\Models\SupportTicketAttachment;
 use App\Domain\SupportTicket\Models\SupportTicketMessage;
@@ -50,9 +51,12 @@ class StoreSupportAttachments
     }
 
     /**
+     * A vendor's file is recorded with nobody as its creator: the creator column
+     * names a user, and the message already says whose it is (D137).
+     *
      * @param  list<UploadedFile>  $files
      */
-    public function store(SupportTicketMessage $message, User $uploader, array $files): void
+    public function store(SupportTicketMessage $message, User|Supplier $uploader, array $files): void
     {
         $mimes = (array) config('support.attachments.mime_types');
 
@@ -66,7 +70,7 @@ class StoreSupportAttachments
                     StorageVisibility::Private,
                     array_keys($mimes),
                     $this->limitFor($mime),
-                    createdBy: $uploader->id,
+                    createdBy: $uploader instanceof User ? $uploader->id : null,
                     extensionsByMime: $mimes,
                 );
             } catch (UnacceptableFile $refused) {

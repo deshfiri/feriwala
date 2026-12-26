@@ -80,10 +80,29 @@ class SupportRelatedRecords
             'website' => ($website = Website::query()->where('business_account_id', $account->id)
                 ->where('public_id', $identifier)
                 ->first()) === null ? null : ['id' => $website->public_id, 'label' => (string) $website->name],
-            'product' => ($product = Product::query()
-                ->where(fn ($q) => $q->where('sku', $identifier)->orWhere('public_id', $identifier))
-                ->first()) === null ? null : ['id' => $product->public_id, 'label' => trim($product->name.' ('.$product->sku.')')],
+            'product' => $this->product($identifier),
             default => null,
         };
+    }
+
+    /**
+     * A product of the central catalogue by its BPC (SKU) or id: the one kind a
+     * vendor's ticket may point at (D137).
+     *
+     * @return array{id: string, label: string}|null
+     */
+    public function product(string $identifier): ?array
+    {
+        $identifier = trim($identifier);
+
+        if ($identifier === '') {
+            return null;
+        }
+
+        $product = Product::query()
+            ->where(fn ($q) => $q->where('sku', $identifier)->orWhere('public_id', $identifier))
+            ->first();
+
+        return $product === null ? null : ['id' => $product->public_id, 'label' => trim($product->name.' ('.$product->sku.')')];
     }
 }

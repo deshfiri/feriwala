@@ -85,6 +85,7 @@ return [
         'support.ticket.opened' => ['title' => 'নতুন সাপোর্ট টিকিট', 'description' => 'একজন পার্টনার আপনার টিমের জন্য টিকিট খুলেছেন।'],
         'support.ticket.received' => ['title' => 'সাপোর্ট টিকিট পাওয়া গেছে', 'description' => 'আমরা আপনার টিকিট পেয়েছি, এখানেই উত্তর দেব।'],
         'support.ticket.partner_replied' => ['title' => 'পার্টনার উত্তর দিয়েছেন', 'description' => 'একটি সাপোর্ট টিকিটে নতুন উত্তর এসেছে।'],
+        'support.ticket.vendor_replied' => ['title' => 'ভেন্ডর উত্তর দিয়েছেন', 'description' => 'একটি সাপোর্ট টিকিটে ভেন্ডরের নতুন উত্তর এসেছে।'],
         'support.ticket.agent_replied' => ['title' => 'বণিজ সাপোর্ট উত্তর দিয়েছে', 'description' => 'আপনার সাপোর্ট টিকিটে নতুন উত্তর এসেছে।'],
         'support.ticket.awaiting_reply' => ['title' => 'সাপোর্ট আপনার উত্তর চায়', 'description' => 'বণিজ সাপোর্ট আপনার টিকিটে আরও তথ্য চেয়েছে।'],
         'support.ticket.in_progress' => ['title' => 'সাপোর্ট আপনার টিকিটে কাজ করছে', 'description' => 'বণিজ সাপোর্ট আপনার টিকিটে কাজ শুরু করেছে।'],
