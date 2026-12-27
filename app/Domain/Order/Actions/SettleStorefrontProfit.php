@@ -15,7 +15,6 @@ use App\Domain\Damage\Models\OrderDamage;
 use App\Domain\Order\Enums\ChargeParty;
 use App\Domain\Order\Enums\CollectionChannel;
 use App\Domain\Order\Enums\DeliveryChargeKind;
-use App\Domain\Order\Enums\DeliveryChargeStatus;
 use App\Domain\Order\Enums\DeliveryOutcome;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderSource;
@@ -1270,12 +1269,7 @@ class SettleStorefrontProfit
     protected function codShortfallCharge(Order $order): ?OrderDeliveryCharge
     {
         /** @var OrderDeliveryCharge|null $charge */
-        $charge = OrderDeliveryCharge::query()
-            ->where('order_id', $order->id)
-            ->where('kind', DeliveryChargeKind::CodShortfall->value)
-            ->where('entry_type', OrderDeliveryCharge::CHARGE)
-            ->where('status', '!=', DeliveryChargeStatus::Reversed->value)
-            ->first();
+        $charge = OrderDeliveryCharge::query()->codShortfall()->where('order_id', $order->id)->first();
 
         return $charge;
     }

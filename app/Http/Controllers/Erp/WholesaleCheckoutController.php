@@ -145,7 +145,7 @@ class WholesaleCheckoutController extends Controller
                     'value' => $option->value,
                     'label' => $option->label(),
                     'hint' => __('wholesale.checkout.destination.'.$option->value.'.hint'),
-                ], WholesaleDestination::cases()),
+                ], WholesaleDestination::availableFor($account)),
                 // An order from this cart already waiting for payment (P4-9).
                 'pending_order' => $pending === null ? null : [
                     'id' => $pending->public_id,
@@ -198,7 +198,7 @@ class WholesaleCheckoutController extends Controller
         abort_unless($this->eligibility->allowsChannel($account, SalesChannel::Wholesale), 403);
 
         $validated = $request->validate([
-            'destination' => ['required', Rule::enum(WholesaleDestination::class)],
+            'destination' => ['required', Rule::in(WholesaleDestination::valuesFor($account))],
         ]);
 
         $cart = $this->carts->find($this->person($request), $account);

@@ -4,6 +4,9 @@ use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Account\OnboardingApplication;
+use App\Domain\Address\Enums\AddressOwnerType;
+use App\Domain\Address\Enums\SupplierAddressType;
+use App\Domain\Address\Models\SharedAddress;
 use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Kyc\Actions\PublishKycBatchVersion;
 use App\Domain\Kyc\Actions\SaveKycBatchStructure;
@@ -283,6 +286,46 @@ it("saves one vendor card's fields and keeps every field the other card holds", 
         ->and($supplier->website_url)->toBe('https://vendor.example.com')
         ->and($supplier->business_description)->toBe('Wholesale rice.')
         ->and($supplier->trade_licence_number)->toBe('TRAD-1');
+});
+
+it("keeps a vendor's home in the Banij format from the Personal card, an older text one shown until then", function () {
+    $supplier = Supplier::factory()->create([
+        'business_type' => 'sole_proprietorship',
+        'country_code' => 'BD',
+        'personal_address' => 'Old typed home, Dhaka',
+    ]);
+    $staff = testPlatformStaff(PlatformRole::SupplierManager);
+    $personal = fn (array $more = []) => [
+        'contact_person_name' => (string) $supplier->contact_person_name,
+        'mobile' => (string) $supplier->mobile,
+        'alternative_mobile' => '',
+        'country_code' => 'BD',
+        'reason' => 'The account holder asked for this change.',
+        ...$more,
+    ];
+
+    // Saved without touching the address: the older text stays as it is.
+    $this->actingAs($staff, 'web')->put(route('admin.suppliers.details.update', $supplier), $personal())->assertSessionHasNoErrors();
+    expect($supplier->refresh()->personal_address)->toBe('Old typed home, Dhaka');
+
+    $this->put(route('admin.suppliers.details.update', $supplier), $personal([
+        'personal_address_place' => testVendorPlace('House 5, Road 8'),
+    ]))->assertSessionHasNoErrors();
+
+    $home = SharedAddress::query()
+        ->where('owner_type', AddressOwnerType::Supplier->value)
+        ->where('owner_id', $supplier->id)
+        ->where('type', SupplierAddressType::Residential->value)
+        ->sole();
+
+    expect($home->detailed_address)->toBe('House 5, Road 8')
+        ->and($supplier->refresh()->personal_address)->toStartWith('House 5, Road 8')
+        ->and($supplier->personal_address)->not->toContain('Old typed home')
+        ->and(AuditLog::query()->where('auditable_id', $supplier->id)->latest('id')->first()?->after['personal_address'] ?? null)->toStartWith('House 5, Road 8');
+
+    // The pop-up opens on it next time.
+    $this->get(route('admin.suppliers.show', $supplier))
+        ->assertInertia(fn (Assert $page) => $page->where('place_forms.personal_address.detailed_address', 'House 5, Road 8'));
 });
 
 describe('filling in what is missing (D133)', function () {
