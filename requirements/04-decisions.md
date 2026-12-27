@@ -2204,6 +2204,32 @@ above. The wholesale base cost and the top-up mechanism from that amendment stan
   lists every settlement with the order, delivery time, payment method, selling price, product
   cost, delivery charge, COD charge, profit, due time and paid time.
 
+### Amendment, 2026-12-27 — a cancellation taken back
+
+**Asked for by the owner on 2026-12-27.** "Undo cancellation" gave a website order its step and its
+stock back, but its profit stayed cancelled for good: the order was delivered and its Partner was
+never paid. And one still waiting for its customer could not go on: the payment link stayed closed,
+and once the first time had run out the order was cancelled again within a minute.
+
+- **The profit is open again with the order**, in the same step, and follows it as any other does:
+  credited 24 hours after delivery, on the price and the charges of that day. A loss is owed as D86
+  says.
+- **The customer gets a new time.** To confirm: as long as a new order (24 hours). To pay: one hour,
+  or the online time in Settings when that is longer. Never less than they had. Its stock is held as
+  long. "Pay now" in the shop works again, a new payment link can be sent, and so can a new code
+  while the order has had fewer than five.
+- **Only undoing the cancellation opens a cancelled payment again** (`Payment::reopen()`). No callback
+  and no sweep can: money that arrives for one still waits for staff.
+- **What an order holds is the stock set aside for it now**, not the hold that ended with the
+  cancellation: for what the Partner's own units cost them, for Banij's share of an order paid on the
+  Partner's own gateway (D36), and wherever the stock or the parcel is shown.
+- **The orders missed before this** are listed by `storefront-profit:taken-back` and settled by
+  `--apply`, run on the live server through the `storefront-profit-taken-back` workflows. Like any
+  profit not paid yet, each is on the wholesale price and the COD fee of the day it is paid; the list
+  shows what it came to when it was cancelled too. Where staff have given its Partner money by hand
+  since the order was placed (or, for a loss, taken money or added a due), it is not settled: it
+  waits for them, whatever they wrote and however much it was.
+
 ## D41 — Centralized payment hub for partner storefronts (2026-12-02) — **extends D12, keeps D36 and D40**
 
 - **What.** Every partner storefront's online payment is taken by Banij (merchant of record, D12)

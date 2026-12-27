@@ -13,6 +13,7 @@ use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderHoldReservation;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderReceivableCollection;
+use App\Domain\Order\Queries\OrderLineReservation;
 use App\Support\Concurrency\Exceptions\LockTimeout;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -23,8 +24,9 @@ use Illuminate\Database\Eloquent\Collection;
  * The reservation placed with the order lasts fifteen minutes; collection can
  * come long after. Under the order's lock, for each line:
  *
- *   - the reservation still **active** is kept — the original, or the latest
- *     replacement made by an earlier attempt;
+ *   - the reservation still **active** is kept — the one that stands for the line
+ *     (its original, or the one set aside again when the order's cancellation was
+ *     taken back), or the latest replacement made by an earlier attempt;
  *   - one that has **lapsed** (expired, released) is never revived, and the line
  *     cannot be repointed, so stock is set aside again under a new reference
  *     `<order>-L<line>-H<n>` and linked to the line in `order_hold_reservations`;
@@ -97,7 +99,7 @@ class SecureReceivableStock
             ->orderByDesc('sequence')
             ->first();
 
-        $id = $latest !== null ? $latest->stock_reservation_id : $item->stock_reservation_id;
+        $id = $latest !== null ? $latest->stock_reservation_id : OrderLineReservation::current($item)?->id;
 
         return $id === null ? null : StockReservation::query()->lockForUpdate()->find($id);
     }

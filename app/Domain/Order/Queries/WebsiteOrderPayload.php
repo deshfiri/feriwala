@@ -127,7 +127,8 @@ class WebsiteOrderPayload
     protected function reservation(Order $order): ?array
     {
         $expiry = $order->items
-            ->map(fn (OrderItem $item) => $item->stockReservation)
+            // The line's own hold, or the one taken again when a cancellation was undone.
+            ->map(fn (OrderItem $item) => OrderLineReservation::current($item))
             ->filter(fn (mixed $reservation) => $reservation !== null && $reservation->status === StockReservationStatus::Active)
             ->map(fn (mixed $reservation) => $reservation->expires_at)
             ->min();

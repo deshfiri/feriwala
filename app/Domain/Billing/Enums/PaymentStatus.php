@@ -61,10 +61,7 @@ enum PaymentStatus: string implements TransitionableState
              * is. Nothing downstream reads this as settled, so nothing is
              * activated by it — it exists so the money cannot vanish quietly.
              */
-            self::Failed => [self::ReconciliationRequired],
-            // An order cancelled before anybody paid can be taken back; its
-            // payment is open again. No money ever moved (ReinstateCancelledOrder).
-            self::Cancelled => [self::ReconciliationRequired, self::Pending],
+            self::Failed, self::Cancelled => [self::ReconciliationRequired],
 
             // Waits for a person. A refund is the way out, and the refund module
             // is not built yet.

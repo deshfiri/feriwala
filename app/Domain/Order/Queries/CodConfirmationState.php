@@ -94,7 +94,7 @@ class CodConfirmationState
      */
     protected function deadline(Order $order): ?CarbonImmutable
     {
-        $reservations = $order->items->map(fn (OrderItem $item) => $item->stockReservation)
+        $reservations = $order->items->map(fn (OrderItem $item) => OrderLineReservation::current($item))
             ->filter(fn (?StockReservation $reservation) => $reservation?->status === StockReservationStatus::Active)
             ->map(fn (StockReservation $reservation) => $reservation->expires_at)
             ->filter();
