@@ -13,6 +13,7 @@ import {
     type Restriction,
 } from '@/lib/restrictions';
 import { cn } from '@/lib/utils';
+import { create as createVendorTicket } from '@/routes/supplier/support';
 import { create as createTicket } from '@/routes/support';
 
 /**
@@ -38,14 +39,15 @@ function useRestrictedWords(restriction: Restriction) {
 }
 
 /**
- * Contact Support, for whoever may open a ticket for the business. A vendor's
- * comes with vendor support tickets.
+ * Contact Support, for whoever may open a ticket for the business, and any
+ * vendor: it opens a new support ticket on their own panel.
  */
 export function useCanContactSupport(): boolean {
     const account = useWorkingAccount();
     const { supplierAccount } = usePage<{ supplierAccount?: unknown }>().props;
 
-    return !supplierAccount && account?.managesSupport === true;
+    // A vendor is one login, and always may (D137, release 2).
+    return Boolean(supplierAccount) || account?.managesSupport === true;
 }
 
 export function ContactSupportButton({
@@ -54,10 +56,13 @@ export function ContactSupportButton({
     size?: 'default' | 'sm';
 }) {
     const { t } = useTranslation();
+    const { supplierAccount } = usePage<{ supplierAccount?: unknown }>().props;
 
     return (
         <Button size={size} asChild data-test="restriction-contact">
-            <Link href={createTicket()}>
+            <Link
+                href={supplierAccount ? createVendorTicket() : createTicket()}
+            >
                 <LifeBuoy aria-hidden="true" className="size-4" />
                 {t('restriction.locked.contact')}
             </Link>

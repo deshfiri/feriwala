@@ -163,11 +163,13 @@ export default function StatCard({
             {/* One line, whatever comes with the figure: the change and the
                 note sit beside it, the note on up to two small lines. The
                 note gives way first, then the figure; either ends in an
-                ellipsis with the whole of it on hover. */}
+                ellipsis with the whole of it on hover. The figure's line is
+                the full 26px and the note's lines stay 11px on every screen,
+                so the tails of g, p and y are never cut off. */}
             <dd className="flex h-[26px] min-w-0 items-center gap-2">
                 <div
                     className={cn(
-                        'tabular min-w-0 truncate text-lg leading-none font-semibold tracking-tight sm:text-xl lg:max-xl:text-lg',
+                        'tabular min-w-0 truncate text-lg leading-[26px] font-semibold tracking-tight sm:text-xl lg:max-xl:text-lg',
                         narrowFigureSize(value),
                     )}
                 >
@@ -188,7 +190,7 @@ export default function StatCard({
 
                 {hint && (
                     <span
-                        className="text-muted-foreground ml-auto line-clamp-2 min-w-0 shrink-[999] text-right text-[11px] leading-[13px] sm:text-xs"
+                        className="text-muted-foreground ml-auto line-clamp-2 min-w-0 shrink-[999] text-right text-[11px] leading-[13px]"
                         title={hint}
                     >
                         {hint}

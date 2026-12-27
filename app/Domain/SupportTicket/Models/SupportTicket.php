@@ -6,6 +6,7 @@ use App\Concerns\HasPublicId;
 use App\Concerns\HasReference;
 use App\Concerns\HasStateMachine;
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Supplier\Models\Supplier;
 use App\Domain\SupportTicket\Enums\SupportTicketPriority;
 use App\Domain\SupportTicket\Enums\SupportTicketStatus;
 use App\Domain\SupportTicket\Policies\SupportTicketPolicy;
@@ -25,9 +26,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $id
  * @property string $public_id
  * @property string $reference
- * @property int $business_account_id
+ * @property int|null $business_account_id
+ * @property int|null $supplier_id
  * @property int|null $website_id
- * @property int $created_by
+ * @property int|null $created_by
  * @property int $support_category_id
  * @property int|null $support_department_id
  * @property int|null $assigned_to
@@ -46,9 +48,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $closed_at
  * @property int $resolution_cycle
  * @property CarbonImmutable $created_at
- * @property-read BusinessAccount $account
+ * @property-read BusinessAccount|null $account
+ * @property-read Supplier|null $supplier
  * @property-read Website|null $website
- * @property-read User $creator
+ * @property-read User|null $creator
  * @property-read SupportCategory $category
  * @property-read SupportDepartment|null $department
  * @property-read User|null $assignee
@@ -88,6 +91,30 @@ class SupportTicket extends Model
     public function account(): BelongsTo
     {
         return $this->belongsTo(BusinessAccount::class, 'business_account_id');
+    }
+
+    /**
+     * The vendor whose ticket it is, when it is a vendor's (D137).
+     *
+     * @return BelongsTo<Supplier, $this>
+     */
+    public function supplier(): BelongsTo
+    {
+        return $this->belongsTo(Supplier::class);
+    }
+
+    /** A vendor's ticket rather than a partner's. */
+    public function isVendors(): bool
+    {
+        return $this->supplier_id !== null;
+    }
+
+    /** Who the ticket is for, by name: the partner business or the vendor. */
+    public function customerName(): string
+    {
+        return $this->isVendors()
+            ? (string) $this->supplier?->business_name
+            : (string) $this->account?->name;
     }
 
     /**

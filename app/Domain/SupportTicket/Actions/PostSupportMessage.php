@@ -2,6 +2,7 @@
 
 namespace App\Domain\SupportTicket\Actions;
 
+use App\Domain\Supplier\Models\Supplier;
 use App\Domain\SupportTicket\Enums\SupportTicketStatus;
 use App\Domain\SupportTicket\Exceptions\SupportTicketRefused;
 use App\Domain\SupportTicket\Models\SupportTicket;
@@ -59,6 +60,44 @@ class PostSupportMessage
 
             $locked->forceFill(['last_activity_at' => $now, 'last_partner_message_at' => $now])->save();
             $this->markRead($locked, $author, $now);
+
+            return $message;
+        });
+
+        $this->announce->partnerReplied($ticket->refresh(), $message->public_id);
+
+        return $message;
+    }
+
+    /**
+     * A vendor answering on its own ticket (D137), as a partner does.
+     *
+     * @param  list<UploadedFile>  $files
+     */
+    public function asVendor(Supplier $supplier, SupportTicket $ticket, string $body, array $files = []): SupportTicketMessage
+    {
+        if (! $this->access->vendorOwns($supplier, $ticket)) {
+            throw SupportTicketRefused::because('not_allowed');
+        }
+
+        $this->attachments->check($files);
+
+        $message = $this->database->transaction(function () use ($supplier, $ticket, $body, $files) {
+            $locked = $this->lock($ticket);
+
+            if (in_array($locked->status, [SupportTicketStatus::Closed, SupportTicketStatus::Resolved], true)) {
+                throw SupportTicketRefused::because('closed_reply', 'body');
+            }
+
+            $now = CarbonImmutable::now();
+            $message = $this->write($locked, $supplier, SupportTicketMessage::BY_VENDOR, SupportTicketMessage::PUBLIC, $body, $files);
+
+            if ($locked->status === SupportTicketStatus::AwaitingReply) {
+                $this->move($locked, SupportTicketStatus::InProgress, $supplier, null);
+            }
+
+            $locked->forceFill(['last_activity_at' => $now, 'last_partner_message_at' => $now])->save();
+            $this->markRead($locked, $supplier, $now);
 
             return $message;
         });
@@ -151,7 +190,7 @@ class PostSupportMessage
     /**
      * @param  list<UploadedFile>  $files
      */
-    protected function write(SupportTicket $ticket, User $author, string $authorType, string $visibility, string $body, array $files): SupportTicketMessage
+    protected function write(SupportTicket $ticket, User|Supplier $author, string $authorType, string $visibility, string $body, array $files): SupportTicketMessage
     {
         $body = trim($body);
 
@@ -161,7 +200,7 @@ class PostSupportMessage
 
         /** @var SupportTicketMessage $message */
         $message = $ticket->messages()->create([
-            'author_id' => $author->id,
+            'author_id' => $author instanceof User ? $author->id : null,
             'author_type' => $authorType,
             'visibility' => $visibility,
             'body' => $body,
@@ -172,7 +211,7 @@ class PostSupportMessage
         return $message;
     }
 
-    protected function move(SupportTicket $ticket, SupportTicketStatus $to, User $actor, ?string $reason): void
+    protected function move(SupportTicket $ticket, SupportTicketStatus $to, User|Supplier $actor, ?string $reason): void
     {
         $from = $ticket->status;
         $ticket->transitionTo($to);
@@ -184,10 +223,11 @@ class PostSupportMessage
         $this->event($ticket, $actor, SupportTicketEvent::STATUS, $from->value, $to->value, $reason, true);
     }
 
-    protected function event(SupportTicket $ticket, User $actor, string $type, ?string $from, ?string $to, ?string $reason, bool $public): void
+    protected function event(SupportTicket $ticket, User|Supplier $actor, string $type, ?string $from, ?string $to, ?string $reason, bool $public): void
     {
         $ticket->events()->create([
-            'actor_id' => $actor->id,
+            // A vendor's own move has no user behind it; the ticket says whose it is.
+            'actor_id' => $actor instanceof User ? $actor->id : null,
             'type' => $type,
             'from_value' => $from,
             'to_value' => $to,
@@ -197,8 +237,11 @@ class PostSupportMessage
         ]);
     }
 
-    protected function markRead(SupportTicket $ticket, User $reader, CarbonImmutable $at): void
+    protected function markRead(SupportTicket $ticket, User|Supplier $reader, CarbonImmutable $at): void
     {
-        $ticket->reads()->updateOrCreate(['user_id' => $reader->id], ['last_read_at' => $at]);
+        $ticket->reads()->updateOrCreate(
+            $reader instanceof User ? ['user_id' => $reader->id] : ['supplier_id' => $reader->id],
+            ['last_read_at' => $at],
+        );
     }
 }

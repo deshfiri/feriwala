@@ -59,8 +59,12 @@ return [
         'admin.*.setup-link.*',
         // A password staff set for an owner is sign-in access handed over.
         'admin.accounts.password.*',
+        'admin.suppliers.password.*',
         // Changing an owner's login email or mobile changes who can sign in.
         'admin.accounts.details.*',
+        // The same Edit details pop-ups on a vendor's page, which ask for the
+        // reason just as the partner's do (2026-12-27).
+        'admin.suppliers.details.update',
         // Banij changing a partner's application for them (D117).
         'admin.accounts.application.*',
         'admin.payments.manual-settlement',

@@ -27,10 +27,12 @@ export type SupportTicketRow = {
     unread: boolean;
     /** The newest message the reader may see, run together on one line; null before any. */
     preview?: string | null;
-    preview_from?: 'partner' | 'staff' | null;
+    preview_from?: 'partner' | 'vendor' | 'staff' | null;
     /** Staff only: the newest message is an internal note. */
     preview_internal?: boolean;
     partner?: string;
+    /** Whose ticket it is, for the staff queue (D137). */
+    customer_kind?: 'partner' | 'vendor';
     department?: string | null;
     priority?: string;
     priority_label?: string;
@@ -50,7 +52,7 @@ export type SupportAttachment = {
 export type SupportMessage = {
     id: string;
     author: string;
-    from: 'partner' | 'staff';
+    from: 'partner' | 'vendor' | 'staff';
     internal: boolean;
     body: string;
     created_at: string;

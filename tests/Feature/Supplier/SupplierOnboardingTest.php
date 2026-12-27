@@ -481,6 +481,16 @@ describe('editing a Supplier', function () {
         expect(Hash::check('Brand-New-Passw0rd!', $supplier->fresh()->password))->toBeTrue()
             ->and(AuditLog::query()->where('action', 'supplier.password_set_by_staff')->get()->toJson())->not->toContain('Brand-New');
     });
+
+    it('asks why, as for a partner, before a password is handed over', function () {
+        $supplier = onboardedSupplier(['must_change_password' => '0']);
+
+        $this->actingAs($this->manager)->put(route('admin.suppliers.password.update', $supplier), [
+            'only_require_change' => '1', 'reason' => '',
+        ])->assertSessionHasErrors('reason');
+
+        expect($supplier->fresh()->must_change_password)->toBeFalse();
+    });
 });
 
 describe('the Supplier workspace', function () {

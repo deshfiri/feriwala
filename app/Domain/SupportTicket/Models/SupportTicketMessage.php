@@ -17,12 +17,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $id
  * @property string $public_id
  * @property int $support_ticket_id
- * @property int $author_id
+ * @property int|null $author_id
  * @property string $author_type
  * @property string $visibility
  * @property string $body
  * @property CarbonImmutable $created_at
- * @property-read User $author
+ * @property-read User|null $author
  * @property-read SupportTicket $ticket
  */
 class SupportTicketMessage extends Model
@@ -36,6 +36,9 @@ class SupportTicketMessage extends Model
     public const BY_PARTNER = 'partner';
 
     public const BY_STAFF = 'staff';
+
+    /** A vendor's own message on its ticket (D137); no user behind it. */
+    public const BY_VENDOR = 'vendor';
 
     protected $guarded = ['id'];
 

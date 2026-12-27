@@ -121,13 +121,18 @@ class DirectUploadController extends Controller
         }
     }
 
-    /** In a panel they are signed in to; a vendor, only while they may trade. */
+    /**
+     * In a panel they are signed in to; a vendor, only while they may trade,
+     * except on its support tickets, which any vendor may use (D137).
+     */
     protected function mayUse(Request $request, Route $form): bool
     {
         $vendor = $request->user('supplier');
+        $name = (string) $form->getName();
 
         return ReceiveDirectUploads::isTheirs($request, $form)
-            && (! str_starts_with((string) $form->getName(), 'supplier.') || ($vendor instanceof Supplier && $vendor->isOperational()));
+            && (! str_starts_with($name, 'supplier.')
+                || ($vendor instanceof Supplier && ($vendor->isOperational() || str_starts_with($name, 'supplier.support.'))));
     }
 
     /** @return array{0: int, 1: int} the most bytes in one file, and the most files; none when its files come another way */

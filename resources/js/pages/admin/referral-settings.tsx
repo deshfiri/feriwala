@@ -220,7 +220,6 @@ export default function ReferralSettings({
                                                 'referral.settings.reason_hint',
                                             )}
                                             error={errors.reason}
-                                            required
                                         >
                                             {(field) => (
                                                 <ReasonTextarea
@@ -735,7 +734,6 @@ export default function ReferralSettings({
                                             'referral.settings.reason_hint',
                                         )}
                                         error={errors.reason}
-                                        required
                                     >
                                         {(field) => (
                                             <ReasonTextarea

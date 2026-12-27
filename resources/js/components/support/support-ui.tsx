@@ -165,7 +165,7 @@ export function TicketPreview({
     viewer,
 }: {
     row: SupportTicketRow;
-    viewer: 'partner' | 'staff';
+    viewer: 'partner' | 'vendor' | 'staff';
 }) {
     const { t } = useTranslation();
 
@@ -176,10 +176,12 @@ export function TicketPreview({
     // "You" only for a partner's own words: a staff list holds the whole team's.
     const who = row.preview_internal
         ? t('support.preview.note')
-        : row.preview_from === 'partner'
-          ? viewer === 'partner'
+        : row.preview_from === 'partner' || row.preview_from === 'vendor'
+          ? viewer !== 'staff'
               ? t('support.preview.you')
-              : t('support.preview.partner')
+              : row.preview_from === 'vendor'
+                ? t('support.preview.vendor')
+                : t('support.preview.partner')
           : t('support.preview.banij');
 
     return (

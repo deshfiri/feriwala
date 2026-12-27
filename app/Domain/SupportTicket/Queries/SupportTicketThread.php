@@ -2,6 +2,7 @@
 
 namespace App\Domain\SupportTicket\Queries;
 
+use App\Domain\Supplier\Models\Supplier;
 use App\Domain\SupportTicket\Enums\SupportTicketPriority;
 use App\Domain\SupportTicket\Enums\SupportTicketStatus;
 use App\Domain\SupportTicket\Models\SupportTicket;
@@ -29,7 +30,7 @@ class SupportTicketThread
      *
      * @return array<string, mixed>
      */
-    public function forPartner(SupportTicket $ticket, User $reader, string $attachmentRoute = 'support.attachments.show'): array
+    public function forPartner(SupportTicket $ticket, User|Supplier $reader, string $attachmentRoute = 'support.attachments.show'): array
     {
         $ticket->loadMissing(['category', 'website', 'assignee']);
 
@@ -59,7 +60,7 @@ class SupportTicketThread
      */
     public function forStaff(SupportTicket $ticket): array
     {
-        $ticket->loadMissing(['category', 'website', 'assignee', 'department', 'account', 'creator']);
+        $ticket->loadMissing(['category', 'website', 'assignee', 'department', 'account', 'creator', 'supplier']);
 
         $feedback = SupportTicketFeedback::query()->where('support_ticket_id', $ticket->id)->orderBy('resolution_cycle')->get();
 
@@ -71,8 +72,13 @@ class SupportTicketThread
                 'priority_tone' => $ticket->priority->tone(),
                 'department' => $ticket->department === null ? null : ['id' => $ticket->department->public_id, 'name' => $ticket->department->name],
                 'assignee_id' => $ticket->assignee?->public_id,
-                'partner' => ['id' => $ticket->account->public_id, 'name' => $ticket->account->name],
-                'opened_by' => ['name' => $ticket->creator->name, 'email' => $ticket->creator->email],
+                // Whose ticket it is: a partner business or a vendor (D137).
+                'partner' => $ticket->isVendors()
+                    ? ['id' => (string) $ticket->supplier?->public_id, 'name' => $ticket->customerName(), 'kind' => 'vendor']
+                    : ['id' => (string) $ticket->account?->public_id, 'name' => $ticket->customerName(), 'kind' => 'partner'],
+                'opened_by' => $ticket->isVendors()
+                    ? ['name' => (string) ($ticket->supplier?->contact_person_name ?: $ticket->supplier?->business_name), 'email' => $ticket->supplier?->email]
+                    : ['name' => (string) $ticket->creator?->name, 'email' => $ticket->creator?->email],
                 'first_response_at' => $ticket->first_response_at?->toIso8601String(),
                 'transitions' => array_map(
                     fn (SupportTicketStatus $status) => ['value' => $status->value, 'label' => $status->label()],
@@ -143,7 +149,8 @@ class SupportTicketThread
         return [
             'messages' => array_values($messages->take(self::MESSAGE_LIMIT)->reverse()->map(fn (SupportTicketMessage $message) => [
                 'id' => $message->public_id,
-                'author' => $message->author->name,
+                // A vendor's message has no user: it is the vendor's own (D137).
+                'author' => $message->author->name ?? ($message->author_type === SupportTicketMessage::BY_VENDOR ? $ticket->customerName() : ''),
                 'from' => $message->author_type,
                 'internal' => $message->isInternal(),
                 'body' => $message->body,

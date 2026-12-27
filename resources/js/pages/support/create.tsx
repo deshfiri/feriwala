@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
-import SupportTicketController from '@/actions/App/Http/Controllers/Erp/SupportTicketController';
+import { useSupportPaths } from '@/lib/support-paths';
 import { index } from '@/routes/support';
 import type { SupportOption } from '@/types/support';
 
@@ -41,6 +41,7 @@ export default function SupportCreate({
     limits,
 }: Props) {
     const { t } = useTranslation();
+    const paths = useSupportPaths();
     const [categoryId, setCategoryId] = useState('');
     const [kind, setKind] = useState('');
 
@@ -56,7 +57,7 @@ export default function SupportCreate({
                 <PageHeader
                     title={t('support.new_ticket')}
                     description={t('support.create_description')}
-                    back={{ href: index(), label: t('support.back') }}
+                    back={{ href: paths.index(), label: t('support.back') }}
                 />
 
                 <Notice tone="info" inset>
@@ -64,10 +65,7 @@ export default function SupportCreate({
                 </Notice>
 
                 <SectionCard>
-                    <Form
-                        {...SupportTicketController.store.form()}
-                        className="grid gap-5"
-                    >
+                    <Form {...paths.store()} className="grid gap-5">
                         {({ errors, processing }) => (
                             <>
                                 <FormField

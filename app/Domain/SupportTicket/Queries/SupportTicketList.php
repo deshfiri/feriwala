@@ -3,6 +3,7 @@
 namespace App\Domain\SupportTicket\Queries;
 
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Supplier\Models\Supplier;
 use App\Domain\SupportTicket\Enums\SupportTicketPriority;
 use App\Domain\SupportTicket\Enums\SupportTicketStatus;
 use App\Domain\SupportTicket\Models\SupportTicket;
@@ -44,6 +45,46 @@ class SupportTicketList
             ->paginate(self::PER_PAGE)
             ->withQueryString()
             ->through(fn (SupportTicket $ticket) => $this->row($ticket, staff: false));
+    }
+
+    /**
+     * A vendor's own tickets (D137), narrowed the way a partner's are.
+     *
+     * @param  array{search?: string|null, status?: string|null, category?: string|null, priority?: string|null, unread?: bool, from?: string|null, to?: string|null}  $filters
+     * @return LengthAwarePaginator<int, array<string, mixed>>
+     */
+    public function forVendor(Supplier $supplier, array $filters): LengthAwarePaginator
+    {
+        $query = SupportTicket::query()
+            ->where('supplier_id', $supplier->id)
+            ->when($filters['category'] ?? null, fn (Builder $q, string $category) => $q->whereHas('category', fn ($c) => $c->where('public_id', $category)))
+            ->when(SupportTicketPriority::tryFrom((string) ($filters['priority'] ?? '')), fn (Builder $q, SupportTicketPriority $priority) => $q->where('priority', $priority))
+            ->when($filters['from'] ?? null, fn (Builder $q, string $from) => $q->whereDate('created_at', '>=', $from))
+            ->when($filters['to'] ?? null, fn (Builder $q, string $to) => $q->whereDate('created_at', '<=', $to));
+
+        return $this->filtered($query, $filters, $supplier, 'last_agent_message_at', staff: false)
+            ->paginate(self::PER_PAGE)
+            ->withQueryString()
+            ->through(fn (SupportTicket $ticket) => $this->row($ticket, staff: false));
+    }
+
+    /**
+     * Counts per status for a vendor's summary (D137).
+     *
+     * @return array<string, int>
+     */
+    public function vendorCounts(Supplier $supplier): array
+    {
+        $counts = SupportTicket::query()
+            ->where('supplier_id', $supplier->id)
+            ->toBase()
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        return collect(SupportTicketStatus::cases())
+            ->mapWithKeys(fn (SupportTicketStatus $status) => [$status->value => (int) ($counts[$status->value] ?? 0)])
+            ->all();
     }
 
     /**
@@ -90,7 +131,7 @@ class SupportTicketList
         $sort = ($filters['sort'] ?? null) === 'created' ? 'created_at' : 'last_activity_at';
 
         return $this->filtered($query, $filters, $reader, 'last_partner_message_at', staff: true, sort: $sort)
-            ->with(['account:id,public_id,name', 'category', 'department', 'assignee:id,public_id,name'])
+            ->with(['account:id,public_id,name', 'supplier:id,public_id,business_name', 'category', 'department', 'assignee:id,public_id,name'])
             ->paginate(self::PER_PAGE)
             ->withQueryString()
             ->through(fn (SupportTicket $ticket) => $this->row($ticket, staff: true));
@@ -119,10 +160,12 @@ class SupportTicketList
      * @param  array<string, mixed>  $filters
      * @return Builder<SupportTicket>
      */
-    protected function filtered(Builder $query, array $filters, User $reader, string $otherSideColumn, bool $staff, string $sort = 'last_activity_at'): Builder
+    protected function filtered(Builder $query, array $filters, User|Supplier $reader, string $otherSideColumn, bool $staff, string $sort = 'last_activity_at'): Builder
     {
         $search = trim((string) ($filters['search'] ?? ''));
         $status = (string) ($filters['status'] ?? '');
+        // What a vendor read is kept against the vendor, a person's against them (D137).
+        $readerColumn = $reader instanceof Supplier ? 'support_ticket_reads.supplier_id' : 'support_ticket_reads.user_id';
 
         return $query
             ->select('support_tickets.*')
@@ -130,7 +173,7 @@ class SupportTicketList
                 fn ($sub) => $sub->from('support_ticket_reads')
                     ->select('last_read_at')
                     ->whereColumn('support_ticket_reads.support_ticket_id', 'support_tickets.id')
-                    ->where('support_ticket_reads.user_id', $reader->id)
+                    ->where($readerColumn, $reader->id)
                     ->limit(1),
                 'reader_last_read_at',
             )
@@ -150,7 +193,7 @@ class SupportTicketList
                 Search::code('support_tickets.reference'),
                 Search::text('support_tickets.subject'),
                 // A partner's list is their own tickets: only staff look across partners.
-                ...($staff ? [Search::partner('support_tickets.business_account_id')] : []),
+                ...($staff ? [Search::partner('support_tickets.business_account_id'), Search::vendor('support_tickets.supplier_id')] : []),
             ]))
             ->when($status === 'active', fn (Builder $q) => $q->whereIn('status', $this->activeValues()))
             ->when(SupportTicketStatus::tryFrom($status), fn (Builder $q, SupportTicketStatus $s) => $q->where('status', $s))
@@ -158,10 +201,10 @@ class SupportTicketList
                 ->where(fn (Builder $inner) => $inner
                     ->whereNotExists(fn ($r) => $r->from('support_ticket_reads')
                         ->whereColumn('support_ticket_reads.support_ticket_id', 'support_tickets.id')
-                        ->where('support_ticket_reads.user_id', $reader->id))
+                        ->where($readerColumn, $reader->id))
                     ->orWhereExists(fn ($r) => $r->from('support_ticket_reads')
                         ->whereColumn('support_ticket_reads.support_ticket_id', 'support_tickets.id')
-                        ->where('support_ticket_reads.user_id', $reader->id)
+                        ->where($readerColumn, $reader->id)
                         ->whereColumn('support_ticket_reads.last_read_at', '<', 'support_tickets.'.$otherSideColumn))))
             ->orderByDesc($sort)
             ->orderByDesc('id');
@@ -202,7 +245,9 @@ class SupportTicketList
             'preview_from' => $latest['from'] ?? null,
             'preview_internal' => $staff && ($latest['visibility'] ?? null) === SupportTicketMessage::INTERNAL,
             ...($staff ? [
-                'partner' => $ticket->account->name,
+                'partner' => $ticket->customerName(),
+                // Whose it is, so the queue can say "Vendor" beside the name (D137).
+                'customer_kind' => $ticket->isVendors() ? 'vendor' : 'partner',
                 'department' => $ticket->department?->name,
                 'priority' => $ticket->priority->value,
                 'priority_label' => $ticket->priority->label(),
