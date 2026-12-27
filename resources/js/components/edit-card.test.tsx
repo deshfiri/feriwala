@@ -28,7 +28,11 @@ vi.mock('@inertiajs/react', async () => {
     };
 });
 
-const { default: EditCard, EditForm } = await import('./edit-card');
+const {
+    default: EditCard,
+    EditForm,
+    EditFormActions,
+} = await import('./edit-card');
 
 const card = (canEdit = true) => (
     <EditCard
@@ -92,5 +96,43 @@ describe('edit card', () => {
         render(card(false));
 
         expect(screen.queryByRole('button')).toBeNull();
+    });
+
+    it('opens its form in the card itself, never a pop-up, with Cancel only at the top (Settings, 2026-12-27)', () => {
+        render(
+            <EditCard
+                title="Your details"
+                leading={<span>photo</span>}
+                extraActions={<button type="button">Upload photo</button>}
+                summary={[{ label: 'Name', value: 'Mitu' }]}
+            >
+                <EditForm action="/x" method="patch">
+                    {({ processing }) => (
+                        <EditFormActions
+                            processing={processing}
+                            saveLabel="Save"
+                        />
+                    )}
+                </EditForm>
+            </EditCard>,
+        );
+
+        expect(screen.getByText('photo')).toBeInTheDocument();
+        expect(
+            screen.getAllByRole('button').map((button) => button.textContent),
+        ).toEqual(['Upload photo', 'common.actions.edit']);
+
+        act(() => {
+            screen
+                .getByRole('button', {
+                    name: 'common.actions.edit: Your details',
+                })
+                .click();
+        });
+
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(
+            screen.getAllByRole('button').map((button) => button.textContent),
+        ).toEqual(['Upload photo', 'common.actions.cancel', 'Save']);
     });
 });

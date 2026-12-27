@@ -157,6 +157,10 @@ return [
         ],
 
         'profile' => [
+            'figures' => [
+                'role' => 'Role',
+                'member_since' => 'Member since',
+            ],
             'business' => [
                 'title' => 'Business account',
                 'name' => 'Business name',
@@ -222,6 +226,7 @@ return [
             'withdraw' => 'Withdraw',
             'only_person_title' => 'You are the only person here',
             'only_person_description' => 'Invite someone to work in this account with you.',
+            'invite' => 'Invite',
             'invite_title' => 'Invite someone',
             'invite_description' => 'They receive an email with a link. Only the address you enter here can use it.',
             'email_address' => 'Email address',

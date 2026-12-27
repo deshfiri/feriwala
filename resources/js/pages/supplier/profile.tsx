@@ -1,16 +1,15 @@
 import BanijAddressFields, {
     type PlaceForm,
 } from '@/components/address-book/banij-address-fields';
-import EditCard, { EditForm } from '@/components/edit-card';
+import EditCard, { EditForm, EditFormActions } from '@/components/edit-card';
 import { Head } from '@inertiajs/react';
 import FormField from '@/components/forms/form-field';
 import NativeSelect from '@/components/forms/native-select';
-import SubmitButton from '@/components/forms/submit-button';
-import PageContainer from '@/components/page-container';
-import PageHeader from '@/components/page-header';
-import SectionCard from '@/components/section-card';
+import type { StatusTone } from '@/lib/status';
+import StatusPill from '@/components/status-pill';
 import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/hooks/use-translation';
+import VendorSettingsFrame from '@/layouts/settings/vendor-settings-frame';
 import { areas, districts } from '@/routes/supplier/locations';
 import { update } from '@/routes/supplier/profile';
 
@@ -32,51 +31,66 @@ export default function SupplierProfile({
         trade_licence_number: string | null;
         tax_identification_number: string | null;
         locale: string;
+        status: { label: string; tone: StatusTone };
+        member_since: string | null;
     };
 }) {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
 
     return (
         <>
             <Head title={t('supplier.profile.title')} />
 
-            <PageContainer width="narrow">
-                <PageHeader
-                    title={t('supplier.profile.title')}
-                    description={t('supplier.profile.description')}
-                />
+            <VendorSettingsFrame>
+                <h1 className="sr-only">{t('supplier.profile.title')}</h1>
 
-                <SectionCard
-                    title={profile.business_name}
-                    description={profile.reference}
-                >
-                    <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
-                        {[
-                            [t('supplier.fields.email'), profile.email],
-                            [t('supplier.fields.mobile'), profile.mobile],
-                            [
-                                t('supplier.fields.trade_licence_number'),
-                                profile.trade_licence_number,
-                            ],
-                            [
-                                t('supplier.fields.tax_identification_number'),
-                                profile.tax_identification_number,
-                            ],
-                        ].map(([label, value]) => (
-                            <div key={label}>
-                                <dt className="text-muted-foreground text-xs">
-                                    {label}
-                                </dt>
-                                <dd className="font-medium break-words">
-                                    {value ?? '—'}
-                                </dd>
-                            </div>
-                        ))}
-                    </dl>
-                </SectionCard>
+                {/* Laid out like every Banij detail page: four figures,
+                    then the details with their Edit (Settings, 2026-12-27). */}
 
                 <EditCard
+                    badge={
+                        <StatusPill
+                            tone={profile.status.tone}
+                            label={profile.status.label}
+                        />
+                    }
                     summary={[
+                        {
+                            label: t('supplier.fields.business_name'),
+                            value: profile.business_name,
+                        },
+                        {
+                            label: t('supplier.admin.suppliers.reference'),
+                            value: profile.reference,
+                        },
+                        {
+                            label: t('supplier.fields.email'),
+                            value: (
+                                <span className="inline-flex flex-wrap items-center gap-2">
+                                    {profile.email}
+                                    <StatusPill
+                                        tone="success"
+                                        label={t(
+                                            'common.settings.profile.email_verified',
+                                        )}
+                                    />
+                                </span>
+                            ),
+                        },
+                        {
+                            label: t('supplier.fields.mobile'),
+                            value: (
+                                <span className="inline-flex flex-wrap items-center gap-2">
+                                    {profile.mobile}
+                                    <StatusPill
+                                        tone="success"
+                                        label={t(
+                                            'common.settings.profile.email_verified',
+                                        )}
+                                    />
+                                </span>
+                            ),
+                        },
                         {
                             label: t('supplier.fields.contact_person_name'),
                             value: profile.contact_person_name,
@@ -86,12 +100,35 @@ export default function SupplierProfile({
                             value: profile.locale === 'bn' ? 'বাংলা' : 'English',
                         },
                         {
+                            label: t('supplier.fields.trade_licence_number'),
+                            value: profile.trade_licence_number,
+                        },
+                        {
+                            label: t(
+                                'supplier.fields.tax_identification_number',
+                            ),
+                            value: profile.tax_identification_number,
+                        },
+                        {
+                            label: t(
+                                'common.settings.profile.figures.member_since',
+                            ),
+                            value: profile.member_since
+                                ? new Date(
+                                      profile.member_since,
+                                  ).toLocaleDateString(locale, {
+                                      month: 'long',
+                                      year: 'numeric',
+                                  })
+                                : null,
+                        },
+                        {
                             label: t('supplier.fields.business_address'),
                             value: profile.business_address,
                             wide: true,
                         },
                     ]}
-                    title={t('supplier.profile.title')}
+                    title={t('supplier.profile.details_title')}
                 >
                     <EditForm
                         {...update.form()}
@@ -148,14 +185,15 @@ export default function SupplierProfile({
                                         </NativeSelect>
                                     )}
                                 </FormField>
-                                <SubmitButton processing={processing}>
-                                    {t('supplier.profile.save')}
-                                </SubmitButton>
+                                <EditFormActions
+                                    processing={processing}
+                                    saveLabel={t('supplier.profile.save')}
+                                />
                             </>
                         )}
                     </EditForm>
                 </EditCard>
-            </PageContainer>
+            </VendorSettingsFrame>
         </>
     );
 }
