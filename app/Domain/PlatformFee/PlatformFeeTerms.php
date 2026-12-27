@@ -7,6 +7,7 @@ use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
 use App\Domain\Order\Queries\StorefrontProfitCalculator;
+use App\Domain\Order\WholesalePlatformFee;
 use App\Domain\PlatformFee\Actions\RecordOrderPlatformFee;
 use App\Domain\PlatformFee\Enums\PlatformFeeCategory;
 use App\Domain\PlatformFee\Models\PlatformFee;
@@ -27,6 +28,9 @@ use App\Domain\Supplier\Models\SupplierPayable;
  * **Once it is paid, its own**, kept with it for good ({@see RecordOrderPlatformFee}).
  *
  * An order paid before there was a Platform fee has none: it stays under the COD fee.
+ *
+ * **A wholesale order's** is not asked about here: it is part of what the order comes to,
+ * and is kept with it from the moment it is placed ({@see WholesalePlatformFee}).
  *
  * **What Banij owes a vendor** goes by the same rule: until Banij pays it, the rate in
  * force; once paid, its own ({@see SettleSupplierPlatformFee}).

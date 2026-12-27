@@ -6,6 +6,7 @@ use App\Casts\MoneyCast;
 use App\Concerns\HasPublicId;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\WholesalePlatformFee;
 use App\Domain\PlatformFee\Enums\PlatformFeeCategory;
 use App\Domain\PlatformFee\PlatformFeeTerms;
 use App\Domain\Supplier\Models\Supplier;
@@ -25,6 +26,10 @@ use LogicException;
  * rate in force, or was paid before the Platform fee and stays under the COD fee:
  * {@see PlatformFeeTerms} says which.
  *
+ * A wholesale order's is written when it is **placed**, also at 0%, because it is part of
+ * what the order is paid with: {@see WholesalePlatformFee}. It has no other method's rate,
+ * for it is the same however the order is paid; one without entries was never paid.
+ *
  * A vendor's is kept the same way, on what Banij owes them instead of on an order: it
  * has a payable and a vendor, and no order, partner or payment method.
  *
@@ -38,7 +43,7 @@ use LogicException;
  * @property int|null $supplier_payable_id only a vendor's
  * @property int|null $supplier_id only a vendor's
  * @property PlatformFeeCategory $category
- * @property string|null $payment_method null for a vendor's
+ * @property string|null $payment_method null for a vendor's and a wholesale order's
  * @property string $percent
  * @property int $rate_version
  * @property PlatformFeeCategory|null $other_category

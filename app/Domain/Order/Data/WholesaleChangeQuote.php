@@ -27,6 +27,9 @@ final readonly class WholesaleChangeQuote
         public ?string $extraChargeLabel,
         public Money $tax,
         public Money $taxIncluded,
+        /** What the Platform fee is worked out on: the products after their discount, without the tax inside their price (D140). */
+        public Money $products,
+        public Money $platformFee,
         public Money $total,
         /** The order's coupon worked out again on the changed lines (D124); null when it was not. */
         public ?Money $couponDiscount = null,

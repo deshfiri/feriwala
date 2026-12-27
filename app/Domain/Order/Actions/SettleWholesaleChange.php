@@ -15,6 +15,7 @@ use App\Domain\Order\Exceptions\OrderRevisionRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderRevision;
 use App\Domain\Order\Queries\WholesaleOrderPayments;
+use App\Domain\PlatformFee\Data\PlatformFeePart;
 use App\Domain\Wallet\Data\PostingContext;
 use App\Domain\Wallet\Enums\LedgerTransactionType;
 use App\Domain\Wallet\Exceptions\WalletOperationRefused;
@@ -141,9 +142,10 @@ class SettleWholesaleChange
     /**
      * Give back what the change takes off, to the wallet.
      *
+     * @param  PlatformFeePart|null  $fee  how much of it is the order's Platform fee (D140)
      * @return list<RefundRequest>
      */
-    public function giveBack(Order $order, OrderRevision $revision, Money $amount, User $actor, bool $byAccount): array
+    public function giveBack(Order $order, OrderRevision $revision, Money $amount, User $actor, bool $byAccount, ?PlatformFeePart $fee = null): array
     {
         return $this->refund->handle(
             $order,
@@ -154,6 +156,7 @@ class SettleWholesaleChange
                 : 'Banij changed the order before it was sent; the difference went back to the business\'s wallet.',
             'wholesale-change:'.$revision->public_id,
             $actor,
+            $fee,
         );
     }
 }

@@ -10,8 +10,8 @@ use App\Domain\Billing\Models\PaymentLog;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Exceptions\OrderRefused;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Queries\PaidAtGateway;
 use App\Domain\Wallet\WalletPaymentMethod;
-use App\Integrations\Payment\Data\GatewayCapability;
 use App\Integrations\Payment\Exceptions\GatewayUnavailable;
 use App\Integrations\Payment\Gateways\GatewayCredentials;
 use App\Integrations\Payment\PaymentGatewayManager;
@@ -40,6 +40,8 @@ class ChangeOrderPaymentMethod
         protected SettlePayment $settle,
         protected RecordPaymentLog $logs,
         protected DistributedLock $lock,
+        protected PaidAtGateway $paidAtGateway,
+        protected AssertPlatformFeeStands $platformFee,
     ) {}
 
     /**
@@ -49,6 +51,8 @@ class ChangeOrderPaymentMethod
     public function handle(Order $order, string $gateway, ?Request $request = null): void
     {
         $paymentId = $order->payment_id ?? throw new LogicException('An order paid through a gateway has a payment.');
+
+        $this->platformFee->handle($order);
 
         $paidAt = $this->lock->run(
             key: 'payment:settle:'.$paymentId,
@@ -119,7 +123,7 @@ class ChangeOrderPaymentMethod
             throw OrderRefused::paymentMethodUnavailable();
         }
 
-        $alreadyPaid = $this->paidAtPrevious($payment, $previous);
+        $alreadyPaid = $this->paidAtGateway->reference($payment);
 
         if ($alreadyPaid !== null) {
             return $alreadyPaid;
@@ -150,32 +154,5 @@ class ChangeOrderPaymentMethod
         );
 
         return null;
-    }
-
-    /**
-     * Ask the old gateway whether the payer already paid there.
-     *
-     * @return string|null its reference for the payment when it did
-     */
-    protected function paidAtPrevious(Payment $payment, string $previous): ?string
-    {
-        if ($previous === '' || ! $this->gateways->isImplemented($previous)) {
-            return null;
-        }
-
-        $driver = $this->gateways->driver($previous);
-
-        if (! $driver->supports(GatewayCapability::StatusQuery)) {
-            return null;
-        }
-
-        try {
-            $result = $driver->status((string) ($payment->gateway_reference ?: $payment->reference));
-        } catch (GatewayUnavailable) {
-            // It cannot say — and a gateway that is down is often why the payer is here.
-            return null;
-        }
-
-        return $result->isPaid() ? $result->gatewayReference : null;
     }
 }

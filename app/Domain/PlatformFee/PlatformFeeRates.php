@@ -3,6 +3,7 @@
 namespace App\Domain\PlatformFee;
 
 use App\Domain\PlatformFee\Actions\ChangePlatformFeeRates;
+use App\Domain\PlatformFee\Data\PlatformFeeCharge;
 use App\Domain\PlatformFee\Enums\PlatformFeeCategory;
 use App\Domain\PlatformFee\Models\PlatformFeeRate;
 use App\Support\Money\Money;
@@ -82,9 +83,19 @@ class PlatformFeeRates
      */
     public function on(Money $products, PlatformFeeCategory $category): Money
     {
-        return $products->isPositive()
-            ? $products->percentage($this->current($category)->charged())
-            : Money::zero($products->currency);
+        return $this->charge($products, $category)->amount;
+    }
+
+    /** The same, with the rate it was worked out at. */
+    public function charge(Money $products, PlatformFeeCategory $category): PlatformFeeCharge
+    {
+        $rate = $this->current($category);
+
+        return new PlatformFeeCharge(
+            rate: $rate,
+            products: $products,
+            amount: $products->isPositive() ? $products->percentage($rate->charged()) : Money::zero($products->currency),
+        );
     }
 
     /**

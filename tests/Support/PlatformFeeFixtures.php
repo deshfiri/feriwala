@@ -42,6 +42,7 @@ use App\Support\Money\Money;
 use App\Support\StatusHistory\StatusChange;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -135,6 +136,33 @@ function platformFeeBegan(string $at): void
     DB::statement('ALTER TABLE platform_fee_rates DISABLE TRIGGER USER');
     DB::table('platform_fee_rates')->where('version', 1)->update(['created_at' => $at]);
     DB::statement('ALTER TABLE platform_fee_rates ENABLE TRIGGER USER');
+}
+
+/**
+ * Take the Platform fee's migrations out, the newest first and back to this one, and put
+ * them in again, the way a rollback and a deploy would.
+ */
+function platformFeeMigrateAgain(string $from, ?Closure $between = null): void
+{
+    $names = [
+        '2027_03_25_100000_create_platform_fee_tables',
+        '2027_03_26_100000_charge_vendors_a_platform_fee',
+        '2027_03_27_100000_charge_wholesale_orders_a_platform_fee',
+    ];
+    $migrations = array_map(
+        fn (string $name): Migration => require database_path("migrations/{$name}.php"),
+        array_slice($names, (int) array_search($from, $names, true)),
+    );
+
+    foreach (array_reverse($migrations) as $migration) {
+        $migration->down();
+    }
+
+    $between?->__invoke();
+
+    foreach ($migrations as $migration) {
+        $migration->up();
+    }
 }
 
 /** Banij as it was before there was a Platform fee: no order or vendor is under one, until {@see platformFeeBegins()}. */

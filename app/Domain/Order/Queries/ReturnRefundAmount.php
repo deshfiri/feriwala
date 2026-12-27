@@ -68,35 +68,63 @@ class ReturnRefundAmount
 
     public function forLine(OrderReturnItem $item): Money
     {
+        return $this->cameBack($item, $item->orderItem->line_total);
+    }
+
+    /**
+     * What a return's goods came to after their discount and without any tax: what a
+     * wholesale order's Platform fee on them was worked out on (D140).
+     */
+    public function products(OrderReturn $return): Money
+    {
+        $return->loadMissing('items.orderItem');
+
+        return $return->items->reduce(
+            fn (Money $sum, OrderReturnItem $item): Money => $sum->plus($this->cameBack(
+                $item,
+                $item->orderItem->line_subtotal->minus($item->orderItem->discount)->minus($item->orderItem->tax_included),
+            )),
+            Money::zero(Currency::from($return->order->currency_code)),
+        );
+    }
+
+    /** Of an amount for the whole line, the share of the units this return brought back. */
+    protected function cameBack(OrderReturnItem $item, Money $whole): Money
+    {
         $orderItem = $item->orderItem;
-        $currency = Currency::from($orderItem->currency_code);
 
         if ($item->received_quantity <= 0 || $orderItem->quantity <= 0) {
-            return Money::zero($currency);
+            return Money::zero($whole->currency);
         }
 
         $before = $this->alreadyRefundedUnits($item);
 
-        return $this->worth($orderItem, $before + $item->received_quantity)
-            ->minus($this->worth($orderItem, $before));
+        return $this->share($whole, $orderItem, $before + $item->received_quantity)
+            ->minus($this->share($whole, $orderItem, $before));
+    }
+
+    protected function worth(OrderItem $line, int $units): Money
+    {
+        return $this->share($line->line_total, $line, $units);
     }
 
     /**
-     * What `$units` of this line are worth, floored to the currency's scale.
+     * What `$units` of this line are of an amount for all of it, floored to the
+     * currency's scale.
      *
      * Rounded the same way every time, so the difference of two of these is
      * exact: the whole line is worth exactly its total. Computed as
-     * `line_total × units ÷ quantity` at guard precision, then truncated to
+     * `amount × units ÷ quantity` at guard precision, then truncated to
      * scale — bcmath's own truncation is exactly a floor for a non-negative
      * value.
      */
-    protected function worth(OrderItem $line, int $units): Money
+    protected function share(Money $whole, OrderItem $line, int $units): Money
     {
         $units = min($units, $line->quantity);
-        $currency = $line->line_total->currency;
+        $currency = $whole->currency;
         $scale = $currency->scale();
 
-        $product = bcmul($line->line_total->toDecimal(), (string) $units, self::RATIO_GUARD_SCALE);
+        $product = bcmul($whole->toDecimal(), (string) $units, self::RATIO_GUARD_SCALE);
         $exact = bcdiv($product, (string) $line->quantity, self::RATIO_GUARD_SCALE);
         $floored = bcadd($exact, '0', $scale);
 

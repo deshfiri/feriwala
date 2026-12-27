@@ -8,6 +8,7 @@ return [
     'categories' => [
         'partner_cod' => 'Partner Selling, cash on delivery',
         'partner_online' => 'Partner Selling, paid online',
+        'wholesale' => 'Wholesale buying',
         'vendor' => 'Vendors',
     ],
 

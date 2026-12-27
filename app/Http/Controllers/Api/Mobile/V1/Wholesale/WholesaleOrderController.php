@@ -214,7 +214,8 @@ class WholesaleOrderController extends MobileController
     /**
      * Take the payment on its way: from the wallet, or by opening the gateway.
      *
-     * An order that was placed stays placed when payment could not start.
+     * An order that was placed stays placed when payment could not start, unless its
+     * Platform fee has changed (D140): that one is closed, and always refused.
      *
      * @return array{redirect_url: string|null, message: string|null}
      */
@@ -231,7 +232,7 @@ class WholesaleOrderController extends MobileController
 
                 return ['redirect_url' => null, 'message' => __('wallet.pay.paid')];
             } catch (OrderRefused $refused) {
-                if ($refuseLoudly) {
+                if ($refuseLoudly || $refused->isPlatformFeeChanged()) {
                     throw ValidationException::withMessages([$refused->field => $refused->getMessage()]);
                 }
 
@@ -248,7 +249,7 @@ class WholesaleOrderController extends MobileController
 
             return ['redirect_url' => $url, 'message' => null];
         } catch (OrderRefused $refused) {
-            if ($refuseLoudly) {
+            if ($refuseLoudly || $refused->isPlatformFeeChanged()) {
                 throw ValidationException::withMessages([$refused->field => $refused->getMessage()]);
             }
 

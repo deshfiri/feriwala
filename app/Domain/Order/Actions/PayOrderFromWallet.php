@@ -43,6 +43,7 @@ class PayOrderFromWallet
         protected DistributedLock $lock,
         protected DatabaseManager $database,
         protected SettleWalletPart $walletParts,
+        protected AssertPlatformFeeStands $platformFee,
     ) {}
 
     /**
@@ -54,6 +55,8 @@ class PayOrderFromWallet
     public function handle(Order $order, User $payer): bool
     {
         $paymentId = $order->payment_id ?? throw new LogicException('An order paid from the wallet has a payment.');
+
+        $this->platformFee->handle($order);
 
         $payment = $this->lock->run(
             key: 'payment:settle:'.$paymentId,

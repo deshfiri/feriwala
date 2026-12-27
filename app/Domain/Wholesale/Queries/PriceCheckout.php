@@ -15,6 +15,8 @@ use App\Domain\Billing\FeeRuleResolver;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Order\Enums\WholesaleDestination;
 use App\Domain\Package\Entitlements;
+use App\Domain\PlatformFee\Enums\PlatformFeeCategory;
+use App\Domain\PlatformFee\PlatformFeeRates;
 use App\Domain\Tax\Data\TaxBreakdown;
 use App\Domain\Tax\Enums\TaxScope;
 use App\Domain\Tax\TaxEngine;
@@ -38,7 +40,9 @@ use Carbon\CarbonImmutable;
  *     qualifying simply stops taking anything off, and says why;
  *   - **delivery** — {@see FeeRuleResolver}, for the account's package;
  *   - **tax** — {@see TaxEngine}, per line on what the line costs after its share
- *     of the discount, and on the delivery charge.
+ *     of the discount, and on the delivery charge;
+ *   - **Platform fee** — {@see PlatformFeeRates}, on the goods after their discount
+ *     and without any tax inside their price, never on delivery (D140).
  *
  * Tax exclusive of the price is added to the total; tax inclusive in it is shown
  * and never added again.
@@ -52,6 +56,7 @@ class PriceCheckout
         protected TaxEngine $tax,
         protected Entitlements $entitlements,
         protected CouponFinder $finder,
+        protected PlatformFeeRates $platformFees,
     ) {}
 
     public function quote(?Cart $cart, BusinessAccount $account, ?CarbonImmutable $at = null): CheckoutQuote
@@ -95,6 +100,7 @@ class PriceCheckout
         $charges = [];
         $lineCharges = [];
         $shares = [];
+        $products = Money::zero($currency);
         foreach ($sold as $index => [$line, $lineTotal]) {
             $product = $line->item->product;
             // Each line's own share, within its own profit room; none on a line the coupon is not for.
@@ -112,6 +118,7 @@ class PriceCheckout
 
             $charges[] = $charge;
             $lineCharges[] = new CheckoutLineCharge($line, $shares[$index], $charge);
+            $products = $products->plus($charge->net);
         }
 
         $deliveryTax = $this->tax->charge(
@@ -125,6 +132,7 @@ class PriceCheckout
         $charges[] = $deliveryTax;
 
         $tax = TaxBreakdown::of($charges, $currency);
+        $platformFee = $this->platformFees->charge($products, PlatformFeeCategory::Wholesale);
 
         return new CheckoutQuote(
             cart: $goods,
@@ -132,7 +140,8 @@ class PriceCheckout
             discount: $discount,
             delivery: $delivery,
             tax: $tax,
-            total: $goods->subtotal->minus($discount)->plus($delivery)->plus($tax->addedTotal()),
+            total: $goods->subtotal->minus($discount)->plus($delivery)->plus($tax->addedTotal())->plus($platformFee->amount),
+            platformFee: $platformFee,
             billingAddress: $cart === null ? null : UserAddress::query()->currentFor($cart->user_id, AddressType::Billing)->first(),
             shippingAddress: $cart === null ? null : UserAddress::query()->currentFor($cart->user_id, AddressType::Shipping)->first(),
             lineCharges: $lineCharges,

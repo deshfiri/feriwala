@@ -5,6 +5,7 @@ namespace App\Domain\Wholesale\Data;
 use App\Domain\Account\Models\UserAddress;
 use App\Domain\Billing\Data\CouponOutcome;
 use App\Domain\Order\Enums\WholesaleDestination;
+use App\Domain\PlatformFee\Data\PlatformFeeCharge;
 use App\Domain\Tax\Data\TaxBreakdown;
 use App\Domain\Tax\Data\TaxCharge;
 use App\Support\Money\Money;
@@ -14,9 +15,9 @@ use App\Support\Money\Money;
  *
  * The cart's own quote, the coupon somebody entered as it stands today — accepted
  * with what it takes off, or refused with why — the delivery charge, the tax on
- * goods and delivery, and the total that follows, with the addresses the order
- * would go to. Every figure is worked out again on each request; nothing here was
- * sent by the browser.
+ * goods and delivery, the Platform fee on the goods, and the total that follows,
+ * with the addresses the order would go to. Every figure is worked out again on each
+ * request; nothing here was sent by the browser.
  */
 readonly class CheckoutQuote
 {
@@ -30,6 +31,8 @@ readonly class CheckoutQuote
         public Money $discount,
         public Money $delivery,
         public TaxBreakdown $tax,
+        /** On the goods after their discount, and part of the total (D140). */
+        public PlatformFeeCharge $platformFee,
         public Money $total,
         public ?UserAddress $billingAddress = null,
         public ?UserAddress $shippingAddress = null,
@@ -51,10 +54,11 @@ readonly class CheckoutQuote
      * (P4-8).
      *
      * Two quotes with the same fingerprint bill the same units at the same prices,
-     * with the same discount, delivery charge and tax, to the same addresses. A
-     * confirmation is held against it, so any later change — to the cart, a price,
-     * a charge, a coupon or an address — shows as a confirmation that no longer
-     * stands.
+     * with the same discount, delivery charge, tax and Platform fee, to the same
+     * addresses. A confirmation is held against it, so any later change — to the
+     * cart, a price, a charge, a coupon or an address — shows as a confirmation that
+     * no longer stands. The Platform fee is told by the total: it is the only part of
+     * it not listed here by itself.
      */
     public function fingerprint(): string
     {

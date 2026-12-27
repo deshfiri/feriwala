@@ -45,6 +45,7 @@ class InitiateOrderPayment
         protected PartnerGatewayResolver $partnerGateways,
         protected RecordPaymentLog $logs,
         protected DistributedLock $lock,
+        protected AssertPlatformFeeStands $platformFee,
     ) {}
 
     /**
@@ -57,6 +58,8 @@ class InitiateOrderPayment
     public function handle(Order $order, ?Request $request = null): string
     {
         $paymentId = $order->gatewayPayment()->id ?? throw new LogicException('An order paid through a gateway has a payment.');
+
+        $this->platformFee->handle($order);
 
         // The settlement lock: a session is never opened for a payment that is
         // being confirmed or cancelled at the same moment.

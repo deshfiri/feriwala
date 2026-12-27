@@ -19,6 +19,9 @@ enum PlatformFeeCategory: string
     /** A partner website's order, paid online. */
     case PartnerOnline = 'partner_online';
 
+    /** What a partner buys from Banij, for themself or for their own stock. */
+    case Wholesale = 'wholesale';
+
     /** The goods Banij buys from a vendor, at the rate agreed with them. */
     case Vendor = 'vendor';
 
@@ -33,7 +36,7 @@ enum PlatformFeeCategory: string
         return match ($this) {
             self::PartnerCod => self::COD,
             self::PartnerOnline => self::ONLINE,
-            self::Vendor => null,
+            self::Wholesale, self::Vendor => null,
         };
     }
 
@@ -43,7 +46,7 @@ enum PlatformFeeCategory: string
         return match ($this) {
             self::PartnerCod => self::PartnerOnline,
             self::PartnerOnline => self::PartnerCod,
-            self::Vendor => null,
+            self::Wholesale, self::Vendor => null,
         };
     }
 

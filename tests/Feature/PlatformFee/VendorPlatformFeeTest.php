@@ -448,13 +448,10 @@ describe('what the database keeps', function () {
 it('can be taken out and put back while no vendor has paid it, starting over switched off', function () {
     vendorFeeRate('1.5');
 
-    $migration = require database_path('migrations/2027_03_26_100000_charge_vendors_a_platform_fee.php');
-    $migration->down();
-
-    expect(DB::table('platform_fee_rates')->where('category', 'vendor')->exists())->toBeFalse()
-        ->and(DB::table('platform_fee_rates')->where('category', 'partner_cod')->exists())->toBeTrue();
-
-    $migration->up();
+    platformFeeMigrateAgain('2027_03_26_100000_charge_vendors_a_platform_fee', function () {
+        expect(DB::table('platform_fee_rates')->where('category', 'vendor')->exists())->toBeFalse()
+            ->and(DB::table('platform_fee_rates')->where('category', 'partner_cod')->exists())->toBeTrue();
+    });
 
     $rate = DB::table('platform_fee_rates')->where('category', 'vendor')->sole();
 
