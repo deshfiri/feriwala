@@ -593,7 +593,7 @@ function SearchResults({
     return (
         <div
             ref={listRef}
-            className="max-h-[calc(85dvh-3.25rem-var(--safe-top))] scrollbar-thin overflow-y-auto overscroll-contain p-1.5 sm:max-h-[min(26.5rem,60dvh)]"
+            className="max-h-[calc(85dvh-3.25rem-var(--safe-top))] scrollbar-thin overflow-y-auto overscroll-contain p-1.5 sm:max-h-[min(25.375rem,60dvh)]"
         >
             {results.length === 0 ? (
                 <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
@@ -664,9 +664,9 @@ function SearchRow({
             onMouseEnter={onReach}
             className={cn(
                 // A thin row, name and line close together, a breath between
-                // rows (owner, 2026-12-25): 44px (the owner's size,
+                // rows (owner, 2026-12-25): 42px (the owner's size,
                 // 2026-12-27), and 48px to touch on a phone.
-                'text-sidebar-foreground flex h-12 w-full scroll-my-1.5 items-center gap-3 rounded-lg px-3 text-left outline-hidden sm:h-11',
+                'text-sidebar-foreground flex h-12 w-full scroll-my-1.5 items-center gap-3 rounded-lg px-3 text-left outline-hidden sm:h-[2.625rem]',
                 highlighted && 'bg-nav-active text-nav-active-foreground',
             )}
         >
