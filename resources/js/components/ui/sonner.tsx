@@ -32,6 +32,10 @@ function Toaster({ ...props }: ToasterProps) {
             theme={appearance}
             className="toaster group"
             position="bottom-right"
+            // Clear of a phone's bottom bar.
+            mobileOffset={{
+                bottom: 'calc(var(--phone-bar, 0px) + var(--safe-bottom) + 1rem)',
+            }}
             icons={{
                 success: <Tile tone="success" />,
                 error: <Tile tone="danger" />,

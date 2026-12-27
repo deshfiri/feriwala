@@ -196,6 +196,13 @@ return [
         'no_results' => 'No page matches ":query".',
     ],
 
+    // The bar along the foot of a phone's screen.
+    'tab_bar' => [
+        'more' => 'More',
+        'home' => 'Home',
+        'label' => 'Main pages',
+    ],
+
     'account_menu' => [
         'settings' => 'Settings',
         'log_out' => 'Log out',

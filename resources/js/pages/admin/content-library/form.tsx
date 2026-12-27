@@ -690,7 +690,7 @@ function Editor({
                 </div>
             </SectionCard>
 
-            <div className="bg-background/95 sticky bottom-0 z-20 -mx-4 flex flex-wrap items-center justify-end gap-2 border-t px-4 py-3 backdrop-blur sm:bottom-4 sm:mx-0 sm:rounded-xl sm:border sm:shadow-sm">
+            <div className="bg-background/95 sticky bottom-0 z-20 -mx-4 flex flex-wrap items-center justify-end gap-2 border-t px-4 py-3 backdrop-blur max-sm:pb-[calc(0.75rem+var(--safe-bottom))] sm:bottom-4 sm:mx-0 sm:rounded-xl sm:border sm:shadow-sm">
                 {products.length > 1 && (
                     <p className="text-muted-foreground min-w-0 flex-1 text-sm max-sm:basis-full">
                         {t('content_library.form.goes_to', {
