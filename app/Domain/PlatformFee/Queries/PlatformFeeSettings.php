@@ -50,6 +50,7 @@ class PlatformFeeSettings
     protected function history(): array
     {
         return array_values(PlatformFeeRate::query()
+            ->known()
             ->select('platform_fee_rates.*')
             ->selectRaw('LAG(is_enabled) OVER (PARTITION BY category ORDER BY version) AS enabled_before')
             ->selectRaw('LAG(percent) OVER (PARTITION BY category ORDER BY version) AS percent_before')

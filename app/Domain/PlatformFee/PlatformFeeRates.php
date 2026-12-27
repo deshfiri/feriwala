@@ -61,6 +61,7 @@ class PlatformFeeRates
     protected function latest(?CarbonImmutable $by = null): array
     {
         return PlatformFeeRate::query()
+            ->known()
             ->selectRaw('DISTINCT ON (category) *')
             ->when($by !== null, fn (Builder $query) => $query->where('created_at', '<=', $by))
             ->orderBy('category')

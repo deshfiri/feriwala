@@ -101,8 +101,8 @@ function deliverySettingsPayload(array $overrides = []): array
 it('says it is the COD fee of older orders, and where the Platform fee is, in English and Bangla', function () {
     expect(__('delivery_settings.admin.delivery_success_fee_percent', [], 'en'))->toBe('COD fee on older orders (%)')
         ->and(__('delivery_settings.admin.delivery_success_fee_percent', [], 'bn'))->toBe('আগের অর্ডারের সিওডি ফি (%)')
-        ->and(__('delivery_settings.admin.delivery_success_fee_percent_help', [], 'en'))->toBe('Only orders placed before the Platform fee use this. The Platform fee for new orders is in Settings, under Payments.')
-        ->and(__('delivery_settings.admin.delivery_success_fee_percent_help', [], 'bn'))->toBe('শুধু প্ল্যাটফর্ম ফি চালুর আগের অর্ডারে প্রযোজ্য। নতুন অর্ডারের প্ল্যাটফর্ম ফি সেটিংসের পেমেন্ট অংশে।');
+        ->and(__('delivery_settings.admin.delivery_success_fee_percent_help', [], 'en'))->toBe('Only for orders paid before the Platform fee, and for older vendor payments. The Platform fee is in Settings, under Payments.')
+        ->and(__('delivery_settings.admin.delivery_success_fee_percent_help', [], 'bn'))->toBe('শুধু প্ল্যাটফর্ম ফি চালুর আগে পরিশোধিত অর্ডার ও পুরোনো ভেন্ডর পেমেন্টে প্রযোজ্য। প্ল্যাটফর্ম ফি সেটিংসের পেমেন্ট অংশে।');
 });
 
 it('saves the COD fee from 0 to 100 to the hundredth, audited, and the COD fee rate follows it', function () {

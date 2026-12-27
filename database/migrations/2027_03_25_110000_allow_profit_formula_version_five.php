@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Formula 5 (D140): the Platform fee, on the products the customer kept, instead
  * of the COD fee, which was taken on the delivery charge as well. Only for an
- * order that has a Platform fee record; every other one keeps formula 4.
+ * order under the Platform fee; one paid before there was one keeps formula 4.
  */
 return new class extends Migration
 {

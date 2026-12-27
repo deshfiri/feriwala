@@ -221,3 +221,20 @@ it('keeps every rate it has ever had, whatever the application does', function (
     'the same version twice' => fn () => DB::table('platform_fee_rates')->insert(['category' => 'partner_cod', 'version' => 1, 'is_enabled' => true, 'percent' => '1.00', 'created_at' => now()]),
     'a kind of sale nobody knows' => fn () => DB::table('platform_fee_rates')->insert(['category' => 'something_else', 'version' => 1, 'is_enabled' => true, 'percent' => '1.00', 'created_at' => now()]),
 ]);
+
+it('works while a newer version of Banij, going live, has already added a fee of its own', function () {
+    DB::statement('ALTER TABLE platform_fee_rates DROP CONSTRAINT platform_fee_rates_category_known');
+    DB::table('platform_fee_rates')->insert(['category' => 'a_later_kind', 'version' => 1, 'is_enabled' => true, 'percent' => '7.00', 'created_at' => now()]);
+
+    expect(array_keys(app(PlatformFeeRates::class)->all()))->toBe(['partner_cod', 'partner_online'])
+        ->and(app(PlatformFeeRates::class)->on(Money::fromDecimal('1000.00'), PlatformFeeCategory::PartnerCod)->toDecimal())->toBe('10.00');
+
+    $this->actingAs($this->admin)->get(route('admin.gateways.switches'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('platform_fee.rates', 2)
+            ->has('platform_fee.history', 2));
+
+    platformFeeSettingsSave(platformFeeSettingsPayload(['partner_cod' => ['percent' => '2']]))->assertSessionHasNoErrors();
+
+    expect(app(PlatformFeeRates::class)->current(PlatformFeeCategory::PartnerCod)->percent)->toBe('2.00');
+});
