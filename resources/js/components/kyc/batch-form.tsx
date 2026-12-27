@@ -25,7 +25,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
-import GroupCard, { StepCard } from './batch-group';
+import GroupCard, { StepCard, wasSentBack } from './batch-group';
 import DocumentViewer from './document-viewer';
 import {
     useEvidenceRequest,
@@ -168,8 +168,7 @@ function useOneGroupAtATime(groups: KycBatchGroup[]) {
         const first = firstToDo();
         // Whatever was sent back is open too, so its reason is seen.
         const sentBack = groups.filter(
-            (group) =>
-                !done(group) && (group.sent_back || group.section?.sent_back),
+            (group) => !done(group) && wasSentBack(group),
         );
 
         return new Set([
@@ -246,7 +245,11 @@ function withSelfie(
                 : group.status === 'not_started' && current !== null
                   ? 'in_progress'
                   : group.status,
-        sent_back: Boolean(group.sent_back || selfie.sent_back),
+        sent_back: Boolean(
+            group.sent_back ||
+            selfie.sent_back ||
+            current?.verdict === 'rejected',
+        ),
         kept: Boolean(group.kept && (selfie.kept ?? true)),
     };
 }

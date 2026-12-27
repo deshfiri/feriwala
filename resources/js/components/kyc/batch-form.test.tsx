@@ -942,6 +942,38 @@ describe('one group at a time', () => {
         }
     });
 
+    it('opens every section sent back by itself, and says so on it (owner, 2026-12-28)', () => {
+        const rejected = (one: KycBatchOption): KycBatchOption => ({
+            ...one,
+            chosen: true,
+            slots: one.slots.map((each) => ({
+                ...each,
+                current: {
+                    verdict: 'rejected',
+                    note: 'Blurred.',
+                    name: 'a.jpg',
+                    size_bytes: 1,
+                } as never,
+            })),
+        });
+        const view = mount(
+            batch([
+                group('any', [rejected(nid())]),
+                group('all', [rejected(passport())], {
+                    key: 'business',
+                    name: 'Business Verification',
+                }),
+            ]),
+        );
+
+        expect(
+            toggles(view).map((one) => one.getAttribute('aria-expanded')),
+        ).toEqual(['true', 'true']);
+        expect(
+            view.textContent?.split('kyc.batch_form.status_sent_back'),
+        ).toHaveLength(3);
+    });
+
     it('opens the first group still to do and folds the rest, each with an arrow to unfold', () => {
         const view = mount(
             batch([

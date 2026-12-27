@@ -99,7 +99,7 @@ export default function GroupCard({
             description={group.description}
             position={position}
             status={group.status}
-            sentBack={group.sent_back || group.section?.sent_back}
+            sentBack={wasSentBack(group)}
             kept={group.kept}
             stage={group.section?.status}
             required={group.required}
@@ -175,6 +175,21 @@ export default function GroupCard({
 
             {footer}
         </StepCard>
+    );
+}
+
+/**
+ * Whether staff sent something in this group back: last time (a Partner's
+ * correction is a round of its own), on its own, or in this very round (a
+ * Vendor corrects the one they sent).
+ */
+export function wasSentBack(group: KycBatchGroup): boolean {
+    return Boolean(
+        group.sent_back ||
+        group.section?.sent_back ||
+        group.options.some((option) =>
+            option.slots.some((slot) => slot.current?.verdict === 'rejected'),
+        ),
     );
 }
 
