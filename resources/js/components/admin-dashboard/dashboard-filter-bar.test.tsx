@@ -117,6 +117,19 @@ describe('the dashboard filters', () => {
         expect(day('2026-11-30').getAttribute('aria-pressed')).toBe('true');
     });
 
+    it('brings a panel opened low on the screen into view, down to Apply', () => {
+        const scrollIntoView = vi.fn();
+        Element.prototype.scrollIntoView = scrollIntoView;
+        bar();
+
+        open();
+
+        expect(scrollIntoView.mock.contexts).toEqual([panel()]);
+        expect(scrollIntoView).toHaveBeenCalledWith(
+            expect.objectContaining({ block: 'nearest' }),
+        );
+    });
+
     it('picks a custom range from two days, in either order', () => {
         bar();
 

@@ -382,6 +382,17 @@ export default function PeriodPicker({
     );
 }
 
+/** Opened low on the screen, the panel brings its last button into view. */
+function scrollToEnd(panel: HTMLDivElement | null) {
+    panel?.scrollIntoView?.({
+        block: 'nearest',
+        behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)')
+            .matches
+            ? 'auto'
+            : 'smooth',
+    });
+}
+
 /**
  * Where the period opens: under its button, at the right of the controls it is
  * among; on a phone at the bottom of the screen, over the page, as a date box
@@ -406,13 +417,13 @@ function Panel({
             'bg-popover text-popover-foreground animate-in fade-in-0 zoom-in-95 z-50 rounded-xl border shadow-md outline-none motion-reduce:animate-none',
             phone
                 ? 'fixed inset-x-2 bottom-2 max-h-[calc(100dvh-1rem)] overflow-y-auto'
-                : 'absolute end-0 top-full mt-2 origin-top-right overflow-hidden',
+                : 'absolute end-0 top-full mt-2 origin-top-right scroll-mb-10 overflow-hidden',
         ),
     };
 
     if (!phone) {
         return (
-            <div role="dialog" aria-label={title} {...look}>
+            <div ref={scrollToEnd} role="dialog" aria-label={title} {...look}>
                 {children}
             </div>
         );

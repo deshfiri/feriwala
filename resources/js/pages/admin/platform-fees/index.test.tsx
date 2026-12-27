@@ -261,6 +261,19 @@ describe('the Platform fees report', () => {
         );
     });
 
+    it('writes a long name out in the picker, on as many lines as it needs', () => {
+        show();
+
+        fireEvent.click(bar().getByRole('combobox', { name: /charged/ }));
+
+        const name = within(
+            screen.getByRole('option', { name: /Karim/ }),
+        ).getByText(/Karim/);
+
+        expect(name).toHaveClass('break-words');
+        expect(name).not.toHaveClass('truncate');
+    });
+
     it('narrows everything by category, payment and status, and only the list by record', () => {
         show();
 
