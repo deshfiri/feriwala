@@ -124,7 +124,7 @@
         <li>Every account pays the whole total (D34); the old delivery-only payment for Non-Conditional accounts is no longer created.</li>
         <li>Reservations are taken in product/variation order across checkouts to avoid lock-order deadlocks.</li>
         <li>A line whose product has since gone ineligible shows no price (<code>unitPrice = null</code>).</li>
-        <li>An order still awaiting payment when the Platform fee's rate changes is not paid at the old one: going to pay it cancels it, and its products are still in the cart to be ordered at the new total (<a href="order.html">Order</a>, Platform fee).</li>
+        <li>An order still awaiting payment when the Platform fee's rate changes is not paid at the old one: going to pay it cancels it, and its products are still in the cart to be ordered at the new total (<a href="order.html">Order</a>, Platform fee). One whose time to pay is over is left alone, so an order on hold waits for staff and is asked about its fee when it goes on.</li>
     </ul>
 
     <h2>How to&hellip;</h2>

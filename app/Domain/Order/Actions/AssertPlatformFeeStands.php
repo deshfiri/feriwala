@@ -28,6 +28,9 @@ use App\Support\Concurrency\Exceptions\LockTimeout;
  * A gateway page opened before the change is honoured at the total it shows: paid there,
  * the order is paid. So the gateway is asked first, and an order is closed only when it
  * says nobody has paid. When it cannot say, the order stays as it is.
+ *
+ * One whose time to pay is over is not asked about: it cannot be paid at any fee now. One
+ * that staff have on hold gets new time when it goes on, and its fee is asked about then.
  */
 class AssertPlatformFeeStands
 {
@@ -48,12 +51,16 @@ class AssertPlatformFeeStands
             return;
         }
 
+        if ($order->payment?->expires_at?->isFuture() !== true) {
+            return;
+        }
+
         if ($this->platformFee->inForce($order)->equals($order->platform_fee)) {
             return;
         }
 
         // Nobody can have paid on a page that was never opened.
-        if ($order->payment !== null && $order->payment->status !== PaymentStatus::Draft) {
+        if ($order->payment->status !== PaymentStatus::Draft) {
             $this->assertNotPaid($order->payment);
         }
 

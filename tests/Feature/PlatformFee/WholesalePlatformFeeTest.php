@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Billing\Enums\AllocationType;
 use App\Domain\Billing\Enums\CouponScope;
@@ -12,6 +13,8 @@ use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Models\PaymentAllocation;
 use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Order\Actions\ExpireUnpaidOrders;
+use App\Domain\Order\Actions\HoldOrder;
+use App\Domain\Order\Actions\ReleaseOrderHold;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\PlatformFee\Enums\PlatformFeeCategory;
@@ -402,6 +405,47 @@ describe('an order still awaiting payment when the rate changes', function () {
             platformFeeRate(PlatformFeeCategory::Wholesale, '3');
         }],
         'another category changed' => [fn () => platformFeeRate(PlatformFeeCategory::PartnerCod, '9')],
+    ]);
+
+    it('waits for staff while they have it on hold, and follows the new rate once it may be paid again', function (Closure $pay) {
+        wholesaleFeeWorld(wallet: '6000.00');
+        wholesaleFeeCart();
+        wholesaleFeePlace()->assertSessionHasNoErrors();
+        $order = wholesaleFeeOrder();
+        $staff = testPlatformStaff(PlatformRole::OrderManager);
+        app(HoldOrder::class)->handle($order, $staff, 'The business asked us to wait.');
+        $this->travel(3)->days();
+        test()->gateway['status'] = 'PENDING';
+        platformFeeRate(PlatformFeeCategory::Wholesale, '4');
+
+        // Its time to pay is over, and new time comes when it goes on: nothing closes it now.
+        $pay($order);
+
+        expect($order->refresh()->status)->toBe(OrderStatus::PaymentPending)
+            ->and($order->isOnHold())->toBeTrue()
+            ->and($order->payment->status)->toBe(PaymentStatus::Initiated)
+            ->and(StockItem::query()->where('product_id', $this->panjabi->id)->sole()->available)->toBe(90)
+            ->and(wholesaleFeeWallet())->toBe('6000.00');
+
+        app(ReleaseOrderHold::class)->handle($order, $staff);
+        $this->post(route('wholesale.orders.payment.store', $order->public_id))
+            ->assertSessionHasErrors(['platform_fee' => __('orders.refused.platform_fee_changed')]);
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Cancelled)
+            ->and(platformFeeEntries($order))->toBe([])
+            ->and(wholesaleFeeWallet())->toBe('6000.00');
+    })->with([
+        'going back to the gateway' => [fn (Order $order) => test()->post(route('wholesale.orders.payment.store', $order->public_id))
+            ->assertSessionHasErrors(['order' => __('orders.refused.on_hold')])],
+        'paying from the wallet instead' => [fn (Order $order) => test()->post(route('wholesale.orders.payment.store', $order->public_id), ['payment_method' => 'wallet'])
+            ->assertSessionHasErrors(['order' => __('orders.refused.on_hold')])],
+        'placing the same checkout again' => [fn (Order $order) => test()->post(route('wholesale.orders.store'), ['fingerprint' => Cart::query()->sole()->confirmed_fingerprint])
+            ->assertRedirect(route('wholesale.orders.show', $order->public_id))],
+        'paying it in the app' => [function (Order $order) {
+            Sanctum::actingAs(test()->account->owner);
+            test()->postJson(route('mobile.v1.wholesale.orders.payment.store', $order->public_id))
+                ->assertUnprocessable()->assertJsonValidationErrors(['order' => __('orders.refused.on_hold')]);
+        }],
     ]);
 
     it('closes unpaid in its own time, and nothing is taken', function () {
