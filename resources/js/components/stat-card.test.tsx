@@ -74,6 +74,9 @@ describe('the Banij figure card', () => {
             'leading-[13px]',
         );
         expect(hint).not.toHaveClass('sm:text-xs');
+        // Only what the figure leaves: a note that shrinks beside the figure
+        // takes a hair of a pixel from it, and its last digits with it.
+        expect(hint).toHaveClass('min-w-0', 'flex-1');
     });
 
     it('presses in under the finger when it opens something', () => {

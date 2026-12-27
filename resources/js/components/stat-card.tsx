@@ -162,7 +162,9 @@ export default function StatCard({
 
             {/* One line, whatever comes with the figure: the change and the
                 note sit beside it, the note on up to two small lines. The
-                note gives way first, then the figure; either ends in an
+                note takes only what the figure leaves (`flex-1`): asked to
+                shrink beside it, the figure gives up a hair of a pixel too,
+                and a browser then cuts its last digits. Either ends in an
                 ellipsis with the whole of it on hover. The figure's line is
                 the full 26px and the note's lines stay 11px on every screen,
                 so the tails of g, p and y are never cut off. */}
@@ -190,7 +192,7 @@ export default function StatCard({
 
                 {hint && (
                     <span
-                        className="text-muted-foreground ml-auto line-clamp-2 min-w-0 shrink-[999] text-right text-[11px] leading-[13px]"
+                        className="text-muted-foreground line-clamp-2 min-w-0 flex-1 text-right text-[11px] leading-[13px]"
                         title={hint}
                     >
                         {hint}
