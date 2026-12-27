@@ -159,7 +159,7 @@ class PriceCheckout
             }
         }
 
-        $delivery = $sold === [] || WholesaleDestination::resolveFor($cart?->destination, $account) === WholesaleDestination::Warehouse
+        $delivery = $sold === [] || WholesaleDestination::resolveFor($cart->destination, $account) === WholesaleDestination::Warehouse
             ? Money::zero($currency)
             : $this->fees->wholesaleDelivery($this->entitlements->activePackage($account)?->package, $currency, $at);
 
