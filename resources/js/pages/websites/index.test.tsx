@@ -272,7 +272,7 @@ describe('the websites a package allocates', () => {
 });
 
 describe('the account’s websites', () => {
-    it('locks the page when the package has no website', () => {
+    it('says the package does not include websites, with the way to upgrade', () => {
         render(
             <Websites
                 allocations={[]}
@@ -287,18 +287,18 @@ describe('the account’s websites', () => {
             />,
         );
 
-        // Locked (D125): said in a title and a line, nothing to press.
+        // Not included (D136): the one package block, whose only action is
+        // Upgrade package.
         expect(
-            screen.getByText('website.index.locked_title'),
-        ).toBeInTheDocument();
-        expect(
-            screen.getByText('website.index.locked_body'),
+            screen.getByText('package.not_included.title'),
         ).toBeInTheDocument();
         expect(
             screen.queryByText('website.index.setup_pending_title'),
         ).not.toBeInTheDocument();
-        expect(screen.queryByRole('link')).not.toBeInTheDocument();
-        expect(screen.queryByRole('button')).not.toBeInTheDocument();
+        expect(screen.getAllByRole('link')).toHaveLength(1);
+        expect(screen.getByRole('link')).toHaveTextContent(
+            'package.not_included.action',
+        );
     });
 
     it('says setup is pending until Banij sets one up, and never offers a request', () => {

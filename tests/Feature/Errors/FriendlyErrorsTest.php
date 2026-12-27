@@ -165,7 +165,10 @@ it('offers to refresh when the session has expired', function () {
 it('tells a partner whose package lacks a feature to upgrade, and one whose package ran out to renew', function () {
     $without = testAccountWithPackageFeatures([PackageFeature::OrderLimit->value => 10]);
 
-    $this->actingAs($without->owner)->withHeaders(friendlyInertia())->get(route('staff.index'))
+    // A page shows the package block in its place (D136); an action behind it
+    // is refused with the pop-up.
+    $this->actingAs($without->owner)->withHeaders(friendlyInertia())
+        ->post(route('staff.invitations.store'), ['email' => 'someone@example.com', 'role' => 'staff'])
         ->assertStatus(403)
         ->assertJsonPath('banijError.kind', 'package_feature')
         ->assertJsonPath('banijError.action.label', 'Upgrade Package')
