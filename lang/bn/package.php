@@ -300,6 +300,7 @@ return [
             'content_library' => 'কনটেন্ট লাইব্রেরি',
             'staff' => 'স্টাফ',
             'websites' => 'আমার ওয়েবসাইট',
+            'my_products' => 'আমার পণ্য',
         ],
     ],
 

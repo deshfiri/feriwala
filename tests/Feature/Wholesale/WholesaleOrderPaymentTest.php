@@ -1495,6 +1495,31 @@ describe('store at Banij Warehouse or deliver to my address (D34, amended 2026-1
             ->assertSessionHasErrors('destination');
     });
 
+    it('offers a wholesale-only package delivery only: storing is for selling from a website (D136)', function () {
+        $buyer = testAccountWithPackageFeatures([
+            PackageFeature::WholesaleEnabled->value => '1',
+            PackageFeature::PartnerSellingEnabled->value => '0',
+        ], AccountStatus::Active);
+        wholesaleOrderCart($buyer, [[$this->kettle, 2]]);
+        $this->actingAs($buyer->owner);
+
+        $this->get(route('wholesale.checkout.show'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('checkout.destination', 'address')
+                ->has('checkout.destinations', 1)
+                ->where('checkout.destinations.0.value', 'address'));
+
+        $this->put(route('wholesale.checkout.destination.update'), ['destination' => 'warehouse'])
+            ->assertSessionHasErrors('destination');
+        $this->post(route('wholesale.cart.items.store'), ['product' => $this->kettle->slug, 'quantity' => 1, 'destination' => 'warehouse'])
+            ->assertSessionHasErrors('destination');
+
+        // A choice saved before is not kept: the purchase is delivered.
+        Cart::query()->where('business_account_id', $buyer->id)->update(['destination' => WholesaleDestination::Warehouse->value]);
+        $this->get(route('wholesale.checkout.show'))
+            ->assertInertia(fn (Assert $page) => $page->where('checkout.destination', 'address'));
+    });
+
     it('lets Buy more from My Products put the product in the cart kept at Banij Warehouse and go to checkout', function () {
         $this->post(route('wholesale.cart.items.store'), [
             'product' => $this->kettle->slug,

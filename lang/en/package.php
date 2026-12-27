@@ -300,6 +300,7 @@ return [
             'content_library' => 'Content Library',
             'staff' => 'Staff',
             'websites' => 'My Websites',
+            'my_products' => 'My Products',
         ],
     ],
 
