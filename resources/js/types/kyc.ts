@@ -361,6 +361,8 @@ export type KycHistoryRound = {
         detail: string | null;
         is_required: boolean;
         status: KycRequirementStatus;
+        /** What we wrote about this one, e.g. why it was sent back. */
+        feedback: string[];
     }[];
     feedback: {
         outcome: string;

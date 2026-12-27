@@ -59,7 +59,10 @@ export default function GroupCard({
     lead,
     trail,
     footer,
+    feedback = [],
 }: {
+    /** What the reviewer wrote about it, where its documents do not say it. */
+    feedback?: string[];
     /** At the foot of the open group: its own Submit (D110). */
     footer?: ReactNode;
     /** At the top of the open group: the issuing country, for the identity group. */
@@ -79,6 +82,15 @@ export default function GroupCard({
     const chosen = group.options.filter((option) =>
         group.selected.includes(option.key),
     );
+    const reasons =
+        editable && (group.section?.status ?? 'open') === 'open'
+            ? [
+                  ...(group.section?.sent_back && group.section.note
+                      ? [group.section.note]
+                      : []),
+                  ...feedback,
+              ]
+            : [];
 
     return (
         <StepCard
@@ -95,14 +107,15 @@ export default function GroupCard({
             onToggle={onToggle}
             data-test="kyc-group"
         >
-            {/* Sent back on its own: why, before anything else (D110). */}
-            {group.section?.sent_back && group.section.note && (
+            {/* Sent back: why, before anything else (D110). Only while it is
+                open to change: once sent again, or approved, it is over. */}
+            {reasons.length > 0 && (
                 <Notice
                     tone="warning"
                     title={t('kyc.section.sent_back_title')}
                     data-test="kyc-section-sent-back"
                 >
-                    <p className="whitespace-pre-line">{group.section.note}</p>
+                    <p className="whitespace-pre-line">{reasons.join('\n')}</p>
                 </Notice>
             )}
 
@@ -1006,96 +1019,101 @@ function SlotField({
 
                     {current ? (
                         // The file's mark and name, its actions under the
-                        // name; on a phone the actions take a row of their
-                        // own, the full width, so they never wrap.
-                        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 p-3">
-                            {/* The picture, or the file's mark, opens the document large. */}
-                            <button
-                                type="button"
-                                disabled={!storedUrl}
-                                onClick={() => {
-                                    setShowStored(true);
-                                    setViewing(true);
-                                }}
-                                className="focus-visible:ring-ring hover:border-brand/50 shrink-0 overflow-hidden rounded-lg border transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-default sm:row-span-2"
-                                aria-label={`${t('kyc.batch_form.preview')}: ${slot.label}`}
-                            >
-                                {thumbnail ? (
-                                    <img
-                                        src={thumbnail}
-                                        alt=""
-                                        className="size-14 object-cover sm:size-16"
-                                    />
-                                ) : (
-                                    <span className="bg-muted text-muted-foreground flex size-14 items-center justify-center sm:size-16">
-                                        <FileText
-                                            className="size-6"
-                                            aria-hidden="true"
+                        // name. Measured by this box, not the screen: two
+                        // sit side by side (front and back), and a narrow
+                        // one gives the actions the full width.
+                        <div className="@container">
+                            <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 p-3">
+                                {/* The picture, or the file's mark, opens the document large. */}
+                                <button
+                                    type="button"
+                                    disabled={!storedUrl}
+                                    onClick={() => {
+                                        setShowStored(true);
+                                        setViewing(true);
+                                    }}
+                                    className="focus-visible:ring-ring hover:border-brand/50 shrink-0 overflow-hidden rounded-lg border transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-default @sm:row-span-2"
+                                    aria-label={`${t('kyc.batch_form.preview')}: ${slot.label}`}
+                                >
+                                    {thumbnail ? (
+                                        <img
+                                            src={thumbnail}
+                                            alt=""
+                                            className="size-14 object-cover sm:size-16"
                                         />
-                                    </span>
-                                )}
-                            </button>
-                            <div className="min-w-0 space-y-0.5 sm:self-end">
-                                <p className="truncate text-sm font-medium">
-                                    {current.name}
-                                </p>
-                                <p className="text-muted-foreground text-xs tabular-nums">
-                                    {current.size_bytes !== null
-                                        ? formatSize(current.size_bytes)
-                                        : ''}
-                                </p>
-                            </div>
-                            <div className="col-span-2 -ms-2 flex items-center gap-1 sm:col-span-1 sm:col-start-2 sm:self-start">
-                                {storedUrl && (
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        className="h-7 px-2"
-                                        onClick={() => {
-                                            setShowStored(true);
-                                            setViewing(true);
-                                        }}
-                                        data-test="kyc-preview"
-                                    >
-                                        <Eye aria-hidden="true" />
-                                        {t('kyc.batch_form.preview')}
-                                    </Button>
-                                )}
-                                {!locked && (
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        className="h-7 px-2"
-                                        disabled={request.busy}
-                                        onClick={() => input.current?.click()}
-                                    >
-                                        <RefreshCw aria-hidden="true" />
-                                        {t('kyc.batch_form.replace')}
-                                    </Button>
-                                )}
-                                {/* With the other actions, not in a
+                                    ) : (
+                                        <span className="bg-muted text-muted-foreground flex size-14 items-center justify-center sm:size-16">
+                                            <FileText
+                                                className="size-6"
+                                                aria-hidden="true"
+                                            />
+                                        </span>
+                                    )}
+                                </button>
+                                <div className="min-w-0 space-y-0.5 @sm:self-end">
+                                    <p className="truncate text-sm font-medium">
+                                        {current.name}
+                                    </p>
+                                    <p className="text-muted-foreground text-xs tabular-nums">
+                                        {current.size_bytes !== null
+                                            ? formatSize(current.size_bytes)
+                                            : ''}
+                                    </p>
+                                </div>
+                                <div className="col-span-2 -mx-1.5 flex flex-wrap items-center gap-0.5 @sm:col-span-1 @sm:col-start-2 @sm:me-0 @sm:gap-1 @sm:self-start">
+                                    {storedUrl && (
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            className="h-7 gap-1.5 px-1.5 has-[>svg]:px-1.5 @sm:px-2 @sm:has-[>svg]:px-2"
+                                            onClick={() => {
+                                                setShowStored(true);
+                                                setViewing(true);
+                                            }}
+                                            data-test="kyc-preview"
+                                        >
+                                            <Eye aria-hidden="true" />
+                                            {t('kyc.batch_form.preview')}
+                                        </Button>
+                                    )}
+                                    {!locked && (
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            className="h-7 gap-1.5 px-1.5 has-[>svg]:px-1.5 @sm:px-2 @sm:has-[>svg]:px-2"
+                                            disabled={request.busy}
+                                            onClick={() =>
+                                                input.current?.click()
+                                            }
+                                        >
+                                            <RefreshCw aria-hidden="true" />
+                                            {t('kyc.batch_form.replace')}
+                                        </Button>
+                                    )}
+                                    {/* With the other actions, not in a
                                         column of its own: one row, on a
                                         phone too. */}
-                                {!locked && (
-                                    <ConfirmButton
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon"
-                                        className="text-muted-foreground hover:text-danger ms-auto size-7"
-                                        disabled={request.busy}
-                                        onClick={clear}
-                                        aria-label={`${t('kyc.batch_form.remove')}: ${slot.label}`}
-                                        confirm={{
-                                            confirmLabel: t(
-                                                'kyc.batch_form.remove',
-                                            ),
-                                        }}
-                                    >
-                                        <Trash2 className="size-4" />
-                                    </ConfirmButton>
-                                )}
+                                    {!locked && (
+                                        <ConfirmButton
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            className="text-muted-foreground hover:text-danger ms-auto size-7"
+                                            disabled={request.busy}
+                                            onClick={clear}
+                                            aria-label={`${t('kyc.batch_form.remove')}: ${slot.label}`}
+                                            confirm={{
+                                                confirmLabel: t(
+                                                    'kyc.batch_form.remove',
+                                                ),
+                                            }}
+                                        >
+                                            <Trash2 className="size-4" />
+                                        </ConfirmButton>
+                                    )}
+                                </div>
                             </div>
                         </div>
                     ) : locked ? (

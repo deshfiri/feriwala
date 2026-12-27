@@ -290,7 +290,7 @@ return [
         'due_with_days' => 'Due :date — :count days left',
         'overdue' => 'This was due on :date.',
         'verified_by_team' => 'Verified by our team.',
-        'feedback' => 'What we told you',
+        'reason' => 'Reason',
         'status' => [
             'verified' => 'Verified',
             'accepted' => 'Accepted',
@@ -467,7 +467,6 @@ return [
         'sent_back_title' => 'Banij sent your :document back',
         'sent_back_help' => 'Please send it again.',
         'selfie_sent_back' => 'Banij sent your selfie back',
-        'only_sent_back' => 'Only the parts marked "Sent back" need changing. Everything else is kept.',
         'status_complete' => 'Complete',
         'status_not_started' => 'Not started',
         'status_in_progress' => 'In progress',

@@ -12,6 +12,7 @@ use App\Domain\Kyc\Models\KycDocumentType;
 use App\Domain\Kyc\Models\KycEvidenceReview;
 use App\Domain\Kyc\Models\KycRequirementSlot;
 use App\Domain\Kyc\Models\KycSubmission;
+use App\Domain\Kyc\Queries\ApplicantKycHistory;
 use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Supplier\Models\SupplierKycDocument;
 use App\Domain\Supplier\Models\SupplierKycSubmission;
@@ -763,6 +764,40 @@ describe('reviewing a Partner round group by group', function () {
             ->and($review->user_visible_feedback)->toContain(__('kyc.batch_form.identity_step').' — Passport: The photo is blurred.');
     });
 
+    it('puts the reason on the verification it is about, whatever language it was reviewed in', function () {
+        $reject = fn (int $index, string $note) => [...adminBatchVerdicts($this->batch)[$index], 'status' => 'rejected', 'note' => $note];
+
+        $this->actingAs($this->admin, 'web')->post(route('admin.kyc.evidence-review', $this->round), [
+            'verdicts' => [$reject(0, 'The photo is blurred.'), $reject(1, 'The number is wrong.')],
+        ])->assertSessionHasNoErrors();
+        $this->actingAs($this->admin, 'web')->post(route('admin.kyc.decide', $this->round), ['outcome' => 'resubmit', 'feedback' => 'Please send both again.'])
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($this->applicant)->get(route('kyc.history'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('rounds.0.verifications.0.feedback', ['Please send both again.', 'Passport: The photo is blurred.'])
+                // Names neither, and two were sent back: said on both.
+                ->where('rounds.0.verifications.1.feedback', ['Please send both again.', 'TIN: The number is wrong.']));
+
+        // On the form, inside each group, without repeating what its
+        // documents already say.
+        $this->actingAs($this->applicant)->get(route('kyc.create'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('group_feedback', fn ($feedback) => collect($feedback)->values()->map(fn ($lines) => collect($lines)->all())->all() === [['Please send both again.'], ['Please send both again.']]));
+
+        $this->round->reviews()->create([
+            'reviewer_id' => $this->admin->id,
+            'from_status' => KycStatus::Submitted,
+            'to_status' => KycStatus::ResubmissionRequired,
+            'user_visible_feedback' => __('kyc.batch_form.identity_step', [], 'bn')." — Passport: ঝাপসা\nআবার দিন",
+        ]);
+
+        $placed = collect(app(ApplicantKycHistory::class)->forAccount($this->round->businessAccount)[1]['verifications']);
+
+        expect($placed[0]['feedback'])->toContain('Passport: ঝাপসা', 'আবার দিন')
+            ->and($placed[1]['feedback'])->toBe(['Please send both again.', 'TIN: The number is wrong.']);
+    });
+
     it('asks again only for what failed: the accepted evidence comes with the next round', function () {
         $this->actingAs($this->admin, 'web')->post(route('admin.kyc.evidence-review', $this->round), [
             'verdicts' => [
@@ -923,6 +958,23 @@ describe('reviewing a Supplier round group by group', function () {
         // The first photo is kept, superseded, rather than deleted.
         expect(SupplierKycDocument::query()->count())->toBe(2)
             ->and(SupplierKycDocument::query()->whereNull('superseded_at')->count())->toBe(1);
+    });
+
+    it('tells the Supplier why inside the section sent back, without saying it twice', function () {
+        $this->actingAs($this->admin, 'web')->post(route('admin.suppliers.kyc.evidence-review', $this->supplier), [
+            'verdicts' => [
+                [...adminBatchVerdicts($this->batch)[0], 'status' => 'rejected', 'note' => 'Page cut off.'],
+                adminBatchVerdicts($this->batch)[1],
+            ],
+        ])->assertSessionHasNoErrors();
+        $this->actingAs($this->admin, 'web')->post(route('admin.suppliers.kyc.correction.store', $this->supplier), ['feedback' => 'Use a scanner if you can.'])
+            ->assertSessionHasNoErrors();
+
+        // The photo's own note is beside the photo already.
+        $this->actingAs($this->supplier, 'supplier')->get(route('supplier.kyc.create'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('batch.groups.0.options.1.slots.0.current.note', 'Page cut off.')
+                ->where('group_feedback', fn ($feedback) => collect($feedback)->map(fn ($lines) => collect($lines)->all())->all() === [$page->toArray()['props']['batch']['groups'][0]['key'] => ['Use a scanner if you can.']]));
     });
 
     it('refuses a verdict from staff who may not review Suppliers', function () {

@@ -898,6 +898,50 @@ describe('one group at a time', () => {
         ).toEqual(['false', 'true']);
     });
 
+    it('says why a section was sent back inside it: not when folded, sent again or approved (owner, 2026-12-28)', () => {
+        const draw = (status: 'open' | 'submitted' | 'approved') => (
+            <BatchKycForm
+                batch={batch([
+                    group('any', [nid({ chosen: true })], {
+                        section: {
+                            status,
+                            editable: status === 'open',
+                            submitted_at: null,
+                            sent_back: false,
+                            note: null,
+                            missing: [],
+                        },
+                    }),
+                ])}
+                endpoints={endpoints}
+                feedback={{ identity: ['Take a clear selfie'] }}
+            />
+        );
+        const view = mount(batch([]));
+        const says = () => view.textContent?.includes('Take a clear selfie');
+        const fold = () =>
+            act(() =>
+                view
+                    .querySelector<HTMLButtonElement>('[aria-expanded]')
+                    ?.click(),
+            );
+
+        act(() => root.render(<div key="open">{draw('open')}</div>));
+        expect(says()).toBe(true);
+        fold();
+        expect(says()).toBe(false);
+
+        for (const status of ['submitted', 'approved'] as const) {
+            act(() => root.render(<div key={status}>{draw(status)}</div>));
+            expect(
+                view
+                    .querySelector('[aria-expanded]')
+                    ?.getAttribute('aria-expanded'),
+            ).toBe('true');
+            expect(says()).toBe(false);
+        }
+    });
+
     it('opens the first group still to do and folds the rest, each with an arrow to unfold', () => {
         const view = mount(
             batch([

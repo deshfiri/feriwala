@@ -49,6 +49,7 @@ const round = (overrides: Partial<KycHistoryRound> = {}): KycHistoryRound => ({
             detail: 'National ID',
             is_required: true,
             status: 'verified',
+            feedback: [],
         },
         {
             key: 'business',
@@ -56,6 +57,7 @@ const round = (overrides: Partial<KycHistoryRound> = {}): KycHistoryRound => ({
             detail: 'Trade Licence · TIN',
             is_required: true,
             status: 'verified',
+            feedback: [],
         },
     ],
     feedback: [],
@@ -110,6 +112,7 @@ describe('the verification history', () => {
                                 detail: 'Passport',
                                 is_required: true,
                                 status: 'supplied',
+                                feedback: [],
                             },
                         ],
                     }),
@@ -120,5 +123,33 @@ describe('the verification history', () => {
         expect(container.querySelector(CARD)?.textContent).toContain(
             'Under review',
         );
+    });
+
+    it('gives the reason inside the card of the verification it is about', () => {
+        const [identity, business] = round().verifications;
+        const { container } = render(
+            <KycHistory
+                rounds={[
+                    round({
+                        verifications: [
+                            {
+                                ...identity,
+                                status: 'sent_back',
+                                feedback: ['Live selfie: Take a clear selfie'],
+                            },
+                            business,
+                        ],
+                    }),
+                ]}
+            />,
+        );
+
+        const cards = container.querySelectorAll(CARD);
+        expect(cards[0].textContent).toContain('kyc.history.reason');
+        expect(cards[0].textContent).toContain('Take a clear selfie');
+        expect(cards[1].textContent).not.toContain('Take a clear selfie');
+        expect(
+            container.querySelectorAll('[data-test="kyc-history-feedback"]'),
+        ).toHaveLength(1);
     });
 });

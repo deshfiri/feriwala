@@ -6,6 +6,7 @@ use App\Concerns\ResolvesBusinessAccount;
 use App\Domain\Kyc\Actions\OpenKycDraft;
 use App\Domain\Kyc\Actions\SendKycSection;
 use App\Domain\Kyc\Actions\SubmitKyc;
+use App\Domain\Kyc\Batch\KycFeedbackPlacement;
 use App\Domain\Kyc\Batch\KycRoundPresenter;
 use App\Domain\Kyc\Batch\KycSectionRefused;
 use App\Domain\Kyc\Batch\PartnerKycRound;
@@ -43,6 +44,7 @@ class KycController extends Controller
         ApplicableRequirements $requirements,
         KycRoundPresenter $presenter,
         KycDocumentStore $store,
+        KycFeedbackPlacement $placement,
     ): Response {
         $account = $this->businessAccountFor($request);
 
@@ -52,13 +54,14 @@ class KycController extends Controller
         // back and what they said. This one is new and has no review yet.
         $sentBack = $submission->status->isEditable() ? $submission->sentBackRound() : null;
 
+        $round = new PartnerKycRound($submission, $store);
+        $batch = $presenter->present($round, $sentBack === null ? null : new PartnerKycRound($sentBack, $store));
+        $feedback = ($sentBack ?? $submission)->reviews()->first()?->user_visible_feedback;
+
         return Inertia::render('onboarding/kyc', [
             // The grouped form, for a round on a batch version (D30); null for
             // one that keeps the earlier flat list below.
-            'batch' => $presenter->present(
-                new PartnerKycRound($submission, $store),
-                $sentBack === null ? null : new PartnerKycRound($sentBack, $store),
-            ),
+            'batch' => $batch,
             'submission' => [
                 'id' => $submission->public_id,
                 'status' => $submission->status->value,
@@ -72,7 +75,9 @@ class KycController extends Controller
             ],
             'issuing_countries' => $this->issuingCountries(),
             'requirements' => $requirements->forForm($account, $submission),
-            'feedback' => ($sentBack ?? $submission)->reviews()->first()?->user_visible_feedback,
+            'feedback' => $feedback,
+            // The same, on the group each part of it is about.
+            'group_feedback' => (object) $placement->forForm($round->definition(), $batch, $feedback),
             // Banij asked this trading partner to verify again: what they were
             // told, and by when. Never the internal reason (§7.3).
             'verify_again' => $submission->status->isEditable() && $submission->isReverification()
