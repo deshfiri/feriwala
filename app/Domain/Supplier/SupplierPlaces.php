@@ -16,10 +16,11 @@ use App\Domain\Supplier\Models\Supplier;
 use Illuminate\Validation\ValidationException;
 
 /**
- * A vendor's business and warehouse address in the Banij address format
- * (D128): a district and an area from the address list, the detailed address
- * and the postcode, kept in the vendor's own address book — the business
- * address as its registered address, the warehouse as its pickup address.
+ * A vendor's business, warehouse and home address in the Banij address format
+ * (D128, D133): a district and an area from the address list, the detailed
+ * address and the postcode, kept in the vendor's own address book — the
+ * business address as its registered address, the warehouse as its pickup
+ * address, the home as its residential address.
  *
  * The profile's text columns stay, written from the address as Banij writes
  * it out, because the mobile app, documents and older screens read them. An
@@ -31,6 +32,7 @@ class SupplierPlaces
     public const BLOCKS = [
         'business_address' => SupplierAddressType::Registered,
         'warehouse_address' => SupplierAddressType::Pickup,
+        'personal_address' => SupplierAddressType::Residential,
     ];
 
     public function __construct(
