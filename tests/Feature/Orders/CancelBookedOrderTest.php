@@ -55,6 +55,7 @@ use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Models\CourierReturn;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Queries\OrderRevisionEligibility;
+use App\Domain\Order\Queries\PurchaseUnitsInUse;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
@@ -764,6 +765,29 @@ describe('what staff are shown', function () {
         app(ReinstateCancelledOrder::class)->handle($order->refresh(), $this->staff, 'The customer wants it after all.');
 
         expect($order->refresh()->status)->not->toBe(OrderStatus::Cancelled);
+    });
+
+    it('asks where the goods are of one brought back before it was paid, once a courier is booked', function () {
+        websiteTestWallet($this->account, '0.00');
+        $order = bookedStorefrontOrder('online');
+        bookedCancel($order)->assertSessionHasNoErrors();
+        app(ReinstateCancelledOrder::class)->handle($order->refresh(), $this->staff, 'The customer wants it after all.');
+        $order = wholesaleOpsPayOnline($order->refresh());
+        $this->post(route('admin.orders.courier-booking.store', $order->public_id))->assertSessionHasNoErrors();
+
+        $this->getJson(route('admin.orders.quick-view', $order->public_id))->assertJsonPath('cancel_parcel.goods', true);
+    });
+
+    it('names an order brought back among those a purchase\'s units went to', function () {
+        websiteTestWallet($this->account, '0.00');
+        $purchase = wholesaleOpsPayOnline(wholesaleOpsOrder($this->account, $this->stock, 5, ['wholesale_destination' => WholesaleDestination::Warehouse]));
+        $order = bookedStorefrontOrder('cod');
+        bookedCancel($order)->assertSessionHasNoErrors();
+        expect(app(PurchaseUnitsInUse::class)->sentence($purchase->refresh()))->not->toContain($order->reference);
+
+        app(ReinstateCancelledOrder::class)->handle($order->refresh(), $this->staff, 'The customer wants it after all.');
+
+        expect(app(PurchaseUnitsInUse::class)->sentence($purchase))->toContain($order->reference);
     });
 });
 

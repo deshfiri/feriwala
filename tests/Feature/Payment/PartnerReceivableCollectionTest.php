@@ -12,6 +12,7 @@ use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\Models\StockReservation;
 use App\Domain\Order\Actions\CancelStoreOrder;
 use App\Domain\Order\Actions\InitiateOrderPayment;
+use App\Domain\Order\Actions\ReinstateCancelledOrder;
 use App\Domain\Order\Actions\ReleaseCollectableReceivables;
 use App\Domain\Order\Actions\SetPartnerCollectionDeadline;
 use App\Domain\Order\Enums\OrderStatus;
@@ -124,6 +125,13 @@ function partnerCollectLapse(Order $order): void
         ->update(['expires_at' => now()->subMinute()]);
 
     app(ReleaseExpiredReservations::class)->handle();
+}
+
+/** Cancelled by staff and taken back, so its stock is set aside again. */
+function partnerCollectTakenBack(Order $order): void
+{
+    app(CancelStoreOrder::class)->handle($order, test()->admin, 'Cancelled by mistake.');
+    app(ReinstateCancelledOrder::class)->handle($order->refresh(), test()->admin, 'Cancelled by mistake.');
 }
 
 function partnerCollectDebits(): int
@@ -396,6 +404,20 @@ describe('stock that has to be secured first', function () {
             ->and(StockReservation::query()->where('status', StockReservationStatus::Active->value)->count())->toBe(0);
     });
 
+    it('collects on the stock set aside again when the order\'s cancellation was taken back, and sets no more aside', function () {
+        partnerCollectFund('0.00', '9000.00');
+
+        [$order] = partnerCollectVerified(beforeNotice: fn (Order $order) => partnerCollectTakenBack($order));
+
+        $hold = OrderHoldReservation::query()->sole();
+
+        expect(partnerCollectionOf($order)->status)->toBe(ReceivableCollectionStatus::Collected)
+            ->and($hold->purpose)->toBe('reinstated')
+            ->and($hold->reservation->status)->toBe(StockReservationStatus::Committed)
+            ->and(partnerCollectStock()->available)->toBe(48)
+            ->and($order->status)->toBe(OrderStatus::Paid);
+    });
+
     it('holds the replacement stock to the deadline when the Wallet is short as well', function () {
         partnerCollectFund('0.00', '100.00');
 
@@ -456,10 +478,12 @@ describe('the deadline', function () {
             ->and(partnerCollectDebits())->toBeGreaterThanOrEqual(1);
     });
 
-    it('releases the stock and asks for a refund when it passes with the Wallet still short', function () {
+    it('releases the stock and asks for a refund when it passes with the Wallet still short', function (bool $takenBack) {
         partnerCollectFund('0.00', '100.00');
-        [$order, $payment] = partnerCollectVerified();
-        $reservation = $order->items()->sole()->stockReservation;
+        [$order, $payment] = partnerCollectVerified(beforeNotice: fn (Order $order) => $takenBack && partnerCollectTakenBack($order));
+        $reservation = StockReservation::query()->latest('id')->first();
+        expect($reservation->status)->toBe(StockReservationStatus::Active)
+            ->and(partnerCollectStock()->available)->toBe(48);
 
         $this->travel(25)->hours();
         app(ReleaseCollectableReceivables::class)->sweep();
@@ -479,7 +503,7 @@ describe('the deadline', function () {
             ->and(partnerCollectDebits())->toBe(0)
             ->and(partnerCollectWallet()->total->toDecimal())->toBe('100.00')
             ->and(AuditLog::query()->where('action', 'order_receivable.deadline_expired')->count())->toBe(1);
-    });
+    })->with(['the stock it was placed with' => false, 'set aside again after its cancellation was taken back' => true]);
 
     it('is closed once, however many times the sweep passes over it', function () {
         [$order] = partnerCollectVerified();

@@ -2,10 +2,13 @@
 
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\Enums\AccountRole;
+use App\Domain\Account\VerificationCodes;
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Courier\Actions\EndCourierBooking;
+use App\Domain\Inventory\Actions\ReleaseExpiredReservations;
 use App\Domain\Inventory\Enums\StockReservationStatus;
+use App\Domain\Inventory\Models\PartnerStockCostLot;
 use App\Domain\Inventory\Models\PartnerStockItem;
 use App\Domain\Inventory\Models\StockReservation;
 use App\Domain\Inventory\Models\Warehouse;
@@ -17,12 +20,18 @@ use App\Domain\Order\Actions\CancelStoreOrder;
 use App\Domain\Order\Actions\ConfirmCodOrder;
 use App\Domain\Order\Actions\ConfirmOrderPayment;
 use App\Domain\Order\Actions\DecideOrderReturn;
+use App\Domain\Order\Actions\ExpireUnconfirmedCodOrders;
+use App\Domain\Order\Actions\ExpireUnpaidOrders;
 use App\Domain\Order\Actions\HoldOrder;
+use App\Domain\Order\Actions\InitiateOrderPayment;
 use App\Domain\Order\Actions\MarkPartnerStockSold;
 use App\Domain\Order\Actions\PlaceWebsiteOrder;
 use App\Domain\Order\Actions\ReceiveReturnedItems;
+use App\Domain\Order\Actions\ReinstateCancelledOrder;
 use App\Domain\Order\Actions\ReleaseOrderHold;
 use App\Domain\Order\Actions\RequestOrderReturn;
+use App\Domain\Order\Actions\SendCodConfirmationCode;
+use App\Domain\Order\Actions\SendOrderPaymentLink;
 use App\Domain\Order\Actions\TakeOrderStep;
 use App\Domain\Order\Data\ReturnedLine;
 use App\Domain\Order\Data\ReturnSubmission;
@@ -43,6 +52,7 @@ use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderHoldReservation;
 use App\Domain\Order\Models\OrderReturn;
+use App\Domain\Order\Queries\WebsiteOrderPayload;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
@@ -53,6 +63,7 @@ use App\Domain\Website\Enums\WebsiteProductStatus;
 use App\Domain\Website\Enums\WebsiteSyncStatus;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteProduct;
+use App\Http\Resources\Mobile\Websites\WebsiteOrderDetailResource;
 use App\Models\User;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
@@ -398,7 +409,7 @@ describe('taking a cancellation back', function () {
         expect($order->status)->toBe(OrderStatus::Confirmed)
             ->and($order->stage)->toBe(OrderStage::Confirmed)
             ->and($order->cancelled_at)->toBeNull()
-            ->and($order->payment->refresh()->status)->toBe(PaymentStatus::Pending)
+            ->and($order->payment->refresh()->status)->toBe(PaymentStatus::Draft)
             // Its stock is set aside again, under a new reference linked to the line.
             ->and(storeOrderBuckets())->toMatchArray(['available' => 18, 'reserved' => 2])
             ->and(OrderHoldReservation::query()->where('purpose', OrderHoldReservation::REINSTATED)->count())->toBe(1);
@@ -413,6 +424,107 @@ describe('taking a cancellation back', function () {
 
         expect($order->refresh()->status)->toBe(OrderStatus::Shipped)
             ->and(storeOrderBuckets())->toMatchArray(['available' => 18, 'reserved' => 0, 'processing' => 2]);
+    });
+
+    // Found 2026-12-27: taken back on the time it had the first time, it was cancelled
+    // again within the minute, and its customer could not pay or confirm it before that.
+    it('gives a customer who had not paid a new hour, and lets them pay', function (int $minutes) {
+        $order = storeOrderPlace(method: 'online');
+        app(InitiateOrderPayment::class)->handle($order);
+        $this->travel($minutes)->minutes();
+        // By the clock once their first 15 minutes are over, else by staff.
+        app(ExpireUnpaidOrders::class)->handle();
+        app(CancelStoreOrder::class)->handle($order, $this->staff, 'Not paid.');
+        expect($order->refresh()->status)->toBe(OrderStatus::Cancelled)
+            ->and(storeOrderBuckets())->toMatchArray(['available' => 20, 'reserved' => 0]);
+
+        app(ReinstateCancelledOrder::class)->handle($order, $this->staff, 'They want to pay after all.');
+        $this->travel(58)->minutes();
+        app(ExpireUnpaidOrders::class)->handle();
+        app(ReleaseExpiredReservations::class)->handle();
+
+        expect($order->refresh()->status)->toBe(OrderStatus::PaymentPending)
+            ->and($order->payment->status)->toBe(PaymentStatus::Initiated)
+            ->and(app(SendOrderPaymentLink::class)->canSend($order))->toBeTrue()
+            ->and(app(InitiateOrderPayment::class)->handle($order))->toBe('https://pay.test/go')
+            ->and(storeOrderBuckets())->toMatchArray(['available' => 18, 'reserved' => 2]);
+
+        $payment = $order->payment->refresh();
+        $payment->transitionTo(PaymentStatus::Paid);
+        $payment->forceFill(['completed_at' => now(), 'gateway_reference' => 'wf-'.Str::random(8)])->save();
+        app(ConfirmOrderPayment::class)->handle($payment);
+
+        // The stock set aside again is held until dispatch, like a first hold.
+        expect($order->refresh()->status)->toBe(OrderStatus::Paid)
+            ->and(StockReservation::query()->latest('id')->first()->expires_at->greaterThan(now()->addYear()))->toBeTrue();
+    })->with(['cancelled by staff in time' => 5, 'cancelled when their time ran out' => 20]);
+
+    it('leaves them the longer time they had, and lets them pay though their gateway had called it pending', function () {
+        $this->freezeSecond();
+        $order = storeOrderPlace(method: 'online');
+        app(InitiateOrderPayment::class)->handle($order);
+        // A Partner may give a customer up to a day (D68).
+        $order->payment->refresh()->transitionTo(PaymentStatus::Pending)->forceFill(['expires_at' => now()->addDay()])->save();
+
+        app(CancelStoreOrder::class)->handle($order, $this->staff, 'By mistake.');
+        app(ReinstateCancelledOrder::class)->handle($order, $this->staff, 'By mistake.');
+
+        expect($order->refresh()->payment->expires_at->equalTo(now()->addDay()))->toBeTrue()
+            // Its stock a minute longer, as a new order's.
+            ->and(StockReservation::query()->latest('id')->first()->expires_at->equalTo(now()->addDay()->addMinute()))->toBeTrue()
+            ->and(app(InitiateOrderPayment::class)->handle($order))->toBe('https://pay.test/go');
+    });
+
+    it('cancels it again when that hour passes unpaid, and puts its stock back on sale', function () {
+        $order = storeOrderPlace(method: 'online');
+        app(CancelStoreOrder::class)->handle($order, $this->staff, 'Not paid.');
+        app(ReinstateCancelledOrder::class)->handle($order, $this->staff, 'They want to pay after all.');
+
+        $this->travel(60)->minutes();
+        app(ExpireUnpaidOrders::class)->handle();
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Cancelled)
+            ->and($order->payment->refresh()->status)->toBe(PaymentStatus::Cancelled)
+            ->and(storeOrderBuckets())->toMatchArray(['available' => 20, 'reserved' => 0]);
+    });
+
+    it('gives a cash-on-delivery customer a new day to confirm, and takes their code', function () {
+        $order = storeOrderPlace();
+        $this->travel(25)->hours();
+        app(ExpireUnconfirmedCodOrders::class)->handle();
+        expect($order->refresh()->status)->toBe(OrderStatus::Cancelled);
+
+        app(ReinstateCancelledOrder::class)->handle($order, $this->staff, 'They want it after all.');
+        $this->travel(23)->hours();
+        app(ExpireUnconfirmedCodOrders::class)->handle();
+        expect($order->refresh()->status)->toBe(OrderStatus::CustomerVerificationPending);
+
+        $code = app(VerificationCodes::class)->issue(SendCodConfirmationCode::PURPOSE, app(SendCodConfirmationCode::class)->identifierFor($order));
+        app(ConfirmCodOrder::class)->handle($order, $code);
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Confirmed)
+            ->and(storeOrderBuckets())->toMatchArray(['available' => 18, 'reserved' => 2])
+            ->and(StockReservation::query()->latest('id')->first()->expires_at->greaterThan(now()->addYear()))->toBeTrue();
+    });
+
+    it('shows its Partner, their app and the shop until when its stock is held now', function () {
+        $this->freezeSecond();
+        $order = storeOrderPlace();
+        app(CancelStoreOrder::class)->handle($order, $this->staff, 'By mistake.');
+        app(ReinstateCancelledOrder::class)->handle($order, $this->staff, 'By mistake.');
+        $order = $order->refresh();
+        $until = now()->addDay()->toIso8601String();
+        $held = ['status' => 'active', 'status_label' => 'Active', 'expires_at' => $until];
+
+        $this->actingAs($this->account->owner)
+            ->get(route('websites.orders.show', [$this->website->public_id, $order->public_id]))
+            ->assertInertia(fn (Assert $page) => $page->where('order.lines.0.reservation', $held));
+
+        $shop = app(WebsiteOrderPayload::class)->for($order);
+
+        expect(WebsiteOrderDetailResource::make($order)->resolve()['lines'][0]['reservation'])->toBe($held)
+            ->and($shop['stock_reservation'])->toBe(['expires_at' => $until])
+            ->and($shop['confirmation'])->toMatchArray(['state' => 'pending', 'expires_at' => $until]);
     });
 
     it('never takes back the cancellation of a paid order, which went to a refund', function () {
@@ -627,8 +739,15 @@ describe('returns after dispatch', function () {
     beforeEach(function () {
         $this->warehouse = Warehouse::create(['code' => 'DHK', 'name' => 'Dhaka', 'is_default' => true]);
 
-        $this->deliveredOrder = function (): OrderReturn {
-            $order = storeOrderAdvance(storeOrderPlace(codeNeeded: false), STORE_ORDER_FULL_RUN);
+        $this->deliveredOrder = function (bool $takenBack = false): OrderReturn {
+            $order = storeOrderPlace(codeNeeded: false);
+
+            if ($takenBack) {
+                app(CancelStoreOrder::class)->handle($order, $this->staff, 'By mistake.');
+                app(ReinstateCancelledOrder::class)->handle($order, $this->staff, 'By mistake.');
+            }
+
+            $order = storeOrderAdvance($order->refresh(), STORE_ORDER_FULL_RUN);
             $order->moveTo(OrderStatus::Delivered, new StatusChange(reason: 'Delivered.'), OrderStatusChangeSource::System);
             app(MarkPartnerStockSold::class)->handle($order);
 
@@ -643,8 +762,8 @@ describe('returns after dispatch', function () {
         };
     });
 
-    it('restores sellable stock only once the goods are received and accepted', function () {
-        $return = ($this->deliveredOrder)();
+    it('restores sellable stock only once the goods are received and accepted, to the lot they were sold from', function (bool $takenBack) {
+        $return = ($this->deliveredOrder)($takenBack);
 
         expect(storeOrderBuckets())->toMatchArray(['available' => 18, 'sold' => 2]);
 
@@ -652,8 +771,9 @@ describe('returns after dispatch', function () {
             new ReturnedLine($return->items()->sole()->public_id, 2, ReturnDisposition::Restock),
         ], $this->warehouse);
 
-        expect(storeOrderBuckets())->toMatchArray(['available' => 20, 'sold' => 0]);
-    });
+        expect(storeOrderBuckets())->toMatchArray(['available' => 20, 'sold' => 0])
+            ->and(PartnerStockCostLot::query()->pluck('remaining_quantity')->all())->toBe([20]);
+    })->with(['an order like any other' => false, 'one whose cancellation was taken back' => true]);
 
     it('does not make damaged or quarantined returns sellable', function (ReturnDisposition $disposition, string $bucket) {
         $return = ($this->deliveredOrder)();
