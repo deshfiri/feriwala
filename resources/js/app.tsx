@@ -27,7 +27,7 @@ import {
 } from '@/lib/direct-upload';
 import { compressFormData } from '@/lib/image-compression';
 import { keepLinesOfResponse, withLinesOf } from '@/lib/interface-lines';
-import { reloadOnce } from '@/lib/reload-once';
+import { startReloadingOnMissingCode } from '@/lib/reload-once';
 import '@/lib/skeleton/shipped';
 import { syncDocumentLocale } from '@/lib/sync-document-locale';
 import { startWarmingNextPages } from '@/lib/warm-next-page';
@@ -62,13 +62,8 @@ startBackNavigation();
 // The next page's code comes with its data, and a touch on a link starts both.
 startWarmingNextPages();
 
-// A page's code that is gone because Banij was deployed since this tab opened:
-// the page is loaded again, once, rather than left white (2026-12-26).
-window.addEventListener('vite:preloadError', (event) => {
-    if (reloadOnce()) {
-        event.preventDefault();
-    }
-});
+// A page whose code is gone since the last deploy is loaded again, once.
+startReloadingOnMissingCode();
 
 // A form was taken, so the files it sent to R2 are finished with; or R2 no
 // longer had one of them, so the next try sends them again.
