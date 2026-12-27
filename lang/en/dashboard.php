@@ -269,6 +269,23 @@ return [
             'withdrawals_paid' => 'Withdrawals paid',
             'profit_per_order' => 'Average profit per order',
             'live_websites' => 'Live websites',
+            'purchases_placed' => 'Wholesale purchases',
+            'purchases_delivered' => 'Purchases delivered',
+            'units_bought' => 'Units bought',
+            'in_progress' => 'Orders being prepared',
+            'on_the_way' => 'Orders on the way',
+            'delivered_orders' => 'Orders delivered',
+        ],
+        // A wholesale-only package sees what it bought (D136).
+        'wholesale' => [
+            'activity' => 'What you bought, and your latest orders',
+            'trend_title' => 'Purchases trend',
+            'amount' => 'Amount',
+            'by_day' => 'Wholesale purchases and orders placed, by day.',
+            'by_week' => 'Wholesale purchases and orders placed, by week.',
+            'by_month' => 'Wholesale purchases and orders placed, by month.',
+            'most_bought' => 'Most bought products',
+            'recent_orders' => 'Recent wholesale orders',
         ],
     ],
 
