@@ -116,9 +116,10 @@ class CancelUnpaidOrder
 
             $open = in_array($payment->status, PaymentStatus::open(), true);
 
-            // Re-read under the lock: an expiry is only an expiry while the window is shut.
-            if (in_array($why, [UnpaidOrderCancellation::PaymentExpired, UnpaidOrderCancellation::ConfirmationExpired], true) && $open
-                && ($payment->expires_at === null || $payment->expires_at->isFuture())) {
+            // Re-read under the lock: an expiry is only an expiry while the window is shut,
+            // and the time of an order staff have on hold stands still (2026-12-27).
+            if (in_array($why, [UnpaidOrderCancellation::PaymentExpired, UnpaidOrderCancellation::ConfirmationExpired], true)
+                && ($locked->isOnHold() || ($open && ($payment->expires_at === null || $payment->expires_at->isFuture())))) {
                 return false;
             }
 

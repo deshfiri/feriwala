@@ -47,7 +47,9 @@ use App\Domain\Inventory\StockReservations;
 use App\Domain\Order\Actions\AdvanceOrderFulfilmentStatus;
 use App\Domain\Order\Actions\AdvanceOrderStep;
 use App\Domain\Order\Actions\CancelPaidWholesaleOrder;
+use App\Domain\Order\Actions\CancelUnpaidOrder;
 use App\Domain\Order\Actions\ExpireUnpaidOrders;
+use App\Domain\Order\Actions\HoldOrder;
 use App\Domain\Order\Actions\PlaceWholesaleOrder;
 use App\Domain\Order\Actions\ReleaseOrderHold;
 use App\Domain\Order\Enums\IntendedResaleChannel;
@@ -55,6 +57,7 @@ use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
+use App\Domain\Order\Enums\UnpaidOrderCancellation;
 use App\Domain\Order\Enums\WholesaleDestination;
 use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Models\Order;
@@ -298,6 +301,13 @@ function wholesaleOrderIpn(string $reference, string $valId = 'val-1'): array
 function wholesaleOrderNotify(Order $order): TestResponse
 {
     return test()->post(route('webhooks.payment', 'sslcommerz'), wholesaleOrderIpn((string) $order->payment?->reference));
+}
+
+/** What the scheduler runs every minute over unpaid orders and over stock. */
+function wholesaleOrderSweep(): void
+{
+    app(ExpireUnpaidOrders::class)->handle();
+    app(ReleaseExpiredReservations::class)->handle();
 }
 
 function wholesaleOrderMovements(StockMovementType $type): int
@@ -973,6 +983,90 @@ describe('failed, cancelled and expired payments (P4-10)', function () {
             ->and($order->status)->toBe(OrderStatus::Cancelled)
             ->and(Invoice::query()->count())->toBe(0)
             ->and($this->stock->refresh()->processing)->toBe(0);
+    });
+});
+
+// Found 2026-12-27: held past its time to pay, a wholesale order was cancelled while still on hold.
+describe('an order on hold that nobody has paid for', function () {
+    beforeEach(function () {
+        $this->staff = testPlatformStaff(PlatformRole::OrderManager);
+        $this->order = wholesaleOrderPlaced();
+        app(HoldOrder::class)->handle($this->order, $this->staff, 'The business asked us to wait.');
+    });
+
+    it('waits for staff, and gives its buyer a new hour to pay when it goes on', function () {
+        $this->travel(3)->days();
+        wholesaleOrderSweep();
+
+        expect($this->order->refresh()->status)->toBe(OrderStatus::PaymentPending)
+            ->and($this->order->stage)->toBe(OrderStage::OnHold)
+            ->and($this->stock->refresh()->reserved)->toBe(10);
+
+        // Its page says so, and paying waits too.
+        $this->get(route('wholesale.orders.show', $this->order->public_id))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('order.on_hold', true)
+                ->where('order.payment.window_open', false)
+                ->where('can.pay', false)
+                ->where('can.cancel', true));
+        $this->post(route('wholesale.orders.payment.store', $this->order->public_id))
+            ->assertSessionHasErrors(['order' => __('orders.refused.on_hold')]);
+
+        app(ReleaseOrderHold::class)->handle($this->order, $this->staff);
+        $this->travel(58)->minutes();
+        wholesaleOrderSweep();
+
+        $this->get(route('wholesale.orders.show', $this->order->public_id))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('order.on_hold', false)
+                ->where('order.payment.window_open', true)
+                ->where('order.stock.state', 'held')
+                ->where('can.pay', true));
+        $this->post(route('wholesale.orders.payment.store', $this->order->public_id))->assertRedirect('https://pay.test/go');
+        wholesaleOrderNotify($this->order);
+
+        expect($this->order->refresh()->status)->toBe(OrderStatus::Paid)
+            ->and($this->stock->refresh()->only(['available', 'reserved', 'processing']))->toBe(['available' => 40, 'reserved' => 0, 'processing' => 10]);
+    });
+
+    it('is cancelled when that hour passes unpaid, and its stock goes back on sale', function () {
+        $this->travel(3)->days();
+        app(ReleaseOrderHold::class)->handle($this->order, $this->staff);
+        $this->travel(60)->minutes();
+        wholesaleOrderSweep();
+
+        expect($this->order->refresh()->status)->toBe(OrderStatus::Cancelled)
+            ->and($this->stock->refresh()->only(['available', 'reserved']))->toBe(['available' => 50, 'reserved' => 0]);
+    });
+
+    it('is paid by money that arrives while it waits, however late, and goes on from its step', function () {
+        $this->travel(2)->hours();
+        wholesaleOrderNotify($this->order);
+
+        expect($this->order->refresh()->status)->toBe(OrderStatus::Paid)
+            ->and($this->order->payment?->status)->toBe(PaymentStatus::Paid)
+            ->and($this->order->stage)->toBe(OrderStage::OnHold)
+            ->and($this->stock->refresh()->processing)->toBe(10);
+
+        app(ReleaseOrderHold::class)->handle($this->order, $this->staff);
+
+        expect($this->order->refresh()->stage)->toBe(OrderStage::Confirmed);
+    });
+
+    it('may be cancelled by its buyer however long it waits, and gives its stock back', function () {
+        $this->travel(3)->days();
+        $this->post(route('wholesale.orders.cancellation.store', $this->order->public_id))->assertSessionHasNoErrors();
+
+        expect($this->order->refresh()->status)->toBe(OrderStatus::Cancelled)
+            ->and($this->order->stage)->toBe(OrderStage::Cancelled)
+            ->and($this->stock->refresh()->only(['available', 'reserved']))->toBe(['available' => 50, 'reserved' => 0]);
+    });
+
+    it('is not cancelled by a sweep that read it just before it was put on hold', function () {
+        $this->travel(1)->hour();
+
+        expect(app(CancelUnpaidOrder::class)->handle($this->order, UnpaidOrderCancellation::PaymentExpired))->toBeFalse()
+            ->and($this->order->refresh()->status)->toBe(OrderStatus::PaymentPending);
     });
 });
 

@@ -5,7 +5,6 @@ namespace App\Domain\Order\Actions;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
-use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Inventory\StockReservations;
 use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use App\Domain\Order\Enums\OrderSource;
@@ -26,7 +25,8 @@ use Illuminate\Database\DatabaseManager;
  *
  * Only an order still in Banij's hands can be held: once the parcel is with
  * the courier, stopping it is the courier's business. Where it stopped is kept
- * on the order (`hold_resume`), and stock it set aside stays set aside.
+ * on the order (`hold_resume`), and stock it set aside stays set aside. The time
+ * its customer has to pay for or confirm it stands still (2026-12-27).
  *
  * A Storefront order is held on its own status; any other order on its
  * fulfilment track, the track its steps move.
@@ -75,9 +75,7 @@ class HoldOrder
 
             // What it set aside waits with it.
             foreach ($locked->items()->with('stockReservation')->get() as $item) {
-                $reservation = OrderLineReservation::current($item);
-
-                if ($reservation?->status === StockReservationStatus::Active) {
+                foreach (OrderLineReservation::active($item) as $reservation) {
                     $this->reservations->extend($reservation, CarbonImmutable::now()->addYear());
                 }
             }

@@ -5,6 +5,7 @@ namespace App\Domain\Order\Actions;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\UnpaidOrderCancellation;
 use App\Domain\Order\Models\Order;
@@ -27,7 +28,8 @@ use Throwable;
  *   3. **Window closed** — an open payment past its deadline, including one the
  *      gateway reported as pending: the stock cannot stay off sale for money that
  *      may never come. Cancelled, and its stock given back; money that arrives
- *      later is reconciled, never applied to the cancelled order.
+ *      later is reconciled, never applied to the cancelled order. Never one staff
+ *      have on hold: its buyer gets new time when it goes on (2026-12-27).
  *
  * And one kind of exchange: **paid online, but still waiting** — what a customer
  * owed on an exchange arrived and the settlement stopped before the case (D35,
@@ -82,10 +84,13 @@ class ExpireUnpaidOrders
         );
 
         $this->each(
-            $this->waiting()->whereHas('payment', fn (Builder $query) => $query
-                ->whereIn('status', PaymentStatus::open())
-                ->whereNotNull('expires_at')
-                ->where('expires_at', '<=', CarbonImmutable::now())),
+            $this->waiting()
+                // {@see Order::isOnHold()}, asked again under the order's lock.
+                ->where(fn (Builder $query) => $query->where('stage', '<>', OrderStage::OnHold->value)->orWhereNull('held_at'))
+                ->whereHas('payment', fn (Builder $query) => $query
+                    ->whereIn('status', PaymentStatus::open())
+                    ->whereNotNull('expires_at')
+                    ->where('expires_at', '<=', CarbonImmutable::now())),
             function (Order $order) use (&$counts) {
                 if ($this->cancel->handle($order, UnpaidOrderCancellation::PaymentExpired)) {
                     $counts['expired']++;
