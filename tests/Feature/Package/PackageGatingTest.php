@@ -3,9 +3,12 @@
 use App\Domain\Account\Data\AccountContext;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\StaffAllowance;
+use App\Domain\Order\Models\Order;
 use App\Domain\Package\Entitlements;
 use App\Domain\Package\Enums\PackageFeature;
+use App\Support\Money\Money;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /*
@@ -85,9 +88,46 @@ it('opens those pages for a package that includes them', function () {
 it('shows the sales and profit overview only with Partner Selling', function () {
     $this->actingAs(packageGatingWholesale()->owner)
         ->get(route('dashboard'))
-        ->assertInertia(fn (Assert $page) => $page->where('showsOverview', false));
+        ->assertInertia(fn (Assert $page) => $page->where('overview', 'wholesale'));
 
     $this->actingAs(packageGatingPro()->owner)
         ->get(route('dashboard'))
-        ->assertInertia(fn (Assert $page) => $page->where('showsOverview', true));
+        ->assertInertia(fn (Assert $page) => $page->where('overview', 'sales'));
+});
+
+it('shows a wholesale-only package what it bought, and nothing it sold', function () {
+    $account = packageGatingWholesale();
+    $bought = Order::factory()->create([
+        'business_account_id' => $account->id,
+        'subtotal' => Money::fromDecimal('5000.00'),
+        'total' => Money::fromDecimal('5000.00'),
+        'placed_at' => now()->subDay(),
+    ]);
+    expect($bought->source->value)->toBe('erp_wholesale');
+    DB::table('orders')->where('id', $bought->id)->update(['stage' => 'shipped']);
+    // A sale from a store it once had, now closed, is never a purchase.
+    Order::factory()->fromStorefront()->create([
+        'business_account_id' => $account->id,
+        'subtotal' => Money::fromDecimal('900.00'),
+        'total' => Money::fromDecimal('900.00'),
+        'placed_at' => now()->subDay(),
+    ]);
+    DB::table('websites')->where('business_account_id', $account->id)->update(['status' => 'closed']);
+    // Another business's purchase is not theirs.
+    Order::factory()->create(['business_account_id' => packageGatingPro()->id, 'placed_at' => now()->subDay()]);
+
+    $this->actingAs($account->owner)
+        ->get(route('dashboard'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('websiteOptions', [])
+            ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                ->where('kpis.purchases_placed.value.amount', '5000.00')
+                ->where('kpis.orders.value', 1)
+                ->where('kpis.on_the_way.value', 1)
+                ->where('kpis.in_progress.value', 0)
+                ->missing('kpis.sales_placed')
+                ->missing('kpis.profit_released')
+                ->where('charts.stages.total', 1)
+                ->has('lists.recent_orders', 1)
+                ->where('lists.recent_orders.0.reference', $bought->reference)));
 });

@@ -29,11 +29,15 @@ class PartnerOverview
     /** The figures without the Partner's own purchases. */
     protected OrderMetrics $sales;
 
+    /** The Partner's own wholesale purchases, and nothing else. */
+    protected OrderMetrics $purchases;
+
     public function __construct(
         protected OrderMetrics $orders,
         protected PlatformPanels $panels,
     ) {
         $this->sales = $orders->withoutPurchases();
+        $this->purchases = $orders->onlyPurchases();
     }
 
     /**
@@ -120,6 +124,77 @@ class PartnerOverview
             'best_sellers' => $this->sales->bestSellers($filters),
             'recent_orders' => $this->orders->recent($filters, 8, fn (object $row) => $this->orderHref($row)),
         ];
+    }
+
+    /**
+     * A wholesale-only business (D136) has no sales to show, so its overview
+     * is what it bought from Banij: the same cards, charts and lists, built
+     * from its wholesale orders only. Every figure is an order's, so a member
+     * who may not see orders sees none.
+     *
+     * @return array<string, mixed>
+     */
+    public function wholesaleKpis(DashboardFilters $filters, bool $viewsOrders): array
+    {
+        if (! $viewsOrders) {
+            return [];
+        }
+
+        $bought = $this->purchases->kpis($filters);
+        $stages = $this->purchases->stages($filters);
+        $delivered = collect($stages['slices'])->firstWhere('key', 'delivered');
+
+        return [
+            'purchases_placed' => $bought['gmv_placed'],
+            'orders' => $bought['orders'],
+            'purchases_delivered' => $bought['gmv_delivered'],
+            'average_order' => $bought['average_order'],
+            'units_bought' => Metric::count(
+                $this->unitsBought($filters, $filters->start, $filters->end),
+                $filters->hasComparison() ? $this->unitsBought($filters, $filters->previousStart, $filters->previousEnd) : null,
+            ),
+            // Where the orders placed in the period stand now, as on the stage chart.
+            'in_progress' => Metric::count((int) $stages['awaiting_processing']),
+            'on_the_way' => Metric::count((int) $stages['in_delivery']),
+            'delivered_orders' => Metric::count((int) ($delivered['value'] ?? 0)),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function wholesaleCharts(DashboardFilters $filters, bool $viewsOrders): array
+    {
+        return $viewsOrders
+            ? ['trend' => $this->purchases->trend($filters), 'stages' => $this->purchases->stages($filters)]
+            : [];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function wholesaleLists(DashboardFilters $filters, bool $viewsOrders): array
+    {
+        if (! $viewsOrders) {
+            return [];
+        }
+
+        return [
+            'best_sellers' => $this->purchases->bestSellers($filters),
+            'recent_orders' => $this->purchases->recent($filters, 8, fn (object $row) => $this->orderHref($row)),
+        ];
+    }
+
+    /**
+     * Units bought at wholesale inside a window, cancelled orders left out.
+     */
+    protected function unitsBought(DashboardFilters $filters, ?CarbonImmutable $from, ?CarbonImmutable $to): int
+    {
+        return (int) $this->purchases->placed($filters, $from, $to)
+            ->join('order_items', 'order_items.order_id', '=', 'orders.id')
+            ->where('orders.stage', '!=', 'cancelled')
+            ->whereNull('order_items.superseded_by_revision_id')
+            ->sum('order_items.quantity');
     }
 
     /**
