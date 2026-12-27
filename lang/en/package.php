@@ -290,6 +290,19 @@ return [
         'done' => 'Copied as :name. It is off sale until you put it on sale.',
     ],
 
+    // A part of Banij the package does not include (D136).
+    'not_included' => [
+        'title' => 'Not included in your package',
+        'body' => 'Your package does not include :feature. Upgrade to a package that does.',
+        'action' => 'Upgrade package',
+        'names' => [
+            'partner_selling' => 'Partner Selling',
+            'content_library' => 'Content Library',
+            'staff' => 'Staff',
+            'websites' => 'My Websites',
+        ],
+    ],
+
     'subscription' => [
         'upgrade' => 'Upgrade package',
         'upgrade_note' => 'Your package is yours for life. You can move up to a bigger package at any time.',

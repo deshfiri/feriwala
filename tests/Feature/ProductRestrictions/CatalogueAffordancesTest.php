@@ -4,6 +4,7 @@ use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
+use App\Domain\Package\Enums\PackageFeature;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -147,7 +148,10 @@ describe('staff who may only view see nothing to author', function () {
 
 describe('a partner catalogue page carries nothing to author', function () {
     it('holds no authoring abilities, and the shared contract grants no catalogue administration', function () {
-        $owner = testBusinessAccount(AccountStatus::Active)->owner;
+        $owner = testAccountWithPackageFeatures([
+            PackageFeature::WholesaleEnabled->value => '1',
+            PackageFeature::PartnerSellingEnabled->value => '1',
+        ])->owner;
 
         foreach (['catalog.wholesale.index', 'catalog.partner-selling.index'] as $screen) {
             $this->actingAs($owner)
