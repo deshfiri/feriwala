@@ -46,6 +46,22 @@ class OrderMetrics
         return $sales;
     }
 
+    /** Whether only wholesale purchases count: a wholesale-only Partner's own buying (D136). */
+    protected bool $onlyPurchases = false;
+
+    /**
+     * The same figures for what a Partner bought from Banij at wholesale, and
+     * nothing else.
+     */
+    public function onlyPurchases(): static
+    {
+        $purchases = clone $this;
+        $purchases->purchases = true;
+        $purchases->onlyPurchases = true;
+
+        return $purchases;
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -268,6 +284,7 @@ class OrderMetrics
             ->where('orders.source', '!=', OrderSource::Exchange->value)
             ->where('orders.currency_code', 'BDT')
             ->when(! $this->purchases, fn (Builder $q) => $q->where('orders.source', '!=', OrderSource::ErpWholesale->value))
+            ->when($this->onlyPurchases, fn (Builder $q) => $q->where('orders.source', OrderSource::ErpWholesale->value))
             ->when($filters->accountId !== null, fn (Builder $q) => $q->where('orders.business_account_id', $filters->accountId))
             ->when($filters->websiteId !== null, fn (Builder $q) => $q->where('orders.website_id', $filters->websiteId))
             ->when($from !== null, fn (Builder $q) => $q->where('orders.placed_at', '>=', $from))

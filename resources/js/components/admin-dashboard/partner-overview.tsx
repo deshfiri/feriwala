@@ -1,12 +1,16 @@
 import {
     Banknote,
+    Boxes,
     CircleDollarSign,
     Coins,
     HandCoins,
+    Hourglass,
     Package,
+    PackageCheck,
     ReceiptText,
     ShoppingCart,
     TrendingUp,
+    Truck,
     type LucideIcon,
 } from 'lucide-react';
 import DashboardFilterBar from '@/components/admin-dashboard/dashboard-filter-bar';
@@ -45,6 +49,13 @@ export type PartnerKpis = {
     profit_holding?: MetricValue;
     profit_per_order?: MetricValue;
     withdrawals_paid?: MetricValue;
+    // A wholesale-only package's own buying (D136).
+    purchases_placed?: MetricValue;
+    purchases_delivered?: MetricValue;
+    units_bought?: MetricValue;
+    in_progress?: MetricValue;
+    on_the_way?: MetricValue;
+    delivered_orders?: MetricValue;
 };
 
 export type PartnerLists = {
@@ -80,12 +91,15 @@ type Card = {
  * area-by-area panels were taken off, decided 2026-12-15.)
  */
 export default function PartnerOverview({
+    kind = 'sales',
     filters,
     websiteOptions,
     kpis,
     charts,
     lists,
 }: {
+    /** Sales and profit, or a wholesale-only package's buying (D136). */
+    kind?: 'sales' | 'wholesale';
     filters: DashboardFilterState;
     websiteOptions: DashboardOption[];
     kpis?: PartnerKpis;
@@ -93,6 +107,7 @@ export default function PartnerOverview({
     lists?: PartnerLists;
 }) {
     const { t, locale } = useTranslation();
+    const buying = kind === 'wholesale';
 
     return (
         <>
@@ -118,7 +133,7 @@ export default function PartnerOverview({
                     )}
                     data="kpis"
                 >
-                    <Headline kpis={kpis} />
+                    <Headline kpis={kpis} buying={buying} />
                 </LateSection>
 
                 <LateSection
@@ -126,7 +141,7 @@ export default function PartnerOverview({
                     shape={partnerChartsShape as Shape}
                     data="charts"
                 >
-                    <SalesCharts charts={charts} />
+                    <SalesCharts charts={charts} buying={buying} />
                 </LateSection>
             </DashboardSection>
 
@@ -138,12 +153,20 @@ export default function PartnerOverview({
                 {lists &&
                 !lists.error &&
                 (lists.best_sellers || lists.recent_orders) ? (
-                    <DashboardSection title={t('dashboard.partner.activity')}>
+                    <DashboardSection
+                        title={t(
+                            buying
+                                ? 'dashboard.partner.wholesale.activity'
+                                : 'dashboard.partner.activity',
+                        )}
+                    >
                         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
                             {lists.best_sellers && (
                                 <Panel
                                     title={t(
-                                        'dashboard.admin.lists.best_sellers',
+                                        buying
+                                            ? 'dashboard.partner.wholesale.most_bought'
+                                            : 'dashboard.admin.lists.best_sellers',
                                     )}
                                     description={t(
                                         'dashboard.admin.lists.best_sellers_basis',
@@ -172,7 +195,9 @@ export default function PartnerOverview({
                             {lists.recent_orders && (
                                 <Panel
                                     title={t(
-                                        'dashboard.admin.lists.recent_orders',
+                                        buying
+                                            ? 'dashboard.partner.wholesale.recent_orders'
+                                            : 'dashboard.admin.lists.recent_orders',
                                     )}
                                 >
                                     <SimpleList
@@ -208,7 +233,7 @@ export default function PartnerOverview({
     );
 }
 
-function Headline({ kpis }: { kpis?: PartnerKpis }) {
+function Headline({ kpis, buying }: { kpis?: PartnerKpis; buying: boolean }) {
     const { t } = useTranslation();
 
     if (!kpis) {
@@ -223,6 +248,68 @@ function Headline({ kpis }: { kpis?: PartnerKpis }) {
 
     const pick = (items: (Card | undefined | false)[]) =>
         items.filter(Boolean) as Card[];
+
+    // A wholesale-only package (D136): the same two rows of four, from what
+    // it bought: how much, how many orders, what arrived, what an order is
+    // worth; then units, and where its orders stand.
+    if (buying) {
+        return (
+            <Rows
+                rows={[
+                    pick([
+                        kpis.purchases_placed && {
+                            key: 'purchases_placed',
+                            metric: kpis.purchases_placed,
+                            icon: ShoppingCart,
+                            tone: 'brand',
+                        },
+                        kpis.orders && {
+                            key: 'orders',
+                            metric: kpis.orders,
+                            icon: Package,
+                            tone: 'info',
+                        },
+                        kpis.purchases_delivered && {
+                            key: 'purchases_delivered',
+                            metric: kpis.purchases_delivered,
+                            icon: TrendingUp,
+                            tone: 'success',
+                        },
+                        kpis.average_order && {
+                            key: 'average_order',
+                            metric: kpis.average_order,
+                            icon: ReceiptText,
+                        },
+                    ]),
+                    pick([
+                        kpis.units_bought && {
+                            key: 'units_bought',
+                            metric: kpis.units_bought,
+                            icon: Boxes,
+                        },
+                        kpis.in_progress && {
+                            key: 'in_progress',
+                            metric: kpis.in_progress,
+                            icon: Hourglass,
+                            tone: 'warning',
+                        },
+                        kpis.on_the_way && {
+                            key: 'on_the_way',
+                            metric: kpis.on_the_way,
+                            icon: Truck,
+                            tone: 'info',
+                        },
+                        kpis.delivered_orders && {
+                            key: 'delivered_orders',
+                            metric: kpis.delivered_orders,
+                            icon: PackageCheck,
+                            tone: 'success',
+                        },
+                    ]),
+                ]}
+            />
+        );
+    }
 
     // The four a partner checks first, large: what sold, how many orders,
     // what is still waiting to be paid, and what was paid in.
@@ -283,9 +370,15 @@ function Headline({ kpis }: { kpis?: PartnerKpis }) {
         },
     ]);
 
+    return <Rows rows={[cards, more]} />;
+}
+
+function Rows({ rows }: { rows: Card[][] }) {
+    const { t } = useTranslation();
+
     return (
         <div className="grid gap-4">
-            {[cards, more].map(
+            {rows.map(
                 (row, index) =>
                     row.length > 0 && (
                         <StatCardGrid key={index}>
