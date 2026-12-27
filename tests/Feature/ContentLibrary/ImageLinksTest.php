@@ -33,6 +33,7 @@ beforeEach(function () {
     $this->account = websiteTestAccount(1, true, [
         PackageFeature::PartnerSellingEnabled->value => '1',
         PackageFeature::WholesaleEnabled->value => '1',
+        PackageFeature::ContentLibrary->value => '1',
     ]);
     $this->pants = websiteTestProduct(['name' => 'Cotton Pants', 'sku' => 'BPC-PANTS']);
 });
