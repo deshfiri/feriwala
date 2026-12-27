@@ -185,6 +185,7 @@ return [
 
     // The bar along the foot of a phone's screen.
     'tab_bar' => [
+        'more' => 'আরও',
         'home' => 'হোম',
         'label' => 'প্রধান পেজ',
     ],

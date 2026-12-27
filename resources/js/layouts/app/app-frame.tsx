@@ -7,7 +7,13 @@ import { AppSidebarHeader } from '@/components/app-sidebar-header';
 import BrandingHead from '@/components/branding-head';
 import ImpersonationBanner from '@/components/impersonation-banner';
 import NavigationSkeleton from '@/components/navigation-skeleton';
-import TabBar, { type WantedPage } from '@/components/tab-bar';
+import TabBar, {
+    tabsFrom,
+    withoutTabs,
+    type PhoneTab,
+} from '@/components/tab-bar';
+import { useCurrentUrl } from '@/hooks/use-current-url';
+import { useIsPhone } from '@/hooks/use-mobile';
 import { useRealtimeUpdates } from '@/hooks/use-realtime-updates';
 import type { BreadcrumbItem, NavGroup, NavItem } from '@/types';
 
@@ -55,8 +61,8 @@ export function AppFrame({
     footer?: NavItem[];
     /** What Search pages looks through. */
     searchGroups: NavGroup[];
-    /** The pages a phone's bottom bar puts first ({@see TabBar}). */
-    phoneTabs: WantedPage[];
+    /** The main pages in a phone's bottom bar, in order ({@see TabBar}). */
+    phoneTabs: PhoneTab[];
     /** Whose account this is, at the head of the rail. */
     accountCard?: ReactNode;
     /** The panel's own shortcuts, at the start of the bar's controls. */
@@ -65,6 +71,10 @@ export function AppFrame({
     accountMenu: ReactNode;
 }) {
     useRealtimeUpdates();
+
+    const isPhone = useIsPhone();
+    const { isCurrentUrl } = useCurrentUrl();
+    const tabs = tabsFrom(groups, phoneTabs, isCurrentUrl);
 
     return (
         <AppShell variant="sidebar" className="flex-col">
@@ -85,7 +95,8 @@ export function AppFrame({
             />
             <div className="flex flex-1">
                 <AppSidebar
-                    groups={groups}
+                    // A phone's menu is what its bottom bar does not hold.
+                    groups={isPhone ? withoutTabs(groups, tabs) : groups}
                     footer={footer}
                     home={home}
                     accountCard={accountCard}
@@ -99,7 +110,7 @@ export function AppFrame({
                     <NavigationSkeleton>{children}</NavigationSkeleton>
                 </AppContent>
             </div>
-            <TabBar groups={groups} wanted={phoneTabs} />
+            <TabBar tabs={tabs} />
         </AppShell>
     );
 }

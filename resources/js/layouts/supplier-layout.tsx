@@ -2,6 +2,7 @@ import {
     Building2,
     ClipboardList,
     GraduationCap,
+    House,
     LayoutGrid,
     LifeBuoy,
     Settings,
@@ -248,11 +249,26 @@ export default function SupplierLayout({
             footer={footer}
             searchGroups={searchGroups}
             phoneTabs={[
-                dashboard(),
-                offers(),
-                allocations(),
-                wallet(),
-                supportTickets(),
+                {
+                    title: t('nav.tab_bar.home'),
+                    icon: House,
+                    pages: [dashboard()],
+                },
+                {
+                    title: t('nav.groups.orders'),
+                    icon: ClipboardList,
+                    pages: [allocations()],
+                },
+                {
+                    title: t('nav.groups.products'),
+                    icon: ShoppingBag,
+                    pages: [offers()],
+                },
+                {
+                    title: t('nav.groups.finance'),
+                    icon: Wallet,
+                    pages: [wallet()],
+                },
             ]}
             accountCard={
                 account ? <SupplierAccountBadge account={account} /> : null
