@@ -732,6 +732,9 @@ return [
         'stock_management' => 'Stock Management',
         'product_supply' => 'Product Supply',
         'withdrawal_requests' => 'Withdrawal Requests',
+        'order_placement' => 'Order Placement',
+        'cash_on_delivery' => 'Cash on Delivery',
+        'coupon_usage' => 'Coupon Usage',
     ],
     'supplier_fulfilment_commitment' => [
         'awaiting_confirmation' => 'Awaiting acceptance',

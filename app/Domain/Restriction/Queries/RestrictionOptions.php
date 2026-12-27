@@ -10,6 +10,7 @@ use App\Domain\Package\Entitlements;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Restriction\Enums\RestrictedFeature;
 use App\Domain\Restriction\Models\FeatureRestriction;
+use App\Domain\Restriction\Models\RestrictedCustomer;
 use App\Domain\Supplier\Enums\SupplierStatus;
 use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Website\Enums\WebsiteStatus;
@@ -30,11 +31,15 @@ class RestrictionOptions
 
     /**
      * Whether this account can carry restrictions at all: a partner once
-     * activated and not closed, a vendor approved or suspended. One still
-     * applying has nothing to restrict.
+     * activated and not closed, a vendor approved or suspended, and any
+     * customer's number. One still applying has nothing to restrict.
      */
-    public function mayRestrict(BusinessAccount|Supplier $subject): bool
+    public function mayRestrict(BusinessAccount|Supplier|RestrictedCustomer $subject): bool
     {
+        if ($subject instanceof RestrictedCustomer) {
+            return true;
+        }
+
         if ($subject instanceof Supplier) {
             return in_array($subject->status, [SupplierStatus::Approved, SupplierStatus::Suspended], true);
         }
@@ -45,18 +50,20 @@ class RestrictionOptions
     /**
      * @return list<RestrictedFeature>
      */
-    public function offeredFor(BusinessAccount|Supplier $subject): array
+    public function offeredFor(BusinessAccount|Supplier|RestrictedCustomer $subject): array
     {
         $open = FeatureRestriction::query()->of($subject)->whereNull('ended_at')->pluck('feature')
             ->map(fn ($feature) => $feature instanceof RestrictedFeature ? $feature : RestrictedFeature::from((string) $feature))
             ->all();
 
-        $features = $subject instanceof Supplier
-            ? RestrictedFeature::vendorFeatures()
-            : array_values(array_filter(
+        $features = match (true) {
+            $subject instanceof Supplier => RestrictedFeature::vendorFeatures(),
+            $subject instanceof RestrictedCustomer => RestrictedFeature::customerFeatures(),
+            default => array_values(array_filter(
                 RestrictedFeature::partnerFeatures(),
                 fn (RestrictedFeature $feature) => $this->appliesToPartner($subject, $feature),
-            ));
+            )),
+        };
 
         return array_values(array_filter(
             RestrictedFeature::cases(),

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Models\Order;
 use App\Domain\Restriction\Actions\ApplyFeatureRestrictions;
 use App\Domain\Restriction\Actions\ChangeFeatureRestriction;
 use App\Domain\Restriction\Actions\RemoveFeatureRestrictions;
@@ -11,11 +13,15 @@ use App\Domain\Restriction\Enums\RestrictedFeature;
 use App\Domain\Restriction\Enums\RestrictionLength;
 use App\Domain\Restriction\Exceptions\RestrictionRefused;
 use App\Domain\Restriction\Models\FeatureRestriction;
+use App\Domain\Restriction\Models\RestrictedCustomer;
+use App\Domain\Risk\Policies\FraudProtectionPolicy;
+use App\Domain\Risk\Queries\CustomerHistory;
 use App\Domain\Supplier\Models\Supplier;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Security\ConfirmInPlace;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -24,7 +30,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Staff restricting single features of a partner or a vendor, from the
- * Restrictions panel on its page (D137): several at once each for its own
+ * Restrictions panel on its page, or of a customer's mobile number, from the
+ * customer panel of one of their orders (D137): several at once each for its own
  * length, a new end for one, or ending several. Every change needs a reason;
  * Wallet Withdrawal, Storefront Access and a vendor's withdrawals also need the
  * password confirmed.
@@ -75,7 +82,56 @@ class FeatureRestrictionController extends Controller
         return $this->remove($request, $supplier, $remove);
     }
 
-    protected function apply(Request $request, BusinessAccount|Supplier $subject, ApplyFeatureRestrictions $apply): RedirectResponse
+    /**
+     * A customer is restricted Banij-wide by the number on this order. Their
+     * row is made only once the request is sound.
+     */
+    public function storeForCustomer(Request $request, string $order, CustomerHistory $history, ApplyFeatureRestrictions $apply): RedirectResponse
+    {
+        $mobile = $this->customerMobile($request, $order, $history);
+
+        return $this->apply($request, fn () => RestrictedCustomer::forMobile($mobile, $this->staff($request)), $apply);
+    }
+
+    public function updateForCustomer(Request $request, string $order, FeatureRestriction $restriction, CustomerHistory $history, ChangeFeatureRestriction $change): RedirectResponse
+    {
+        $customer = RestrictedCustomer::findByMobile($this->customerMobile($request, $order, $history));
+        abort_unless($customer !== null && $restriction->restricted_customer_id === $customer->id, 404);
+
+        return $this->change($request, $restriction, $change);
+    }
+
+    public function removeForCustomer(Request $request, string $order, CustomerHistory $history, RemoveFeatureRestrictions $remove): RedirectResponse
+    {
+        $customer = RestrictedCustomer::findByMobile($this->customerMobile($request, $order, $history));
+        abort_if($customer === null, 404);
+
+        return $this->remove($request, $customer, $remove);
+    }
+
+    /**
+     * The normalised number on a website order, for staff who may restrict
+     * customers. An order with no usable number has nobody to restrict.
+     */
+    protected function customerMobile(Request $request, string $publicId, CustomerHistory $history): string
+    {
+        abort_unless(FraudProtectionPolicy::canRestrictCustomers($this->staff($request)), 403);
+
+        /** @var Order $order */
+        $order = Order::query()
+            ->where('public_id', $publicId)
+            ->where('source', OrderSource::Website->value)
+            ->firstOrFail();
+
+        return $history->mobileOf($order) ?? throw ValidationException::withMessages([
+            'restrictions' => __('fraud.lists.bad_mobile'),
+        ]);
+    }
+
+    /**
+     * @param  BusinessAccount|Supplier|Closure(): RestrictedCustomer  $subject
+     */
+    protected function apply(Request $request, BusinessAccount|Supplier|Closure $subject, ApplyFeatureRestrictions $apply): RedirectResponse
     {
         $validated = $request->validate([
             'restrictions' => ['required', 'array', 'min:1', 'max:'.count(RestrictedFeature::cases())],
@@ -92,6 +148,10 @@ class FeatureRestrictionController extends Controller
         ), array_values($validated['restrictions']));
 
         $this->confirmWhenSensitive($request, array_map(fn (RestrictionRequest $item) => $item->feature, $requests));
+
+        if ($subject instanceof Closure) {
+            $subject = $subject();
+        }
 
         try {
             $rows = $apply->handle($this->staff($request), $subject, $requests, $validated['reason']);
@@ -130,7 +190,7 @@ class FeatureRestrictionController extends Controller
         return back()->with('success', __('restriction.flash.changed'));
     }
 
-    protected function remove(Request $request, BusinessAccount|Supplier $subject, RemoveFeatureRestrictions $remove): RedirectResponse
+    protected function remove(Request $request, BusinessAccount|Supplier|RestrictedCustomer $subject, RemoveFeatureRestrictions $remove): RedirectResponse
     {
         $validated = $request->validate([
             'restrictions' => ['required', 'array', 'min:1'],

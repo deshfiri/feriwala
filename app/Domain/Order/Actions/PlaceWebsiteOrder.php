@@ -36,6 +36,8 @@ use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Queries\PriceWebsiteOrder;
 use App\Domain\Order\WebsiteCheckoutRules;
 use App\Domain\Package\Entitlements;
+use App\Domain\Restriction\Enums\RestrictedFeature;
+use App\Domain\Restriction\FeatureRestrictions;
 use App\Domain\Risk\Actions\ProtectWebsiteOrder;
 use App\Domain\Website\Actions\RecordWebsiteCustomer;
 use App\Domain\Website\CheckoutVerification;
@@ -114,6 +116,7 @@ class PlaceWebsiteOrder
         protected ProtectWebsiteOrder $protection,
         protected ResolvePayerAddress $payerAddress,
         protected FinishUnfinishedOrder $unfinished,
+        protected FeatureRestrictions $restrictions,
     ) {}
 
     /**
@@ -137,6 +140,7 @@ class PlaceWebsiteOrder
             $submission->claimedPaymentStatus,
             $submission->returnUrl,
         );
+        $this->assertCustomerAllowed($submission);
 
         try {
             return $this->lock->run(
@@ -147,6 +151,25 @@ class PlaceWebsiteOrder
             );
         } catch (LockTimeout) {
             throw WebsiteOrderRefused::busy();
+        }
+    }
+
+    /**
+     * What staff stopped for this customer's number, on every website (D137):
+     * new orders, or cash on delivery. A coupon is refused where it is priced.
+     *
+     * @throws WebsiteOrderRefused
+     */
+    protected function assertCustomerAllowed(WebsiteOrderSubmission $submission): void
+    {
+        $mobile = $submission->customer->mobile;
+
+        if ($this->restrictions->restrictsCustomer($mobile, RestrictedFeature::OrderPlacement)) {
+            throw WebsiteOrderRefused::customerRestricted();
+        }
+
+        if ($submission->isCashOnDelivery() && $this->restrictions->restrictsCustomer($mobile, RestrictedFeature::CashOnDelivery)) {
+            throw WebsiteOrderRefused::codRestricted();
         }
     }
 

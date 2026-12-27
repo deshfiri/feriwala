@@ -59,7 +59,7 @@ class ChangeFeatureRestriction
 
             $this->events->audit($event, $row, $actor->id, $before, $reason);
 
-            $subject = $row->supplier_id !== null ? $row->supplier : $row->businessAccount;
+            $subject = $row->subject();
 
             if ($subject !== null) {
                 $this->events->notify($subject, $event, [$row]);

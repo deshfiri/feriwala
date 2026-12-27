@@ -8,6 +8,7 @@ use App\Domain\Restriction\Enums\RestrictedFeature;
 use App\Domain\Restriction\Exceptions\RestrictionRefused;
 use App\Domain\Restriction\FeatureRestrictions;
 use App\Domain\Restriction\Models\FeatureRestriction;
+use App\Domain\Restriction\Models\RestrictedCustomer;
 use App\Domain\Restriction\Queries\RestrictionOptions;
 use App\Domain\Restriction\RestrictionEvents;
 use App\Domain\Supplier\Models\Supplier;
@@ -39,7 +40,7 @@ class ApplyFeatureRestrictions
      *
      * @throws RestrictionRefused
      */
-    public function handle(User $actor, BusinessAccount|Supplier $subject, array $requests, string $reason): array
+    public function handle(User $actor, BusinessAccount|Supplier|RestrictedCustomer $subject, array $requests, string $reason): array
     {
         // One that ran out but was not closed yet would hold the feature's
         // place: close it first, with its own notice.
@@ -73,6 +74,7 @@ class ApplyFeatureRestrictions
                 $row = FeatureRestriction::query()->create([
                     'business_account_id' => $subject instanceof BusinessAccount ? $subject->id : null,
                     'supplier_id' => $subject instanceof Supplier ? $subject->id : null,
+                    'restricted_customer_id' => $subject instanceof RestrictedCustomer ? $subject->id : null,
                     'feature' => $request->feature,
                     'reason' => $reason,
                     'starts_at' => $now,

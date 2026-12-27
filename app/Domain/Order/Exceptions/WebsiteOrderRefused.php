@@ -208,7 +208,8 @@ class WebsiteOrderRefused extends RuntimeException
     /**
      * The coupon cannot be used on this order (D44). `reason` is one of:
      * unknown, inactive, not_started, expired, used_up, customer_limit,
-     * minimum_order (with the `minimum`), no_matching_items, too_large.
+     * minimum_order (with the `minimum`), no_matching_items, too_large,
+     * customer_restricted (staff stopped coupons for this number, D137).
      *
      * @param  array<string, mixed>  $details
      */
@@ -245,6 +246,32 @@ class WebsiteOrderRefused extends RuntimeException
     public static function customerBlocked(): self
     {
         return new self(422, 'order_not_accepted', 'This order cannot be taken online. Please contact the shop.');
+    }
+
+    /**
+     * Staff stopped new orders for this customer's number, Banij-wide (D137).
+     * The shopper reads the same neutral words a blocked number does; the shop
+     * taking an order by hand, and staff, read the reason in the details.
+     */
+    public static function customerRestricted(): self
+    {
+        return new self(422, 'order_not_accepted', 'This order cannot be taken online. Please contact the shop.', internal: [
+            'reason' => 'customer_restricted',
+        ]);
+    }
+
+    /**
+     * Staff stopped cash on delivery for this customer's number (D137). The
+     * code every storefront already handles: it sends the customer back to
+     * choose another way to pay.
+     */
+    public static function codRestricted(): self
+    {
+        return new self(422, 'payment_method_unavailable', 'Cash on delivery is not available for this order. Please pay online.', [
+            'method' => 'cod',
+        ], [
+            'reason' => 'customer_restricted',
+        ]);
     }
 
     /** The same customer ordered the same things here moments ago. */

@@ -13,7 +13,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * One feature of a partner or a vendor stopped by staff (D137). Never deleted:
+ * One feature of a partner, a vendor or a customer's number stopped by staff
+ * (D137). Never deleted:
  * removing it or its time running out closes it, and the closed rows are its
  * history.
  *
@@ -21,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $public_id
  * @property int|null $business_account_id
  * @property int|null $supplier_id
+ * @property int|null $restricted_customer_id
  * @property RestrictedFeature $feature
  * @property string $reason
  * @property CarbonImmutable $starts_at
@@ -68,15 +70,54 @@ class FeatureRestriction extends Model
     }
 
     /**
-     * The restrictions of one partner or vendor.
+     * The restrictions of one partner, vendor or customer.
      *
      * @param  Builder<self>  $query
      */
-    public function scopeOf(Builder $query, BusinessAccount|Supplier $subject): void
+    public function scopeOf(Builder $query, BusinessAccount|Supplier|RestrictedCustomer $subject): void
     {
-        $subject instanceof Supplier
-            ? $query->where('supplier_id', $subject->id)
-            : $query->where('business_account_id', $subject->id);
+        // A customer never restricted yet has none; never "where the key is null".
+        if (! $subject->exists) {
+            $query->whereRaw('false');
+
+            return;
+        }
+
+        match (true) {
+            $subject instanceof Supplier => $query->where('supplier_id', $subject->id),
+            $subject instanceof RestrictedCustomer => $query->where('restricted_customer_id', $subject->id),
+            default => $query->where('business_account_id', $subject->id),
+        };
+    }
+
+    /** Who it restricts. */
+    public function subject(): BusinessAccount|Supplier|RestrictedCustomer|null
+    {
+        return match (true) {
+            $this->supplier_id !== null => $this->supplier,
+            $this->restricted_customer_id !== null => $this->restrictedCustomer,
+            default => $this->businessAccount,
+        };
+    }
+
+    /** One key per owner, to group a sweep's rows by. */
+    public function subjectKey(): string
+    {
+        return match (true) {
+            $this->supplier_id !== null => 's'.$this->supplier_id,
+            $this->restricted_customer_id !== null => 'c'.$this->restricted_customer_id,
+            default => 'a'.$this->business_account_id,
+        };
+    }
+
+    /** 'partner', 'vendor' or 'customer'. */
+    public function subjectKind(): string
+    {
+        return match (true) {
+            $this->supplier_id !== null => 'vendor',
+            $this->restricted_customer_id !== null => 'customer',
+            default => 'partner',
+        };
     }
 
     public function isInForce(): bool
@@ -112,5 +153,11 @@ class FeatureRestriction extends Model
     public function supplier(): BelongsTo
     {
         return $this->belongsTo(Supplier::class);
+    }
+
+    /** @return BelongsTo<RestrictedCustomer, $this> */
+    public function restrictedCustomer(): BelongsTo
+    {
+        return $this->belongsTo(RestrictedCustomer::class);
     }
 }
