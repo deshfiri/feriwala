@@ -403,7 +403,7 @@ class StorefrontProfitController extends Controller
             'profit' => $profit->profit_amount?->jsonSerialize(),
             'payment_method' => $profit->breakdown['payment_method'] ?? null,
             'delivery_charge' => isset($profit->breakdown['delivery_charge']) ? Money::fromDecimal((string) $profit->breakdown['delivery_charge'], Currency::from($profit->currency_code))->jsonSerialize() : null,
-            // The Platform fee, or on an order from before it the COD charge: never both (D140).
+            // The Platform fee, or on an order paid before it the COD charge: never both (D140).
             'platform_fee' => isset($profit->breakdown['platform_fee_percent']) ? Money::fromDecimal((string) $profit->breakdown['platform_fee'], Currency::from($profit->currency_code))->jsonSerialize() : null,
             'platform_fee_percent' => isset($profit->breakdown['platform_fee_percent']) ? PlatformFeeRates::shown((string) $profit->breakdown['platform_fee_percent']) : null,
             'cod_charge' => isset($profit->breakdown['cod_charge']) && ! isset($profit->breakdown['platform_fee_percent']) ? Money::fromDecimal((string) $profit->breakdown['cod_charge'], Currency::from($profit->currency_code))->jsonSerialize() : null,

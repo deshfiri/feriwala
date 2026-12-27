@@ -7,21 +7,22 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * The Platform fee (D140), which replaces the COD fee for orders placed from now on.
+ * The Platform fee (D140), which replaces the COD fee on every order not yet paid.
  *
  * Three tables, all append-only in the database:
  *
  *   - `platform_fee_rates`: every rate each fee has had, with who set it and
  *     when. The highest version of a category is the one in force.
- *   - `platform_fees`: what one order was placed under. Its own rate, the rate of
- *     the other payment method, and what the fee came to that day. An order with
- *     no row was placed before this and stays under the COD fee, for good.
+ *   - `platform_fees`: what one order was paid under. Its rate, the rate of the
+ *     other payment method, and what the fee came to that day. An order with no
+ *     row is still awaiting payment, at the rate in force, or was paid before this
+ *     and stays under the COD fee, for good.
  *   - `platform_fee_entries`: every fee taken and every fee given back, each
  *     naming what it came from.
  *
  * Partner Selling paid on delivery starts at today's COD fee; paid online starts
- * off, at 0%. The COD fee's own setting stays where it is: orders and vendor
- * payables from before today still read it.
+ * off, at 0%. The COD fee's own setting stays where it is: exchanges of orders paid
+ * before today, and older vendor payables, still read it.
  */
 return new class extends Migration
 {
@@ -48,7 +49,7 @@ return new class extends Migration
             $table->string('category', 30);
             $table->string('payment_method', 20);
 
-            // The rate the order was placed under: zero when the fee was off.
+            // The rate the order was paid under: zero when the fee was off.
             $table->decimal('percent', 5, 2);
             $table->unsignedInteger('rate_version');
 
@@ -57,7 +58,7 @@ return new class extends Migration
             $table->decimal('other_percent', 5, 2)->nullable();
             $table->unsignedInteger('other_rate_version')->nullable();
 
-            // What it came to when the order was placed. What it comes to later
+            // What it came to when the order was paid. What it comes to later
             // follows the products and is worked out from them.
             $table->char('currency_code', 3);
             $table->decimal('base_amount', 19, 2);

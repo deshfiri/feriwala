@@ -11,6 +11,8 @@ use App\Domain\Order\Exceptions\PlatformReceivableRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderPlatformReceivable;
 use App\Domain\Order\Queries\PlatformReceivableCalculator;
+use App\Domain\PlatformFee\Actions\RecordOrderPlatformFee;
+use App\Domain\PlatformFee\Enums\PlatformFeeCategory;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -35,6 +37,7 @@ class FreezePlatformReceivable
 {
     public function __construct(
         protected PlatformReceivableCalculator $calculator,
+        protected RecordOrderPlatformFee $platformFee,
         protected DatabaseManager $database,
     ) {}
 
@@ -48,6 +51,9 @@ class FreezePlatformReceivable
         if ($existing !== null) {
             return $existing;
         }
+
+        // One of its lines, so its rate is fixed with it: the one in force now (D140).
+        $this->platformFee->handle($order, paidWith: PlatformFeeCategory::ONLINE);
 
         $breakdown = $this->calculator->calculate($order, $quote->delivery, $quote->deliveryTax);
 

@@ -13,6 +13,7 @@ use App\Domain\Notification\MailSettings;
 use App\Domain\Order\Actions\SyncCancelledOrderRefund;
 use App\Domain\Order\Actions\SyncReturnRefund;
 use App\Domain\Order\Actions\SyncUndeliveredRefund;
+use App\Domain\PlatformFee\Events\PlatformFeeRatesChanged;
 use App\Domain\Restriction\FeatureRestrictions;
 use App\Domain\Settings\SettingsRepository;
 use App\Domain\Wallet\Events\WalletCredited;
@@ -20,6 +21,7 @@ use App\Http\Middleware\RequirePasswordInPlace;
 use App\Listeners\AnnounceSteadfastReview;
 use App\Listeners\CollectPartnerReceivableOnVerifiedPayment;
 use App\Listeners\CollectSmsChargesOnWalletCredit;
+use App\Listeners\RecalculateStorefrontProfitsOnPlatformFeeChange;
 use App\Listeners\RecalculateStorefrontProfitsOnPriceChange;
 use App\Listeners\RecordContactVerificationEvent;
 use App\Listeners\RecordEmailVerification;
@@ -136,6 +138,8 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(WalletCredited::class, RecoverOutstandingChargesOnWalletCredit::class);
         // A Storefront profit follows the product's wholesale price until it is credited.
         Event::listen(WholesalePriceChanged::class, RecalculateStorefrontProfitsOnPriceChange::class);
+        // And the Platform fee's rate, for as long as its order awaits payment (D140).
+        Event::listen(PlatformFeeRatesChanged::class, RecalculateStorefrontProfitsOnPlatformFeeChange::class);
 
         // Banij's own SMTP server, when an administrator has set it up (D42). Not
         // before the database exists: a fresh install has no settings yet.

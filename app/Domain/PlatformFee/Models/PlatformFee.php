@@ -7,6 +7,7 @@ use App\Concerns\HasPublicId;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Order\Models\Order;
 use App\Domain\PlatformFee\Enums\PlatformFeeCategory;
+use App\Domain\PlatformFee\PlatformFeeTerms;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
@@ -16,10 +17,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use LogicException;
 
 /**
- * The Platform fee one order was placed under (D140): its rate, the other payment
- * method's rate that day, and what it came to. Written with the order and never
- * changed. An order without one was placed before the Platform fee and stays
- * under the COD fee.
+ * The Platform fee one order was paid under (D140): its rate, the other payment
+ * method's rate that day, and what it came to. Written when the order is paid and
+ * never changed. An order without one is still awaiting payment, and follows the
+ * rate in force, or was paid before the Platform fee and stays under the COD fee:
+ * {@see PlatformFeeTerms} says which.
  *
  * What the fee comes to **now** follows the order's products and is worked out
  * from them at this rate; what was taken and given back is in the entries.
@@ -69,8 +71,8 @@ class PlatformFee extends Model
 
     protected static function booted(): void
     {
-        static::updating(fn () => throw new LogicException('The Platform fee an order was placed under cannot be changed.'));
-        static::deleting(fn () => throw new LogicException('The Platform fee an order was placed under cannot be removed.'));
+        static::updating(fn () => throw new LogicException('The Platform fee an order was paid under cannot be changed.'));
+        static::deleting(fn () => throw new LogicException('The Platform fee an order was paid under cannot be removed.'));
     }
 
     /** The order's own rate for how it is paid now. */

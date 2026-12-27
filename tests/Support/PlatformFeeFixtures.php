@@ -22,7 +22,10 @@ use App\Domain\Order\Models\PartnerStorefrontProfit;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\PlatformFee\Actions\ChangePlatformFeeRates;
 use App\Domain\PlatformFee\Enums\PlatformFeeCategory;
+use App\Domain\PlatformFee\Models\PlatformFee;
 use App\Domain\PlatformFee\Models\PlatformFeeEntry;
+use App\Domain\PlatformFee\PlatformFeeRates;
+use App\Domain\PlatformFee\PlatformFeeTerms;
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
 use App\Domain\Wallet\Models\Wallet;
@@ -56,12 +59,14 @@ use Illuminate\Support\Str;
 
 /**
  * Roles, a Partner with a live website, its product and stock, Banij's payment
- * gateway, and staff. The clock starts at 08:00 on 1 November 2026.
+ * gateway, and staff. The clock starts at 08:00 on 1 November 2026, a month after
+ * the Platform fee began.
  */
 function platformFeeWorld(): void
 {
     test()->travelTo(CarbonImmutable::parse('2026-11-01 08:00:00'));
     test()->seed(RolesAndPermissionsSeeder::class);
+    platformFeeBegan('2026-10-01 00:00:00');
 
     $settings = app(SettingsRepository::class);
     $settings->define(CodTerms::ENABLED, 'orders', SettingType::Boolean, true);
@@ -120,6 +125,42 @@ function platformFeeRate(PlatformFeeCategory $category, string $percent, bool $e
 }
 
 /**
+ * When the Platform fee began: its first rates are as old as that. Dated past the
+ * guard that keeps them, as only a test may.
+ */
+function platformFeeBegan(string $at): void
+{
+    DB::statement('ALTER TABLE platform_fee_rates DISABLE TRIGGER USER');
+    DB::table('platform_fee_rates')->where('version', 1)->update(['created_at' => $at]);
+    DB::statement('ALTER TABLE platform_fee_rates ENABLE TRIGGER USER');
+}
+
+/** Banij as it was before there was a Platform fee: no order is under one, until {@see platformFeeBegins()}. */
+function platformFeeNotYet(): void
+{
+    app()->instance(PlatformFeeTerms::class, new class(app(PlatformFeeRates::class)) extends PlatformFeeTerms
+    {
+        public function of(?Order $order, ?string $paidWith = null): ?PlatformFee
+        {
+            return null;
+        }
+    });
+}
+
+function platformFeeBegins(): void
+{
+    app()->forgetInstance(PlatformFeeTerms::class);
+}
+
+/** Do something as Banij did it before there was a Platform fee. */
+function platformFeeBefore(Closure $work): void
+{
+    platformFeeNotYet();
+    $work();
+    platformFeeBegins();
+}
+
+/**
  * An order placed on the website, the way a storefront places one.
  *
  * @param  list<array{0: Product, 1: int, 2: string}>|null  $lines  product, quantity and price; one unit of the default product when null
@@ -152,20 +193,6 @@ function platformFeeOrder(string $method = 'cod', ?array $lines = null, string $
     ));
 
     return $order->refresh();
-}
-
-/**
- * The same order as if it was placed before the Platform fee: it has no record
- * of one, so it stays under the COD fee. Removed past the guard that keeps the
- * record, as only a test may.
- */
-function platformFeeForget(Order $order): Order
-{
-    DB::statement('ALTER TABLE platform_fees DISABLE TRIGGER USER');
-    DB::table('platform_fees')->where('order_id', $order->id)->delete();
-    DB::statement('ALTER TABLE platform_fees ENABLE TRIGGER USER');
-
-    return Order::query()->findOrFail($order->id);
 }
 
 /** The gateway confirms the customer's online payment. */

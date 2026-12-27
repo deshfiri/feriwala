@@ -131,7 +131,7 @@ class WebsiteCouponDiscount
 
         $cod = $claim->paymentMethod === 'cod';
 
-        // The Platform fee this order would be placed under (D140).
+        // The Platform fee in force, which this order would be under (D140).
         $left = $left->minus($this->platformFees->on($goods, PlatformFeeCategory::forPartnerSelling($cod ? PlatformFeeCategory::COD : PlatformFeeCategory::ONLINE)));
 
         if (! $cod && ! PaymentGatewayFee::customerPays($website)) {

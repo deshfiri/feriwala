@@ -16,7 +16,7 @@ use Inertia\Inertia;
 /**
  * Admin → Settings → Payments: what the Platform fee is (D140). Behind the
  * permission that prices Banij's other fees, and a password, because it changes
- * what every new order earns.
+ * what every order not yet paid earns.
  */
 class PlatformFeeController extends Controller
 {

@@ -52,6 +52,7 @@ use App\Domain\Order\Queries\PriceWebsiteOrder;
 use App\Domain\Order\Queries\StorefrontProfitCalculator;
 use App\Domain\Package\Entitlements;
 use App\Domain\PlatformFee\PlatformFeeRates;
+use App\Domain\PlatformFee\PlatformFeeTerms;
 use App\Domain\Website\CodTerms;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteProduct;
@@ -126,6 +127,7 @@ class AmendOrder
         protected SensitiveActionGuard $guard,
         protected GiveBackOrderStock $stock,
         protected AccountTypeRules $accountTypes,
+        protected PlatformFeeTerms $platformFeeTerms,
     ) {}
 
     /**
@@ -424,7 +426,7 @@ class AmendOrder
      */
     protected function recordPlatformFeeChange(User $actor, Order $order, OrderRevision $revision, Money $productsBefore, Money $productsAfter): void
     {
-        $percent = $order->platformFee?->percent;
+        $percent = $this->platformFeeTerms->of($order)?->percent;
 
         if ($percent === null) {
             return;
@@ -968,8 +970,8 @@ class AmendOrder
                 // The Partner's own units: already paid for, reported, never charged (formula 4).
                 'prepaid_cost' => $totals['prepaid_cost']->jsonSerialize(),
                 'delivery_charge' => $totals['delivery']->jsonSerialize(),
-                // The Platform fee the order was placed under (D140), or on one from before it
-                // the COD fee of the customer's payment on a cash-on-delivery order (D40).
+                // The Platform fee the order is under (D140), or on one paid before it the
+                // COD fee of the customer's payment on a cash-on-delivery order (D40).
                 'platform_fee' => $totals['platform_fee_percent'] === null ? null : $totals['platform_fee']->jsonSerialize(),
                 'platform_fee_percent' => $totals['platform_fee_percent'] === null ? null : PlatformFeeRates::shown($totals['platform_fee_percent']),
                 'cod_charge' => $totals['platform_fee_percent'] === null ? $totals['cod_charge']->jsonSerialize() : null,

@@ -1281,7 +1281,7 @@ function storefrontProfitForgetLots(Order $order): void
 
 /*
  * The 1% cash-on-delivery charge (owner's rule of 2026-12-03, formula 2), which
- * an order placed before the Platform fee (D140) keeps to the end:
+ * an order paid before the Platform fee (D140) keeps for good:
  * on a cash-on-delivery order the Partner bears 1% of the customer collection —
  * the product selling price plus the delivery charge; never on an online order.
  *
@@ -1291,8 +1291,10 @@ function storefrontProfitForgetLots(Order $order): void
  * The unit is the Partner's own, bought at ৳600: paid then, so it is reported
  * as the prepaid cost and never charged again (formula 4).
  */
-describe('the 1% cash-on-delivery charge, on an order from before the Platform fee', function () {
-    /** ৳1,000 product, ৳80 delivery, the Partner's own unit bought at ৳600: placed before the Platform fee. */
+describe('the 1% cash-on-delivery charge, on an order paid before the Platform fee', function () {
+    beforeEach(fn () => platformFeeNotYet());
+
+    /** ৳1,000 product, ৳80 delivery, the Partner's own unit bought at ৳600. */
     function codChargeOrder(string $method): array
     {
         FeeRule::query()->where('fee_type', FeeType::WebsiteDelivery->value)->delete();
@@ -1311,7 +1313,7 @@ describe('the 1% cash-on-delivery charge, on an order from before the Platform f
             paymentMethod: $method,
         ));
 
-        return [$account, platformFeeForget($order)];
+        return [$account, $order];
     }
 
     it('takes 1% of the selling price plus delivery off a cash-on-delivery profit, and credits it 24 hours after delivery', function () {
@@ -1385,7 +1387,7 @@ describe('the 1% cash-on-delivery charge, on an order from before the Platform f
 
     it('never takes the charge back from a profit credited before it, when it is worked out again', function () {
         [$account, $website] = storefrontProfitPartner(AccountType::NonConditional);
-        $order = platformFeeForget(storefrontProfitPlace($website, 2, '2600.00'));
+        $order = storefrontProfitPlace($website, 2, '2600.00');
         $delivered = CarbonImmutable::parse('2026-11-01 10:00:00');
         storefrontProfitDeliver($order, $delivered);
         storefrontProfitSweep($delivered->addHours(24));
@@ -1442,16 +1444,17 @@ describe('the 1% cash-on-delivery charge, on an order from before the Platform f
 });
 
 /*
- * The COD fee rate (owner's decision of 2026-12-14), for the same orders from
- * before the Platform fee: the charge above is the COD fee set in Admin →
- * Delivery settings (stored as the delivery success
- * fee), 1% unless changed. A profit not yet credited takes the current rate; a
- * profit credited keeps the rate it was credited at.
+ * The COD fee rate (owner's decision of 2026-12-14), as it was before the Platform
+ * fee: the charge above is the COD fee set in Admin → Delivery settings (stored as
+ * the delivery success fee), 1% unless changed. A profit not yet credited takes the
+ * current rate; a profit credited keeps the rate it was credited at.
  *
  *   ৳1,080 collected × 2.5% = ৳27.00, so ৳1,000 − ৳27 = ৳973.00 profit (the
  *   Partner's own unit is not charged again, formula 4).
  */
 describe('the COD fee rate', function () {
+    beforeEach(fn () => platformFeeNotYet());
+
     /** Set the COD fee as Admin → Delivery settings saves it. */
     function storefrontProfitCodFee(string $percent): void
     {

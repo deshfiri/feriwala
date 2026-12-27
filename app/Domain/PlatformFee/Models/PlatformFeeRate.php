@@ -47,7 +47,7 @@ class PlatformFeeRate extends Model
         static::deleting(fn () => throw new LogicException('A Platform fee rate is a record of what was charged and cannot be removed.'));
     }
 
-    /** What a new order is charged: nothing while the fee is off. */
+    /** What an order is charged at it: nothing while the fee is off. */
     public function charged(): string
     {
         return $this->is_enabled ? $this->percent : '0.00';

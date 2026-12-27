@@ -51,8 +51,8 @@ type FormTarget = {
 
 /**
  * The Platform fee (D140): Banij's share of what a sale's products come to, one
- * rate for each kind of sale, each switched on or off by itself. A change is for
- * new orders only, and every one is kept.
+ * rate for each kind of sale, each switched on or off by itself. A change reaches
+ * every order still awaiting payment and none that is paid, and every one is kept.
  */
 export default function PlatformFeeCard({
     fee,

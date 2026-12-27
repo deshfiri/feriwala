@@ -29,8 +29,10 @@ use App\Domain\Order\Models\OrderReturn;
 use App\Domain\Order\Queries\ReturnRefundAmount;
 use App\Domain\Order\Queries\StorefrontProfitCalculator;
 use App\Domain\Order\Queries\UnitsBack;
+use App\Domain\PlatformFee\Actions\RecordOrderPlatformFee;
 use App\Domain\PlatformFee\Actions\SettlePlatformFee;
 use App\Domain\PlatformFee\Models\PlatformFeeEntry;
+use App\Domain\PlatformFee\PlatformFeeTerms;
 use App\Domain\Wallet\Actions\OpenWallet;
 use App\Domain\Wallet\Data\PostingContext;
 use App\Domain\Wallet\Enums\BalanceType;
@@ -59,10 +61,10 @@ use Throwable;
  *         − Banij's extra wholesale cost: the replacement units' wholesale less
  *           the returned units', on the profit's own cost rules (central stock,
  *           or the Partner's own cost lots)
- *         − the Platform fee of the order it replaces (D140): that order's own rate
- *           on the price difference, without tax, up or down, as though the customer
- *           had bought this product to begin with
- *         − on an order from before the Platform fee, the COD fee on the cash the
+ *         − the Platform fee of the order it replaces (D140): that order's rate on
+ *           the price difference, without tax, up or down, as though the customer had
+ *           bought this product to begin with
+ *         − on an order paid before the Platform fee, the COD fee on the cash the
  *           courier actually collected (COD) instead
  *         − the gateway fee, when the Partner covers it on the storefront (online)
  *         − any COD shortfall: what was due less what was collected.
@@ -127,6 +129,8 @@ class SettleExchangeShare
         protected PartnerStockCostLots $lots,
         protected PaymentGatewayFee $gatewayFee,
         protected SettlePlatformFee $platformFees,
+        protected RecordOrderPlatformFee $platformFeeRecords,
+        protected PlatformFeeTerms $platformFeeTerms,
         protected RecordAuditLog $audit,
         protected LogManager $log,
     ) {}
@@ -598,9 +602,7 @@ class SettleExchangeShare
             )->customerDue;
 
         [$collector, $awaiting] = $this->collector($case);
-        // The Platform fee the first order was placed under (D140): none before it,
-        // when an exchange paid the COD fee on its cash.
-        $terms = $case->originalOrder?->platformFee;
+        $platformFeePercent = $this->platformFeePercent($case);
         $collected = null;
         $shortfall = $codCharge = $fee = $banijPart = $zero;
         $codPercent = $feePercent = null;
@@ -612,7 +614,7 @@ class SettleExchangeShare
 
             // Banij's COD fee (the rate in Delivery settings) on the cash collected, without
             // the tax in it, as on a Storefront sale; frozen the first time it is worked out.
-            if ($terms === null) {
+            if ($platformFeePercent === null) {
                 $base = $counted->minus($tax->isPositive() ? $tax : $zero);
                 $frozenCod = $case->exchange_share_breakdown['cod_charge_percent'] ?? null;
                 $codPercent = is_string($frozenCod) ? $frozenCod : app(CodFeeRate::class)->percent();
@@ -636,8 +638,8 @@ class SettleExchangeShare
 
         // What was let off at the door comes off the products, as on a sale. Below zero when
         // the replacement costs less: that part of the first order's fee is given back.
-        $feeProducts = $terms === null || $lines === [] ? $zero : $goods->minus($shortfall);
-        $platformFee = $terms === null ? $zero : $feeProducts->percentage($terms->percent);
+        $feeProducts = $platformFeePercent === null || $lines === [] ? $zero : $goods->minus($shortfall);
+        $platformFee = $platformFeePercent === null ? $zero : $feeProducts->percentage($platformFeePercent);
 
         if ($collector === 'shop') {
             // Banij never had the money: what is Banij's is owed to it.
@@ -670,7 +672,7 @@ class SettleExchangeShare
                 'due' => $due->toDecimal(),
                 'collected' => $collected?->toDecimal(),
                 'cod_shortfall' => $shortfall->toDecimal(),
-                'platform_fee_percent' => $terms?->percent,
+                'platform_fee_percent' => $platformFeePercent,
                 'platform_fee_products' => $feeProducts->toDecimal(),
                 'platform_fee' => $platformFee->toDecimal(),
                 'cod_charge_percent' => $codPercent,
@@ -964,20 +966,37 @@ class SettleExchangeShare
     }
 
     /**
+     * The Platform fee's rate for this exchange (D140): the first order's, and once its
+     * share is posted the one it was posted at. None on an order paid before the
+     * Platform fee, whose exchange pays the COD fee on its cash.
+     */
+    protected function platformFeePercent(OrderReturn $case): ?string
+    {
+        return in_array($case->exchange_share_status, self::POSTED, true)
+            ? $case->exchange_share_breakdown['platform_fee_percent'] ?? null
+            : $this->platformFeeTerms->of($case->originalOrder)?->percent;
+    }
+
+    /**
      * Keep the exchange's part of the Platform fee where the share just moved to
-     * (D140). Nothing for an order from before it.
+     * (D140). Nothing for one under the COD fee. An exchange settled before the sale
+     * it is of gives that order its rate for good: this one.
      *
      * @param  array<string, mixed>  $breakdown  the figures the share now stands on; none when nothing of it does
      */
     protected function followWithPlatformFee(OrderReturn $case, array $breakdown, string $cause, ?int $transactionId = null): void
     {
-        $fee = $case->originalOrder?->platformFee;
+        $order = $case->originalOrder;
+        $fee = $this->platformFeePercent($case) === null ? null : $this->platformFeeTerms->of($order);
+        $figure = fn (string $key): Money => Money::fromDecimal((string) ($breakdown[$key] ?? '0'), Currency::from($case->currency_code));
+        $settled = in_array($case->exchange_share_status, self::POSTED, true) || ! $figure('platform_fee')->isZero();
 
-        if ($fee === null) {
+        // Nothing was taken at any rate yet, and nothing is now.
+        if ($order === null || $fee === null || (! $fee->exists && ! $settled)) {
             return;
         }
 
-        $figure = fn (string $key): Money => Money::fromDecimal((string) ($breakdown[$key] ?? '0'), Currency::from($case->currency_code));
+        $fee = $this->platformFeeRecords->handle($order) ?? $fee;
 
         $this->platformFees->handle(
             fee: $fee,

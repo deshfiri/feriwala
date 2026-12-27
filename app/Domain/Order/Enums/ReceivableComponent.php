@@ -23,6 +23,6 @@ enum ReceivableComponent: string
     /** The tax charged on that delivery charge, when it was added on top of it. */
     case DeliveryTax = 'delivery_tax';
 
-    /** The Platform fee the order was placed under (D140), which Banij never held the money to keep. */
+    /** The order's Platform fee (D140), which Banij never held the money to keep. */
     case PlatformFee = 'platform_fee';
 }

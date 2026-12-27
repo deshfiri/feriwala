@@ -114,6 +114,7 @@ return [
         'settlement' => [
             'awaiting_payment' => 'Awaiting Payment',
             'awaiting_payment_help' => 'Your profit has been calculated and will be credited 24 hours after successful delivery. If Banij changes the product\'s wholesale price before then, your profit follows the new price.',
+            'awaiting_payment_cod_help' => 'Your profit has been calculated and will be credited 24 hours after successful delivery. If Banij changes the product\'s wholesale price or the Platform fee before then, your profit follows the change.',
             'paid' => 'Paid',
             'paid_help' => 'Your profit has been successfully credited to your Banij account.',
         ],

@@ -6,11 +6,14 @@ use App\Domain\PlatformFee\Actions\ChangePlatformFeeRates;
 use App\Domain\PlatformFee\Enums\PlatformFeeCategory;
 use App\Domain\PlatformFee\Models\PlatformFeeRate;
 use App\Support\Money\Money;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
- * The Platform fee rates in force now (D140), one for each kind of sale. What a
- * new order is placed under; an order already placed keeps its own
- * ({@see Models\PlatformFee}). Changed by {@see ChangePlatformFeeRates}.
+ * The Platform fee rates (D140), one for each kind of sale: the ones in force now,
+ * which every order still awaiting payment follows, and the ones that were in force
+ * at any moment before. Which of them an order is under is for
+ * {@see PlatformFeeTerms} to say. Changed by {@see ChangePlatformFeeRates}.
  */
 class PlatformFeeRates
 {
@@ -18,23 +21,17 @@ class PlatformFeeRates
     public const MAX_PERCENT = '20';
 
     /**
-     * Every category's rate, read in one query.
+     * Every category's rate now, read in one query. One never set is off.
      *
      * @return array<string, PlatformFeeRate> keyed by category
      */
     public function all(): array
     {
-        $latest = PlatformFeeRate::query()
-            ->selectRaw('DISTINCT ON (category) *')
-            ->orderBy('category')
-            ->orderByDesc('version')
-            ->get()
-            ->keyBy(fn (PlatformFeeRate $rate): string => $rate->category->value);
-
+        $latest = $this->latest();
         $rates = [];
 
         foreach (PlatformFeeCategory::cases() as $category) {
-            $rates[$category->value] = $latest->get($category->value) ?? new PlatformFeeRate([
+            $rates[$category->value] = $latest[$category->value] ?? new PlatformFeeRate([
                 'category' => $category,
                 'version' => 0,
                 'is_enabled' => false,
@@ -45,14 +42,42 @@ class PlatformFeeRates
         return $rates;
     }
 
+    /**
+     * The rates that were in force at a moment. A fee that had not begun by then is
+     * not among them.
+     *
+     * @return array<string, PlatformFeeRate> keyed by category
+     */
+    public function at(CarbonImmutable $moment): array
+    {
+        return $this->latest($moment);
+    }
+
+    /**
+     * The last version of each category, or the last one set by a moment.
+     *
+     * @return array<string, PlatformFeeRate> keyed by category
+     */
+    protected function latest(?CarbonImmutable $by = null): array
+    {
+        return PlatformFeeRate::query()
+            ->selectRaw('DISTINCT ON (category) *')
+            ->when($by !== null, fn (Builder $query) => $query->where('created_at', '<=', $by))
+            ->orderBy('category')
+            ->orderByDesc('version')
+            ->get()
+            ->keyBy(fn (PlatformFeeRate $rate): string => $rate->category->value)
+            ->all();
+    }
+
     public function current(PlatformFeeCategory $category): PlatformFeeRate
     {
         return $this->all()[$category->value];
     }
 
     /**
-     * What a new order would be charged on these products, before there is an
-     * order: nothing while the fee is off.
+     * What an order would be charged on these products now, before there is one:
+     * nothing while the fee is off.
      */
     public function on(Money $products, PlatformFeeCategory $category): Money
     {

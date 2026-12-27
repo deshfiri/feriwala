@@ -29,6 +29,7 @@ use App\Domain\Order\Enums\ReturnStatus;
 use App\Domain\Order\Enums\WholesaleDestination;
 use App\Domain\Order\Enums\WholesalePaymentModel;
 use App\Domain\PlatformFee\Models\PlatformFee;
+use App\Domain\PlatformFee\PlatformFeeTerms;
 use App\Domain\Risk\Models\OrderRiskAssessment;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteCustomer;
@@ -352,9 +353,10 @@ class Order extends Model
     }
 
     /**
-     * The Platform fee it was placed under (D140). None on an order from before
-     * it, which stays under the COD fee, and none on an exchange or a delivery
-     * of the Partner's own stock.
+     * The Platform fee it was paid under (D140), kept once it is paid. While it awaits
+     * payment, and on one paid before there was a fee, there is none: ask
+     * {@see PlatformFeeTerms} what the order is under. Never on an exchange or a
+     * delivery of the Partner's own stock.
      *
      * @return HasOne<PlatformFee, $this>
      */

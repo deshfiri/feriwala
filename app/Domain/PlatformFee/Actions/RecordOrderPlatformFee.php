@@ -5,57 +5,72 @@ namespace App\Domain\PlatformFee\Actions;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Queries\StorefrontProfitCalculator;
-use App\Domain\PlatformFee\Enums\PlatformFeeCategory;
 use App\Domain\PlatformFee\Models\PlatformFee;
-use App\Domain\PlatformFee\PlatformFeeRates;
+use App\Domain\PlatformFee\PlatformFeeTerms;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\UniqueConstraintViolationException;
+use RuntimeException;
 
 /**
- * Keep the Platform fee a partner website's order is placed under (D140): its own
- * rate, the other payment method's, and what it comes to on the products as they
- * were bought. Called once, in the transaction that places the order.
+ * Keep the Platform fee an order is under, for good (D140): its own rate, the other
+ * payment method's, and what it came to. No rate set later reaches it.
+ *
+ * Called when the order is paid: one paid online once its customer's payment is
+ * verified, one paid on delivery in the transaction that settles its profit, and one
+ * paid to the Partner's own gateway with the receivable its fee is a line of. An order
+ * that has its record keeps it.
  */
 class RecordOrderPlatformFee
 {
     public function __construct(
-        protected PlatformFeeRates $rates,
+        protected PlatformFeeTerms $terms,
         protected StorefrontProfitCalculator $calculator,
+        protected DatabaseManager $database,
     ) {}
 
     /**
-     * @param  string  $paymentMethod  {@see PlatformFeeCategory::COD} or {@see PlatformFeeCategory::ONLINE}
+     * @param  Money|null  $products  what the fee is on, where that is already known; otherwise every product of the order
+     * @param  string|null  $paidWith  how it is paid, for an order whose payment does not say yet
+     * @return PlatformFee|null null when the order has none
      */
-    public function handle(Order $order, string $paymentMethod): PlatformFee
+    public function handle(Order $order, ?Money $products = null, ?string $paidWith = null): ?PlatformFee
     {
-        $category = PlatformFeeCategory::forPartnerSelling($paymentMethod);
-        $rates = $this->rates->all();
-        $rate = $rates[$category->value];
-        $other = $rates[$category->otherWayOfPaying()->value];
+        $fee = $this->terms->of($order, $paidWith);
 
-        $products = $order->items()->get()->reduce(
+        if ($fee === null || $fee->exists) {
+            return $fee;
+        }
+
+        $products ??= $order->items()->get()->reduce(
             fn (Money $sum, OrderItem $item): Money => $sum->plus($this->calculator->netSelling($item)),
             Money::zero(Currency::from($order->currency_code)),
         );
 
-        $fee = PlatformFee::create([
-            'order_id' => $order->id,
-            'business_account_id' => $order->business_account_id,
-            'category' => $category,
-            'payment_method' => $category->paymentMethod(),
-            'percent' => $rate->charged(),
-            'rate_version' => $rate->version,
-            'other_category' => $other->category,
-            'other_percent' => $other->charged(),
-            'other_rate_version' => $other->version,
-            'currency_code' => $order->currency_code,
+        $fee->forceFill([
             'base_amount' => $products,
-            'amount' => $products->percentage($rate->charged()),
+            'amount' => $products->percentage($fee->percent),
             'created_at' => CarbonImmutable::now(),
         ]);
 
-        $order->setRelation('platformFee', $fee);
+        try {
+            $this->database->transaction(fn () => $fee->save());
+        } catch (UniqueConstraintViolationException) {
+            // The sale and an exchange of it, settled in the same moment: the first
+            // one's stands. Only a rate changed between the two makes them differ,
+            // and then this one is worked out again.
+            $kept = PlatformFee::query()->where('order_id', $order->id)->firstOrFail();
+
+            if ($kept->rate_version !== $fee->rate_version) {
+                throw new RuntimeException("The Platform fee of order {$order->reference} was settled at another rate meanwhile.");
+            }
+
+            $order->setRelation('platformFee', $kept);
+
+            return $kept;
+        }
 
         return $fee;
     }

@@ -22,6 +22,7 @@ use App\Domain\Order\Models\OrderDeliveryStatusChange;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderRedelivery;
 use App\Domain\Order\ReturnChargeRate;
+use App\Domain\PlatformFee\PlatformFeeTerms;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Illuminate\Database\Eloquent\Builder;
@@ -88,6 +89,7 @@ class DeliveryOutcomeSettlement
     public function __construct(
         protected StorefrontProfitCalculator $profits,
         protected ReturnChargeRate $rate,
+        protected PlatformFeeTerms $platformFeeTerms,
     ) {}
 
     /**
@@ -529,9 +531,9 @@ class DeliveryOutcomeSettlement
             $zero,
         );
 
-        // The Platform fee it is under, or before that the COD charge: never both (D140),
-        // and no line for a fee of nothing.
-        $terms = ($order->isExchange() ? $order->originalOrder : $order)?->platformFee;
+        // The Platform fee it is under, or on one paid before that the COD charge: never
+        // both (D140), and no line for a fee of nothing.
+        $terms = $this->platformFeeTerms->of($order->isExchange() ? $order->originalOrder : $order);
         $platformFee = null;
         $productCost = $zero;
         $codCharge = $terms === null ? $zero : null;

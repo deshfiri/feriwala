@@ -64,9 +64,12 @@ class StorefrontProfitSummary
         // order's, so none of them is shown as if it were what the sale earned.
         $uncounted = $profit->status_reason === 'kept_not_recorded';
 
-        // Placed under the Platform fee (D140); an order from before it keeps the COD charge.
+        // Under the Platform fee (D140); an order paid before it keeps the COD charge.
         $platformFeePercent = $breakdown['platform_fee_percent'] ?? null;
         $platformFee = $platformFeePercent === null ? null : Money::fromDecimal((string) $breakdown['platform_fee'], Currency::from($currency));
+        $paymentMethod = $breakdown['payment_method'] ?? ($order->isCashOnDelivery() ? 'cod' : 'online');
+        // Paid on delivery, its Platform fee may still change too: one paid online has its own.
+        $help = $settlement === 'awaiting_payment' && $platformFeePercent !== null && $paymentMethod === 'cod' ? 'awaiting_payment_cod' : $settlement;
 
         return [
             'id' => $profit->public_id,
@@ -75,7 +78,7 @@ class StorefrontProfitSummary
             'status_label' => $settlement !== null ? (string) __('storefront_profit.partner.settlement.'.$settlement) : $profit->status->label(),
             'status_tone' => $profit->status->tone(),
             'settlement' => $settlement,
-            'description' => $settlement !== null ? (string) __('storefront_profit.partner.settlement.'.$settlement.'_help') : null,
+            'description' => $help !== null ? (string) __('storefront_profit.partner.settlement.'.$help.'_help') : null,
             'reason' => $profit->status_reason === null ? null : $this->reason($profit->status_reason),
             'profit' => $uncounted ? null : $profit->profit_amount?->jsonSerialize(),
             'credited' => $profit->netCredited()->jsonSerialize(),
@@ -98,7 +101,7 @@ class StorefrontProfitSummary
                 },
             ],
             'reported_only' => $profit->status === StorefrontProfitStatus::ReportedOnly,
-            'payment_method' => $breakdown['payment_method'] ?? ($order->isCashOnDelivery() ? 'cod' : 'online'),
+            'payment_method' => $paymentMethod,
             'breakdown' => $uncounted ? null : [
                 'selling' => $money($breakdown['net_product_selling'] ?? null),
                 'delivery' => $money($breakdown['delivery_charge'] ?? null),
@@ -106,7 +109,7 @@ class StorefrontProfitSummary
                 'cost' => $money($breakdown['calculated_wholesale_price_total'] ?? null),
                 // Already paid for the Partner's own units: shown, never deducted (formula 4).
                 'prepaid_cost' => $money($breakdown['prepaid_cost'] ?? '0'),
-                // Null when there is none: the rate is 0%, or the order is from before it.
+                // Null when there is none: the rate is 0%, or the order was paid before it.
                 'platform_fee' => $platformFee?->isPositive() === true ? $platformFee->jsonSerialize() : null,
                 'platform_fee_percent' => $platformFeePercent === null ? null : PlatformFeeRates::shown((string) $platformFeePercent),
                 'platform_fee_products' => $platformFee?->isPositive() === true ? $money($breakdown['platform_fee_products'] ?? null) : null,

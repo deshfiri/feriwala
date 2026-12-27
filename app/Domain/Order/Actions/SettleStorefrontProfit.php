@@ -36,8 +36,10 @@ use App\Domain\Order\Models\PartnerStorefrontProfitLine;
 use App\Domain\Order\Models\PartnerStorefrontProfitReversal;
 use App\Domain\Order\Models\PartnerStorefrontProfitTopUp;
 use App\Domain\Order\Queries\StorefrontProfitCalculator;
+use App\Domain\PlatformFee\Actions\RecordOrderPlatformFee;
 use App\Domain\PlatformFee\Actions\SettlePlatformFee;
 use App\Domain\PlatformFee\Models\PlatformFeeEntry;
+use App\Domain\PlatformFee\PlatformFeeTerms;
 use App\Domain\Wallet\Actions\OpenWallet;
 use App\Domain\Wallet\Data\PostingContext;
 use App\Domain\Wallet\Enums\BalanceType;
@@ -81,7 +83,8 @@ use Throwable;
  * can.
  *
  * The order's Platform fee (D140) is recorded as taken at the moment the sale is
- * settled, and as given back when products of it are ({@see followWithPlatformFee()}).
+ * settled, which is also when an order paid on delivery gets its rate for good, and
+ * as given back when products of it are ({@see followWithPlatformFee()}).
  */
 class SettleStorefrontProfit
 {
@@ -95,6 +98,8 @@ class SettleStorefrontProfit
         protected PostDeliveryCharge $deliveryCharges,
         protected PartnerPayables $payables,
         protected SettlePlatformFee $platformFees,
+        protected RecordOrderPlatformFee $platformFeeRecords,
+        protected PlatformFeeTerms $platformFeeTerms,
     ) {}
 
     /**
@@ -514,12 +519,11 @@ class SettleStorefrontProfit
         $this->readFacts($profit, $order);
 
         $lines = $this->calculator->lines($order);
-        // Not yet credited: the order's current formula, and for an order from
-        // before the Platform fee the current COD fee. Credited: the ones it was
-        // credited under, so a later recalculation never takes back what it was
-        // not under, and a later change of the COD fee never rewrites it
-        // ({@see StorefrontProfitCalculator::codChargePercentFor()}). A Platform
-        // fee is always the order's own (D140).
+        // Not yet credited: the current formula, at the Platform fee in force while
+        // the order awaits payment (D140). Credited: the one it was credited under,
+        // at the rate it was credited at, so a later recalculation never takes back
+        // what it was not under and a later rate never rewrites it
+        // ({@see PlatformFeeTerms}, {@see StorefrontProfitCalculator::codChargePercentFor()}).
         $fixed = $profit->figuresAreFixed();
         $formula = $fixed ? (int) $profit->formula_version : $this->calculator->currentFormula($order);
         $totals = $this->calculator->totals($order, $lines, $formula);
@@ -641,8 +645,8 @@ class SettleStorefrontProfit
             'formula_version' => $totals['formula'],
             'payment_method' => $totals['payment_method'],
             'customer_collection' => $totals['collection']->toDecimal(),
-            // The Platform fee, the order's own rate and the products it is on (D140):
-            // no rate on an order from before it, which has the COD fee.
+            // The Platform fee, the order's rate and the products it is on (D140): no
+            // rate on an order paid before it, which has the COD fee.
             'platform_fee' => $totals['platform_fee']->toDecimal(),
             'platform_fee_percent' => $totals['platform_fee_percent'],
             'platform_fee_products' => $totals['platform_fee_products']->toDecimal(),
@@ -1049,8 +1053,9 @@ class SettleStorefrontProfit
     /**
      * The order's Platform fee (D140), brought to what the sale comes to now. It is
      * taken when the sale is settled: its profit credited, the loss it left charged,
-     * or nothing left once the fee was off. Before that nothing has been taken.
-     * After it, products that come back carry their share of the fee with them.
+     * or nothing left once the fee was off. The rate it is taken at is then the order's
+     * own. Before that nothing has been taken. After it, products that come back carry
+     * their share of the fee with them.
      *
      * An order paid to the Partner's own gateway (D36) is not settled here: its fee
      * is part of what the Partner owes for it.
@@ -1059,9 +1064,8 @@ class SettleStorefrontProfit
      */
     protected function followWithPlatformFee(PartnerStorefrontProfit $profit, Order $order, ?bool $undone = false, ?PartnerStorefrontProfitReversal $reversal = null): void
     {
-        $fee = $order->platformFee;
-
-        if ($fee === null || $profit->status === StorefrontProfitStatus::ReportedOnly) {
+        // Worked out without one: the order was paid before there was a Platform fee.
+        if ($profit->formula_version < StorefrontProfitCalculator::PLATFORM_FEE_FORMULA || $profit->status === StorefrontProfitStatus::ReportedOnly) {
             return;
         }
 
@@ -1081,6 +1085,15 @@ class SettleStorefrontProfit
             default => $profit->status === StorefrontProfitStatus::NoProfit && $profit->status_reason === 'zero_profit',
         };
         $figure = fn (string $key): Money => Money::fromDecimal($taken ? (string) ($profit->breakdown[$key] ?? '0') : '0', Currency::from($profit->currency_code));
+        $fee = $taken
+            ? $this->platformFeeRecords->handle($order, $figure('platform_fee_products'))
+            : $this->platformFeeTerms->of($order);
+
+        // Not settled, and never was: nothing was taken at any rate.
+        if ($fee === null || ! $fee->exists) {
+            return;
+        }
+
         $stands = $figure('platform_fee');
         $back = $this->platformFees->taken($fee)->minus($stands);
 

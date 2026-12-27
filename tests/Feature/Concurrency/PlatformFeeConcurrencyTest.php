@@ -2,6 +2,7 @@
 
 use App\Domain\Order\Actions\ReleaseDueStorefrontProfits;
 use App\Domain\Order\Actions\SettleStorefrontProfit;
+use App\Domain\Order\Enums\StorefrontProfitStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\PlatformFee\Actions\ChangePlatformFeeRates;
 use App\Domain\PlatformFee\Models\PlatformFeeRate;
@@ -84,6 +85,41 @@ it('takes the fee once and gives it back once, however many workers pay the prof
     expect(platformFeeBalance())->toBe('0.00')
         ->and(platformFeeEntries($order))->toBe(['collected settled 10.00 on 1000.00', 'refunded returned 10.00 on 1000.00'])
         ->and(app(VerifyLedgerIntegrity::class)->problemsFor(Wallet::query()->where('business_account_id', $this->account->id)->sole()))->toBe([]);
+});
+
+it('pays every order wholly at one rate when the rate is changed while they are being paid', function () {
+    $orders = collect(range(1, 8))->map(fn () => platformFeeDeliver(platformFeeOrder()));
+    $adminId = $this->admin->id;
+    $at = CarbonImmutable::parse('2026-11-02 10:00:00');
+    $this->travelTo($at);
+
+    platformFeeRace(6, function (int $worker) use ($adminId, $at): void {
+        if ($worker % 2 === 0) {
+            app(ReleaseDueStorefrontProfits::class)->handle($at);
+
+            return;
+        }
+
+        foreach (range(1, 4) as $step) {
+            app(ChangePlatformFeeRates::class)->handle(User::query()->findOrFail($adminId), ['partner_cod' => ['enabled' => true, 'percent' => (string) ($worker + $step)]]);
+        }
+    });
+
+    // Whatever lost a race is paid by the next minute's sweep.
+    app(ReleaseDueStorefrontProfits::class)->handle($at->addMinute());
+
+    foreach ($orders as $order) {
+        $fee = $order->refresh()->platformFee;
+        $profit = platformFeeProfit($order);
+        $taken = platformFeeTaka('1000.00')->percentage($fee->percent);
+
+        expect($profit->status)->toBe(StorefrontProfitStatus::Released)
+            ->and($profit->breakdown['platform_fee_percent'])->toBe($fee->percent)
+            ->and($profit->released_amount->toDecimal())->toBe(platformFeeTaka('400.00')->minus($taken)->toDecimal())
+            ->and(platformFeeEntries($order))->toBe(["collected settled {$taken->toDecimal()} on 1000.00"]);
+    }
+
+    expect(app(VerifyLedgerIntegrity::class)->problemsFor(Wallet::query()->where('business_account_id', $this->account->id)->sole()))->toBe([]);
 });
 
 it('gives every change of a rate a version of its own when several people save at once, and one save sent twice writes once', function () {

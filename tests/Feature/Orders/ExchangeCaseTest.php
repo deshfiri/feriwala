@@ -104,6 +104,7 @@ use App\Domain\Order\Models\ReturnCharge;
 use App\Domain\Order\Queries\ExchangeProfitReview;
 use App\Domain\Order\Queries\OrderDeliveryPanel;
 use App\Domain\Order\Queries\PaidBeforeCount;
+use App\Domain\Order\Queries\StorefrontProfitCalculator;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\PlatformFee\Actions\ChangePlatformFeeRates;
 use App\Domain\PlatformFee\Models\PlatformFeeEntry;
@@ -1436,6 +1437,34 @@ function exDeliverOriginal(Order $order): void
     }
 }
 
+/** An order whose own sale has been paid to the Partner, a day after its delivery: its Platform fee is fixed (D140). */
+function exPaidOrder(): Order
+{
+    $order = exDeliveredOrder();
+    exDeliverOriginal($order);
+    app(SettleStorefrontProfit::class)->sync($order->refresh());
+    test()->travelTo(now()->addHours(25));
+    app(ReleaseDueStorefrontProfits::class)->handle(CarbonImmutable::now());
+
+    return $order->refresh();
+}
+
+/** The same, paid before there was a Platform fee: under the COD fee for good. */
+function exPaidBeforePlatformFee(): Order
+{
+    platformFeeNotYet();
+    $order = exPaidOrder();
+    platformFeeBegins();
+
+    return $order->refresh();
+}
+
+/** Every rate of a cash on delivery sale from now on. */
+function exPlatformFeeRate(string $percent): void
+{
+    app(ChangePlatformFeeRates::class)->handle(testPlatformStaff(PlatformRole::SuperAdmin), ['partner_cod' => ['enabled' => true, 'percent' => $percent]]);
+}
+
 /** @return Collection<string, array<string, mixed>> the case's money rows, by key, as staff see them */
 function exMoneyRows(OrderReturn $case): Collection
 {
@@ -1781,10 +1810,10 @@ describe('the Platform fee on an exchange (D140)', function () {
             ->all();
     }
 
-    it('takes the difference\'s fee with the share, once, at the rate the first order was placed under', function () {
+    it('takes the difference\'s fee with the share, once, at the rate the first order was paid under', function () {
         websiteTestWallet($this->account, '0.00');
-        $order = exDeliveredOrder();
-        app(ChangePlatformFeeRates::class)->handle(testPlatformStaff(PlatformRole::SuperAdmin), ['partner_cod' => ['enabled' => true, 'percent' => '9']]);
+        $order = exPaidOrder();
+        exPlatformFeeRate('9');
         $case = exDearerCase(['order' => $order]);
         exHandOver(exShip($case, cod: '800.00'));
         expect(exPlatformFeeEntries($case))->toBe([]);
@@ -1799,6 +1828,47 @@ describe('the Platform fee on an exchange (D140)', function () {
             ->and($entry->percent)->toBe('1.00')
             ->and($entry->subject->is($case))->toBeTrue()
             ->and($entry->wallet_transaction_id)->toBe($case->refresh()->exchange_share_wallet_transaction_id);
+    });
+
+    it('follows a rate changed while the first order awaits payment, and fixes it for that order when it is settled first', function () {
+        websiteTestWallet($this->account, '0.00');
+        $order = exDeliveredOrder();
+        $case = exDearerCase(['order' => $order]);
+        $replacement = exShip($case, cod: '800.00');
+        exHandOver($replacement);
+        expect($case->refresh()->exchange_share_breakdown['platform_fee'])->toBe('8.00');
+
+        exPlatformFeeRate('9');
+        app(SettleExchangeShare::class)->releaseDue(now()->addHours(25)->toImmutable());
+
+        // 9% of the ৳800 more, and the first order's sale is at 9% whatever is set after.
+        exPlatformFeeRate('5');
+        $calculator = app(StorefrontProfitCalculator::class);
+        $order = Order::query()->findOrFail($order->id);
+
+        expect(exPlatformFeeEntries($case))->toBe(['collected exchanged 72.00 on 800.00'])
+            ->and($order->platformFee->percent)->toBe('9.00')
+            ->and($calculator->totals($order, $calculator->lines($order))['platform_fee_percent'])->toBe('9.00');
+
+        // And one unit back gives back half of what was taken, not of what is charged now.
+        exSendReplacementBack($replacement, 1);
+        expect(exPlatformFeeEntries($case))->toBe(['collected exchanged 72.00 on 800.00', 'refunded returned 36.00 on 400.00']);
+    });
+
+    it('stays settled the way it was when the first order is still unpaid as the Platform fee begins', function () {
+        websiteTestWallet($this->account, '0.00');
+        platformFeeNotYet();
+        $case = exDearerCase();
+        $replacement = exShip($case, cod: '800.00');
+        exHandOver($replacement);
+        app(SettleExchangeShare::class)->releaseDue(now()->addHours(25)->toImmutable());
+        platformFeeBegins();
+
+        // The COD fee's ৳592; one of two units back takes back half of it, and no Platform fee moves.
+        exSendReplacementBack($replacement, 1);
+
+        expect($case->refresh()->exchange_share_breakdown['taken_back'])->toBe('296.00')
+            ->and(PlatformFeeEntry::query()->count())->toBe(0);
     });
 
     it('gives back its share when the replacement costs less', function () {
@@ -1816,9 +1886,10 @@ describe('the Platform fee on an exchange (D140)', function () {
 
     it('is at the first order\'s rate however many exchanges follow it', function () {
         websiteTestWallet($this->account, '0.00');
-        $first = exDearerCase();
-        $fee = $first->originalOrder->platformFee;
-        app(ChangePlatformFeeRates::class)->handle(testPlatformStaff(PlatformRole::SuperAdmin), ['partner_cod' => ['enabled' => true, 'percent' => '9']]);
+        $order = exPaidOrder();
+        $fee = $order->platformFee;
+        exPlatformFeeRate('9');
+        $first = exDearerCase(['order' => $order]);
         $replacement = exShip($first, cod: '800.00');
         exHandOver($replacement);
         exReplacementArrived($replacement);
@@ -1832,8 +1903,9 @@ describe('the Platform fee on an exchange (D140)', function () {
         exHandOver(exShip($second, cod: $second->exchange_customer_due->toDecimal()));
         app(SettleExchangeShare::class)->releaseDue(now()->addHours(25)->toImmutable());
 
-        // 1%, on the first order's own record, though orders placed since are at 9%.
+        // 1%, on the first order's own record, though orders paid since are at 9%.
         expect(PlatformFeeEntry::query()->orderBy('id')->get()->map(fn (PlatformFeeEntry $entry): array => [$entry->track, $entry->percent, $entry->platform_fee_id])->all())->toBe([
+            ['sale', '1.00', $fee->id],
             ['exchange:'.$first->public_id, '1.00', $fee->id],
             ['exchange:'.$second->public_id, '1.00', $fee->id],
         ]);
@@ -1866,14 +1938,14 @@ describe('the Platform fee on an exchange (D140)', function () {
             ->and(exPlatformFeeEntries($case))->toBe(['collected exchanged 8.00 on 800.00']);
     });
 
-    it('is nothing on a swap for the same product, and nothing on an order from before it', function () {
+    it('is nothing on a swap for the same product, and nothing on an order paid before it', function () {
         websiteTestWallet($this->account, '0.00');
         $same = exAsk(exDeliveredOrder());
         exAdvance($same, ReturnStatus::InspectionApproved);
         exHandOver(exShip($same));
 
-        // From before the Platform fee: 1% of the ৳800 the courier collected, as the COD fee.
-        $old = exDearerCase(['order' => platformFeeForget(exDeliveredOrder())]);
+        // Paid before the Platform fee: 1% of the ৳800 the courier collected, as the COD fee.
+        $old = exDearerCase(['order' => exPaidBeforePlatformFee()]);
         exHandOver(exShip($old, cod: '800.00'));
         app(SettleExchangeShare::class)->releaseDue(now()->addHours(25)->toImmutable());
 
@@ -2551,8 +2623,8 @@ describe('the replacement\'s delivery, for an order placed before zones were kep
 describe('the fee in an exchange estimate', function () {
     it('is the Platform fee on the price difference at the original order\'s rate, however the difference is paid', function () {
         $dearer = exOtherProduct('3000.00');
-        $order = exDeliveredOrder();
-        app(ChangePlatformFeeRates::class)->handle(testPlatformStaff(PlatformRole::SuperAdmin), ['partner_cod' => ['enabled' => true, 'percent' => '9']]);
+        $order = exPaidOrder();
+        exPlatformFeeRate('9');
         $sku = test()->selection->product->sku;
 
         // ৳800 more; the ৳80 delivery the customer pays is not in it. 1% of ৳800 is ৳8.
@@ -2570,15 +2642,20 @@ describe('the fee in an exchange estimate', function () {
         // The same product in another size: no difference, so no fee.
         $same = app(CaseEstimate::class)->for($order, ReturnCaseType::Exchange, [$sku => 2]);
         expect($same['platform_fee'])->toBeNull();
+
+        // An order still awaiting payment is at the rate in force: 9% of the ৳800.
+        $unpaid = app(CaseEstimate::class)->for(exDeliveredOrder(), ReturnCaseType::Exchange, [$sku => 2], [$sku => $dearer->product->sku]);
+        expect($unpaid['platform_fee']['amount'])->toBe('72.00')
+            ->and($unpaid['platform_fee_percent'])->toBe('9');
     });
 
-    it('is the COD fee set in Delivery settings on an order from before the Platform fee: on what the courier collects, and none online', function () {
+    it('is the COD fee set in Delivery settings on an order paid before the Platform fee: on what the courier collects, and none online', function () {
         $settings = app(SettingsRepository::class);
         $settings->define(DeliveryChargeSettings::SUCCESS_FEE_PERCENT, 'delivery', SettingType::Decimal, label: 'COD fee (%)');
         $settings->set(DeliveryChargeSettings::SUCCESS_FEE_PERCENT, '2.5');
 
         $dearer = exOtherProduct('3000.00');
-        $order = platformFeeForget(exDeliveredOrder());
+        $order = exPaidBeforePlatformFee();
         $sku = test()->selection->product->sku;
         $replace = [$sku => $dearer->product->sku];
 

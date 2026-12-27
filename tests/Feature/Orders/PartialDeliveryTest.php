@@ -651,15 +651,10 @@ describe('a partial delivery nobody has counted', function () {
             ->and(partialBalance())->toBe('440.00');
     });
 
-    /** Placed before the Platform fee (D140), as every order paid before its count is. */
-    function partialOldOrder(): Order
-    {
-        return platformFeeForget(partialShippedOrder());
-    }
-
-    /** As it was until 2026-12-16: credited on the whole order, a day before this. */
+    /** As it was until 2026-12-16: credited on the whole order, a day before this, under the COD fee (D140). */
     function partialCreditedEarly(Order $order, string $amount = '1072.80'): void
     {
+        platformFeeBefore(fn () => app(SettleStorefrontProfit::class)->recalculate($order));
         $profit = partialProfit($order);
         $credit = app(WalletService::class)->credit(
             app(OpenWallet::class)->handle(test()->account, Currency::BDT), LedgerTransactionType::SalesCredit, partialTaka($amount),
@@ -671,7 +666,7 @@ describe('a partial delivery nobody has counted', function () {
     }
 
     it('takes back what was paid before anybody counted', function (int $kept, ?string $paid, string $left, string $collected) {
-        $order = partialOldOrder();
+        $order = partialShippedOrder();
         partialCourierSays($order);
         partialCreditedEarly($order);
 
@@ -703,7 +698,7 @@ describe('a partial delivery nobody has counted', function () {
     ]);
 
     it('pays the rest when what was kept earned more than the whole order did', function () {
-        $order = partialOldOrder();
+        $order = partialShippedOrder();
         partialCourierSays($order);
         // As when the product sold at a loss is the one that came back: less was credited than the rest earned.
         partialCreditedEarly($order, '230.80');
@@ -716,7 +711,7 @@ describe('a partial delivery nobody has counted', function () {
 
     it('charges a loss the count finds after the profit was paid, as if it had been counted in time', function () {
         websiteTestWallet($this->account, '500.00');
-        $order = partialOldOrder();
+        $order = partialShippedOrder();
         partialCourierSays($order);
         partialCreditedEarly($order);
 
@@ -732,7 +727,7 @@ describe('a partial delivery nobody has counted', function () {
     });
 
     it('still receives the parcel after all of a paid profit was taken back', function () {
-        $order = partialOldOrder();
+        $order = partialShippedOrder();
         partialCourierSays($order);
         partialCreditedEarly($order);
         partialCount($order, 0, ['deliveryChargeCollected' => partialTaka('120.00')]);

@@ -16,7 +16,7 @@ return [
         'free_delivery_threshold' => 'Free-delivery order threshold',
         'free_delivery_threshold_help' => 'Blank means delivery is never free regardless of order value.',
         'delivery_success_fee_percent' => 'COD fee on older orders (%)',
-        'delivery_success_fee_percent_help' => 'Only orders placed before the Platform fee use this. The Platform fee for new orders is in Settings, under Payments.',
+        'delivery_success_fee_percent_help' => 'Only for orders paid before the Platform fee, and for older vendor payments. The Platform fee is in Settings, under Payments.',
         'settings_saved' => 'Delivery charge settings saved.',
 
         'rules_title' => 'Weight-tier rules',

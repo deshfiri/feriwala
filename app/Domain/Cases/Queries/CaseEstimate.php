@@ -18,6 +18,7 @@ use App\Domain\Order\Queries\PriceExchange;
 use App\Domain\Order\Queries\ReturnChargeCalculator;
 use App\Domain\Order\Queries\ReturnEligibility;
 use App\Domain\PlatformFee\PlatformFeeRates;
+use App\Domain\PlatformFee\PlatformFeeTerms;
 use App\Domain\Website\Models\Website;
 use App\Support\Money\Money;
 
@@ -43,6 +44,7 @@ class CaseEstimate
         protected PriceExchange $pricing,
         protected CodFeeRate $codFee,
         protected PartnerStockCostLots $lots,
+        protected PlatformFeeTerms $platformFeeTerms,
     ) {}
 
     /**
@@ -67,11 +69,11 @@ class CaseEstimate
             // What the customer pays, by cash on delivery or online (D35, amended 2027-01-16).
             'customer_pays' => null,
             'delivery_bearer' => $bearer?->value,
-            // The Platform fee on the price difference, at the first order's own rate (D140):
+            // The Platform fee on the price difference, at the first order's rate (D140):
             // below zero, part of that fee back, when the replacement costs less.
             'platform_fee' => null,
             'platform_fee_percent' => null,
-            // On an order from before it, the COD fee on the cash the courier collects instead.
+            // On an order paid before it, the COD fee on the cash the courier collects instead.
             'cod_fee' => null,
             'cod_fee_percent' => null,
         ];
@@ -110,7 +112,7 @@ class CaseEstimate
 
         // Banij's fee, taken from the Partner's share as on a Storefront sale.
         $fee = Money::zero($quote->currency);
-        $terms = ($order->isExchange() ? $order->originalOrder : $order)?->platformFee;
+        $terms = $this->platformFeeTerms->of($order->isExchange() ? $order->originalOrder : $order);
 
         if ($terms !== null) {
             $fee = $this->goodsDifference($quote)->percentage($terms->percent);

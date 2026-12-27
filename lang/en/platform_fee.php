@@ -13,7 +13,7 @@ return [
     // Admin → Settings → Payments.
     'settings' => [
         'title' => 'Platform fee',
-        'description' => 'A share of the product price after discounts. A change is for new orders only.',
+        'description' => 'A share of the product price after discounts. A new rate also applies to orders still awaiting payment.',
         'off' => 'Off',
         'example' => ':fee on :products of products',
         'percent' => 'Rate (%)',

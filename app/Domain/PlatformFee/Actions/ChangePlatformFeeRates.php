@@ -6,6 +6,7 @@ use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\PlatformFee\Enums\PlatformFeeCategory;
+use App\Domain\PlatformFee\Events\PlatformFeeRatesChanged;
 use App\Domain\PlatformFee\Models\PlatformFeeRate;
 use App\Domain\PlatformFee\PlatformFeeRates;
 use App\Models\User;
@@ -15,8 +16,9 @@ use InvalidArgumentException;
 
 /**
  * Set what the Platform fee is from now on (D140). Each rate that changes gets a
- * new version; the one before stays as it was, and so does every order placed
- * under it. A save that changes nothing writes nothing.
+ * new version; the one before stays as it was, and so does every order paid under
+ * it. An order still awaiting payment follows the new one. A save that changes
+ * nothing writes nothing.
  */
 class ChangePlatformFeeRates
 {
@@ -75,6 +77,8 @@ class ChangePlatformFeeRates
                     module: PermissionModule::Payment->value,
                     isSensitive: true,
                 ));
+
+                $this->database->afterCommit(fn () => event(new PlatformFeeRatesChanged));
             }
 
             return $changed;
