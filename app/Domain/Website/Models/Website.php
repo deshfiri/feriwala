@@ -328,4 +328,13 @@ class Website extends Model
     {
         return $query->where('status', '!=', WebsiteStatus::Closed->value);
     }
+
+    /**
+     * Whether an account has a website that is not closed, asked once per
+     * request: the menu and the dashboard both need it.
+     */
+    public static function accountHasOpen(int $accountId): bool
+    {
+        return once(fn (): bool => self::query()->where('business_account_id', $accountId)->open()->exists());
+    }
 }
