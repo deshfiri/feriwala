@@ -36,6 +36,8 @@ return [
         'summary' => 'সারসংক্ষেপ',
         'lines' => 'পণ্য',
         'subtotal' => 'উপমোট',
+        // With the Platform fee; delivery and a coupon come at checkout.
+        'total_so_far' => 'এ পর্যন্ত মোট',
 
         'price_changed' => 'দাম প্রতিটি :from থেকে :to হয়েছে',
         'prices_changed_title' => 'কিছু দাম বদলেছে',

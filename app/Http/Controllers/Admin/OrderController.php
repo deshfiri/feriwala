@@ -89,6 +89,7 @@ use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
 use App\Domain\Supplier\Models\SupplierGoodsReceipt;
 use App\Domain\Supplier\Models\SupplierOffer;
 use App\Domain\Supplier\Queries\StaffCommitmentSummary;
+use App\Domain\Supplier\Queries\SupplierPayableBreakdowns;
 use App\Domain\Tax\Enums\TaxMode;
 use App\Http\Controllers\Controller;
 use App\Integrations\Courier\CourierManager;
@@ -317,6 +318,7 @@ class OrderController extends Controller
                     'tax' => $record->tax->isPositive() ? $record->tax->jsonSerialize() : null,
                     'cod_fee' => $record->cod_fee->isPositive() ? $record->cod_fee->jsonSerialize() : null,
                     'extra_charge' => $record->extra_charge?->isPositive() === true ? ['amount' => $record->extra_charge->jsonSerialize(), 'label' => $record->extra_charge_label] : null,
+                    'platform_fee' => $record->platformFeeLine(),
                     'total' => $record->total->jsonSerialize(),
                 ],
                 'lines' => $record->items->map(function (OrderItem $item) use ($mediaStore, $allocation): array {
@@ -547,6 +549,7 @@ class OrderController extends Controller
                     'tax_included' => $record->tax_included->jsonSerialize(),
                     'cod_fee' => $record->cod_fee->isPositive() ? $record->cod_fee->jsonSerialize() : null,
                     'extra_charge' => $record->extra_charge?->isPositive() === true ? ['amount' => $record->extra_charge->jsonSerialize(), 'label' => $record->extra_charge_label] : null,
+                    'platform_fee' => $record->platformFeeLine(),
                     'total' => $record->total->jsonSerialize(),
                 ],
                 'lines' => $record->items->map(fn (OrderItem $item) => [
@@ -861,6 +864,7 @@ class OrderController extends Controller
                 'discount' => $record->discount->jsonSerialize(),
                 'delivery' => $record->delivery->jsonSerialize(),
                 'tax' => $record->tax->jsonSerialize(),
+                'platform_fee' => $record->platformFeeLine(),
                 'total' => $record->total->jsonSerialize(),
             ],
             'payment' => $payment === null ? null : [
@@ -974,7 +978,7 @@ class OrderController extends Controller
             return null;
         }
 
-        if (in_array($column, ['subtotal', 'discount', 'delivery', 'delivery_tax', 'tax', 'tax_included', 'cod_fee', 'extra_charge', 'total'], true)) {
+        if (in_array($column, ['subtotal', 'discount', 'delivery', 'delivery_tax', 'tax', 'tax_included', 'cod_fee', 'extra_charge', 'platform_fee', 'total'], true)) {
             return Money::fromDecimal((string) $value, Currency::from($currency))->format();
         }
 
@@ -1652,6 +1656,8 @@ class OrderController extends Controller
             return null;
         }
 
+        $breakdown = app(SupplierPayableBreakdowns::class)->of($payable);
+
         return [
             'id' => $payable->public_id,
             'status' => $payable->status->value,
@@ -1659,7 +1665,9 @@ class OrderController extends Controller
             'status_tone' => $payable->status->tone(),
             'gross_amount' => $payable->gross_amount->jsonSerialize(),
             'reversed_amount' => $payable->reversedAmount()->jsonSerialize(),
-            'net_amount' => $payable->netAmount()->jsonSerialize(),
+            'platform_fee' => $breakdown->hasFee() ? $breakdown->fee->jsonSerialize() : null,
+            // What the vendor gets: after what was taken off and the Platform fee (D140).
+            'net_amount' => $breakdown->net->jsonSerialize(),
             'delivered_at' => $payable->delivered_at?->toIso8601String(),
             'payment_settled_at' => $payable->payment_settled_at?->toIso8601String(),
             'eligible_at' => $payable->eligible_at?->toIso8601String(),

@@ -34,12 +34,10 @@ use InvalidArgumentException;
  * order that went out with a courier is expected back, and one sent again or
  * delivered after all is not.
  *
- * {@see SynchronizeDeliverySuccessFeesWithDelivery} and {@see
- * SynchronizeOrderProceedsWithDelivery} run here too (D-new): reaching
- * `Delivered` is what charges the Delivery Success Fee against every
- * Supplier payable on the order, and what records the "delivered" half of a
- * Non-Conditional order's reseller-earning eligibility — never, by itself,
- * what credits a reseller's wallet.
+ * {@see SynchronizeOrderProceedsWithDelivery} runs here too (D-new):
+ * reaching `Delivered` records the "delivered" half of a Non-Conditional
+ * order's reseller-earning eligibility — never, by itself, what credits a
+ * reseller's wallet.
  */
 class AdvanceOrderDeliveryStatus
 {
@@ -67,7 +65,6 @@ class AdvanceOrderDeliveryStatus
         protected RollUpOrderStatus $rollUp,
         protected DispatchGate $dispatchGate,
         protected SynchronizeSupplierPayablesWithDelivery $supplierPayables,
-        protected SynchronizeDeliverySuccessFeesWithDelivery $deliverySuccessFees,
         protected SynchronizeOrderProceedsWithDelivery $orderProceeds,
         protected SettleStorefrontProfit $storefrontProfit,
         protected TrackCourierReturn $courierReturns,
@@ -119,7 +116,6 @@ class AdvanceOrderDeliveryStatus
             $this->rollUp->handle($locked);
 
             $this->supplierPayables->handle($locked, $to, $reason);
-            $this->deliverySuccessFees->handle($locked, $to);
             $this->orderProceeds->handle($locked, $to);
 
             // Undelivered after going out with a courier: the parcel is expected back in Returns.

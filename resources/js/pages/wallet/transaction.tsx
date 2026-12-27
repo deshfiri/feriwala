@@ -67,6 +67,14 @@ export default function WalletTransactionDetail({
                 />
             ),
         },
+        ...(transaction.platform_fee === null
+            ? []
+            : [
+                  {
+                      label: t('platform_fee.included'),
+                      value: <MoneyAmount amount={transaction.platform_fee} />,
+                  },
+              ]),
         {
             label: t('wallet.detail.description'),
             value: transaction.description,

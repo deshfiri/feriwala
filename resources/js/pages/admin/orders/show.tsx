@@ -20,6 +20,7 @@ import CustomerHistoryButton from '@/components/customer-history/customer-histor
 import OrderCustomerCard from '@/components/order-customer-card';
 import type { OrderCustomerDetails } from '@/components/order-customer-card';
 import type { ExchangeOrigin } from '@/types/cases';
+import type { PlatformFeeLine } from '@/types/orders';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import { ProductThumb } from '@/components/product-search-select';
@@ -82,6 +83,8 @@ export type SupplierPayableSummary = {
     status_tone: StatusTone;
     gross_amount: Money;
     reversed_amount: Money;
+    /** Already off the net amount; null when there is none (D140). */
+    platform_fee: Money | null;
     net_amount: Money;
     delivered_at: string | null;
     payment_settled_at: string | null;
@@ -136,6 +139,7 @@ export type AdminOrderDetail = {
         tax: Money | null;
         cod_fee: Money | null;
         extra_charge?: { amount: Money; label: string } | null;
+        platform_fee?: PlatformFeeLine | null;
         total: Money;
     };
     lines: {
@@ -340,11 +344,13 @@ export default function AdminOrder({
     // warehouse, paid or not. Every other order keeps the unpaid-order cancel.
     const mayCancel = store_order ? store_order.can.cancel : can.cancel;
     const [allocating, setAllocating] = useState<AllocationLine | null>(null);
+    // The line outlives `codOpen`, so its window keeps its words while it slides away.
     const [recordingCod, setRecordingCod] = useState<{
         id: string;
         name: string;
         resaleAmount: Money | null;
     } | null>(null);
+    const [codOpen, setCodOpen] = useState(false);
     const at = (value: string | null) =>
         value ? new Date(value).toLocaleString(locale) : '—';
     // What the customer kept of a partial delivery is asked in its own notice (D74).
@@ -382,6 +388,7 @@ export default function AdminOrder({
                                     <CustomerHistoryButton
                                         url={showCustomerHistory.url(order.id)}
                                         shortOnPhone
+                                        size="default"
                                     />
                                 )}
                                 {/* What happened to the parcel: delivered, partly, returned (D55). */}
@@ -808,6 +815,24 @@ export default function AdminOrder({
                                                                         )
                                                                     </span>
                                                                 )}
+                                                                {allocation
+                                                                    .payable
+                                                                    .platform_fee && (
+                                                                    <span className="text-muted-foreground text-xs">
+                                                                        (
+                                                                        {t(
+                                                                            'orders.admin.payable.platform_fee',
+                                                                        )}
+                                                                        {': '}
+                                                                        {
+                                                                            allocation
+                                                                                .payable
+                                                                                .platform_fee
+                                                                                .formatted
+                                                                        }
+                                                                        )
+                                                                    </span>
+                                                                )}
                                                             </div>
                                                         )}
                                                     </div>
@@ -819,14 +844,15 @@ export default function AdminOrder({
                                                 line.resale_amount && (
                                                     <ProceedsBlock
                                                         line={line}
-                                                        onRecordCollection={() =>
+                                                        onRecordCollection={() => {
                                                             setRecordingCod({
                                                                 id: line.id,
                                                                 name: line.name,
                                                                 resaleAmount:
                                                                     line.resale_amount,
-                                                            })
-                                                        }
+                                                            });
+                                                            setCodOpen(true);
+                                                        }}
                                                     />
                                                 )}
                                         </div>
@@ -1233,11 +1259,8 @@ export default function AdminOrder({
                 </div>
             </PageContainer>
 
-            {mayCancel && cancelling && (
-                <Dialog
-                    open
-                    onOpenChange={(next) => !next && setCancelling(false)}
-                >
+            {mayCancel && (
+                <Dialog open={cancelling} onOpenChange={setCancelling}>
                     <DialogContent className="sm:max-w-lg">
                         <DialogHeader>
                             <DialogTitle>
@@ -1345,10 +1368,7 @@ export default function AdminOrder({
             />
 
             {can.record_cod_collection && recordingCod && (
-                <Dialog
-                    open
-                    onOpenChange={(next) => !next && setRecordingCod(null)}
-                >
+                <Dialog open={codOpen} onOpenChange={setCodOpen}>
                     <DialogContent className="sm:max-w-md">
                         <DialogHeader>
                             <DialogTitle>
@@ -1367,7 +1387,7 @@ export default function AdminOrder({
                                 item: recordingCod.id,
                             })}
                             options={{ preserveScroll: true }}
-                            onSuccess={() => setRecordingCod(null)}
+                            onSuccess={() => setCodOpen(false)}
                             className="space-y-4"
                         >
                             {({ errors, processing }) => (
@@ -1405,9 +1425,7 @@ export default function AdminOrder({
                                         <Button
                                             type="button"
                                             variant="ghost"
-                                            onClick={() =>
-                                                setRecordingCod(null)
-                                            }
+                                            onClick={() => setCodOpen(false)}
                                         >
                                             {t('common.actions.cancel')}
                                         </Button>

@@ -88,6 +88,8 @@ type Props = {
     } | null;
 };
 
+type Fact = [string, ReactNode];
+
 /**
  * One Storefront profit: the two facts, each line's cost and how it was proven,
  * what reached the Wallet and what was taken back. Staff may retry a technical
@@ -108,7 +110,7 @@ export default function StorefrontProfitShow({
     const retryForm = useForm({});
     const holdForm = useForm({ reason: '' });
 
-    const facts: [string, ReactNode][] = [
+    const facts: Fact[] = [
         [t('storefront_profit.fields.delivered_at'), when(profit.delivered_at)],
         [t('storefront_profit.fields.collected_at'), when(profit.collected_at)],
         [
@@ -134,26 +136,45 @@ export default function StorefrontProfitShow({
                 '—'
             ),
         ],
-        // Cash on delivery: the COD charge. Online: the payment gateway fee (D54).
-        profit.payment_method === 'online'
+        // The Platform fee (D140), or on an order from before it the COD charge.
+        ...(profit.platform_fee
             ? [
-                  t('storefront_profit.partner.fields.gateway_fee'),
-                  profit.gateway_fee_payer === 'customer' ? (
-                      t('storefront_profit.partner.gateway_fee_customer')
-                  ) : profit.gateway_fee ? (
-                      <MoneyAmount amount={profit.gateway_fee} />
-                  ) : (
-                      '—'
-                  ),
+                  [
+                      `${t('storefront_profit.partner.fields.platform_fee')} (${profit.platform_fee_percent}%)`,
+                      <MoneyAmount
+                          key="platform_fee"
+                          amount={profit.platform_fee}
+                      />,
+                  ] satisfies Fact,
               ]
-            : [
-                  t('storefront_profit.partner.fields.cod_charge'),
-                  profit.cod_charge ? (
-                      <MoneyAmount amount={profit.cod_charge} />
-                  ) : (
-                      '—'
-                  ),
-              ],
+            : []),
+        ...(profit.payment_method !== 'online' && !profit.platform_fee
+            ? [
+                  [
+                      t('storefront_profit.partner.fields.cod_charge'),
+                      profit.cod_charge ? (
+                          <MoneyAmount amount={profit.cod_charge} />
+                      ) : (
+                          '—'
+                      ),
+                  ] satisfies Fact,
+              ]
+            : []),
+        // Paid online: the payment gateway fee, beside it (D54).
+        ...(profit.payment_method === 'online'
+            ? [
+                  [
+                      t('storefront_profit.partner.fields.gateway_fee'),
+                      profit.gateway_fee_payer === 'customer' ? (
+                          t('storefront_profit.partner.gateway_fee_customer')
+                      ) : profit.gateway_fee ? (
+                          <MoneyAmount amount={profit.gateway_fee} />
+                      ) : (
+                          '—'
+                      ),
+                  ] satisfies Fact,
+              ]
+            : []),
         [
             t('storefront_profit.partner.fields.payment_method'),
             profit.payment_method

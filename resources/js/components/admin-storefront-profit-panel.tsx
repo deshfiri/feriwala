@@ -283,6 +283,7 @@ function CorrectCodDialog({
     const charges = [
         'product_cost',
         'delivery_charge',
+        'platform_fee',
         'cod_charge',
         'other_charges',
     ] as const;

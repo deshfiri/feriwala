@@ -4,6 +4,11 @@ import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
+import {
+    PayableBreakdownList,
+    PayableProgress,
+    type PayableBreakdown,
+} from '@/components/supplier/payable-breakdown';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
@@ -18,8 +23,7 @@ type Payable = {
     variant_label: string | null;
     quantity: number;
     supplier_rate: Money;
-    gross_amount: Money;
-    net_amount: Money;
+    breakdown: PayableBreakdown;
     status: string;
     status_label: string;
     status_tone: string;
@@ -84,62 +88,12 @@ export default function SupplierPayableShow({ payable }: { payable: Payable }) {
                 />
 
                 <SectionCard title={t('supplier.payables.amount')}>
-                    <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-3">
-                        <div>
-                            <dt className="text-muted-foreground text-xs">
-                                {t('supplier.payables.gross_amount')}
-                            </dt>
-                            <dd>
-                                <MoneyAmount
-                                    amount={payable.gross_amount}
-                                    size="large"
-                                />
-                            </dd>
-                        </div>
-                        <div>
-                            <dt className="text-muted-foreground text-xs">
-                                {t('supplier.payables.net_amount')}
-                            </dt>
-                            <dd>
-                                <MoneyAmount
-                                    amount={payable.net_amount}
-                                    size="large"
-                                />
-                            </dd>
-                        </div>
-                        <div>
-                            <dt className="text-muted-foreground text-xs">
-                                {t('supplier.allocations.quantity')}
-                            </dt>
-                            <dd>{payable.quantity.toLocaleString(locale)}</dd>
-                        </div>
-                    </dl>
-                    <p className="text-muted-foreground mt-4 text-sm">
-                        {payable.paid_on_approval ? (
-                            <>
-                                {t('supplier.payables.paid_on_approval')}
-                                {' · '}
-                                {payable.eligible_at
-                                    ? t('supplier.payables.approved_units', {
-                                          approved: String(
-                                              payable.approved_quantity,
-                                          ),
-                                          quantity: String(payable.quantity),
-                                      })
-                                    : t('supplier.payables.awaiting_approval')}
-                            </>
-                        ) : (
-                            <>
-                                {payable.delivered_at
-                                    ? t('supplier.payables.delivered')
-                                    : t('supplier.payables.awaiting_delivery')}
-                                {' · '}
-                                {payable.payment_settled_at
-                                    ? t('supplier.payables.payment_settled')
-                                    : t('supplier.payables.awaiting_payment')}
-                            </>
-                        )}
-                    </p>
+                    <PayableBreakdownList
+                        breakdown={payable.breakdown}
+                        quantity={payable.quantity}
+                        rate={payable.supplier_rate}
+                    />
+                    <PayableProgress payable={payable} className="mt-4" />
                 </SectionCard>
 
                 {payable.reversals.length > 0 && (

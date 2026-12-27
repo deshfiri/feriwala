@@ -2,7 +2,6 @@
 
 namespace App\Domain\Billing;
 
-use App\Domain\Order\CodFeeRate;
 use App\Domain\Settings\SettingsRepository;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
@@ -34,18 +33,6 @@ class DeliveryChargeSettings
     public const MAXIMUM_CHARGE = 'delivery.maximum_charge';
 
     public const FREE_DELIVERY_THRESHOLD = 'delivery.free_delivery_threshold';
-
-    public const SUCCESS_FEE_PERCENT = 'delivery.success_fee_percent';
-
-    /**
-     * The Delivery Success Fee's own default (D-new): 1% of the supplier's
-     * gross payable per line, applied once at `Delivered`.
-     *
-     * Shown as the **COD fee** since the owner's decision of 2026-12-14: the
-     * same rate is Banij's cash-on-delivery fee on a Partner's storefront
-     * profit ({@see CodFeeRate}).
-     */
-    public const DEFAULT_SUCCESS_FEE_PERCENT = '1';
 
     /**
      * A courier's common 5000 divisor (centimetres cubed per kilogram) --
@@ -109,18 +96,6 @@ class DeliveryChargeSettings
         $value = $this->settings->get(self::FREE_DELIVERY_THRESHOLD);
 
         return $value instanceof Money ? $value : null;
-    }
-
-    /**
-     * The Delivery Success Fee's rate, as a plain decimal string — never a
-     * float, since it is about to multiply a Money amount (D-new). Also the
-     * COD fee on a Partner's cash-on-delivery sale ({@see CodFeeRate}).
-     */
-    public function deliverySuccessFeePercent(): string
-    {
-        $value = $this->settings->get(self::SUCCESS_FEE_PERCENT);
-
-        return is_string($value) && $value !== '' ? $value : self::DEFAULT_SUCCESS_FEE_PERCENT;
     }
 
     protected function moneyOrZero(string $key, Currency $currency): Money

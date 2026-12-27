@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Mobile\V1\Supplier\Payables;
 
 use App\Domain\Supplier\Enums\PayableStatus;
 use App\Domain\Supplier\Models\SupplierPayable;
+use App\Domain\Supplier\Queries\SupplierPayableBreakdowns;
 use App\Http\Controllers\Api\Mobile\V1\MobileController;
 use App\Http\Controllers\Api\Mobile\V1\Supplier\ResolvesSupplier;
 use App\Http\Requests\Mobile\Supplier\Payables\PayableListRequest;
@@ -22,6 +23,8 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 class PayableController extends MobileController
 {
     use ResolvesSupplier;
+
+    public function __construct(protected SupplierPayableBreakdowns $breakdowns) {}
 
     /**
      * Payables
@@ -42,6 +45,8 @@ class PayableController extends MobileController
             ->orderByDesc('id')
             ->paginate(20)
             ->withQueryString();
+
+        $this->breakdowns->prepare($payables->items());
 
         return SupplierPayableResource::collection($payables)->additional([
             'statuses' => array_map(

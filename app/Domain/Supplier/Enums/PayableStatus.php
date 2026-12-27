@@ -67,6 +67,14 @@ enum PayableStatus: string implements TransitionableState
         return in_array($this, [self::Pending, self::Eligible, self::PartiallyReversed, self::OnHold, self::Settled], true);
     }
 
+    /**
+     * Whether Banij may still pay it: not paid yet, and neither given up nor gone back.
+     */
+    public function awaitsPayment(): bool
+    {
+        return in_array($this, [self::Pending, self::Eligible, self::OnHold], true);
+    }
+
     protected static function statusLabelGroup(): string
     {
         return 'payable';

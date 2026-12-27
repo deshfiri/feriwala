@@ -156,7 +156,7 @@ class RecordDeliveryOutcome
             $sameCount = $previous !== null && $previous->attempt === $outcome->attempt && $previous->kept_quantities == $outcome->kept_quantities;
 
             if ($plan['customer_refund']?->isPositive() === true && ! $sameCount) {
-                $this->partialRefunds->handle($actor, $locked, $plan['customer_refund']);
+                $this->partialRefunds->handle($actor, $locked, $plan['customer_refund'], $plan['customer_refund_fee']);
             }
 
             $this->audit->handle(new AuditEntry(

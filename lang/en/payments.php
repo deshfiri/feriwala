@@ -82,7 +82,7 @@ return [
      */
     'gateway_fee' => [
         'title' => 'Payment gateway fee',
-        'description' => 'Charged on money paid through Banij\'s payment gateway: storefront orders paid online (instead of the COD fee) and wallet top-ups.',
+        'description' => 'Charged on money paid through Banij\'s payment gateway: storefront orders paid online and wallet top-ups.',
         'percent' => 'Fee (%)',
         'topup' => 'Wallet top-ups',
         'topup_partner' => 'Partner pays',
@@ -92,7 +92,7 @@ return [
         'storefront' => 'Storefront online orders',
         'storefront_note' => 'Each partner chooses for their own storefront. By default the partner pays it from the order\'s settlement.',
         'website_title' => 'Payment gateway fee',
-        'website_description' => 'Orders paid online carry a :percent% payment gateway fee instead of the COD fee. Choose who covers it.',
+        'website_description' => 'Orders paid online carry a :percent% payment gateway fee. Choose who covers it.',
         'website_label' => 'Who pays',
         'website_off' => 'You pay it from the order\'s settlement (:percent%)',
         'website_on' => 'Your customer pays it, included in their total (:percent%)',

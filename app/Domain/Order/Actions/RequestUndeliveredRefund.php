@@ -19,6 +19,8 @@ use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderUndeliveredRefund;
 use App\Domain\Order\Queries\DeliveryOutcomeSettlement;
 use App\Domain\Order\Queries\WholesaleOrderPayments;
+use App\Domain\Order\WholesalePlatformFee;
+use App\Domain\PlatformFee\Data\PlatformFeePart;
 use App\Models\User;
 use App\Support\Money\Money;
 use Illuminate\Database\DatabaseManager;
@@ -57,6 +59,7 @@ class RequestUndeliveredRefund
         protected RefundableAmount $refundable,
         protected WholesaleOrderPayments $wholesalePayments,
         protected RecordAuditLog $audit,
+        protected WholesalePlatformFee $platformFee,
     ) {}
 
     public function handle(User $actor, Order $order, string $reason): OrderUndeliveredRefund
@@ -85,7 +88,9 @@ class RequestUndeliveredRefund
 
             // One request per payment, each decided on its own. The order follows
             // the last: the payment it was placed with, unless nothing is left of it.
-            $refunds = array_map(fn (array $part): RefundRequest => $this->open($actor, $locked, $part[0], $part[1], $reason), $parts);
+            // A wholesale order's Platform fee is in what it came to, and goes back with it (D140).
+            $fees = $this->platformFee->whole($locked)?->within($amount)?->among(array_column($parts, 1)) ?? [];
+            $refunds = array_map(fn (array $part, int $position): RefundRequest => $this->open($actor, $locked, $part[0], $part[1], $reason, $fees[$position] ?? null), $parts, array_keys($parts));
             $refund = $refunds[array_key_last($refunds)];
 
             /** @var OrderUndeliveredRefund $row */
@@ -162,7 +167,7 @@ class RequestUndeliveredRefund
             ->exists();
     }
 
-    protected function open(User $actor, Order $order, Payment $payment, Money $amount, string $reason): RefundRequest
+    protected function open(User $actor, Order $order, Payment $payment, Money $amount, string $reason, ?PlatformFeePart $fee): RefundRequest
     {
         $refund = RefundRequest::create([
             'payment_id' => $payment->id,
@@ -179,6 +184,7 @@ class RequestUndeliveredRefund
             'status' => RefundStatus::Requested,
             'reason' => __('undelivered.refund_reason', ['order' => $order->reference, 'reason' => $reason]),
             'requested_by' => $actor->id,
+            ...($fee?->forRequest() ?? []),
         ]);
 
         DB::afterCommit(fn () => StaffQueue::RefundRequest->announce($refund));

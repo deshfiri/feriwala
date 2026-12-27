@@ -110,6 +110,8 @@ export interface WalletLedgerEntry {
 
 export interface WalletMovementDetail extends WalletMovement {
     payment_reference: string | null;
+    /** How much of it is a wholesale order's Platform fee (D140). */
+    platform_fee: Money | null;
     currency: string;
     idempotency_key?: string | null;
     entries: WalletLedgerEntry[];

@@ -9,6 +9,7 @@ use App\Domain\Order\Enums\ReceivableComponent;
 use App\Domain\Order\Exceptions\PlatformReceivableRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
+use App\Domain\PlatformFee\PlatformFeeRates;
 use App\Domain\Tax\Data\TaxCharge;
 use App\Support\Money\Money;
 use Illuminate\Database\Eloquent\Collection;
@@ -18,7 +19,7 @@ use Illuminate\Database\Eloquent\Collection;
  *
  * The one place the amount is worked out:
  *
- *     receivable = Σ OrderItem::recoverableAmount() + delivery charge + delivery tax
+ *     receivable = Σ OrderItem::recoverableAmount() + delivery charge + delivery tax + Platform fee
  *
  * `recoverableAmount()` is Banij's own rule for what it keeps from a line —
  * the frozen platform amount (else the frozen product cost, never both) plus the
@@ -26,8 +27,9 @@ use Illuminate\Database\Eloquent\Collection;
  * and tax parts so each can be explained and reversed, and refuses the order if
  * the two do not agree.
  *
- * Nothing is invented. No commission, service fee, courier estimate, Supplier
- * delivery-success fee or gateway fee exists on a Store Order, so none is added.
+ * Nothing is invented. The Platform fee is the one frozen on the order when it was
+ * placed (D140). No commission, courier estimate, Supplier delivery-success fee or
+ * gateway fee exists on a Store Order, so none is added.
  * A line with no frozen figure is **refused**, never counted as zero, and an
  * order whose frozen tax or delivery does not reconcile with the quote it was
  * built from is refused rather than adjusted.
@@ -170,6 +172,23 @@ class PlatformReceivableCalculator
                 // inside the delivery charge it contributes nothing more, but it
                 // is still the tax that was charged.
                 assessedAmount: $deliveryTax->tax,
+            );
+        }
+
+        $fee = $order->platformFee;
+
+        if ($fee !== null && $fee->amount->isPositive()) {
+            $lines[] = new ReceivableLine(
+                component: ReceivableComponent::PlatformFee,
+                key: 'order:platform_fee',
+                orderItemId: null,
+                basis: null,
+                taxMode: null,
+                description: 'Platform fee of '.PlatformFeeRates::shown($fee->percent)."% on {$fee->base_amount->toDecimal()} of products",
+                quantity: 1,
+                unitAmount: null,
+                amount: $fee->amount,
+                ruleReference: "platform_fee:{$fee->public_id}",
             );
         }
 

@@ -9,9 +9,11 @@ use App\Concerns\HasStateMachine;
 use App\Concerns\RecordsStatusHistory;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
+use App\Domain\PlatformFee\Models\PlatformFee;
 use App\Domain\Supplier\Enums\PayableEarningRule;
 use App\Domain\Supplier\Enums\PayableReversalKind;
 use App\Domain\Supplier\Enums\PayableStatus;
+use App\Domain\Supplier\Queries\SupplierPayableBreakdowns;
 use App\Support\Money\Money;
 use App\Support\References\ReferencePrefix;
 use Carbon\CarbonImmutable;
@@ -70,6 +72,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property-read SupplierPurchaseInvoice|null $purchaseInvoice
  * @property-read SupplierOffer $offer
  * @property-read SupplierOfferPriceChange $priceVersion
+ * @property-read PlatformFee|null $platformFee
+ * @property-read DeliverySuccessFee|null $deliverySuccessFee
  * @property-read Collection<int, SupplierPayableReversal> $reversals
  * @property-read Collection<int, SupplierPayableStatusChange> $statusHistory
  */
@@ -161,6 +165,26 @@ class SupplierPayable extends Model
     }
 
     /**
+     * The Platform fee it was paid under (D140), kept from when Banij paid it.
+     *
+     * @return HasOne<PlatformFee, $this>
+     */
+    public function platformFee(): HasOne
+    {
+        return $this->hasOne(PlatformFee::class);
+    }
+
+    /**
+     * The COD fee it was charged on delivery, before the Platform fee replaced it (D140).
+     *
+     * @return HasOne<DeliverySuccessFee, $this>
+     */
+    public function deliverySuccessFee(): HasOne
+    {
+        return $this->hasOne(DeliverySuccessFee::class);
+    }
+
+    /**
      * What the vendor supplied: the order line's own snapshot, or the offer's product for a stock order.
      *
      * @return array{product_name: string, variant_label: string|null}
@@ -182,6 +206,14 @@ class SupplierPayable extends Model
     public function isPaidOnApproval(): bool
     {
         return $this->earning_rule === PayableEarningRule::GoodsApproval;
+    }
+
+    /**
+     * Whether Banij has yet to pay it, and still may.
+     */
+    public function awaitsPayment(): bool
+    {
+        return $this->settled_at === null && $this->status->awaitsPayment();
     }
 
     /**
@@ -251,7 +283,8 @@ class SupplierPayable extends Model
     }
 
     /**
-     * What still stands: the gross amount less every reversal.
+     * What still stands: the gross amount less every reversal. The goods alone; what the
+     * vendor gets of it is after the Platform fee ({@see SupplierPayableBreakdowns}).
      */
     public function netAmount(): Money
     {

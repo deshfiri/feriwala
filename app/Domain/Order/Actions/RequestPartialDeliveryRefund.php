@@ -17,6 +17,7 @@ use App\Domain\Order\Enums\RevisionAdjustmentKind;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderRevisionAdjustment;
 use App\Domain\Order\Queries\WholesaleOrderPayments;
+use App\Domain\PlatformFee\Data\PlatformFeePart;
 use App\Models\User;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
@@ -48,8 +49,10 @@ class RequestPartialDeliveryRefund
      * A wholesale order changed after it was paid for has a payment for each
      * change that added to it (D71): one request for each, the newest undone
      * first, until the amount is covered. The last opened is returned.
+     *
+     * @param  PlatformFeePart|null  $fee  how much of it is a wholesale order's Platform fee (D140)
      */
-    public function handle(User $actor, Order $order, Money $amount): ?RefundRequest
+    public function handle(User $actor, Order $order, Money $amount, ?PlatformFeePart $fee = null): ?RefundRequest
     {
         $payments = $order->source === OrderSource::ErpWholesale
             ? $this->wholesalePayments->settled($order, lock: true)
@@ -87,22 +90,29 @@ class RequestPartialDeliveryRefund
         }
 
         $left = $amount;
-        $opened = null;
+        $parts = [];
 
         foreach ($payments as $payment) {
             $remaining = $this->refundable->handle($payment);
             $part = $left->greaterThan($remaining) ? $remaining : $left;
 
             if ($part->isPositive()) {
-                $opened = $this->open($actor, $order, $payment, $part);
+                $parts[] = [$payment, $part];
                 $left = $left->minus($part);
             }
+        }
+
+        $fees = $fee?->within($amount->minus($left))?->among(array_column($parts, 1)) ?? [];
+        $opened = null;
+
+        foreach ($parts as $position => [$payment, $part]) {
+            $opened = $this->open($actor, $order, $payment, $part, $fees[$position] ?? null);
         }
 
         return $opened;
     }
 
-    protected function open(User $actor, Order $order, Payment $payment, Money $amount): RefundRequest
+    protected function open(User $actor, Order $order, Payment $payment, Money $amount, ?PlatformFeePart $fee): RefundRequest
     {
         /** @var RefundRequest $refund */
         $refund = RefundRequest::create([
@@ -115,6 +125,7 @@ class RequestPartialDeliveryRefund
             'status' => RefundStatus::Requested,
             'reason' => __('delivery_outcome.partial_refund_reason', ['order' => $order->reference]),
             'requested_by' => $actor->id,
+            ...($fee?->forRequest() ?? []),
         ]);
 
         $this->audit->handle(new AuditEntry(

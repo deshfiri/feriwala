@@ -14,6 +14,7 @@ use App\Domain\Order\Enums\ReturnChargeStatus;
 use App\Domain\Order\Enums\ReturnParty;
 use App\Domain\Order\Models\OrderReturn;
 use App\Domain\Order\Models\ReturnCharge;
+use App\Domain\PlatformFee\PlatformFeeRates;
 use App\Domain\Wallet\Models\WalletTransaction;
 use App\Models\User;
 use App\Support\Money\Currency;
@@ -125,6 +126,15 @@ class CaseFinancials
 
         if ($extra !== null && ! $extra->isZero()) {
             $rows[] = $this->row('exchange_extra_wholesale', $extra->isNegative() ? $extra->negated() : $extra, $extra->isNegative() ? 'credit' : 'debit', note: 'cases.financials.share_parts.extra_wholesale');
+        }
+
+        // Up or down with the price difference (D140): below zero, part of the first order's fee back.
+        $platformFee = $money('platform_fee');
+
+        if ($platformFee !== null && ! $platformFee->isZero()) {
+            $rows[] = $this->row('exchange_platform_fee', $platformFee->absolute(), $platformFee->isNegative() ? 'credit' : 'debit', note: (string) __('cases.financials.share_parts.platform_fee'.($platformFee->isNegative() ? '_back' : ''), [
+                'percent' => PlatformFeeRates::shown((string) ($breakdown['platform_fee_percent'] ?? '0')),
+            ]));
         }
 
         if (($cod = $money('cod_charge'))?->isPositive() === true) {

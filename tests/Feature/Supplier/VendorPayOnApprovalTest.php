@@ -6,16 +6,12 @@ use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\Models\Warehouse;
-use App\Domain\Order\Actions\AllocateOrderLineSource;
 use App\Domain\Order\Actions\RestoreReturnedStock;
 use App\Domain\Order\Data\ReturnedLine;
-use App\Domain\Order\Enums\AllocationSourceType;
 use App\Domain\Order\Enums\ReturnDisposition;
 use App\Domain\Order\Models\Order;
-use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderReturn;
 use App\Domain\Order\Models\OrderReturnItem;
-use App\Domain\Supplier\Actions\ApplyDeliverySuccessFee;
 use App\Domain\Supplier\Actions\EvaluateSupplierPayableEligibility;
 use App\Domain\Supplier\Actions\PaySupplierForApprovedGoods;
 use App\Domain\Supplier\Actions\SettleSupplierPayable;
@@ -27,17 +23,13 @@ use App\Domain\Supplier\Enums\SupplierLedgerEntryType;
 use App\Domain\Supplier\Enums\SupplierStatus;
 use App\Domain\Supplier\Models\DeliverySuccessFee;
 use App\Domain\Supplier\Models\Supplier;
-use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
 use App\Domain\Supplier\Models\SupplierGoodsReceipt;
 use App\Domain\Supplier\Models\SupplierLedgerEntry;
 use App\Domain\Supplier\Models\SupplierPayable;
 use App\Domain\Supplier\Models\SupplierPayableReversal;
 use App\Domain\Supplier\Models\SupplierWallet;
-use App\Models\User;
 use App\Notifications\Supplier\SupplierPayableReversalSettled;
 use App\Notifications\Supplier\SupplierPayableSettled;
-use App\Support\Money\Currency;
-use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\DB;
@@ -51,67 +43,9 @@ use Illuminate\Support\Facades\Notification;
  * keep the old rule.
  */
 
-/** A line of 4 at ৳1,000 given by staff to a vendor, taken to Banij's check. */
-function vendorPayCollected(Supplier $supplier, User $staff): SupplierFulfilmentCommitment
-{
-    $offer = supplierTestOffer($supplier);
-    supplierTestOfferPriceVersion($offer);
-
-    $order = Order::factory()->create();
-    $line = OrderItem::create([
-        'order_id' => $order->id,
-        'line_number' => 1,
-        'product_id' => $offer->product_id,
-        'product_variant_id' => $offer->product_variant_id,
-        'sku' => $offer->product->sku,
-        'product_name' => $offer->product->name,
-        'quantity' => 4,
-        'currency_code' => 'BDT',
-        'unit_price' => Money::fromDecimal('1300.00', Currency::BDT),
-        'line_subtotal' => Money::fromDecimal('5200.00', Currency::BDT),
-        'line_total' => Money::fromDecimal('5200.00', Currency::BDT),
-        'created_at' => now(),
-    ]);
-
-    app(AllocateOrderLineSource::class)->handle($line, AllocationSourceType::SupplierOffer, $offer->public_id, $staff, 'From the vendor.');
-
-    $commitment = SupplierFulfilmentCommitment::query()->where('order_item_id', $line->id)->sole();
-
-    foreach (['confirm', 'mark_ready', 'confirm_handover'] as $action) {
-        test()->actingAs($supplier, 'supplier')
-            ->post(route('supplier.fulfilment.advance', $commitment->public_id), ['action' => $action])
-            ->assertSessionHasNoErrors();
-    }
-
-    vendorPayStaffPost($commitment, $staff, 'admin.orders.lines.fulfilment-commitments.advance', ['action' => 'collect'])->assertSessionHasNoErrors();
-
-    return $commitment->refresh();
-}
-
-function vendorPayStaffPost(SupplierFulfilmentCommitment $commitment, User $staff, string $route, array $data = []): mixed
-{
-    return test()->actingAs($staff)->post(route($route, [
-        $commitment->orderItem->order->public_id, $commitment->orderItem->public_id, $commitment->public_id,
-    ]), $data);
-}
-
-function vendorPayCheck(int $received, int $approved, string $condition = 'good'): SupplierPayable
-{
-    vendorPayStaffPost(test()->commitment, test()->staff, 'admin.orders.lines.fulfilment-commitments.check', [
-        'received' => $received, 'approved' => $approved, 'condition' => $condition,
-    ])->assertSessionHasNoErrors();
-
-    return test()->commitment->refresh()->allocation->payable->refresh();
-}
-
 beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
-    $this->staff = testPlatformStaff(PlatformRole::Admin);
-    $this->staff->givePermissionTo([
-        PermissionCatalogue::name(PermissionModule::SupplierPricing, PermissionAction::View),
-        PermissionCatalogue::name(PermissionModule::SupplierPayable, PermissionAction::View),
-        PermissionCatalogue::name(PermissionModule::SupplierPayable, PermissionAction::Approve),
-    ]);
+    $this->staff = vendorPayStaff();
     $this->supplier = Supplier::factory()->create(['status' => SupplierStatus::Approved]);
     $this->commitment = vendorPayCollected($this->supplier, $this->staff);
 });
@@ -180,7 +114,7 @@ it('pays once, whatever is asked twice', function () {
         ->and(SupplierWallet::query()->where('supplier_id', $this->supplier->id)->sole()->total->toDecimal())->toBe('4000.00');
 });
 
-it('is not earned by the customer\'s delivery or payment, and charges no Delivery Success Fee', function () {
+it('is not earned by the customer\'s delivery or payment, and charges no COD fee', function () {
     $payable = $this->commitment->allocation->payable;
 
     app(EvaluateSupplierPayableEligibility::class)->markDelivered($payable);
@@ -189,8 +123,8 @@ it('is not earned by the customer\'s delivery or payment, and charges no Deliver
     expect($payable->refresh()->status)->toBe(PayableStatus::Pending)
         ->and($payable->eligible_at)->toBeNull();
 
-    expect(app(ApplyDeliverySuccessFee::class)->handle($payable))->toBeNull()
-        ->and(DeliverySuccessFee::query()->count())->toBe(0);
+    expect(DeliverySuccessFee::query()->count())->toBe(0)
+        ->and(SupplierWallet::query()->where('supplier_id', $this->supplier->id)->exists())->toBeFalse();
 });
 
 it('keeps the vendor\'s pay when a customer returns the goods, which come back into Banij\'s warehouse', function () {

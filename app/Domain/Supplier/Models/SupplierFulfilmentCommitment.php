@@ -176,6 +176,27 @@ class SupplierFulfilmentCommitment extends Model
     }
 
     /**
+     * The payable that pays for this order: its own for a stock order, or the one its
+     * order line's staff allocation, or the line itself, was given.
+     */
+    public function findPayable(): ?SupplierPayable
+    {
+        if ($this->isStockOrder()) {
+            return $this->stockOrderPayable;
+        }
+
+        if ($this->order_item_allocation_id !== null) {
+            return SupplierPayable::query()->where('order_item_allocation_id', $this->order_item_allocation_id)->first();
+        }
+
+        return SupplierPayable::query()
+            ->where('order_item_id', $this->order_item_id)
+            ->whereNull('order_item_allocation_id')
+            ->latest('id')
+            ->first();
+    }
+
+    /**
      * What the vendor supplies, as the vendor sees it: the order line's own
      * snapshot, or the offer's product for a stock order, and the rate agreed
      * (a staff allocation's, the price version checkout took, or the stock

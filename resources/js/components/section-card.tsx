@@ -130,8 +130,10 @@ export default function SectionCard({
                         )}
                     </div>
 
+                    {/* Never wider than the card: buttons that do not fit side
+                        by side on their own line go under each other. */}
                     {actions && (
-                        <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:min-w-0 max-sm:shrink">
+                        <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2 max-sm:min-w-0 max-sm:shrink">
                             {actions}
                         </div>
                     )}

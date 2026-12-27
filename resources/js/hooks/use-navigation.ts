@@ -47,6 +47,7 @@ import {
     PackageX,
     MessageSquareQuote,
     PenLine,
+    Percent,
     Receipt,
     ReceiptText,
     FileText,
@@ -125,6 +126,7 @@ import {
 } from '@/routes/admin/orders';
 import { index as undeliveredOrders } from '@/routes/admin/orders/undelivered';
 import { index as adminPartnerPayables } from '@/routes/admin/partner-payables';
+import { index as platformFees } from '@/routes/admin/platform-fees';
 import { index as adminStorefrontProfits } from '@/routes/admin/storefront-profits';
 import { index as packageCatalogue } from '@/routes/admin/packages';
 import { index as paymentLog } from '@/routes/admin/payments';
@@ -887,6 +889,16 @@ export function useNavigation(): {
                       href: supplierFinance[0].href,
                       items: supplierFinance,
                       icon: Landmark,
+                  },
+              ]
+            : []),
+        // From partners and vendors both, so in neither section.
+        ...(permissions['report.view']
+            ? [
+                  {
+                      title: t('platform_fee.report.title'),
+                      href: platformFees(),
+                      icon: Percent,
                   },
               ]
             : []),

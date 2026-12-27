@@ -14,6 +14,8 @@ use App\Domain\Order\Models\OrderDeliveryOutcome;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
 use App\Domain\Order\Models\PartnerStorefrontProfitLine;
+use App\Domain\PlatformFee\Enums\PlatformFeeCategory;
+use App\Domain\PlatformFee\PlatformFeeTerms;
 use App\Domain\Tax\Enums\TaxMode;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
@@ -25,17 +27,22 @@ use InvalidArgumentException;
  * What a Partner earns on a Storefront order (D40, amended 2026-11-29 and
  * 2026-12-03):
  *
- *     Partner profit   = final selling price − calculated wholesale price − delivery charge − tax − Banij fees − COD charge
- *     Banij receivable = calculated wholesale price + delivery charge + Banij fees + COD charge
+ *     Partner profit   = final selling price − calculated wholesale price − delivery charge − tax − Banij fees − Platform fee
+ *     Banij receivable = calculated wholesale price + delivery charge + Banij fees + Platform fee
  *
- * The **COD charge** (formula version 2) is the COD fee — the rate set in
- * Admin → Delivery settings, 1% unless changed ({@see CodFeeRate}) — of the
- * customer collection — the product selling price plus the delivery charge —
- * on a cash-on-delivery order only, never on one paid online. It is the
- * Partner's cost of the collection, kept by Banij. A profit credited under
- * version 1 is always worked out under version 1 again ({@see versionFor()}),
- * so the charge is never taken back from a profit that was not credited under
- * it; a profit credited at one rate keeps that rate ({@see codChargePercentFor()}).
+ * The **Platform fee** (formula version 5, D140) is the order's rate — the one in
+ * force until it is paid, its own from then on ({@see PlatformFeeTerms}) — of the
+ * products the customer kept, after discounts and without tax, less whatever
+ * staff recorded they were let off at the door. Never of the delivery charge, a
+ * tax or another fee, and beside the payment gateway fee, never instead of it.
+ *
+ * An order paid before it has the **COD charge** instead (formula version 2):
+ * the COD fee, at the rate the order was settled at ({@see CodFeeRate}), of the
+ * customer collection — the product selling price plus the delivery charge — on
+ * a cash-on-delivery order only, never on one paid online. A profit credited
+ * under version 1 is always worked out under version 1 again
+ * ({@see versionFor()}), so the charge is never taken back from a profit that
+ * was not credited under it.
  *
  * The **final selling price** is what the customer pays and already includes
  * the delivery charge, so the delivery charge is in it once and taken off the
@@ -70,7 +77,8 @@ use InvalidArgumentException;
 class StorefrontProfitCalculator
 {
     /**
-     * The formula a profit not yet credited is worked out under.
+     * What a profit not yet credited is worked out under, when its order was
+     * paid before the Platform fee.
      *
      * Formula 4 (2026-12-14, Project Owner: "When fulfilling orders from that
      * partner's owned inventory, Banij charges only the applicable service
@@ -79,12 +87,16 @@ class StorefrontProfitCalculator
      * (`prepaid_cost`) and never taken from the sale. A profit already credited
      * keeps the formula it was credited under.
      */
-    public const CURRENT_FORMULA = 4;
+    public const COD_FEE_FORMULA = 4;
+
+    /** Formula 4 with the order's Platform fee in place of the COD fee (D140). */
+    public const PLATFORM_FEE_FORMULA = 5;
 
     public function __construct(
         protected PartnerStockCostLots $lots,
         protected WholesalePriceResolver $wholesalePrices,
         protected ?CodFeeRate $codFee = null,
+        protected ?PlatformFeeTerms $platformFeeTerms = null,
     ) {}
 
     /**
@@ -95,21 +107,26 @@ class StorefrontProfitCalculator
     {
         $profit = PartnerStorefrontProfit::query()->where('order_id', $order->id)->first(['id', 'order_id', 'status', 'formula_version']);
 
-        return $profit !== null && $profit->figuresAreFixed() ? (int) $profit->formula_version : self::CURRENT_FORMULA;
+        return $profit !== null && $profit->figuresAreFixed() ? (int) $profit->formula_version : $this->currentFormula($order);
     }
 
     /**
-     * The COD fee rate an order's profit is worked out at: the one it was
-     * credited at once credited, the current setting until then.
+     * What an order's profit is worked out under until it is credited: with the
+     * Platform fee, unless the order was paid before there was one.
      */
-    public function codChargePercentFor(Order $order): string
+    public function currentFormula(Order $order): int
     {
-        return $this->codFee()->forProfit(PartnerStorefrontProfit::query()->where('order_id', $order->id)->first(['id', 'order_id', 'status', 'cod_charge_percent']));
+        return $this->platformFeeTerms()->of($order) === null ? self::COD_FEE_FORMULA : self::PLATFORM_FEE_FORMULA;
     }
 
     protected function codFee(): CodFeeRate
     {
         return $this->codFee ??= app(CodFeeRate::class);
+    }
+
+    protected function platformFeeTerms(): PlatformFeeTerms
+    {
+        return $this->platformFeeTerms ??= app(PlatformFeeTerms::class);
     }
 
     /**
@@ -123,37 +140,42 @@ class StorefrontProfitCalculator
      *     charge, and is owned by neither the Partner nor Banij's receivable;
      *     the fees are Banij's own (the cash-on-delivery fee);
      *   - `cost` — the Partner base cost;
+     *   - `platform_fee` — `platform_fee_percent`, the order's rate, of
+     *     `platform_fee_products` (formula 5, D140), rounded to the paisa; zero
+     *     under an older formula;
      *   - `collection` — the customer collection the COD charge is taken on:
      *     the goods plus the delivery charge;
      *   - `cod_charge` — `cod_charge_percent` of what was collected of the
-     *     collection on a cash-on-delivery order under formula 2, rounded to
-     *     the paisa; zero otherwise;
-     *   - `cod_charge_percent` — the COD fee rate the order is worked out at
-     *     ({@see codChargePercentFor()}), whether or not it is charged;
+     *     collection on a cash-on-delivery order under formulas 2 to 4, rounded
+     *     to the paisa; zero otherwise;
+     *   - `cod_charge_percent` — the COD fee rate the order was settled at
+     *     ({@see CodFeeRate}), whether or not it is charged; zero under
+     *     formula 5, which has none;
      *   - `gateway_fee` — on an order paid online through Banij's gateway whose
      *     Partner covers the payment gateway fee (formula 3, D54): the frozen
      *     rate of the goods + delivery + tax kept, rounded to the paisa; zero
      *     otherwise. A fee the customer covered is in `selling` and, on Banij's
      *     gateway, in `fees` (Banij's); on the Partner's own gateway (D36) it is
      *     the Partner's;
-     *   - `profit` = selling − delivery − cost − tax − fees − cod_charge − gateway_fee;
-     *   - `banij_receivable` = cost + delivery + fees + cod_charge + gateway_fee.
+     *   - `profit` = selling − delivery − cost − tax − fees − platform_fee − cod_charge − gateway_fee;
+     *   - `banij_receivable` = cost + delivery + fees + platform_fee + cod_charge + gateway_fee.
      *
      * So selling = profit + banij_receivable + tax, always. Null cost, profit and
      * receivable only when a line's product no longer exists at all.
      *
      * @param  list<array{item: OrderItem, basis: string, quantity: int, returned: int, selling: Money, cost: Money|null, profit: Money|null, unproven: string|null, unit_cost: Money|null}>  $lines
      *                                                                                                                                                                                                A reduced COD collection that staff recorded with a reason (D55) comes out
-     *                                                                                                                                                                                                of the Partner's profit alone, and the COD charge is worked out on what was
+     *                                                                                                                                                                                                of the Partner's profit alone, and the fee is worked out on what was
      *                                                                                                                                                                                                actually collected. Banij's cost, delivery and fees are never reduced by it.
      * @param  int|null  $formula  null: the version this order's profit is worked out under
      * @param  Money|null  $codAdjustment  null: the order's own recorded adjustment, if any
-     * @return array{selling: Money, goods: Money, delivery: Money, tax: Money, fees: Money, collection: Money, cod_charge: Money, cod_charge_percent: string, cod_adjustment: Money, gateway_fee: Money, gateway_fee_percent: string|null, gateway_fee_payer: string|null, customer_gateway_fee: Money, cost: Money|null, prepaid_cost: Money, profit: Money|null, banij_receivable: Money|null, formula: int, payment_method: string}
+     * @return array{selling: Money, goods: Money, delivery: Money, tax: Money, fees: Money, collection: Money, platform_fee: Money, platform_fee_percent: string|null, platform_fee_products: Money, cod_charge: Money, cod_charge_percent: string, cod_adjustment: Money, gateway_fee: Money, gateway_fee_percent: string|null, gateway_fee_payer: string|null, customer_gateway_fee: Money, cost: Money|null, prepaid_cost: Money, profit: Money|null, banij_receivable: Money|null, formula: int, payment_method: string}
      */
     public function totals(Order $order, array $lines, ?int $formula = null, ?Money $codAdjustment = null): array
     {
         $formula ??= $this->versionFor($order);
-        $codChargePercent = $this->codChargePercentFor($order);
+        $terms = $formula >= self::PLATFORM_FEE_FORMULA ? $this->platformFeeTerms()->of($order) : null;
+        $codChargePercent = $formula >= self::PLATFORM_FEE_FORMULA ? '0.00' : $this->codFee()->forOrder($order);
         $currency = Currency::from($order->currency_code);
         $goods = Money::zero($currency);
         $tax = Money::zero($currency);
@@ -229,9 +251,18 @@ class StorefrontProfitCalculator
         $cod = $order->isCashOnDelivery();
         $adjustment = $cod && $kept > 0 ? ($codAdjustment ?? $this->recordedCodAdjustment($order)) : Money::zero($currency);
         $collectedForCharge = $collection->minus($adjustment);
-        $codCharge = $formula >= 2 && $cod && $kept > 0 && $collectedForCharge->isPositive()
+        $codCharge = $formula >= 2 && $formula < self::PLATFORM_FEE_FORMULA && $cod && $kept > 0 && $collectedForCharge->isPositive()
             ? $this->codFee()->charge($collectedForCharge, $codChargePercent)
             : Money::zero($currency);
+
+        // The Platform fee (formula 5, D140): the order's rate on the products kept.
+        // What the customer was let off at the door comes off the products first,
+        // all of it.
+        $paidWith = $cod ? PlatformFeeCategory::COD : PlatformFeeCategory::ONLINE;
+        $feeProducts = $goods->minus($adjustment);
+        $feeProducts = $terms !== null && $feeProducts->isPositive() ? $feeProducts : Money::zero($currency);
+        $platformFeePercent = $terms?->percentFor($paidWith);
+        $platformFee = $platformFeePercent === null ? Money::zero($currency) : $feeProducts->percentage($platformFeePercent);
 
         // The Partner covers the fee on an online order through Banij's gateway:
         // the rate frozen at placement, of what the customer paid for what was kept.
@@ -247,6 +278,9 @@ class StorefrontProfitCalculator
             'tax' => $tax,
             'fees' => $fees,
             'collection' => $collection,
+            'platform_fee' => $platformFee,
+            'platform_fee_percent' => $platformFeePercent,
+            'platform_fee_products' => $feeProducts,
             'cod_charge' => $codCharge,
             'cod_charge_percent' => $codChargePercent,
             'gateway_fee' => $gatewayFee,
@@ -258,8 +292,8 @@ class StorefrontProfitCalculator
             // and loss only, never in `profit` or `banij_receivable` (formula 4).
             'prepaid_cost' => $prepaid,
             'cod_adjustment' => $adjustment,
-            'profit' => $proven ? $selling->minus($delivery)->minus($cost)->minus($tax)->minus($fees)->minus($codCharge)->minus($gatewayFee)->minus($adjustment) : null,
-            'banij_receivable' => $proven ? $cost->plus($delivery)->plus($fees)->plus($codCharge)->plus($gatewayFee) : null,
+            'profit' => $proven ? $selling->minus($delivery)->minus($cost)->minus($tax)->minus($fees)->minus($platformFee)->minus($codCharge)->minus($gatewayFee)->minus($adjustment) : null,
+            'banij_receivable' => $proven ? $cost->plus($delivery)->plus($fees)->plus($platformFee)->plus($codCharge)->plus($gatewayFee) : null,
             'formula' => $formula,
             'payment_method' => $cod ? 'cod' : 'online',
         ];

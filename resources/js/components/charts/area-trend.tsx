@@ -1,6 +1,7 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useState } from 'react';
 import ChartTooltip from '@/components/charts/chart-tooltip';
 import { useMeasuredWidth } from '@/hooks/use-measured-width';
+import { usePhoneScreen } from '@/hooks/use-phone-screen';
 import {
     areaPath,
     buildScales,
@@ -12,32 +13,11 @@ import {
 } from '@/lib/chart';
 import type { ChartAxisTick, ChartSeries } from '@/types';
 
-/** A phone's screen: Tailwind's `sm`, written the same way. */
-const PHONE_QUERY = '(width < 40rem)';
-
 /** How tall a chart may be on a phone, whatever height it asks for. */
 const PHONE_HEIGHT = 220;
 
 /** The size of the axis labels, as their class (`text-[11px]`) sets it. */
 const AXIS_FONT_SIZE = '11px';
-
-function subscribeToPhoneQuery(onChange: () => void): () => void {
-    if (typeof window.matchMedia !== 'function') {
-        return () => {};
-    }
-
-    const query = window.matchMedia(PHONE_QUERY);
-    query.addEventListener('change', onChange);
-
-    return () => query.removeEventListener('change', onChange);
-}
-
-function onPhone(): boolean {
-    return (
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia(PHONE_QUERY).matches
-    );
-}
 
 let measure: CanvasRenderingContext2D | null | undefined;
 
@@ -103,11 +83,7 @@ export default function AreaTrend({
 }) {
     const { ref, width } = useMeasuredWidth<HTMLDivElement>();
     const [hovered, setHovered] = useState<number | null>(null);
-    const phone = useSyncExternalStore(
-        subscribeToPhoneQuery,
-        onPhone,
-        () => false,
-    );
+    const phone = usePhoneScreen();
     const height = phone ? Math.min(askedHeight, PHONE_HEIGHT) : askedHeight;
 
     if (!hasPlottableData(series)) {

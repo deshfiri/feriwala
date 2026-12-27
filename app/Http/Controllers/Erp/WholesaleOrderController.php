@@ -315,7 +315,7 @@ class WholesaleOrderController extends Controller
             try {
                 $change->handle($record, $validated['payment_method'], $request);
             } catch (OrderRefused $refused) {
-                throw ValidationException::withMessages([$refused->field => $refused->getMessage()]);
+                return $this->paymentRefused($refused);
             } catch (LockTimeout) {
                 throw ValidationException::withMessages(['order' => __('orders.refused.busy')]);
             }
@@ -366,8 +366,8 @@ class WholesaleOrderController extends Controller
 
             Inertia::flash('toast', ['type' => 'success', 'message' => __('wallet.pay.paid')]);
         } catch (OrderRefused $refused) {
-            if ($refuseLoudly) {
-                throw ValidationException::withMessages([$refused->field => $refused->getMessage()]);
+            if ($refuseLoudly || $refused->isPlatformFeeChanged()) {
+                return $this->paymentRefused($refused);
             }
 
             Inertia::flash('toast', ['type' => 'error', 'message' => $refused->getMessage()]);
@@ -376,6 +376,22 @@ class WholesaleOrderController extends Controller
         }
 
         return to_route('wholesale.orders.show', $order->public_id);
+    }
+
+    /**
+     * Say why the order cannot be paid, where the person pressed Pay. One whose Platform
+     * fee has changed is closed by now with everything still in the cart (D140), so that
+     * person is taken to the checkout instead, where the new total is.
+     *
+     * @throws ValidationException
+     */
+    protected function paymentRefused(OrderRefused $refused): RedirectResponse
+    {
+        if ($refused->isPlatformFeeChanged()) {
+            return to_route('wholesale.checkout.show')->withErrors([$refused->field => $refused->getMessage()]);
+        }
+
+        throw ValidationException::withMessages([$refused->field => $refused->getMessage()]);
     }
 
     /**
@@ -438,8 +454,8 @@ class WholesaleOrderController extends Controller
         try {
             return GatewayNavigation::to($initiate->handle($order, $request), (string) $order->payment?->gateway);
         } catch (OrderRefused $refused) {
-            if ($refuseLoudly) {
-                throw ValidationException::withMessages([$refused->field => $refused->getMessage()]);
+            if ($refuseLoudly || $refused->isPlatformFeeChanged()) {
+                return $this->paymentRefused($refused);
             }
 
             Inertia::flash('toast', ['type' => 'info', 'message' => $refused->getMessage()]);
