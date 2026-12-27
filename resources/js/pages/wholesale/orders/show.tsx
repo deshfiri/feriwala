@@ -139,7 +139,7 @@ export default function WholesaleOrder({
                                     asChild
                                     variant="outline"
                                     size="icon"
-                                    className="sm:hidden"
+                                    className="size-8 sm:hidden"
                                 >
                                     <BackLink
                                         href={cameFrom ?? index()}

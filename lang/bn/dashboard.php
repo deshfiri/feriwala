@@ -149,7 +149,7 @@ return [
             'active_partners' => 'সক্রিয় পার্টনার (এখন)',
             'live_websites' => 'চালু ওয়েবসাইট (এখন)',
             'customer_accounts' => 'নিবন্ধিত গ্রাহক অ্যাকাউন্ট (এখন)',
-            'profit_holding' => '২৪ ঘণ্টার অপেক্ষায় পার্টনারের মুনাফা (এখন)',
+            'profit_holding' => '২৪ ঘণ্টার অপেক্ষায় মুনাফা (এখন)',
             'outstanding_deductions' => 'বাকি কর্তন (এখন)',
             'owed_by_partners' => 'পার্টনারদের বকেয়া (এখন)',
         ],

@@ -16,6 +16,7 @@ export default function CustomerHistoryButton({
     url,
     compact = false,
     shortOnPhone = false,
+    size = 'sm',
 }: {
     /** Where the history is read from: the staff or the Partner address of one order. */
     url: string;
@@ -26,6 +27,8 @@ export default function CustomerHistoryButton({
      * word below `sm`, the whole one from it (mobile redesign, 2026-12-15).
      */
     shortOnPhone?: boolean;
+    /** `default` beside ordinary buttons, which are taller than small ones on a phone. */
+    size?: 'sm' | 'default';
 }) {
     const { t } = useTranslation();
     const { customerHistory } = usePage().props;
@@ -40,7 +43,7 @@ export default function CustomerHistoryButton({
             <Button
                 type="button"
                 variant={compact ? 'ghost' : 'outline'}
-                size="sm"
+                size={size}
                 onClick={() => setOpen(true)}
                 aria-label={
                     compact || shortOnPhone

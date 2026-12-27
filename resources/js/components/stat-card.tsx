@@ -45,10 +45,19 @@ const toneIconClasses: Record<StatCardTone, string> = {
 };
 
 /**
+ * Whether the figure is words, such as an order's status. Words that do not
+ * fit take a second and a third line, upwards into the label's spare room; an
+ * amount or a count stays on one line, where it steps down instead.
+ */
+function isWords(value: ReactNode): value is string {
+    return typeof value === 'string' && /\p{L}/u.test(value);
+}
+
+/**
  * How a long figure given as text steps down where cards are narrowest — two
  * to a row on a phone, four beside the rail between 1024 and 1280 — so it
- * stays on one line: the figure is 18px there (20px elsewhere), and tabular
- * digits at 18px run out of room at about fourteen characters. Text is the only kind of
+ * fits: the figure is 18px there (20px elsewhere), and tabular digits at 18px
+ * run out of room at about fourteen characters. Text is the only kind of
  * figure whose length can be read here; a `MoneyAmount` sizes itself.
  */
 function narrowFigureSize(value: ReactNode) {
@@ -56,9 +65,13 @@ function narrowFigureSize(value: ReactNode) {
         return undefined;
     }
 
-    return String(value).length >= 14
-        ? 'max-sm:text-base lg:max-xl:text-base'
-        : undefined;
+    const length = String(value).length;
+
+    if (isWords(value) && length >= 20) {
+        return 'max-sm:text-sm max-sm:leading-[18px] lg:max-xl:text-sm lg:max-xl:leading-[18px]';
+    }
+
+    return length >= 14 ? 'max-sm:text-base lg:max-xl:text-base' : undefined;
 }
 
 /**
@@ -92,10 +105,11 @@ function narrowFigureSize(value: ReactNode) {
  * screen (owner, 2026-12-26: 16px edges, three lines of label room, a 6px
  * gap, a 26px figure line and the border; on a phone, where it must work
  * like an app tile, 12px edges and four smaller lines of label instead, and
- * a card that opens something presses in under the finger). A label longer than three lines,
- * or a note longer than its two small lines beside the figure, ends in an
- * ellipsis and shows whole on hover. A card's
- * one action takes the icon's place.
+ * a card that opens something presses in under the finger). A note with no
+ * room beside the figure stands over it, in the room the label leaves (owner,
+ * 2026-12-27: nothing cut on any device). A label longer than three lines, or
+ * a note longer than its two small lines, ends in an ellipsis and shows whole
+ * on hover. A card's one action takes the icon's place.
  */
 export default function StatCard({
     label,
@@ -129,13 +143,14 @@ export default function StatCard({
                 className,
             )}
         >
-            {/* Always three lines of room (four smaller ones on a phone), so
-                a short label and a long one make cards of the same height.
+            {/* Always three lines of room (four smaller ones on a phone, five
+                on the narrowest), so a short label and a long one make cards
+                of the same height.
                 Words are never hyphenated: rows that would make a card too
                 narrow for its words wrap onto a second row instead. */}
             <dt className="mb-1 flex h-16 items-start justify-between gap-2 sm:mb-1.5 sm:h-[54px] sm:gap-3 lg:max-xl:gap-2">
                 <span
-                    className="text-muted-foreground line-clamp-4 min-w-0 text-xs leading-4 font-medium break-words sm:line-clamp-3 sm:text-sm sm:leading-[18px]"
+                    className="text-muted-foreground line-clamp-4 min-w-0 text-xs leading-4 font-medium break-words max-[22rem]:line-clamp-5 max-[22rem]:text-[11px] max-[22rem]:leading-[12.8px] sm:line-clamp-3 sm:text-sm sm:leading-[18px]"
                     title={label}
                 >
                     {label}
@@ -160,39 +175,50 @@ export default function StatCard({
                 )}
             </dt>
 
-            {/* One line, whatever comes with the figure: the change and the
-                note sit beside it, the note on up to two small lines. The
-                note takes only what the figure leaves (`flex-1`): asked to
-                shrink beside it, the figure gives up a hair of a pixel too,
-                and a browser then cuts its last digits. Either ends in an
-                ellipsis with the whole of it on hover. The figure's line is
-                the full 26px and the note's lines stay 11px on every screen,
-                so the tails of g, p and y are never cut off. */}
-            <dd className="flex h-[26px] min-w-0 items-center gap-2">
-                <div
-                    className={cn(
-                        'tabular min-w-0 truncate text-lg leading-[26px] font-semibold tracking-tight sm:text-xl lg:max-xl:text-lg',
-                        narrowFigureSize(value),
-                    )}
-                >
-                    {value}
-                </div>
-
-                {change && ChangeIcon && (
-                    <span
+            {/* One line, whatever comes with the figure: its change, and at
+                the far end its note, on up to two small lines. The note asks
+                for 96px (112px where cards are narrowest) or for all of itself
+                when shorter, and never for less than its longest word; where
+                the figure leaves less than that, it wraps upwards into the
+                label's spare room instead of losing letters, and the figures
+                of a row stay in line (under 352px the label needs that room
+                itself, and the note is left out). It never makes the figure
+                shrink: a figure that gives up a hair of a pixel loses its last
+                digits. The figure's line is the full 26px and the note's lines
+                stay 11px on every screen, so the tails of g, p and y are never
+                cut off. */}
+            <dd className="flex h-[26px] min-w-0 flex-wrap-reverse content-start items-center justify-between gap-x-2">
+                <div className="flex min-w-0 items-center gap-2">
+                    <div
                         className={cn(
-                            'inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 text-xs leading-4 font-medium',
-                            changeClasses[change.direction],
+                            'tabular min-w-0 text-lg font-semibold tracking-tight sm:text-xl lg:max-xl:text-lg',
+                            // Either way 26px for one line, so a row's figures line up.
+                            isWords(value)
+                                ? 'line-clamp-3 py-[3px] leading-5 break-words'
+                                : 'truncate leading-[26px]',
+                            narrowFigureSize(value),
                         )}
+                        title={isWords(value) ? value : undefined}
                     >
-                        <ChangeIcon aria-hidden="true" className="size-3" />
-                        {change.label}
-                    </span>
-                )}
+                        {value}
+                    </div>
+
+                    {change && ChangeIcon && (
+                        <span
+                            className={cn(
+                                'inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 text-xs leading-4 font-medium',
+                                changeClasses[change.direction],
+                            )}
+                        >
+                            <ChangeIcon aria-hidden="true" className="size-3" />
+                            {change.label}
+                        </span>
+                    )}
+                </div>
 
                 {hint && (
                     <span
-                        className="text-muted-foreground line-clamp-2 min-w-0 flex-1 text-right text-[11px] leading-[13px]"
+                        className="text-muted-foreground line-clamp-2 max-w-max min-w-min flex-1 basis-28 text-right text-[11px] leading-[13px] max-sm:text-left max-[22rem]:hidden sm:basis-24 lg:max-xl:basis-28 lg:max-xl:text-left"
                         title={hint}
                     >
                         {hint}
