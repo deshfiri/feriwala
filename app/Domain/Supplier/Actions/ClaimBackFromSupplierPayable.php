@@ -33,14 +33,17 @@ use InvalidArgumentException;
  * Appends one `vendor_claim` reversal, exactly the units times the agreed rate,
  * and takes that amount out of the vendor's withdrawable money; what the wallet
  * does not hold is recorded as recovery, taken from the vendor's next earnings.
- * Never a negative balance, never an edit to the payable. Needs
- * `supplier_payable.approve`, the right to move vendor money, and a reason.
+ * The Platform fee on those units is given back first (D140), so the vendor
+ * loses what they were paid for them and no more. Never a negative balance,
+ * never an edit to the payable. Needs `supplier_payable.approve`, the right to
+ * move vendor money, and a reason.
  */
 class ClaimBackFromSupplierPayable
 {
     public function __construct(
         protected SupplierWalletService $wallets,
         protected OpenSupplierWallet $openWallet,
+        protected SettleSupplierPlatformFee $platformFee,
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
     ) {}
@@ -99,6 +102,7 @@ class ClaimBackFromSupplierPayable
 
             $wallet = $this->openWallet->handle($locked->supplier, Currency::from($locked->currency_code));
             $walletKey = 'supplier-payable-claim-wallet:'.$reversal->public_id;
+            $feeBack = $this->platformFee->handle($locked, $wallet, $reversal)->amount ?? Money::zero($amount->currency);
 
             $entry = $this->wallets->debitForReversal($wallet, $amount, new SupplierPostingContext(
                 source: 'payable_reversal',
@@ -132,7 +136,7 @@ class ClaimBackFromSupplierPayable
                 actorId: $actor->id,
                 auditableType: SupplierPayable::class,
                 auditableId: $locked->id,
-                after: ['quantity' => $quantity, 'amount' => $amount->toDecimal(), 'new_status' => $to->value],
+                after: ['quantity' => $quantity, 'amount' => $amount->toDecimal(), 'platform_fee_given_back' => $feeBack->toDecimal(), 'new_status' => $to->value],
                 reason: $reason,
                 accountId: $locked->supplier_id,
                 module: PermissionModule::SupplierPayable->value,
@@ -140,9 +144,11 @@ class ClaimBackFromSupplierPayable
 
             $locked->supplier->notify(
                 (new SupplierPayableReversalSettled(
+                    $locked,
                     $reversal,
                     debited: $debited,
                     recorded: ($entries->last() ?? $entry)->recovery_after->minus(($entries->first() ?? $entry)->recovery_before),
+                    feeReturned: $feeBack,
                 ))->locale($locked->supplier->locale)
             );
 

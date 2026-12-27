@@ -15,6 +15,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * One Delivery Success Fee, charged once against a supplier's own payable
  * the moment its order reached Delivered (D-new).
  *
+ * History only: the Platform fee replaced it (D140), and no new one is ever charged.
+ * A payable that was charged one keeps it and has no Platform fee.
+ *
  * A decision row, immutable from the moment it exists — see the migration's
  * own docblock. `rate_percent` is frozen here precisely so a later change to
  * the configured percentage never rewrites a fee already charged.

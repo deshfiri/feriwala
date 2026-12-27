@@ -8,6 +8,7 @@ use App\Domain\Supplier\Enums\PayableEarningRule;
 use App\Domain\Supplier\Enums\PayableStatus;
 use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Supplier\Models\SupplierPayable;
+use App\Domain\Supplier\Queries\SupplierPayableBreakdowns;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -21,19 +22,20 @@ use Illuminate\Support\Facades\DB;
  *              another source cancels one and raises another.
  *   Orders     The orders those lines belong to; two lines of one order are one.
  *   Delivered  The same claims by the day they were delivered, less what came back.
- *   Earnings   What the Vendor earned in the period, less the fees Banij charged
- *              in it: a claim made since D131 release 3 counts on the day Banij
+ *   Earnings   What the Vendor earned in the period, after what Banij keeps of
+ *              it: a claim made since D131 release 3 counts on the day Banij
  *              approved the goods, net of the units not approved; an older one
- *              on the day it was delivered, as before. What the goods cost the
- *              Vendor is theirs alone, so this is not their profit.
+ *              on the day it was delivered, as before. The Platform fee (D140)
+ *              comes off the claim it is on, whichever day it is taken; the COD
+ *              fee it replaced comes off the day it was charged. What the goods
+ *              cost the Vendor is theirs alone, so this is not their profit.
  *
  * Scoped by this Vendor's own `supplier_id` and nothing else (§31.3). Never the
  * platform's rate, its margin, or who bought.
  */
 class VendorSales
 {
-    /** What a claim still stands at once what came back is taken off. */
-    protected const NET = 'claims.gross_amount - coalesce((select sum(reversals.amount) from supplier_payable_reversals as reversals where reversals.supplier_payable_id = claims.id), 0)';
+    public function __construct(protected SupplierPayableBreakdowns $breakdowns) {}
 
     /**
      * @return array{sales: array<string, mixed>, orders: array<string, mixed>, delivered: array<string, mixed>, earnings: array<string, mixed>}
@@ -66,7 +68,7 @@ class VendorSales
             ->whereNotNull('claims.delivered_at')
             ->when($from !== null, fn (Builder $q) => $q->where('claims.delivered_at', '>=', $from))
             ->when($to !== null, fn (Builder $q) => $q->where('claims.delivered_at', '<=', $to))
-            ->selectRaw('coalesce(sum('.self::NET.'), 0)::numeric(19,2)::text as amount')
+            ->selectRaw('coalesce(sum('.SupplierPayableBreakdowns::standingSql('claims').'), 0)::numeric(19,2)::text as amount')
             ->value('amount'));
 
         // Paid on Banij's approval of the goods (D131): earned the day it was approved.
@@ -75,7 +77,7 @@ class VendorSales
             ->whereNotNull('claims.eligible_at')
             ->when($from !== null, fn (Builder $q) => $q->where('claims.eligible_at', '>=', $from))
             ->when($to !== null, fn (Builder $q) => $q->where('claims.eligible_at', '<=', $to))
-            ->selectRaw('coalesce(sum('.self::NET.'), 0)::numeric(19,2)::text as amount')
+            ->selectRaw('coalesce(sum('.SupplierPayableBreakdowns::netSql('claims').'), 0)::numeric(19,2)::text as amount', [$this->breakdowns->rateInForce()])
             ->value('amount'));
 
         $deliveredOnOldRule = Metric::decimal($this->claims($supplier)
@@ -83,9 +85,10 @@ class VendorSales
             ->whereNotNull('claims.delivered_at')
             ->when($from !== null, fn (Builder $q) => $q->where('claims.delivered_at', '>=', $from))
             ->when($to !== null, fn (Builder $q) => $q->where('claims.delivered_at', '<=', $to))
-            ->selectRaw('coalesce(sum('.self::NET.'), 0)::numeric(19,2)::text as amount')
+            ->selectRaw('coalesce(sum('.SupplierPayableBreakdowns::netSql('claims').'), 0)::numeric(19,2)::text as amount', [$this->breakdowns->rateInForce()])
             ->value('amount'));
 
+        // The COD fee, charged until the Platform fee replaced it.
         $fees = Metric::decimal(DB::table('delivery_success_fees')
             ->where('supplier_id', $supplier->id)
             ->where('currency_code', 'BDT')
@@ -107,7 +110,8 @@ class VendorSales
      * every bucket present, as the Partner dashboard charts its sales (owner,
      * 2026-12-26). "Given" is everything given to the Vendor by the day it was
      * given; "earned" is a claim on the day it was earned (approved, or
-     * delivered on the old rule), net of what was not approved or came back.
+     * delivered on the old rule), net of what was not approved or came back, and
+     * after the Platform fee.
      *
      * @return array{granularity: string, series: list<array<string, mixed>>, orders: list<array<string, mixed>>, ticks: list<array{value: int, label: string}>}
      */
@@ -140,7 +144,7 @@ class VendorSales
             ->whereRaw("(case when claims.earning_rule = 'goods_approval' then claims.eligible_at else claims.delivered_at end) >= ?", [$start])
             ->whereRaw("(case when claims.earning_rule = 'goods_approval' then claims.eligible_at else claims.delivered_at end) <= ?", [$filters->end])
             ->selectRaw($earnedBucket)
-            ->selectRaw('coalesce(sum('.self::NET.'), 0)::numeric(19,2)::text as amount')
+            ->selectRaw('coalesce(sum('.SupplierPayableBreakdowns::netSql('claims').'), 0)::numeric(19,2)::text as amount', [$this->breakdowns->rateInForce()])
             ->groupBy('bucket')
             ->get()
             ->keyBy(fn ($row) => CarbonImmutable::parse((string) $row->bucket)->toDateString());

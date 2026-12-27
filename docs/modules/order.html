@@ -119,13 +119,13 @@
     </table>
 
     <h3>Platform fee (D140)</h3>
-    <p>Banij's share of what a sale's products come to. It replaced the COD fee. An order follows the rate in force until it is paid (cash on delivery: when the Partner's profit is; online: when the customer's payment is confirmed) and keeps that rate for good. <code>PlatformFeeTerms::of()</code> says which fee an order is under, and is the only place that does; an order paid before there was one has none and stays under the COD fee (<code>CodFeeRate</code>). The code is in <code>app/Domain/PlatformFee/</code>.</p>
+    <p>Banij's share of what a sale's products come to. It replaced the COD fee. An order follows the rate in force until it is paid (cash on delivery: when the Partner's profit is; online: when the customer's payment is confirmed) and keeps that rate for good. <code>PlatformFeeTerms::of()</code> says which fee an order is under, and is the only place that does; an order paid before there was one has none and stays under the COD fee (<code>CodFeeRate</code>). What Banij owes a vendor goes by the same rule (<code>PlatformFeeTerms::ofPayable()</code>, <a href="supplier.html">Supplier</a>). The code is in <code>app/Domain/PlatformFee/</code>.</p>
     <table>
         <thead><tr><th>Table / model</th><th>Purpose</th></tr></thead>
         <tbody>
-        <tr><td><code>platform_fee_rates</code> / <code>PlatformFeeRate</code></td><td>Every rate each category (<code>PlatformFeeCategory</code>: <code>partner_cod</code>, <code>partner_online</code>) has had: <code>version</code>, <code>is_enabled</code>, <code>percent</code>, <code>changed_by</code>. The last version is the one orders awaiting payment follow. Append-only.</td></tr>
-        <tr><td><code>platform_fees</code> / <code>PlatformFee</code></td><td>What one order was paid under: its category and payment method, <code>percent</code>, <code>rate_version</code>, the other payment method's rate, and the base and fee that day. Written by <code>RecordOrderPlatformFee</code> when it is paid, never before; an order to the Partner's own gateway has it with its receivable. Append-only; unique per order.</td></tr>
-        <tr><td><code>platform_fee_entries</code> / <code>PlatformFeeEntry</code></td><td>Every fee taken (<code>collected</code>) and given back (<code>refunded</code>): <code>cause</code>, <code>base_amount</code>, <code>amount</code>, the record it was moved with (<code>subject</code>) and the wallet entry behind it. <code>track</code> keeps the sale and each exchange apart. Append-only.</td></tr>
+        <tr><td><code>platform_fee_rates</code> / <code>PlatformFeeRate</code></td><td>Every rate each category (<code>PlatformFeeCategory</code>: <code>partner_cod</code>, <code>partner_online</code>, <code>vendor</code>) has had: <code>version</code>, <code>is_enabled</code>, <code>percent</code>, <code>changed_by</code>. The last version is the one orders and vendor payables awaiting payment follow. Append-only.</td></tr>
+        <tr><td><code>platform_fees</code> / <code>PlatformFee</code></td><td>What one order was paid under: its category and payment method, <code>percent</code>, <code>rate_version</code>, the other payment method's rate, and the base and fee that day. Written by <code>RecordOrderPlatformFee</code> when it is paid, never before; an order to the Partner's own gateway has it with its receivable. A vendor's belongs to a payable instead of an order, never to both. Append-only; unique per order and per payable.</td></tr>
+        <tr><td><code>platform_fee_entries</code> / <code>PlatformFeeEntry</code></td><td>Every fee taken (<code>collected</code>) and given back (<code>refunded</code>): <code>cause</code>, <code>base_amount</code>, <code>amount</code>, the record it was moved with (<code>subject</code>) and the wallet entry behind it, the Partner's or the vendor's. <code>track</code> keeps the sale and each exchange apart. Append-only.</td></tr>
         </tbody>
     </table>
 
@@ -329,8 +329,7 @@
         <tr><td><code>MarkPartnerStockSold</code></td><td>On delivery, move a line's units from the processing bucket to sold.</td></tr>
         <tr><td rowspan="2">Allocation</td><td><code>AllocateOrderLineSource</code></td><td>Commit a line (or part of it) to the source staff chose.</td></tr>
         <tr><td><code>ConfirmProductSourceLink</code></td><td>Legacy; see Gotchas.</td></tr>
-        <tr><td rowspan="5">Delivery consequences</td><td><code>SynchronizeSupplierPayablesWithDelivery</code></td><td>Delivered marks supplier payables delivered; failed, cancelled or returned cancels the still-pending ones.</td></tr>
-        <tr><td><code>SynchronizeDeliverySuccessFeesWithDelivery</code></td><td>Delivered charges the Delivery Success Fee against every supplier payable on the order (<code>ApplyDeliverySuccessFee</code>, Supplier module).</td></tr>
+        <tr><td rowspan="4">Delivery consequences</td><td><code>SynchronizeSupplierPayablesWithDelivery</code></td><td>Delivered marks supplier payables delivered; failed, cancelled or returned cancels the still-pending ones.</td></tr>
         <tr><td><code>SynchronizeOrderProceedsWithDelivery</code></td><td>Delivered records the "delivered" fact on every line that defers product cost.</td></tr>
         <tr><td><code>EvaluateOrderProceedsEligibility</code></td><td>The idempotent two-fact gate that credits a Partner's earning.</td></tr>
         <tr><td><code>RecordCodCollection</code>, <code>ReverseOrderProceedsSettlement</code></td><td>Staff confirm cash collected; take back profit when goods return.</td></tr>
@@ -409,7 +408,6 @@
         <li><code>moveDeliveryTo()</code> writes the move and its history.</li>
         <li><code>RollUpOrderStatus</code>: if the order's own <code>status</code> can legally move to <code>delivered</code>, <code>MarkPartnerStockSold</code> first moves a Store or Exchange Order's units from the processing bucket to sold (keyed <code>delivered-line:{item public id}</code>, so repeats move nothing), then the status moves to <code>delivered</code>. If fulfilment is <code>fulfilled</code>, delivery is <code>delivered</code>, the payment is settled and the move is legal, status moves to <code>completed</code>.</li>
         <li><code>SynchronizeSupplierPayablesWithDelivery</code>: delivered marks every supplier payable delivered (<code>EvaluateSupplierPayableEligibility</code>); <code>failed_delivery</code>, <code>cancelled</code> and <code>returned</code> cancel the still-<code>Pending</code> ones.</li>
-        <li><code>SynchronizeDeliverySuccessFeesWithDelivery</code>: charges the Delivery Success Fee against every supplier payable on the order, identically for both account types and a no-op for a line with no Supplier.</li>
         <li><code>SynchronizeOrderProceedsWithDelivery</code>: first asks <code>SynchronizeOnlineCollectionWithPayment</code> again (repairs a collection fact an earlier failed attempt left unwritten), then records "delivered" on every line where <code>defersProductCost()</code> is true.</li>
         <li>Audit row <code>order.delivery_status.advanced</code>.</li>
     </ol>
@@ -685,7 +683,7 @@ DB_SEARCH_PATH=testing_mine vendor/bin/pest --group=orders</code></pre>
         <li><a href="courier.html">Courier</a> - shipments, Steadfast booking, tracking.</li>
         <li><a href="cases.html">Cases</a> and <a href="damage.html">Damage</a> - return, exchange and damage workspaces and evidence.</li>
         <li><a href="inventory.html">Inventory</a> - reservations, Partner stock buckets, stock movements.</li>
-        <li><a href="supplier.html">Supplier</a> - offers, payables, fulfilment commitments, Delivery Success Fee.</li>
+        <li><a href="supplier.html">Supplier</a> - offers, payables, fulfilment commitments, the Platform fee on what Banij pays.</li>
         <li><a href="billing.html">Billing</a> - payments, settlement, invoices, refunds, delivery charge.</li>
         <li><a href="wallet.html">Wallet</a> - credits, debits, ledger.</li>
         <li><a href="wholesale.html">Wholesale</a> - cart and checkout feeding <code>PlaceWholesaleOrder</code>.</li>

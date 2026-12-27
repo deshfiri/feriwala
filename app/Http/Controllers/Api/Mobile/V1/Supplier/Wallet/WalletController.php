@@ -37,9 +37,10 @@ class WalletController extends MobileController
      *
      * The balances (`wallet`, null until the first movement opens the wallet),
      * the supplier's payable totals by status, and the ten latest statement
-     * entries.
+     * entries. Payable totals are after the Platform fee (D140): `earned` is all
+     * that was ever paid for goods, and `platform_fees` what Banij kept of it.
      *
-     * @response array{wallet: SupplierWalletResource|null, payable_totals: array{pending: MoneyResource, eligible: MoneyResource, settled: MoneyResource, earned: MoneyResource, withdrawn: MoneyResource}, recent_entries: list<SupplierLedgerEntryResource>}
+     * @response array{wallet: SupplierWalletResource|null, payable_totals: array{pending: MoneyResource, eligible: MoneyResource, settled: MoneyResource, earned: MoneyResource, platform_fees: MoneyResource, withdrawn: MoneyResource}, recent_entries: list<SupplierLedgerEntryResource>}
      */
     public function show(Request $request): JsonResponse
     {

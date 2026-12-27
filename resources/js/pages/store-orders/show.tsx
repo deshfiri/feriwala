@@ -240,7 +240,7 @@ export default function StoreOrderShow({
                                     asChild
                                     variant="outline"
                                     size="icon"
-                                    className="sm:hidden"
+                                    className="size-8 sm:hidden"
                                 >
                                     <Link
                                         href={urls.repeat}

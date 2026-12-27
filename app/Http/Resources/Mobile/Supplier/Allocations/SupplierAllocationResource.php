@@ -3,7 +3,9 @@
 namespace App\Http\Resources\Mobile\Supplier\Allocations;
 
 use App\Domain\Supplier\Data\SupplierAllocatedLine;
+use App\Domain\Supplier\Queries\SupplierPayableBreakdowns;
 use App\Http\Resources\Mobile\MoneyResource;
+use App\Http\Resources\Mobile\Supplier\Payables\SupplierPlatformFeeResource;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -58,6 +60,8 @@ class SupplierAllocationResource extends JsonResource
             return null;
         }
 
+        $breakdown = app(SupplierPayableBreakdowns::class)->of($payable);
+
         return [
             'id' => $payable->public_id,
             'reference' => $payable->reference,
@@ -65,7 +69,10 @@ class SupplierAllocationResource extends JsonResource
             'status_label' => $payable->status->label(),
             'status_tone' => $payable->status->tone(),
             'gross_amount' => new MoneyResource($payable->gross_amount),
-            'net_amount' => new MoneyResource($payable->netAmount()),
+            /** What the supplier gets: `gross_amount` less every reversal and the Platform fee (D140). */
+            'net_amount' => new MoneyResource($breakdown->net),
+            /** Added in D140: the Platform fee on the goods, already off `net_amount`; null when there is none. */
+            'platform_fee' => SupplierPlatformFeeResource::nullable($breakdown),
             'delivered_at' => $payable->delivered_at?->toIso8601String(),
             'payment_settled_at' => $payable->payment_settled_at?->toIso8601String(),
             'eligible_at' => $payable->eligible_at?->toIso8601String(),

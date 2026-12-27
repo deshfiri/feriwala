@@ -10,6 +10,7 @@ use App\Domain\Supplier\Enums\SupplierStatusChangeSource;
 use App\Domain\Supplier\Enums\SupplyMode;
 use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
+use App\Domain\Supplier\Queries\SupplierPayableBreakdowns;
 use App\Http\Controllers\Controller;
 use App\Support\StateMachine\Exceptions\IllegalStateTransition;
 use Carbon\CarbonImmutable;
@@ -43,6 +44,7 @@ class FulfilmentController extends Controller
         protected AdvanceSupplierFulfilmentCommitment $advance,
         protected ReleaseSupplierCommitment $release,
         protected HandOverSupplierGoods $handover,
+        protected SupplierPayableBreakdowns $breakdowns,
     ) {}
 
     public function index(Request $request): Response
@@ -65,7 +67,10 @@ class FulfilmentController extends Controller
         $supplier = $this->supplier($request);
         $model = $this->commitment($supplier, $commitment, ['offer.product', 'offer.variant.values', 'allocation', 'orderItem.order', 'receipt', 'statusHistory', 'stockOrderPayable']);
 
-        return Inertia::render('supplier/fulfilment/show', ['commitment' => $this->row($model, detailed: true)]);
+        return Inertia::render('supplier/fulfilment/show', ['commitment' => [
+            ...$this->row($model, detailed: true),
+            'platform_fee' => $this->platformFee($model),
+        ]]);
     }
 
     /**
@@ -106,6 +111,25 @@ class FulfilmentController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('supplier.fulfilment.updated')]);
 
         return back();
+    }
+
+    /**
+     * The Platform fee on what the vendor is paid for this order (D140), with the units
+     * taken off before it, or null when there is none.
+     *
+     * @return array{state: string, taken_off: list<array{label: string, quantity: int, amount: array<string, mixed>}>, percent: string, base: array<string, mixed>, amount: array<string, mixed>, net: array<string, mixed>}|null
+     */
+    protected function platformFee(SupplierFulfilmentCommitment $commitment): ?array
+    {
+        $payable = $commitment->findPayable();
+        $breakdown = $payable === null ? null : $this->breakdowns->of($payable)->toArray();
+
+        return $breakdown === null || $breakdown['platform_fee'] === null ? null : [
+            ...$breakdown['platform_fee'],
+            'state' => $breakdown['state'],
+            'taken_off' => $breakdown['taken_off'],
+            'net' => $breakdown['net'],
+        ];
     }
 
     /**

@@ -128,6 +128,7 @@ use Tests\TestCase;
 require_once __DIR__.'/Support/CaseFixtures.php';
 require_once __DIR__.'/Support/LabelFixtures.php';
 require_once __DIR__.'/Support/PlatformFeeFixtures.php';
+require_once __DIR__.'/Support/VendorPayFixtures.php';
 
 /*
 |--------------------------------------------------------------------------

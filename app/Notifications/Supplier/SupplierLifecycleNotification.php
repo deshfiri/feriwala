@@ -48,7 +48,7 @@ abstract class SupplierLifecycleNotification extends Notification implements Sho
     {
         $message = (new MailMessage)
             ->subject(self::line($this->eventKey(), 'title'))
-            ->line(self::line($this->eventKey(), 'description'));
+            ->line(self::description($this->eventKey(), $this->extra()));
 
         if ($this->note !== null && trim($this->note) !== '') {
             $message->line($this->note);
@@ -91,6 +91,27 @@ abstract class SupplierLifecycleNotification extends Notification implements Sho
         $line = is_array($events) ? ($events[$event][$part] ?? null) : null;
 
         return is_string($line) ? $line : $event;
+    }
+
+    /**
+     * What one event says happened, in the active locale: with its amount in it where the
+     * event carries one and its wording has a line for that, as the Partner's bell does.
+     *
+     * @param  array<string, mixed>  $data  a stored notification's data
+     */
+    public static function description(string $event, array $data): string
+    {
+        $amount = is_array($data['amount'] ?? null) ? ($data['amount']['formatted'] ?? null) : null;
+
+        if (is_string($amount)) {
+            $line = self::line($event, 'description_amount');
+
+            if ($line !== $event) {
+                return str_replace(':amount', $amount, $line);
+            }
+        }
+
+        return self::line($event, 'description');
     }
 
     /**

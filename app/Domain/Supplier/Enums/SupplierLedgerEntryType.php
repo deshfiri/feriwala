@@ -45,9 +45,15 @@ enum SupplierLedgerEntryType: string
      * The configured percentage of a payable's gross amount, charged the
      * moment its order reaches Delivered — identically for every account
      * type, and independent of whether the payable itself has settled
-     * (D-new).
+     * (D-new). History only: the Platform fee replaced it (D140).
      */
     case DeliverySuccessFeeDebit = 'delivery_success_fee_debit';
+
+    /** The Platform fee on a payable Banij paid, out of that same money (D140). */
+    case PlatformFeeDebit = 'platform_fee_debit';
+
+    /** Its share given back: units came off a payable already paid (D140). */
+    case PlatformFeeRefundCredit = 'platform_fee_refund_credit';
 
     /*
      * Converting platform credit into withdrawable money: the two halves of
@@ -60,22 +66,23 @@ enum SupplierLedgerEntryType: string
     public function direction(): ?LedgerDirection
     {
         return match ($this) {
-            self::SettlementCredit, self::BalanceConversionCredit => LedgerDirection::Credit,
-            self::PayableReversalDebit, self::WithdrawalPaidDebit, self::DeliverySuccessFeeDebit, self::BalanceConversionDebit => LedgerDirection::Debit,
+            self::SettlementCredit, self::PlatformFeeRefundCredit, self::BalanceConversionCredit => LedgerDirection::Credit,
+            self::PayableReversalDebit, self::WithdrawalPaidDebit, self::DeliverySuccessFeeDebit, self::PlatformFeeDebit,
+            self::BalanceConversionDebit => LedgerDirection::Debit,
             self::WithdrawalReserved, self::WithdrawalReservationReleased, self::ManualAdjustment => null,
         };
     }
 
     /**
      * The kind of money a credit of this type brings in, where nobody has to
-     * choose (D-new): what a Supplier earned is withdrawable. A manual
-     * adjustment returns null — whether money can leave the platform is a
-     * decision, never a default.
+     * choose (D-new): what a Supplier earned is withdrawable, and so is a fee
+     * taken out of it and given back. A manual adjustment returns null —
+     * whether money can leave the platform is a decision, never a default.
      */
     public function creditBalanceType(): ?BalanceType
     {
         return match ($this) {
-            self::SettlementCredit, self::BalanceConversionCredit => BalanceType::Withdrawable,
+            self::SettlementCredit, self::PlatformFeeRefundCredit, self::BalanceConversionCredit => BalanceType::Withdrawable,
             self::BalanceConversionDebit => BalanceType::PlatformCredit,
             default => null,
         };
@@ -99,7 +106,8 @@ enum SupplierLedgerEntryType: string
             self::PayableReversalDebit, self::WithdrawalReservationReleased, self::ManualAdjustment,
             self::BalanceConversionDebit, self::BalanceConversionCredit => true,
             // Explains itself through the payable and order it points at.
-            self::SettlementCredit, self::WithdrawalReserved, self::WithdrawalPaidDebit, self::DeliverySuccessFeeDebit => false,
+            self::SettlementCredit, self::WithdrawalReserved, self::WithdrawalPaidDebit, self::DeliverySuccessFeeDebit,
+            self::PlatformFeeDebit, self::PlatformFeeRefundCredit => false,
         };
     }
 
@@ -118,6 +126,8 @@ enum SupplierLedgerEntryType: string
             self::WithdrawalPaidDebit => 'Withdrawal paid',
             self::ManualAdjustment => 'Manual adjustment',
             self::DeliverySuccessFeeDebit => 'Delivery success fee',
+            self::PlatformFeeDebit => __('platform_fee.vendor_ledger.charged'),
+            self::PlatformFeeRefundCredit => __('platform_fee.vendor_ledger.given_back'),
             self::BalanceConversionDebit => 'Converted from platform credit',
             self::BalanceConversionCredit => 'Converted to withdrawable',
         };

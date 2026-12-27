@@ -788,6 +788,7 @@ return [
             'gross_amount' => 'Gross',
             'net_amount' => 'Net',
             'reversed_amount' => 'Reversed',
+            'platform_fee' => 'Platform fee',
             'delivered_at' => 'Delivered :date',
             'payment_settled_at' => 'Payment settled :date',
             'eligible_at' => 'Eligible since :date',
