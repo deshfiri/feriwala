@@ -50,6 +50,7 @@ import { useConfirm } from '@/hooks/use-confirm';
 import { useTranslation } from '@/hooks/use-translation';
 import { isPositive, type Money } from '@/lib/money';
 import { cn } from '@/lib/utils';
+import { uuid } from '@/lib/uuid';
 
 type Fields = Record<string, string | null>;
 
@@ -179,7 +180,7 @@ type Tab =
 
 const newKey = (): string =>
     typeof crypto !== 'undefined' && 'randomUUID' in crypto
-        ? crypto.randomUUID()
+        ? uuid()
         : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
 const initialLines = (amend: OrderEditorAmend | null): Line[] =>

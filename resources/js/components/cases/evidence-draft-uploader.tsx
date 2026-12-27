@@ -9,6 +9,7 @@ import { sendFilesStraight } from '@/lib/direct-upload';
 import { compressImage } from '@/lib/image-compression';
 import { xsrfToken } from '@/lib/xsrf';
 import type { EvidenceFile } from '@/types/cases';
+import { uuid } from '@/lib/uuid';
 
 type Limits = { max_bytes: number; max_per_case: number; mime_types: string[] };
 
@@ -56,7 +57,7 @@ export default function EvidenceDraftUploader({
     const megabytes = Math.max(1, Math.floor(limits.max_bytes / (1024 * 1024)));
 
     const upload = async (picked: File) => {
-        const key = crypto.randomUUID();
+        const key = uuid();
         // Photos go up under 2 MB (D66); the limits below judge what is sent.
         const file = await compressImage(picked);
 

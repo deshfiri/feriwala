@@ -15,6 +15,7 @@ import type { OrderAmendPanel } from '@/pages/admin/orders/amend-order-dialog';
 import ReasonTextarea from '@/components/forms/reason-textarea';
 import type { AddressPlace } from '@/components/address-book/area-picker';
 import type { DiallingCode } from '@/components/forms/phone-field';
+import { uuid } from '@/lib/uuid';
 
 type Fields = Record<string, string | null>;
 
@@ -69,7 +70,7 @@ type Group = 'customer' | 'shipping_address' | 'billing_address' | 'note';
 
 const newKey = (): string =>
     typeof crypto !== 'undefined' && 'randomUUID' in crypto
-        ? crypto.randomUUID()
+        ? uuid()
         : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
 /**

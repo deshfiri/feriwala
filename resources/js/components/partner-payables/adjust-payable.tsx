@@ -31,6 +31,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import { isPositive, type Money } from '@/lib/money';
 import { adjust, cancel, preview } from '@/routes/admin/partner-payables';
+import { uuid } from '@/lib/uuid';
 
 type PreviewAnswer =
     | { valid: true; preview: PayableAdjustmentPreview }
@@ -95,7 +96,7 @@ function AdjustDialog({
     const form = useForm({
         amount: payable.amount.amount,
         reason: '',
-        idempotency_key: crypto.randomUUID(),
+        idempotency_key: uuid(),
     });
     const http = useHttp<{ amount?: string; cancel?: boolean }, PreviewAnswer>(
         {},

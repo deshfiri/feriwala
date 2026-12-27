@@ -46,6 +46,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { areas, districts } from '@/routes/locations';
+import { uuid } from '@/lib/uuid';
 
 type PaymentMethod = 'cod' | 'online';
 
@@ -150,7 +151,7 @@ function NewStoreOrderPage({
     urls,
 }: Props) {
     const { t } = useTranslation();
-    const [token, setToken] = useState(() => crypto.randomUUID());
+    const [token, setToken] = useState(() => uuid());
     const [connectionLost, setConnectionLost] = useState(false);
     const [lines, setLines] = useState<Line[]>(() =>
         (prefill?.items ?? []).map((item) => ({
@@ -400,7 +401,7 @@ function NewStoreOrderPage({
             initial: null,
             postcode: '',
         }));
-        setToken(crypto.randomUUID());
+        setToken(uuid());
     };
 
     const submit = (event: FormEvent) => {
