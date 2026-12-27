@@ -612,12 +612,12 @@ class SettleExchangeShare
             $counted = $collected->greaterThan($due) ? $due : $collected;
             $shortfall = $due->minus($counted);
 
-            // Banij's COD fee (the rate in Delivery settings) on the cash collected, without
-            // the tax in it, as on a Storefront sale; frozen the first time it is worked out.
+            // The first order was paid before the Platform fee: its own COD fee, on the cash
+            // collected without the tax in it, as on its sale.
             if ($platformFeePercent === null) {
                 $base = $counted->minus($tax->isPositive() ? $tax : $zero);
                 $frozenCod = $case->exchange_share_breakdown['cod_charge_percent'] ?? null;
-                $codPercent = is_string($frozenCod) ? $frozenCod : app(CodFeeRate::class)->percent();
+                $codPercent = is_string($frozenCod) ? $frozenCod : app(CodFeeRate::class)->forOrder($case->originalOrder()->firstOrFail());
                 $codCharge = app(CodFeeRate::class)->charge($base->isPositive() ? $base : $zero, $codPercent);
             }
         } elseif ($collector === 'gateway') {

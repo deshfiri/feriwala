@@ -37,6 +37,7 @@ use App\Domain\Website\Enums\WebsiteProductStatus;
 use App\Domain\Website\Enums\WebsiteSyncStatus;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteProduct;
+use App\Models\User;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use App\Support\StatusHistory\StatusChange;
@@ -148,6 +149,7 @@ function platformFeeMigrateAgain(string $from, ?Closure $between = null): void
         '2027_03_25_100000_create_platform_fee_tables',
         '2027_03_26_100000_charge_vendors_a_platform_fee',
         '2027_03_27_100000_charge_wholesale_orders_a_platform_fee',
+        '2027_03_28_100000_remove_the_cod_fee_setting',
     ];
     $migrations = array_map(
         fn (string $name): Migration => require database_path("migrations/{$name}.php"),
@@ -334,4 +336,48 @@ function platformFeeReturn(Order $order, int $quantity, ?int $orderItemId = null
 function platformFeeBalance(): string
 {
     return Wallet::query()->where('business_account_id', test()->account->id)->first()?->total->toDecimal() ?? '0.00';
+}
+
+/**
+ * Admin → Finance → Platform fees, as staff open it: what the page is given.
+ *
+ * @param  array<string, string>  $query
+ * @return array<string, mixed>
+ */
+function feeReportPage(array $query = [], ?User $reader = null): array
+{
+    // Named, since a vendor may have signed in last.
+    return test()->actingAs($reader ?? test()->admin, 'web')
+        ->get(route('admin.platform-fees.index', $query))
+        ->assertOk()
+        ->viewData('page')['props'];
+}
+
+/**
+ * Its figures as "taken - given back = net, still to come", for each category with any.
+ *
+ * @param  array<string, string>  $query
+ * @return array<string, string>
+ */
+function feeReportFigures(array $query = [], ?User $reader = null): array
+{
+    $figures = feeReportPage($query, $reader)['figures'];
+    $all = [...array_column($figures['categories'], null, 'category'), 'total' => $figures['total']];
+    $said = array_map(fn (array $row): string => "{$row['collected']['amount']} - {$row['refunded']['amount']} = {$row['net']['amount']}, {$row['pending']['amount']} to come", $all);
+
+    return array_filter($said, fn (string $figure, string $of): bool => $of === 'total' || $figure !== '0.00 - 0.00 = 0.00, 0.00 to come', ARRAY_FILTER_USE_BOTH);
+}
+
+/**
+ * Its records, the newest first, as "collected 10.00 on ORD-1".
+ *
+ * @param  array<string, string>  $query
+ * @return list<string>
+ */
+function feeReportRecords(array $query = []): array
+{
+    return array_map(
+        fn (array $row): string => $row['type'].' '.($row['given_back'] ? '-' : '').$row['amount']['amount'].' on '.$row['on']['reference'],
+        feeReportPage($query)['records']['data'],
+    );
 }

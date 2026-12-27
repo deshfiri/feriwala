@@ -384,7 +384,7 @@ describe('delivery settings, the districts', () => {
 });
 
 describe('delivery settings, the shipments', () => {
-    it('shows the COD fee as it is saved, and offers it to change', async () => {
+    it('shows what is saved, offers it to change, and has no COD fee, which the Platform fee replaced', async () => {
         const { container } = show({
             settings: {
                 volumetric_divisor: 5000,
@@ -395,17 +395,13 @@ describe('delivery settings, the shipments', () => {
                 minimum_charge: money('50.00'),
                 maximum_charge: null,
                 free_delivery_threshold: null,
-                delivery_success_fee_percent: '1.50',
             },
         });
         await tab('shipments');
 
         expect(
-            screen.getByText(
-                'delivery_settings.admin.delivery_success_fee_percent',
-            ),
+            screen.getByText('delivery_settings.admin.minimum_charge'),
         ).toBeInTheDocument();
-        expect(screen.getByText('1.50%')).toBeInTheDocument();
 
         await userEvent.click(
             screen.getByRole('button', {
@@ -414,14 +410,8 @@ describe('delivery settings, the shipments', () => {
         );
 
         expect(
-            container.querySelector(
-                'input[name="delivery_success_fee_percent"]',
-            ),
-        ).toHaveValue(1.5);
-        expect(
-            screen.getByText(
-                'delivery_settings.admin.delivery_success_fee_percent_help',
-            ),
-        ).toBeInTheDocument();
+            container.querySelector('input[name="minimum_charge"]'),
+        ).toHaveValue('50.00');
+        expect(container.querySelector('input[name*="fee"]')).toBeNull();
     });
 });

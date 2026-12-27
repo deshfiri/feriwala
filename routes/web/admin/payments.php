@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\PaymentGatewayController;
 use App\Http\Controllers\Admin\PaymentGatewayFeeController;
 use App\Http\Controllers\Admin\PaymentLogController;
 use App\Http\Controllers\Admin\PlatformFeeController;
+use App\Http\Controllers\Admin\PlatformFeeReportController;
 use App\Http\Controllers\Admin\ReturnChargeRateController;
 use App\Http\Controllers\Admin\StorefrontPaymentHubController;
 use App\Http\Controllers\Admin\StuckOrderThresholdController;
@@ -110,3 +111,11 @@ Route::get('payments', [PaymentLogController::class, 'index'])
     ->name('payments.index');
 Route::get('payments/{payment}', [PaymentLogController::class, 'show'])
     ->name('payments.show');
+
+/*
+ * What the Platform fee brought in, was given back and is still to come (D140).
+ *
+ * Read-only, and behind `report.view`, as the dashboard's revenue is.
+ */
+Route::get('platform-fees', [PlatformFeeReportController::class, 'index'])
+    ->name('platform-fees.index');

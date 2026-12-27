@@ -159,12 +159,9 @@ type Preview =
               net_selling: Money;
               product_base_price: Money | null;
               delivery_charge: Money;
-              /** The Platform fee, or before it the COD charge: never both (D140). */
+              /** The Platform fee (D140); none on an order paid online before it. */
               platform_fee?: Money | null;
               platform_fee_percent?: string | null;
-              cod_charge?: Money | null;
-              /** The COD fee rate the order is worked out at ("1.00"). */
-              cod_charge_percent?: string;
               gateway_fee?: Money;
               partner_profit: Money | null;
               banij_receivable: Money | null;
@@ -1706,16 +1703,6 @@ function PreviewSummary({
                         >
                             <MoneyAmount amount={profit.delivery_charge} />
                         </Fact>
-                        {profit.cod_charge && (
-                            <Fact
-                                label={t('orders.amend.profit.cod_charge', {
-                                    percent: profit.cod_charge_percent ?? '',
-                                })}
-                                inline
-                            >
-                                <MoneyAmount amount={profit.cod_charge} />
-                            </Fact>
-                        )}
                         {profit.platform_fee &&
                             isPositive(profit.platform_fee) && (
                                 <Fact

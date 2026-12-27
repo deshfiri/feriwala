@@ -155,11 +155,12 @@ return [
         ],
         'revenue' => [
             'title' => 'Banij revenue, piece by piece',
-            'description' => 'Gross revenue as defined for this dashboard: fees partners pay, plus Banij\'s margins on delivered orders, plus COD fees charged to vendors and SMS charges collected. No costs are deducted.',
-            'fees' => 'Fees (packages, website, domain, hosting, maintenance)',
+            'description' => 'Gross revenue as defined for this dashboard: fees partners pay, Platform fees less what was given back, Banij\'s margins on delivered orders, COD fees on older orders and SMS charges collected. No costs are deducted.',
+            'fees' => 'Package and website fees',
+            'platform_fees' => 'Platform fees',
             'supplier_margin' => 'Margin on vendor-sourced lines',
             'central_stock' => 'Kept on central-stock sales',
-            'delivery_success_fees' => 'Fees from vendors',
+            'cod_fees' => 'COD fees on older orders',
             'sms_charges' => 'SMS charges collected',
         ],
         'reasons' => [

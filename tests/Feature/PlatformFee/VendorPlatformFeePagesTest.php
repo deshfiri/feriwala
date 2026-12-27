@@ -256,12 +256,12 @@ it('tells the vendor what reached the wallet, in both languages', function () {
 });
 
 describe('on the dashboards', function () {
-    /** Banij's revenue from vendors, today unless said. */
-    function vendorFeeRevenue(array $query = []): string
+    /** One piece of Banij's revenue, in the last 7 days. */
+    function vendorFeeRevenue(array $query = [], string $piece = 'platform_fees'): string
     {
         $summary = app(BanijRevenueMetrics::class)->summary(DashboardFilters::fromRequest(Request::create('/admin/dashboard', 'GET', ['period' => 'last_7_days', ...$query])));
 
-        return collect($summary['pieces'])->firstWhere('key', 'delivery_success_fees')['value']['amount'];
+        return collect($summary['pieces'])->firstWhere('key', $piece)['value']['amount'];
     }
 
     it('counts the fee as Banij\'s own, less what was given back, and out of the vendor\'s earnings', function () {
@@ -295,7 +295,8 @@ describe('on the dashboards', function () {
         supplierTestOldEarningRule($this->payable->order_item_id);
         vendorFeeOldCodFee($this->payable->refresh(), '1.00');
 
-        expect(vendorFeeRevenue())->toBe('40.00');
+        expect(vendorFeeRevenue(piece: 'cod_fees'))->toBe('40.00')
+            ->and(vendorFeeRevenue())->toBe('0.00');
     });
 });
 

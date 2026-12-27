@@ -3,7 +3,6 @@
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\Enums\AccountType;
 use App\Domain\Audit\Models\AuditLog;
-use App\Domain\Billing\Actions\SetDeliveryChargeSettings;
 use App\Domain\Order\Actions\AdvanceOrderDeliveryStatus;
 use App\Domain\Order\Actions\AllocateOrderLineSource;
 use App\Domain\Order\Actions\EvaluateOrderProceedsEligibility;
@@ -14,6 +13,8 @@ use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderProceedsSettlement;
+use App\Domain\Settings\Enums\SettingType;
+use App\Domain\Settings\SettingsRepository;
 use App\Domain\Supplier\Actions\OpenSupplierWallet;
 use App\Domain\Supplier\Data\SupplierPostingContext;
 use App\Domain\Supplier\Enums\SupplierStatus;
@@ -140,21 +141,12 @@ function dsfOrderWithLine(AccountType $accountType, ?string $resaleAmount = null
     return [$order, $line];
 }
 
-/** The COD fee as staff set it, before the Platform fee replaced it. */
+/** The COD fee as staff set it before the Platform fee replaced it, still there. */
 function dsfSetCodFee(string $percent): void
 {
-    app(SetDeliveryChargeSettings::class)->handle(
-        test()->staff,
-        volumetricDivisor: 5000,
-        useGreaterOfActualAndVolumetric: true,
-        additionalPerKgCharge: Money::zero(Currency::BDT),
-        perBoxCharge: Money::zero(Currency::BDT),
-        fragileHandlingCharge: Money::zero(Currency::BDT),
-        minimumCharge: Money::zero(Currency::BDT),
-        maximumCharge: null,
-        freeDeliveryThreshold: null,
-        deliverySuccessFeePercent: $percent,
-    );
+    $settings = app(SettingsRepository::class);
+    $settings->define('delivery.success_fee_percent', 'delivery', SettingType::Decimal, label: 'COD fee (%)');
+    $settings->set('delivery.success_fee_percent', $percent);
 }
 
 describe('the vendor\'s COD fee, which the Platform fee replaced (D140)', function () {

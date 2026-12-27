@@ -37,13 +37,12 @@ use InvalidArgumentException;
  * tax or another fee, and beside the payment gateway fee, never instead of it.
  *
  * An order paid before it has the **COD charge** instead (formula version 2):
- * the COD fee — the rate set in Admin → Delivery settings, 1% unless changed
- * ({@see CodFeeRate}) — of the customer collection — the product selling price
- * plus the delivery charge — on a cash-on-delivery order only, never on one
- * paid online. A profit credited under version 1 is always worked out under
- * version 1 again ({@see versionFor()}), so the charge is never taken back from
- * a profit that was not credited under it; a profit credited at one rate keeps
- * that rate ({@see codChargePercentFor()}).
+ * the COD fee, at the rate the order was settled at ({@see CodFeeRate}), of the
+ * customer collection — the product selling price plus the delivery charge — on
+ * a cash-on-delivery order only, never on one paid online. A profit credited
+ * under version 1 is always worked out under version 1 again
+ * ({@see versionFor()}), so the charge is never taken back from a profit that
+ * was not credited under it.
  *
  * The **final selling price** is what the customer pays and already includes
  * the delivery charge, so the delivery charge is in it once and taken off the
@@ -120,15 +119,6 @@ class StorefrontProfitCalculator
         return $this->platformFeeTerms()->of($order) === null ? self::COD_FEE_FORMULA : self::PLATFORM_FEE_FORMULA;
     }
 
-    /**
-     * The COD fee rate an order's profit is worked out at: the one it was
-     * credited at once credited, the current setting until then.
-     */
-    public function codChargePercentFor(Order $order): string
-    {
-        return $this->codFee()->forProfit(PartnerStorefrontProfit::query()->where('order_id', $order->id)->first(['id', 'order_id', 'status', 'cod_charge_percent']));
-    }
-
     protected function codFee(): CodFeeRate
     {
         return $this->codFee ??= app(CodFeeRate::class);
@@ -158,9 +148,9 @@ class StorefrontProfitCalculator
      *   - `cod_charge` — `cod_charge_percent` of what was collected of the
      *     collection on a cash-on-delivery order under formulas 2 to 4, rounded
      *     to the paisa; zero otherwise;
-     *   - `cod_charge_percent` — the COD fee rate the order is worked out at
-     *     ({@see codChargePercentFor()}), whether or not it is charged; zero
-     *     under formula 5, which has none;
+     *   - `cod_charge_percent` — the COD fee rate the order was settled at
+     *     ({@see CodFeeRate}), whether or not it is charged; zero under
+     *     formula 5, which has none;
      *   - `gateway_fee` — on an order paid online through Banij's gateway whose
      *     Partner covers the payment gateway fee (formula 3, D54): the frozen
      *     rate of the goods + delivery + tax kept, rounded to the paisa; zero
@@ -185,7 +175,7 @@ class StorefrontProfitCalculator
     {
         $formula ??= $this->versionFor($order);
         $terms = $formula >= self::PLATFORM_FEE_FORMULA ? $this->platformFeeTerms()->of($order) : null;
-        $codChargePercent = $formula >= self::PLATFORM_FEE_FORMULA ? '0.00' : $this->codChargePercentFor($order);
+        $codChargePercent = $formula >= self::PLATFORM_FEE_FORMULA ? '0.00' : $this->codFee()->forOrder($order);
         $currency = Currency::from($order->currency_code);
         $goods = Money::zero($currency);
         $tax = Money::zero($currency);

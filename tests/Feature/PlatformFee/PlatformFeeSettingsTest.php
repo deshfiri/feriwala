@@ -2,7 +2,6 @@
 
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Audit\Models\AuditLog;
-use App\Domain\Billing\DeliveryChargeSettings;
 use App\Domain\PlatformFee\Enums\PlatformFeeCategory;
 use App\Domain\PlatformFee\Models\PlatformFeeRate;
 use App\Domain\PlatformFee\PlatformFeeRates;
@@ -76,13 +75,10 @@ describe('what it starts at', function () {
     });
 
     it('takes over the COD fee as it was set on the day it replaces it', function (?string $codFee, string $percent) {
-        $settings = app(SettingsRepository::class);
-        $settings->define(DeliveryChargeSettings::SUCCESS_FEE_PERCENT, 'delivery', SettingType::Decimal, label: 'COD fee (%)');
-
         if ($codFee !== null) {
-            $settings->set(DeliveryChargeSettings::SUCCESS_FEE_PERCENT, $codFee);
-        } else {
-            DB::table('settings')->where('key', DeliveryChargeSettings::SUCCESS_FEE_PERCENT)->delete();
+            $settings = app(SettingsRepository::class);
+            $settings->define('delivery.success_fee_percent', 'delivery', SettingType::Decimal, label: 'COD fee (%)');
+            $settings->set('delivery.success_fee_percent', $codFee);
         }
 
         platformFeeMigrateAgain('2027_03_25_100000_create_platform_fee_tables');
@@ -99,6 +95,24 @@ describe('what it starts at', function () {
         'set to nothing' => ['0', '0.00'],
         'never set: 1%' => [null, '1.00'],
     ]);
+
+    it('leaves the COD fee no setting of its own, and gives it back, at the rate it was, only on a rollback', function () {
+        $setting = fn (): ?stdClass => DB::table('settings')->where('key', 'delivery.success_fee_percent')->first();
+        platformFeeRate(PlatformFeeCategory::PartnerCod, '4');
+        expect($setting())->toBeNull();
+
+        platformFeeMigrateAgain('2027_03_28_100000_remove_the_cod_fee_setting', function () use ($setting) {
+            // As every deployment and rollback does.
+            $settings = app(SettingsRepository::class);
+            $settings->flush();
+
+            expect($setting()->value)->toBe('1.00')
+                ->and($setting()->type)->toBe('decimal')
+                ->and($settings->get('delivery.success_fee_percent'))->toBe('1.00');
+        });
+
+        expect($setting())->toBeNull();
+    });
 });
 
 describe('changing a rate', function () {

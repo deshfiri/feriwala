@@ -1,7 +1,15 @@
 // @vitest-environment jsdom
 
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+    afterAll,
+    afterEach,
+    beforeAll,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vitest';
 import type { DashboardFilterState } from '@/types/admin-dashboard';
 
 const { get } = vi.hoisted(() => ({ get: vi.fn() }));
@@ -107,6 +115,19 @@ describe('the dashboard filters', () => {
         ).toContain('Nov 30, 2026');
         expect(day('2026-11-01').getAttribute('aria-pressed')).toBe('true');
         expect(day('2026-11-30').getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('brings a panel opened low on the screen into view, down to Apply', () => {
+        const scrollIntoView = vi.fn();
+        Element.prototype.scrollIntoView = scrollIntoView;
+        bar();
+
+        open();
+
+        expect(scrollIntoView.mock.contexts).toEqual([panel()]);
+        expect(scrollIntoView).toHaveBeenCalledWith(
+            expect.objectContaining({ block: 'nearest' }),
+        );
     });
 
     it('picks a custom range from two days, in either order', () => {
@@ -221,5 +242,53 @@ describe('the dashboard filters', () => {
             { period: 'last_7_days' },
             expect.anything(),
         );
+    });
+});
+
+describe('the period on a phone', () => {
+    const computer = window.matchMedia;
+
+    beforeAll(() => {
+        window.matchMedia = vi.fn().mockReturnValue({
+            matches: true,
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
+        }) as unknown as typeof window.matchMedia;
+    });
+    afterAll(() => {
+        window.matchMedia = computer;
+    });
+
+    it('opens over the page, out of the row its button is in', () => {
+        const { container } = bar();
+
+        open();
+
+        const dialog = screen.getByRole('dialog', {
+            name: 'dashboard.admin.filters.choose_period',
+        });
+        expect(dialog).toBe(panel());
+        expect(container).not.toContainElement(dialog);
+
+        preset('this_month');
+        press('dashboard.admin.filters.apply');
+
+        expect(get).toHaveBeenCalledWith(
+            '/dashboard',
+            { period: 'this_month' },
+            expect.anything(),
+        );
+        expect(panel()).toBeNull();
+    });
+
+    it('closes on Escape with nothing changed', () => {
+        bar();
+
+        open();
+        preset('today');
+        fireEvent.keyDown(document, { key: 'Escape' });
+
+        expect(panel()).toBeNull();
+        expect(get).not.toHaveBeenCalled();
     });
 });
