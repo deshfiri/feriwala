@@ -10,6 +10,8 @@ use App\Domain\Order\Exceptions\WebsiteOrderRefused;
 use App\Domain\Order\Queries\PriceWebsiteOrder;
 use App\Domain\Order\Queries\WebsiteOrderReservability;
 use App\Domain\Order\WebsiteCheckoutRules;
+use App\Domain\Restriction\Enums\RestrictedFeature;
+use App\Domain\Restriction\FeatureRestrictions;
 use App\Domain\Website\Api\StorefrontError;
 use App\Support\Localization\MobileNumber;
 use Carbon\CarbonImmutable;
@@ -44,6 +46,7 @@ class CheckoutController extends StorefrontController
         protected PartnerStockAvailability $stock,
         protected DeliveryAreas $areas,
         protected MobileNumber $mobiles,
+        protected FeatureRestrictions $restrictions,
     ) {}
 
     public function quote(Request $request): JsonResponse
@@ -92,6 +95,8 @@ class CheckoutController extends StorefrontController
             ]));
         }
 
+        $customerMobile = $this->mobiles->normalise((string) ($input['customer_mobile'] ?? ''));
+
         try {
             $this->rules->assertAcceptingOrders($website);
             $this->rules->assertPaymentRequest($website, $input['payment_method']);
@@ -102,7 +107,7 @@ class CheckoutController extends StorefrontController
             $quote = $this->pricing->quote($website, $items, null, null, $location, WebsiteCouponClaim::from(
                 $input['coupon_code'] ?? null,
                 $input['payment_method'],
-                $this->mobiles->normalise((string) ($input['customer_mobile'] ?? '')),
+                $customerMobile,
             ), $input['payment_method']);
         } catch (WebsiteOrderRefused $refused) {
             return $this->noStore(StorefrontError::respond($request, $refused->status, $refused->errorCode, $refused->getMessage(), $refused->details));
@@ -157,7 +162,9 @@ class CheckoutController extends StorefrontController
                     'methods' => $this->rules->paymentMethods($website, $quote->currency),
                     'cod' => [
                         'enabled' => $codEnabled,
-                        'eligible' => $quote->isDeliveryPriced() && $this->rules->codAllows($website, $quote->total),
+                        // Staff may have stopped cash on delivery for this customer's number (D137).
+                        'eligible' => $quote->isDeliveryPriced() && $this->rules->codAllows($website, $quote->total)
+                            && ! $this->restrictions->restrictsCustomer($customerMobile, RestrictedFeature::CashOnDelivery),
                         'maximum' => $codEnabled ? $codMaximum?->jsonSerialize() : null,
                     ],
                 ],

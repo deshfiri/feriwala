@@ -7,6 +7,7 @@ use App\Domain\Kyc\KycRestrictions;
 use App\Domain\Restriction\Enums\RestrictedFeature;
 use App\Domain\Restriction\Exceptions\FeatureRestricted;
 use App\Domain\Restriction\Models\FeatureRestriction;
+use App\Domain\Restriction\Models\RestrictedCustomer;
 use App\Domain\Supplier\Models\Supplier;
 use App\Models\User;
 use Illuminate\Support\Collection;
@@ -28,14 +29,21 @@ class FeatureRestrictions
     /** @var array<string, Collection<int, FeatureRestriction>> */
     protected array $cache = [];
 
+    /** @var array<string, RestrictedCustomer|null> */
+    protected array $customers = [];
+
     /**
-     * The restrictions in force on a partner or vendor, by feature.
+     * The restrictions in force on a partner, vendor or customer, by feature.
      *
      * @return Collection<string, FeatureRestriction>
      */
-    public function inForce(BusinessAccount|Supplier $subject): Collection
+    public function inForce(BusinessAccount|Supplier|RestrictedCustomer $subject): Collection
     {
-        $key = ($subject instanceof Supplier ? 's' : 'a').$subject->id;
+        $key = match (true) {
+            $subject instanceof Supplier => 's',
+            $subject instanceof RestrictedCustomer => 'c',
+            default => 'a',
+        }.$subject->id;
 
         $rows = $this->cache[$key] ??= FeatureRestriction::query()
             ->of($subject)
@@ -46,7 +54,7 @@ class FeatureRestrictions
             ->keyBy(fn (FeatureRestriction $row) => $row->feature->value);
     }
 
-    public function restricts(BusinessAccount|Supplier|null $subject, RestrictedFeature $feature): bool
+    public function restricts(BusinessAccount|Supplier|RestrictedCustomer|null $subject, RestrictedFeature $feature): bool
     {
         return $subject !== null && $this->inForce($subject)->has($feature->value);
     }
@@ -56,13 +64,39 @@ class FeatureRestrictions
      *
      * @throws FeatureRestricted
      */
-    public function ensureAllowed(BusinessAccount|Supplier|null $subject, RestrictedFeature $feature): void
+    public function ensureAllowed(BusinessAccount|Supplier|RestrictedCustomer|null $subject, RestrictedFeature $feature): void
     {
         $row = $subject === null ? null : $this->inForce($subject)->get($feature->value);
 
         if ($row !== null) {
             throw new FeatureRestricted($feature, $row->ends_at);
         }
+    }
+
+    /**
+     * The customer a mobile number names, when staff ever restricted it: the
+     * checkout asks this for every order, so a number never restricted costs
+     * one indexed read per request.
+     */
+    public function customer(?string $mobile): ?RestrictedCustomer
+    {
+        $hash = RestrictedCustomer::hashOf($mobile);
+
+        if ($hash === null) {
+            return null;
+        }
+
+        if (! array_key_exists($hash, $this->customers)) {
+            $this->customers[$hash] = RestrictedCustomer::query()->where('mobile_hash', $hash)->first();
+        }
+
+        return $this->customers[$hash];
+    }
+
+    /** Whether staff stopped this feature for the customer with that number. */
+    public function restrictsCustomer(?string $mobile, RestrictedFeature $feature): bool
+    {
+        return $this->restricts($this->customer($mobile), $feature);
     }
 
     /**
@@ -83,7 +117,7 @@ class FeatureRestrictions
      *
      * @return list<array{feature: string, ends_at: string|null}>
      */
-    public function forScreens(BusinessAccount|Supplier|null $subject): array
+    public function forScreens(BusinessAccount|Supplier|RestrictedCustomer|null $subject): array
     {
         if ($subject === null) {
             return [];
@@ -99,11 +133,26 @@ class FeatureRestrictions
     }
 
     /**
+     * The same, with each feature's label, for a screen that is not the
+     * account's own (a customer's, shown to staff and to the shop).
+     *
+     * @return list<array{feature: string, label: string, ends_at: string|null}>
+     */
+    public function forScreensWithLabels(BusinessAccount|Supplier|RestrictedCustomer|null $subject): array
+    {
+        return array_map(fn (array $row) => [
+            ...$row,
+            'label' => RestrictedFeature::from($row['feature'])->label(),
+        ], $this->forScreens($subject));
+    }
+
+    /**
      * Forget what was read, after a change in this request, or for a queue
      * worker or a test whose state moved underneath it.
      */
     public function forget(): void
     {
         $this->cache = [];
+        $this->customers = [];
     }
 }

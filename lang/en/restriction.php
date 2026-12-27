@@ -26,6 +26,9 @@ return [
         'stock_management' => 'No stock or availability changes.',
         'product_supply' => 'Not chosen to supply new orders. Orders already assigned carry on.',
         'withdrawal_requests' => 'No new withdrawal requests. Balance and payments stay as they are.',
+        'order_placement' => 'No new orders on any Banij website, online or placed by the shop. Orders already placed carry on.',
+        'cash_on_delivery' => 'No cash on delivery on any Banij website. Paying online still works.',
+        'coupon_usage' => 'No coupons on any Banij website. Orders at full price still work.',
     ],
 
     // Why a vendor is passed over when Banij chooses who supplies an order.
@@ -132,5 +135,13 @@ return [
         'applied' => '{1} Restriction applied.|[2,*] :count restrictions applied.',
         'changed' => 'Restriction changed.',
         'removed' => '{1} Restriction removed.|[2,*] :count restrictions removed.',
+    ],
+    // A customer's number restricted Banij-wide (D137, Release 3).
+    'customer' => [
+        'action' => 'Restrict customer',
+        'notice_title' => 'Banij has restricted this customer on every website',
+        'description' => 'Stop orders, cash on delivery or coupons for this mobile number on every Banij website. Orders already placed carry on.',
+        'remove_description' => 'The customer can use these again at once. Other restrictions stay.',
+        'reason_help' => 'Staff only. The customer and the shop are never shown it.',
     ],
 ];

@@ -1,6 +1,12 @@
 import { router } from '@inertiajs/react';
 import { Lock, MoreHorizontal, Pencil, Plus, X } from 'lucide-react';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import {
+    createContext,
+    useContext,
+    useState,
+    type FormEvent,
+    type ReactNode,
+} from 'react';
 import DetailList, { DetailItem } from '@/components/detail-list';
 import DateField from '@/components/forms/date-field';
 import FormField from '@/components/forms/form-field';
@@ -85,6 +91,31 @@ type Choice = { length: string; ends_at: string };
 
 const DEFAULT_LENGTH = '7_days';
 
+/** The lines that speak of "the account", said of a customer instead. */
+const CUSTOMER_WORDING = [
+    'restriction.panel.description',
+    'restriction.panel.remove_description',
+    'restriction.panel.reason_help',
+];
+
+const PanelSubject = createContext<'account' | 'customer'>('account');
+
+/** The panel's words, with a customer's own where the account's would be wrong. */
+function usePanelTranslation(subject?: 'account' | 'customer') {
+    const translation = useTranslation();
+    const fromContext = useContext(PanelSubject);
+    const who = subject ?? fromContext;
+    const t: typeof translation.t = (key, ...rest) =>
+        translation.t(
+            who === 'customer' && CUSTOMER_WORDING.includes(key)
+                ? key.replace('restriction.panel.', 'restriction.customer.')
+                : key,
+            ...rest,
+        );
+
+    return { ...translation, t };
+}
+
 /**
  * "Restricted · 2" beside the account's status, for staff (D137). Opens the
  * panel. Never shown when nothing is restricted, and never in place of the
@@ -131,14 +162,20 @@ export default function RestrictionsPanel({
     panel,
     canRestrict,
     urls,
+    subject = 'account',
+    onSaved,
 }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     panel: RestrictionPanelData;
     canRestrict: boolean;
     urls: RestrictionUrls;
+    /** A customer's number is restricted, not an account: the words say so. */
+    subject?: 'account' | 'customer';
+    /** Called once a change is saved, for a screen that fetched the panel itself. */
+    onSaved?: () => void;
 }) {
-    const { t } = useTranslation();
+    const { t } = usePanelTranslation(subject);
     const [view, setView] = useState<View>({ name: 'list' });
     const [selected, setSelected] = useState<string[]>([]);
     const [processing, setProcessing] = useState(false);
@@ -168,9 +205,11 @@ export default function RestrictionsPanel({
 
         router[method](url, data as never, {
             preserveScroll: true,
+            preserveState: true,
             onSuccess: () => {
                 setView({ name: 'list' });
                 setSelected([]);
+                onSaved?.();
             },
             onError: (bag) => setErrors(bag as Record<string, string>),
             onFinish: () => setProcessing(false),
@@ -193,84 +232,89 @@ export default function RestrictionsPanel({
     };
 
     return (
-        <Sheet open={open} onOpenChange={close}>
-            <SheetContent
-                side="right"
-                data-full-phone=""
-                data-test="restrictions-panel"
-                className="w-full gap-0 sm:max-w-2xl"
-            >
-                <SheetHeader className="border-border border-b px-4 py-4 pr-12 sm:px-6">
-                    <SheetTitle className="text-lg">
-                        {titles[view.name]}
-                    </SheetTitle>
-                    <SheetDescription>
-                        {view.name === 'add'
-                            ? t('restriction.panel.add_description')
-                            : view.name === 'edit'
-                              ? t('restriction.panel.edit_description')
-                              : view.name === 'remove'
-                                ? t('restriction.panel.remove_description')
-                                : t('restriction.panel.description')}
-                    </SheetDescription>
-                </SheetHeader>
+        <PanelSubject.Provider value={subject}>
+            <Sheet open={open} onOpenChange={close}>
+                <SheetContent
+                    side="right"
+                    data-full-phone=""
+                    data-test="restrictions-panel"
+                    className="w-full gap-0 sm:max-w-2xl"
+                >
+                    <SheetHeader className="border-border border-b px-4 py-4 pr-12 sm:px-6">
+                        <SheetTitle className="text-lg">
+                            {titles[view.name]}
+                        </SheetTitle>
+                        <SheetDescription>
+                            {view.name === 'add'
+                                ? t('restriction.panel.add_description')
+                                : view.name === 'edit'
+                                  ? t('restriction.panel.edit_description')
+                                  : view.name === 'remove'
+                                    ? t('restriction.panel.remove_description')
+                                    : t('restriction.panel.description')}
+                        </SheetDescription>
+                    </SheetHeader>
 
-                {view.name === 'list' && (
-                    <ListView
-                        panel={panel}
-                        canRestrict={canRestrict}
-                        selected={selected}
-                        onSelect={setSelected}
-                        onEdit={(row) => setView({ name: 'edit', row })}
-                        onRemove={(ids) => setView({ name: 'remove', ids })}
-                        onAdd={() => setView({ name: 'add' })}
-                        onClose={() => close(false)}
-                    />
-                )}
+                    {view.name === 'list' && (
+                        <ListView
+                            panel={panel}
+                            canRestrict={canRestrict}
+                            selected={selected}
+                            onSelect={setSelected}
+                            onEdit={(row) => setView({ name: 'edit', row })}
+                            onRemove={(ids) => setView({ name: 'remove', ids })}
+                            onAdd={() => setView({ name: 'add' })}
+                            onClose={() => close(false)}
+                        />
+                    )}
 
-                {view.name === 'add' && (
-                    <AddView
-                        panel={panel}
-                        errors={errors}
-                        processing={processing}
-                        onBack={() => setView({ name: 'list' })}
-                        onSubmit={(restrictions, reason) =>
-                            send('post', urls.store, { restrictions, reason })
-                        }
-                    />
-                )}
+                    {view.name === 'add' && (
+                        <AddView
+                            panel={panel}
+                            errors={errors}
+                            processing={processing}
+                            onBack={() => setView({ name: 'list' })}
+                            onSubmit={(restrictions, reason) =>
+                                send('post', urls.store, {
+                                    restrictions,
+                                    reason,
+                                })
+                            }
+                        />
+                    )}
 
-                {view.name === 'edit' && (
-                    <EditView
-                        row={view.row}
-                        lengths={panel.lengths}
-                        errors={errors}
-                        processing={processing}
-                        onBack={() => setView({ name: 'list' })}
-                        onSubmit={(data) =>
-                            send('put', urls.update(view.row.id), data)
-                        }
-                    />
-                )}
+                    {view.name === 'edit' && (
+                        <EditView
+                            row={view.row}
+                            lengths={panel.lengths}
+                            errors={errors}
+                            processing={processing}
+                            onBack={() => setView({ name: 'list' })}
+                            onSubmit={(data) =>
+                                send('put', urls.update(view.row.id), data)
+                            }
+                        />
+                    )}
 
-                {view.name === 'remove' && (
-                    <RemoveView
-                        rows={panel.in_force.filter((row) =>
-                            view.ids.includes(row.id),
-                        )}
-                        errors={errors}
-                        processing={processing}
-                        onBack={() => setView({ name: 'list' })}
-                        onSubmit={(reason) =>
-                            send('post', urls.remove, {
-                                restrictions: view.ids,
-                                reason,
-                            })
-                        }
-                    />
-                )}
-            </SheetContent>
-        </Sheet>
+                    {view.name === 'remove' && (
+                        <RemoveView
+                            rows={panel.in_force.filter((row) =>
+                                view.ids.includes(row.id),
+                            )}
+                            errors={errors}
+                            processing={processing}
+                            onBack={() => setView({ name: 'list' })}
+                            onSubmit={(reason) =>
+                                send('post', urls.remove, {
+                                    restrictions: view.ids,
+                                    reason,
+                                })
+                            }
+                        />
+                    )}
+                </SheetContent>
+            </Sheet>
+        </PanelSubject.Provider>
     );
 }
 
@@ -299,7 +343,7 @@ function SectionTitle({ children }: { children: ReactNode }) {
 }
 
 function useWhen() {
-    const { t, locale } = useTranslation();
+    const { t, locale } = usePanelTranslation();
 
     return {
         at: (instant: string) => formatRestrictionEnd(instant, locale),
@@ -359,7 +403,7 @@ function ListView({
     onAdd: () => void;
     onClose: () => void;
 }) {
-    const { t } = useTranslation();
+    const { t } = usePanelTranslation();
     const when = useWhen();
     const canAdd =
         canRestrict &&
@@ -552,7 +596,7 @@ function LengthFields({
     lengthError?: string;
     endError?: string;
 }) {
-    const { t } = useTranslation();
+    const { t } = usePanelTranslation();
 
     return (
         <div className="grid gap-3 @md:grid-cols-2">
@@ -616,7 +660,7 @@ function AddView({
         reason: string,
     ) => void;
 }) {
-    const { t } = useTranslation();
+    const { t } = usePanelTranslation();
     const [chosen, setChosen] = useState<Record<string, Choice>>({});
     const [reason, setReason] = useState('');
     const features = Object.keys(chosen);
@@ -811,7 +855,7 @@ function EditView({
     onBack: () => void;
     onSubmit: (data: Choice & { reason: string }) => void;
 }) {
-    const { t } = useTranslation();
+    const { t } = usePanelTranslation();
     const when = useWhen();
     const [choice, setChoice] = useState<Choice>({
         length: DEFAULT_LENGTH,
@@ -909,7 +953,7 @@ function RemoveView({
     onBack: () => void;
     onSubmit: (reason: string) => void;
 }) {
-    const { t } = useTranslation();
+    const { t } = usePanelTranslation();
     const [reason, setReason] = useState('');
 
     return (

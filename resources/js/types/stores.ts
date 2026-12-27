@@ -189,6 +189,12 @@ export type BusinessCustomerDetail = {
     registered_at: string | null;
     mobile_verified: boolean;
     email_verified: boolean;
+    /** What Banij stopped for this number on every website (D137); read-only. */
+    restrictions: Array<{
+        feature: string;
+        label: string;
+        ends_at: string | null;
+    }>;
     total_spent: Money | null;
     stats: {
         total: number;
