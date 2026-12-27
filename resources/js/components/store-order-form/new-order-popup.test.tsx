@@ -233,4 +233,14 @@ describe('New order popup', () => {
         ).not.toBeNull();
         expect(fetch).not.toHaveBeenCalled();
     });
+
+    it('opens where the browser has no crypto.randomUUID: an older Safari, or no https', async () => {
+        vi.stubGlobal('crypto', {
+            getRandomValues: (bytes: Uint8Array) => bytes.fill(7),
+        });
+        render(orderPage());
+        await open();
+
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
 });

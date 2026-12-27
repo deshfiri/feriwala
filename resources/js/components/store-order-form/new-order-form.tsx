@@ -40,6 +40,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import { useWideScreen } from '@/hooks/use-wide-screen';
 import type { Money } from '@/lib/money';
 import { cn } from '@/lib/utils';
+import { uuid } from '@/lib/uuid';
 import { areas, districts } from '@/routes/locations';
 
 type PaymentMethod = 'cod' | 'online';
@@ -184,7 +185,7 @@ export default function NewOrderForm({
 }) {
     const { t } = useTranslation();
     const wide = useWideScreen();
-    const [token, setToken] = useState(() => crypto.randomUUID());
+    const [token, setToken] = useState(() => uuid());
     const [connectionLost, setConnectionLost] = useState(false);
     const [startLines] = useState<Line[]>(() =>
         (prefill?.items ?? []).map((item) => ({
@@ -464,7 +465,7 @@ export default function NewOrderForm({
             postcode: '',
         }));
         setPlacePicked(false);
-        setToken(crypto.randomUUID());
+        setToken(uuid());
     };
 
     const submit = (event: FormEvent) => {
