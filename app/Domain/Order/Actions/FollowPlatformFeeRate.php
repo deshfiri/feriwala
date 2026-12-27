@@ -4,6 +4,7 @@ namespace App\Domain\Order\Actions;
 
 use App\Domain\Order\Enums\StorefrontProfitStatus;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderDeliveryCharge;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
 use App\Domain\PlatformFee\Enums\PlatformFeeCategory;
 use App\Domain\PlatformFee\PlatformFeeRates;
@@ -44,7 +45,9 @@ class FollowPlatformFeeRate
                 [$this->rates->current(PlatformFeeCategory::PartnerCod)->charged()],
             )
             ->whereHas('order.payment', fn (Builder $payment) => $payment->whereNull('gateway'))
+            // A loss it left was charged already, at the fee it was charged with.
             ->whereDoesntHave('payable')
+            ->whereNotExists(OrderDeliveryCharge::query()->codShortfall()->whereColumn('order_delivery_charges.order_id', 'partner_storefront_profits.order_id'))
             ->orderByDesc('partner_storefront_profits.id')
             ->limit($limit)
             ->pluck('partner_storefront_profits.order_id');
