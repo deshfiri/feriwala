@@ -1,10 +1,9 @@
 import { router } from '@inertiajs/react';
-import { RefreshCw, X } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import PeriodPicker from '@/components/admin-dashboard/period-picker';
-import SearchSelect from '@/components/forms/search-select';
+import ScopePicker from '@/components/admin-dashboard/scope-picker';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes/admin';
@@ -172,62 +171,6 @@ export default function DashboardFilterBar({
                     onSelect={(value) => visit({ website: value })}
                     onClear={() => visit({ website: undefined })}
                 />
-            )}
-        </div>
-    );
-}
-
-/**
- * A searchable picker for one partner or website, with a clear button once
- * something is chosen.
- */
-function ScopePicker({
-    id,
-    label,
-    placeholder,
-    options,
-    value,
-    clearLabel,
-    onSelect,
-    onClear,
-}: {
-    id: string;
-    label: string;
-    placeholder: string;
-    options: DashboardOption[];
-    value: string;
-    clearLabel: string;
-    onSelect: (value: string) => void;
-    onClear: () => void;
-}) {
-    return (
-        <div className="col-span-2 flex min-w-0 items-center gap-1 sm:w-60">
-            <Label htmlFor={id} className="sr-only">
-                {label}
-            </Label>
-            <div className="min-w-0 flex-1">
-                <SearchSelect
-                    id={id}
-                    value={value}
-                    options={options.map((option) => ({
-                        id: option.value,
-                        label: option.label,
-                    }))}
-                    onSelect={(option) => onSelect(option.id)}
-                    placeholder={placeholder}
-                />
-            </div>
-            {value !== '' && (
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={onClear}
-                    aria-label={clearLabel}
-                    title={clearLabel}
-                >
-                    <X className="size-4" aria-hidden />
-                </Button>
             )}
         </div>
     );

@@ -42,6 +42,16 @@ Staff may restrict single features of a business or vendor without suspending it
 
 Vendors have the same support ticket endpoints as partners, under `/supplier/support/tickets` (list, `create` form, open, show, `replies`, `close`, `reopen`, `rating`, `attachments/{id}`), open to any signed-in vendor, approved or not. A vendor's own messages have `from: vendor`; a ticket may point at a catalogue product only (`related_kind=product`, `related_id` its BPC). Notifications about a ticket carry `ticket` (its id).
 
+## Vendor Platform fee (D140)
+
+What Banij pays a vendor for goods may carry a Platform fee. It is already off `net_amount` everywhere. `GET /supplier/payables`, `/supplier/payables/{id}`, `/supplier/fulfilment/{id}` and `payable` in `/supplier/allocations` carry `platform_fee`: `{ percent, base, amount }`, or `null` when there is none. Then show no line for it. A payable also carries `settled_amount` and `outstanding_amount`: what is paid and what is still to come. Until Banij pays, the fee follows the rate in force, so it can change; say it is set on payment. `payable_totals` in `/supplier/wallet` adds `platform_fees`, and its other figures are after the fee.
+
+## Wholesale Platform fee (D140)
+
+A wholesale order may carry a Platform fee on its products, as part of its total. `platform_fee` is `{ percent, amount }`, or `null` when there is none. Then show no line for it. It is in the cart, in `GET /wholesale/checkout` and in `totals` of an order, where `total` already includes it. Show it as the last line before the total: "Platform fee (3%)". The cart also carries `total_so_far`, the subtotal and the fee together: delivery, tax and a coupon are only known at checkout. A wallet movement (`GET /wallet/transactions/{id}`) carries `platform_fee` as Money or `null`: how much of that movement is the fee.
+
+When the rate changed after an order was placed and before it was paid, `POST /wholesale/orders` and `POST /wholesale/orders/{id}/payment` answer `422` with `errors.platform_fee`. That order is cancelled, nothing was charged, and its products are still in the cart. Show the message, load `GET /wholesale/checkout` again for the new total, and let the person confirm and order again. When the gateway cannot say whether the order was already paid, nothing changes: paying it again answers `422` with `errors.order` (placing it again, `200` with `message`), and the person tries again in a moment. MOBILE_PAYMENTS.md, section 3, has the steps.
+
 ## Errors
 
 | Status | Meaning                                                                       |

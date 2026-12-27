@@ -4,6 +4,7 @@ import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
+import { PayableProgress } from '@/components/supplier/payable-breakdown';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
@@ -16,8 +17,10 @@ type Payable = {
     status: string;
     status_label: string;
     status_tone: string;
-    gross_amount: Money;
     net_amount: Money;
+    paid_on_approval: boolean;
+    quantity: number;
+    approved_quantity: number | null;
     delivered_at: string | null;
     payment_settled_at: string | null;
     eligible_at: string | null;
@@ -118,15 +121,10 @@ export default function SupplierAllocationShow({
                                 size="large"
                             />
                         </div>
-                        <p className="text-muted-foreground mt-2 text-xs">
-                            {allocation.payable.delivered_at
-                                ? t('supplier.payables.delivered')
-                                : t('supplier.payables.awaiting_delivery')}
-                            {' · '}
-                            {allocation.payable.payment_settled_at
-                                ? t('supplier.payables.payment_settled')
-                                : t('supplier.payables.awaiting_payment')}
-                        </p>
+                        <PayableProgress
+                            payable={allocation.payable}
+                            className="mt-2 text-xs"
+                        />
                     </SectionCard>
                 )}
             </PageContainer>

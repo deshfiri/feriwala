@@ -38,7 +38,13 @@ vi.mock('@inertiajs/react', async () => {
                 children({ errors: {}, processing: false }) as never,
             ),
         useForm: () => ({ post: vi.fn(), processing: false, errors: {} }),
-        usePage: () => ({ props: { translations: {} } }),
+        usePage: () => ({
+            props: {
+                translations: {
+                    platform_fee: { line: 'Platform fee (:percent%)' },
+                },
+            },
+        }),
     };
 });
 
@@ -233,6 +239,54 @@ describe('wholesale order page', () => {
         expect(
             screen.queryByRole('button', { name: 'orders.actions.cancel' }),
         ).not.toBeInTheDocument();
+    });
+
+    it('lists the Platform fee last before the total, and nothing where there is none (D140)', () => {
+        const totals = {
+            subtotal: money('20000.00'),
+            discount: money('0.00'),
+            delivery: money('100.00'),
+            extra_charge: { label: 'Gift wrapping', amount: money('50.00') },
+            tax: money('0.00'),
+            tax_included: money('0.00'),
+            total: money('20750.00'),
+        };
+        const { rerender } = render(
+            <WholesaleOrder
+                order={order({
+                    totals: {
+                        ...totals,
+                        platform_fee: { percent: '3', amount: money('600.00') },
+                    },
+                })}
+            />,
+        );
+        const rows = () =>
+            Array.from(
+                screen
+                    .getByText('orders.summary.subtotal')
+                    .closest('dl')!
+                    .querySelectorAll('dt'),
+            ).map((term) => [
+                term.textContent,
+                term.nextElementSibling?.textContent,
+            ]);
+
+        expect(rows()).toEqual([
+            ['orders.summary.subtotal', '৳20000.00'],
+            ['orders.summary.delivery', '৳100.00'],
+            ['Gift wrapping', '৳50.00'],
+            ['Platform fee (3%)', '৳600.00'],
+            ['orders.summary.total', '৳20750.00'],
+        ]);
+
+        rerender(
+            <WholesaleOrder
+                order={order({ totals: { ...totals, platform_fee: null } })}
+            />,
+        );
+
+        expect(screen.queryByText(/Platform fee/)).not.toBeInTheDocument();
     });
 
     it('shows the resale channel the buyer gave, for reporting', () => {

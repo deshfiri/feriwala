@@ -25,6 +25,7 @@ use App\Domain\Order\Enums\WholesalePaymentModel;
 use App\Domain\Order\Exceptions\OrderRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
+use App\Domain\Order\WholesalePlatformFee;
 use App\Domain\Restriction\Enums\RestrictedFeature;
 use App\Domain\Restriction\FeatureRestrictions;
 use App\Domain\Supplier\Actions\AccrueSupplierPayable;
@@ -69,9 +70,9 @@ use RuntimeException;
  *      addressed, payable through a gateway that is switched on, and with the
  *      same fingerprint;
  *   2. one payment is recorded for it, with a component per line, the discount,
- *      delivery and tax — and no invoice yet (P4-11 issues it once paid);
+ *      delivery, tax and Platform fee — and no invoice yet (P4-11 issues it once paid);
  *   3. the order is written with `source = erp_wholesale`, `payment_pending`, and
- *      a snapshot of every line as it was priced;
+ *      a snapshot of every line as it was priced, and of the Platform fee's rate (D140);
  *   4. every line's stock is reserved through the central reservation service
  *      for the ordering account — its allocation first, the whole quantity from
  *      one warehouse — in product order, so two orders never lock the same
@@ -110,6 +111,7 @@ class PlaceWholesaleOrder
         protected StockEnforcement $enforcement,
         protected ReservationWindows $windows,
         protected SettleWalletPart $walletParts,
+        protected WholesalePlatformFee $platformFee,
     ) {}
 
     /**
@@ -276,6 +278,7 @@ class PlaceWholesaleOrder
         );
 
         $order = $this->createOrder($user, $account, $cart, $quote, $payment, $key, $fingerprint, $customerNote, $resaleChannel);
+        $this->platformFee->open($order, $quote->platformFee);
 
         $payment->payable()->associate($order);
 
@@ -395,6 +398,7 @@ class PlaceWholesaleOrder
             'tax' => $quote->tax->addedTotal(),
             'tax_included' => $quote->tax->includedTotal(),
             'cod_fee' => Money::zero($quote->total->currency),
+            'platform_fee' => $quote->platformFee->amount,
             'total' => $quote->total,
             'coupon_code' => $quote->couponDiscount()->isPositive() ? $quote->coupon?->coupon?->code : null,
             'customer_note' => $note === '' ? null : $note,

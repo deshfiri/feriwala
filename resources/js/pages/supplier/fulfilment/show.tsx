@@ -7,6 +7,7 @@ import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
+import type { PayableBreakdown } from '@/components/supplier/payable-breakdown';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -48,6 +49,15 @@ type Commitment = {
     is_stock_order: boolean;
     rate: Money | null;
     total: Money | null;
+    /** On what the vendor is paid for it; null when there is none (D140). */
+    platform_fee: {
+        percent: string;
+        base: Money;
+        amount: Money;
+        state: PayableBreakdown['state'];
+        taken_off: PayableBreakdown['taken_off'];
+        net: Money;
+    } | null;
     allocated_at: string | null;
     pickup_instructions: string | null;
     handed_over_at: string | null;
@@ -256,6 +266,68 @@ export default function SupplierFulfilmentShow({
                                     <MoneyAmount amount={commitment.total} />
                                 </dd>
                             </div>
+                        )}
+                        {commitment.platform_fee && (
+                            <>
+                                {commitment.platform_fee.taken_off.map(
+                                    (line) => (
+                                        <div key={line.label}>
+                                            <dt className="text-muted-foreground text-xs">
+                                                {t(
+                                                    'supplier.payables.breakdown.taken_off',
+                                                    {
+                                                        reason: line.label,
+                                                        quantity:
+                                                            line.quantity.toLocaleString(
+                                                                locale,
+                                                            ),
+                                                    },
+                                                )}
+                                            </dt>
+                                            <dd>
+                                                −
+                                                <MoneyAmount
+                                                    amount={line.amount}
+                                                />
+                                            </dd>
+                                        </div>
+                                    ),
+                                )}
+                                <div>
+                                    <dt className="text-muted-foreground text-xs">
+                                        {t(
+                                            'supplier.payables.breakdown.platform_fee',
+                                            {
+                                                percent:
+                                                    commitment.platform_fee
+                                                        .percent,
+                                                amount: commitment.platform_fee
+                                                    .base.formatted,
+                                            },
+                                        )}
+                                    </dt>
+                                    <dd>
+                                        −
+                                        <MoneyAmount
+                                            amount={
+                                                commitment.platform_fee.amount
+                                            }
+                                        />
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt className="text-muted-foreground text-xs">
+                                        {t(
+                                            `supplier.payables.breakdown.vendor.${commitment.platform_fee.state}`,
+                                        )}
+                                    </dt>
+                                    <dd className="font-semibold">
+                                        <MoneyAmount
+                                            amount={commitment.platform_fee.net}
+                                        />
+                                    </dd>
+                                </div>
+                            </>
                         )}
                         <div>
                             <dt className="text-muted-foreground text-xs">

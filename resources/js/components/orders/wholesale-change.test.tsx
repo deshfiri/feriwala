@@ -6,6 +6,7 @@ import type { ChangeSettlement } from './change-settlement';
 import type { OrderChangeEntry } from './order-changes-card';
 import type { OrderEditorAmend } from './order-editor-dialog';
 import type { WaitingChangeData } from './waiting-change';
+import type { Money } from '@/lib/money';
 
 const submit = vi.fn();
 const routerPost = vi.fn();
@@ -13,6 +14,7 @@ const asked = vi.fn();
 let answer = true;
 let transformed: Record<string, unknown> = {};
 let settlement: ChangeSettlement;
+let platformFee: { percent: string; amount: Money } | null = null;
 
 const money = (amount: string) => ({
     amount,
@@ -59,6 +61,7 @@ vi.mock('@inertiajs/react', async () => {
                             discount: money('0.00'),
                             delivery: money('100.00'),
                             tax: money('0.00'),
+                            platform_fee: platformFee,
                             total: money('7600.00'),
                             total_before: money('5100.00'),
                             difference: money('2500.00'),
@@ -71,6 +74,10 @@ vi.mock('@inertiajs/react', async () => {
             props: {
                 translations: {
                     orders: { changes: { pay: 'Pay :amount' } },
+                    platform_fee: {
+                        line: 'Platform fee (:percent%)',
+                        included: 'Includes Platform fee',
+                    },
                 },
             },
         }),
@@ -191,11 +198,18 @@ async function change(staff: boolean, next: Partial<ChangeSettlement>) {
 
 const saveButton = () => screen.getByText('orders.amend.save');
 
+/** Where the order's charges and what they come to are. */
+const openPricing = () =>
+    fireEvent.click(
+        screen.getByRole('tab', { name: /orders.amend.tabs.pricing/ }),
+    );
+
 beforeEach(() => {
     vi.useFakeTimers();
     vi.clearAllMocks();
     answer = true;
     transformed = {};
+    platformFee = null;
 
     return () => vi.useRealTimers();
 });
@@ -227,6 +241,44 @@ describe('what a change costs, in the editor', () => {
             lines: [{ id: 'LINE1', quantity: 11, unit_price: null }],
         });
     });
+
+    it('shows the Platform fee of the order as it would be, and no line for none (D140)', async () => {
+        platformFee = { percent: '3', amount: money('225.00') };
+        await change(true, { additional: money('2500.00') });
+        openPricing();
+
+        const line = screen.getByText('Platform fee (3%)');
+        expect(line.nextElementSibling).toHaveTextContent('৳225.00');
+        // Last, right before what it all comes to.
+        expect(
+            line.parentElement?.nextElementSibling?.querySelector('dt'),
+        ).toHaveTextContent('orders.amend.fields.total');
+    });
+
+    it('tells the business how much of its new total is the fee, before it pays (D140)', async () => {
+        platformFee = { percent: '3', amount: money('225.00') };
+        await change(false, { additional: money('2500.00') });
+
+        expect(
+            screen.getByText('Includes Platform fee').nextElementSibling,
+        ).toHaveTextContent('৳225.00');
+    });
+
+    it.each([true, false])(
+        'shows no Platform fee on an order that has none (staff: %s)',
+        async (staff) => {
+            await change(staff, { additional: money('2500.00') });
+
+            if (staff) {
+                openPricing();
+            }
+
+            expect(
+                screen.getByText('orders.amend.fields.total_before'),
+            ).toBeInTheDocument();
+            expect(screen.queryByText(/Platform fee/)).not.toBeInTheDocument();
+        },
+    );
 
     it('saves nothing when the person says no', async () => {
         answer = false;
@@ -427,6 +479,34 @@ describe('a change waiting for money', () => {
             '/finish',
             { expected_total: '7600.00' },
         ]);
+    });
+
+    it.each([
+        ['how much of it is the Platform fee', '225.00'],
+        ['nothing of a fee when there is none', null],
+    ])('says what the order comes to now, and %s (D140)', (_, fee) => {
+        render(
+            <WaitingChange
+                change={waiting({
+                    preview: {
+                        ok: true,
+                        totals: {
+                            total: money('7825.00'),
+                            platform_fee: fee
+                                ? { percent: '3', amount: money(fee) }
+                                : null,
+                        },
+                        settlement: { ...none, additional: money('2725.00') },
+                    },
+                })}
+            />,
+        );
+        const line = screen.queryByText('Includes Platform fee');
+
+        expect(screen.getByText('৳7825.00')).toBeInTheDocument();
+        expect(line?.nextElementSibling?.textContent ?? null).toBe(
+            fee && `৳${fee}`,
+        );
     });
 
     it('sends the business to add money while the wallet is short', () => {

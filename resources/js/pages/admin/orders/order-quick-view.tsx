@@ -28,6 +28,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import type { StatusTone } from '@/lib/status';
+import type { PlatformFeeLine } from '@/types/orders';
 import { cn } from '@/lib/utils';
 import { xsrfToken } from '@/lib/xsrf';
 import AllocationPanel from '@/pages/admin/orders/allocation-panel';
@@ -74,6 +75,7 @@ export type OrderQuickViewData = {
             tax: Money | null;
             cod_fee: Money | null;
             extra_charge?: { amount: Money; label: string } | null;
+            platform_fee?: PlatformFeeLine | null;
             total: Money;
         };
         lines: {
@@ -776,6 +778,17 @@ function Body({ data }: { data: OrderQuickViewData }) {
                     {order.totals.cod_fee && (
                         <Row label={t('orders.admin.quick_view.cod_fee')}>
                             <MoneyAmount amount={order.totals.cod_fee} />
+                        </Row>
+                    )}
+                    {order.totals.platform_fee && (
+                        <Row
+                            label={t('platform_fee.line', {
+                                percent: order.totals.platform_fee.percent,
+                            })}
+                        >
+                            <MoneyAmount
+                                amount={order.totals.platform_fee.amount}
+                            />
                         </Row>
                     )}
                     <Row label={t('orders.admin.quick_view.total')}>

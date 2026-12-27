@@ -3,6 +3,9 @@
 namespace App\Http\Resources\Mobile\Supplier\Fulfilment;
 
 use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
+use App\Domain\Supplier\Queries\SupplierPayableBreakdowns;
+use App\Http\Resources\Mobile\MoneyResource;
+use App\Http\Resources\Mobile\Supplier\Payables\SupplierPlatformFeeResource;
 use Illuminate\Http\Request;
 
 /**
@@ -17,8 +20,15 @@ class SupplierFulfilmentDetailResource extends SupplierFulfilmentResource
      */
     public function toArray(Request $request): array
     {
+        $payable = $this->findPayable();
+        $breakdown = $payable === null ? null : app(SupplierPayableBreakdowns::class)->of($payable);
+
         return [
             ...parent::toArray($request),
+            /** Added in D140: the Platform fee on what the supplier is paid for this order; null when there is none. */
+            'platform_fee' => SupplierPlatformFeeResource::nullable($breakdown),
+            /** Added in D140: what the supplier gets for this order, after units taken off and the Platform fee; null while nothing pays for it. */
+            'net_amount' => MoneyResource::nullable($breakdown?->net),
             'history' => $this->statusHistory->map(fn ($change) => [
                 'previous_status' => $change->previous_status?->label(),
                 'new_status' => $change->new_status->label(),

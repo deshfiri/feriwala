@@ -79,7 +79,7 @@ const MONEY_COLUMN_INVENTORY = [
     'order_revision_lines' => ['unit_price_before', 'unit_price_after', 'line_total_before', 'line_total_after'],
     'order_revisions' => ['total_before', 'total_after', 'total_difference'],
     'order_undelivered_refunds' => ['amount'],
-    'orders' => ['subtotal', 'discount', 'delivery', 'delivery_discount', 'delivery_tax', 'tax', 'tax_included', 'cod_fee', 'payment_fee', 'extra_charge', 'total'],
+    'orders' => ['subtotal', 'discount', 'delivery', 'delivery_discount', 'delivery_tax', 'tax', 'tax_included', 'cod_fee', 'payment_fee', 'extra_charge', 'platform_fee', 'total'],
     'package_charges' => ['amount'],
     // A Conditional Partner's own stock, at the exact cost of each purchase lot (FIFO).
     'partner_stock_cost_lots' => ['net_cost', 'unit_cost'],
@@ -96,6 +96,9 @@ const MONEY_COLUMN_INVENTORY = [
     // Every adjustment staff made to one (D126).
     'partner_payable_adjustments' => ['amount_before', 'amount_after', 'paid_before', 'increased', 'let_go', 'refunded'],
     'partner_storefront_profits' => ['collected_amount', 'selling_amount', 'cost_amount', 'profit_amount', 'released_amount', 'reversed_amount', 'legacy_credited_amount', 'topped_up_amount'],
+    // The Platform fee: what an order was placed under, and what was taken of it and given back (D140).
+    'platform_fees' => ['base_amount', 'amount'],
+    'platform_fee_entries' => ['base_amount', 'amount'],
     // What each profit repair moved under the formula of 2026-11-29 (D40).
     'storefront_profit_repair_items' => ['credited_amount', 'debited_amount', 'owed_amount'],
     'packages' => ['fee', 'registration_fee', 'renewal_fee', 'minimum_price', 'required_deposit', 'minimum_balance'],
@@ -110,7 +113,8 @@ const MONEY_COLUMN_INVENTORY = [
     'referral_plan_levels' => ['amount', 'cap'],
     'referral_plans' => ['joining_reward_amount', 'joining_reward_cap', 'minimum_qualifying_payment'],
     'referral_qualifying_events' => ['commission_base'],
-    'refund_requests' => ['amount'],
+    // `platform_fee_*`: how much of the refund is a wholesale order's Platform fee, and on what products (D140).
+    'refund_requests' => ['amount', 'platform_fee_amount', 'platform_fee_base_amount'],
     // A courier booking: what it charges, and the cash it collects on delivery.
     'shipment_labels' => ['cod_amount'],
     'shipments' => ['delivery_charge', 'cod_amount', 'return_charge', 'provider_charge'],

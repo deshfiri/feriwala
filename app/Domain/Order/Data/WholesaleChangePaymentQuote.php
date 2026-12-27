@@ -5,6 +5,7 @@ namespace App\Domain\Order\Data;
 use App\Domain\Billing\Data\PaymentQuote;
 use App\Domain\Billing\Data\QuoteLine;
 use App\Domain\Billing\Enums\AllocationType;
+use App\Domain\PlatformFee\Data\PlatformFeeCharge;
 use App\Domain\Tax\Data\TaxBreakdown;
 use App\Domain\Wholesale\DiscountShares;
 use App\Support\Money\Currency;
@@ -109,6 +110,7 @@ final readonly class WholesaleChangePaymentQuote implements PaymentQuote
         $add(AllocationType::DeliveryCharge, $change->before->delivery, $change->delivery, null);
         $add(AllocationType::AdditionalCharge, $change->before->extra_charge ?? $zero, $change->extraCharge, $change->extraChargeLabel);
         $add(AllocationType::Tax, $change->before->tax, $change->tax, null);
+        $add(AllocationType::PlatformFee, $change->before->platform_fee, $change->platformFee, PlatformFeeCharge::label($change->before->platformFee->percent ?? '0'));
 
         // Everything that went down in the same change, so the lines come to
         // exactly what is owed.

@@ -38,8 +38,9 @@ use Illuminate\Database\UniqueConstraintViolationException;
  * **If the payable had already been settled**, this also claws the amount
  * back from the Supplier's wallet (P13-25): debited from whatever is
  * available, with the rest raised as `recovery` — never a negative balance,
- * never an unrecorded shortfall. A payable reversed before it was ever
- * settled moves no money; the wallet does not exist for it to move.
+ * never an unrecorded shortfall. The Platform fee on those goods is given back
+ * first (D140). A payable reversed before it was ever settled moves no money;
+ * the wallet does not exist for it to move.
  */
 class ReverseSupplierPayable
 {
@@ -48,6 +49,7 @@ class ReverseSupplierPayable
         protected DatabaseManager $database,
         protected SupplierWalletService $wallets,
         protected OpenSupplierWallet $openWallet,
+        protected SettleSupplierPlatformFee $platformFee,
     ) {}
 
     public function handle(OrderReturnItem $returnItem, int $quantity, string $reason): ?SupplierPayableReversal
@@ -96,6 +98,7 @@ class ReverseSupplierPayable
                     $wallet = $this->openWallet->handle($locked->supplier, Currency::from($locked->currency_code));
 
                     $walletKey = 'supplier-payable-reversal-wallet:'.$returnItem->public_id;
+                    $feeBack = $this->platformFee->handle($locked, $wallet, $reversal)->amount ?? Money::zero($amount->currency);
 
                     $entry = $this->wallets->debitForReversal($wallet, $amount, new SupplierPostingContext(
                         source: 'payable_reversal',
@@ -118,9 +121,11 @@ class ReverseSupplierPayable
 
                     $locked->supplier->notify(
                         (new SupplierPayableReversalSettled(
+                            $locked,
                             $reversal,
                             debited: $debited,
                             recorded: ($entries->last() ?? $entry)->recovery_after->minus(($entries->first() ?? $entry)->recovery_before),
+                            feeReturned: $feeBack,
                         ))->locale($locked->supplier->locale)
                     );
                 }

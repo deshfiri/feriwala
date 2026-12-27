@@ -9,6 +9,9 @@ import { signed, type Money, type MoneyDirection } from '@/lib/money';
  * rather than inferred from the sign, because ledger rows store a debit as a
  * positive amount with a debit type — inferring would colour half the statement
  * wrongly.
+ *
+ * Never broken over two lines: a browser may part a sign from its figure in a
+ * narrow column.
  */
 export default function MoneyAmount({
     amount,
@@ -42,7 +45,7 @@ export default function MoneyAmount({
     return (
         <span
             className={cn(
-                'tabular-nums',
+                'whitespace-nowrap tabular-nums',
                 sizeClasses,
                 directionClasses,
                 className,

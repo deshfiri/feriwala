@@ -5,9 +5,12 @@ use App\Http\Controllers\Admin\DeliveryAttemptLimitController;
 use App\Http\Controllers\Admin\PaymentGatewayController;
 use App\Http\Controllers\Admin\PaymentGatewayFeeController;
 use App\Http\Controllers\Admin\PaymentLogController;
+use App\Http\Controllers\Admin\PlatformFeeController;
+use App\Http\Controllers\Admin\PlatformFeeReportController;
 use App\Http\Controllers\Admin\ReturnChargeRateController;
 use App\Http\Controllers\Admin\StorefrontPaymentHubController;
 use App\Http\Controllers\Admin\StuckOrderThresholdController;
+use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -67,6 +70,11 @@ Route::get('settings/payments', [PaymentGatewayController::class, 'switches'])
 Route::put('settings/payments/default', [PaymentGatewayController::class, 'makeDefault'])
     ->name('gateways.default');
 
+// The Platform fee (D140): its rates, for new orders only.
+Route::put('settings/payments/platform-fee', [PlatformFeeController::class, 'update'])
+    ->middleware(RequirePassword::class)
+    ->name('gateways.platform-fee.update');
+
 // The payment gateway fee (D54): its rate, and who covers it on top-ups.
 Route::put('settings/payments/gateway-fee', [PaymentGatewayFeeController::class, 'update'])
     ->name('gateways.fee.update');
@@ -103,3 +111,11 @@ Route::get('payments', [PaymentLogController::class, 'index'])
     ->name('payments.index');
 Route::get('payments/{payment}', [PaymentLogController::class, 'show'])
     ->name('payments.show');
+
+/*
+ * What the Platform fee brought in, was given back and is still to come (D140).
+ *
+ * Read-only, and behind `report.view`, as the dashboard's revenue is.
+ */
+Route::get('platform-fees', [PlatformFeeReportController::class, 'index'])
+    ->name('platform-fees.index');

@@ -14,6 +14,7 @@ import {
     Package,
     PackageSearch,
     PackageX,
+    Percent,
     ReceiptText,
     RefreshCw,
     Repeat2,
@@ -459,9 +460,10 @@ function Kpis({ kpis }: { kpis?: DashboardKpis }) {
 const REVENUE_ICONS: Record<string, { icon: LucideIcon; tone: StatCardTone }> =
     {
         fees: { icon: ReceiptText, tone: 'brand' },
+        platform_fees: { icon: Percent, tone: 'warning' },
         supplier_margin: { icon: HandCoins, tone: 'success' },
         central_stock: { icon: Boxes, tone: 'info' },
-        delivery_success_fees: { icon: Truck, tone: 'warning' },
+        cod_fees: { icon: Truck, tone: 'neutral' },
         sms_charges: { icon: MessageSquare, tone: 'neutral' },
     };
 

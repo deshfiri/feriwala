@@ -59,6 +59,12 @@ export type IntendedResaleChannel =
     | 'wholesale'
     | 'other';
 
+/**
+ * The Platform fee on a wholesale order's products, part of its total (D140), and
+ * the rate it was worked out at. Null wherever there is none: no empty line.
+ */
+export type PlatformFeeLine = { percent: string; amount: Money };
+
 /** What the signed-in person may do to this order now, decided by the server. */
 export type WholesaleOrderAbilities = {
     pay: boolean;
@@ -113,6 +119,7 @@ export type WholesaleOrderDetail = WholesaleOrderSummary & {
         extra_charge?: { amount: Money; label: string } | null;
         tax: Money;
         tax_included: Money;
+        platform_fee?: PlatformFeeLine | null;
         total: Money;
     };
     coupon_code: string | null;

@@ -104,7 +104,7 @@ All on the Banij domain (`APP_URL`):
 
 ## Money and settlement (unchanged rules)
 
-Online payment changes only how the customer pays. Payment confirmation records the customer's money; it credits no partner profit. Delivery starts the existing profit settlement: _Awaiting Payment_ for 24 hours, then _Paid_ by the existing job, with the existing ledger references preventing duplicate credits. The 1% COD charge applies to COD orders only; an online order has none. Gateway fees are recorded on the payment (`gateway_fee`) and are **not** deducted from partners (proposed policy: Banij absorbs them — pending business approval). Unpaid online orders never enter fulfilment; courier bookings of online orders carry zero cash to collect. Refunds, chargebacks and reconciliation use the existing billing module (`ProcessRefund`, `ReconcileGatewayPayments`, `ReconciliationRequired`).
+Online payment changes only how the customer pays. Payment confirmation records the customer's money; it credits no partner profit. Delivery starts the existing profit settlement: _Awaiting Payment_ for 24 hours, then _Paid_ by the existing job, with the existing ledger references preventing duplicate credits. An order paid online has a Platform fee rate of its own, 0% until it is set (D140), apart from the gateway fee. Gateway fees are recorded on the payment (`gateway_fee`) and are **not** deducted from partners (proposed policy: Banij absorbs them — pending business approval). Unpaid online orders never enter fulfilment; courier bookings of online orders carry zero cash to collect. Refunds, chargebacks and reconciliation use the existing billing module (`ProcessRefund`, `ReconcileGatewayPayments`, `ReconciliationRequired`).
 
 ## Rollout
 

@@ -25,6 +25,8 @@ use App\Domain\Order\Models\WholesaleChangeRequest;
 use App\Domain\Order\Queries\OrderRevisionEligibility;
 use App\Domain\Order\Queries\PurchaseUnitsInUse;
 use App\Domain\Order\Queries\WholesaleOrderPayments;
+use App\Domain\Order\WholesalePlatformFee;
+use App\Domain\PlatformFee\Models\PlatformFeeEntry;
 use App\Domain\Supplier\Actions\CancelSupplierPayable;
 use App\Domain\Wallet\Models\Wallet;
 use App\Domain\Wallet\WalletPaymentMethod;
@@ -92,6 +94,7 @@ class CancelPaidWholesaleOrder
         protected ReversePartnerPurchase $partnerPurchases,
         protected CancelSupplierPayable $vendorPayables,
         protected CloseWholesaleChange $changes,
+        protected WholesalePlatformFee $platformFee,
     ) {}
 
     /**
@@ -298,7 +301,10 @@ class CancelPaidWholesaleOrder
                     : 'Cancelled by the business before processing; refunded to its wallet.',
                 'wholesale-cancel:'.$locked->public_id,
                 $actor,
+                $this->platformFee->whole($locked),
+                PlatformFeeEntry::CANCELLED,
             );
+            $this->platformFee->cancelled($locked);
 
             if (! $ended) {
                 $locked->refresh()->moveTo(

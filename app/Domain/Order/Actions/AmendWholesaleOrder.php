@@ -37,6 +37,7 @@ use App\Domain\Order\Models\OrderRevisionAdjustment;
 use App\Domain\Order\Queries\OrderLineReservation;
 use App\Domain\Order\Queries\OrderRevisionEligibility;
 use App\Domain\Order\Queries\PriceWholesaleChange;
+use App\Domain\Order\WholesalePlatformFee;
 use App\Domain\Supplier\Actions\AccrueSupplierPayable;
 use App\Domain\Supplier\Actions\AllocateSupplierOrderLine;
 use App\Domain\Supplier\Actions\CancelSupplierPayable;
@@ -77,7 +78,8 @@ use Throwable;
  *     product undoes everything;
  *   - the difference against what the order holds is charged to or given back to
  *     the business's wallet, once ({@see SettleWholesaleChange}), and a wallet
- *     that cannot cover it undoes everything too;
+ *     that cannot cover it undoes everything too. The Platform fee is part of it,
+ *     worked out again at the order's own rate ({@see WholesalePlatformFee}, D140);
  *   - the order's figures change only to the revision's, which the database
  *     verifies, and the business is told once it commits.
  *
@@ -114,6 +116,7 @@ class AmendWholesaleOrder
         protected SensitiveActionGuard $guard,
         protected RecordAuditLog $audit,
         protected WholesaleCouponRevaluation $couponRevaluation,
+        protected WholesalePlatformFee $platformFee,
     ) {}
 
     /**
@@ -436,6 +439,7 @@ class AmendWholesaleOrder
             'tax_included' => $quote->taxIncluded,
             'extra_charge' => $quote->extraCharge,
             'extra_charge_label' => $quote->extraChargeLabel,
+            'platform_fee' => $quote->platformFee,
             'total' => $quote->total,
             // A coupon whose whole discount is gone no longer explains anything.
             ...($quote->discount->isZero() && $order->coupon_code !== null ? ['coupon_code' => null] : []),
@@ -667,7 +671,7 @@ class AmendWholesaleOrder
     }
 
     /**
-     * The one charge or refund the whole change comes to.
+     * The one charge or refund the whole change comes to, and what of it is the Platform fee.
      *
      * @throws OrderRevisionRefused when the wallet cannot cover what it adds
      */
@@ -687,21 +691,22 @@ class AmendWholesaleOrder
             $this->adjust($revision, RevisionAdjustmentKind::WalletDebit, $due, OrderRevisionAdjustment::DIRECTION_IN, $payment, [
                 'payment' => $payment->reference, 'method' => 'wallet', 'wallet_reference' => $payment->gateway_reference,
             ]);
+            $this->platformFee->changed($order, $quote->products, $payment);
 
             return;
         }
 
         $refund = $standing->refundFor($quote->total);
 
-        if (! $refund->isPositive()) {
-            return;
+        if ($refund->isPositive()) {
+            foreach ($this->money->giveBack($order, $revision, $refund, $actor, $byAccount, $this->platformFee->leaving($order, $quote->products)) as $request) {
+                $this->adjust($revision, RevisionAdjustmentKind::WalletCredit, $request->amount, OrderRevisionAdjustment::DIRECTION_OUT, $request, [
+                    'payment' => $request->payment->reference, 'method' => 'wallet', 'wallet_reference' => $request->gateway_refund_reference,
+                ]);
+            }
         }
 
-        foreach ($this->money->giveBack($order, $revision, $refund, $actor, $byAccount) as $request) {
-            $this->adjust($revision, RevisionAdjustmentKind::WalletCredit, $request->amount, OrderRevisionAdjustment::DIRECTION_OUT, $request, [
-                'payment' => $request->payment->reference, 'method' => 'wallet', 'wallet_reference' => $request->gateway_refund_reference,
-            ]);
-        }
+        $this->platformFee->changed($order, $quote->products, $paidOnline ?? $revision);
     }
 
     /**
@@ -810,6 +815,7 @@ class AmendWholesaleOrder
                 'delivery' => $order->delivery->jsonSerialize(),
                 'extra_charge' => $extra->jsonSerialize(),
                 'tax' => $order->tax->jsonSerialize(),
+                'platform_fee' => $order->platformFeeLine(),
                 'total' => $order->total->jsonSerialize(),
                 'total_before' => $revision->total_before->jsonSerialize(),
                 'difference' => $revision->total_difference->jsonSerialize(),

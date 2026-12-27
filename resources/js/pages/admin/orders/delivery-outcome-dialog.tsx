@@ -101,6 +101,7 @@ const PREVIEW_ROWS = [
     'product_cost',
     'delivery_charge',
     'return_charge',
+    'platform_fee',
     'cod_charge',
     'gateway_fee',
     'other_charges',
@@ -111,6 +112,17 @@ const PREVIEW_ROWS = [
     'pending_deductions',
     'final_settlement',
 ] as const;
+
+/**
+ * Left out when they do not apply: only a partial delivery paid online refunds
+ * the customer (D67), and an order has the Platform fee or the COD charge from
+ * before it, never both (D140).
+ */
+const ONLY_WHEN_GIVEN: readonly string[] = [
+    'customer_refund',
+    'platform_fee',
+    'cod_charge',
+];
 
 /**
  * Update delivery status (D55): staff confirm what happened to a shipped order
@@ -834,9 +846,10 @@ export default function DeliveryOutcomeDialog({
                                                 const amount =
                                                     preview.preview?.[row];
 
-                                                // Only a partial delivery paid online refunds the customer (D67).
                                                 if (
-                                                    row === 'customer_refund' &&
+                                                    ONLY_WHEN_GIVEN.includes(
+                                                        row,
+                                                    ) &&
                                                     !amount
                                                 ) {
                                                     return null;

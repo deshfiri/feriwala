@@ -447,6 +447,23 @@ return [
             'not_approved' => 'Not approved by Banij',
             'vendor_claim' => 'Claimed back by Banij',
         ],
+        // What a payable comes to, line by line; the last line says where the money is (D140).
+        'breakdown' => [
+            'goods' => 'Goods (:quantity × :rate)',
+            'taken_off' => ':reason (:quantity)',
+            'platform_fee' => 'Platform fee (:percent% of :amount)',
+            'rate_may_change' => 'The Platform fee is set when Banij pays you.',
+            'vendor' => [
+                'waiting' => 'You will receive',
+                'paid' => 'Paid to you',
+                'closed' => 'Net amount',
+            ],
+            'staff' => [
+                'waiting' => 'The vendor will receive',
+                'paid' => 'Paid to the vendor',
+                'closed' => 'Net amount',
+            ],
+        ],
     ],
 
     'fulfilment' => [
@@ -521,6 +538,7 @@ return [
             'payable' => 'Payable',
             'checked_on' => 'Goods approved on',
             'line' => ':item × :quantity at :rate',
+            'platform_fee' => 'Platform fee (:percent%)',
             'paid_to_wallet' => 'Paid to the vendor\'s Banij wallet',
             'self_billed' => 'Banij wrote this invoice on the vendor\'s behalf for the goods it approved and paid for.',
             'thanks' => 'Thank you for supplying Banij.',
@@ -534,9 +552,9 @@ return [
         'no_wallet_description' => 'A wallet opens the first time a payable settles.',
         'total' => 'Total balance',
         'usable' => 'Available balance',
-        'usable_help' => 'Available to use inside Banij for fees and charges.',
+        'usable_help' => 'For fees and charges',
         'available' => 'Withdrawable balance',
-        'available_help' => 'Available to withdraw to your bank or mobile wallet.',
+        'available_help' => 'To your bank or mobile wallet',
         'details_title' => 'Balance details',
         'details_description' => 'What sits behind the figures above.',
         'platform_credit' => 'Platform credit',
@@ -554,6 +572,7 @@ return [
         'settled_total' => 'Settled',
         'all_time' => 'All time',
         'earned_total' => 'Total earned',
+        'platform_fees_total' => 'Platform fees',
         'withdrawn_total' => 'Total withdrawn',
         'recent_activity' => 'Recent activity',
         'view_all_transactions' => 'View all transactions',
@@ -903,7 +922,7 @@ return [
             ],
             'claim' => [
                 'title' => 'Claim back',
-                'help' => 'Take units back off this paid payable, for example goods found faulty. The amount comes out of the vendor\'s wallet; what the wallet does not hold is taken from their next earnings.',
+                'help' => 'Take units back off this paid payable, for example goods found faulty. What the vendor was paid for them, after the Platform fee, comes out of their wallet; what the wallet does not hold is taken from their next earnings.',
                 'quantity' => 'Units',
                 'reason' => 'Reason',
                 'save' => 'Claim back',

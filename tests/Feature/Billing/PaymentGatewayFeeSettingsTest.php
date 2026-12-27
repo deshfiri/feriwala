@@ -51,7 +51,7 @@ describe('the rate and the top-up switch', function () {
 
         $this->actingAs($this->admin)->get(route('admin.gateways.switches'))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('gateway_fee.percent', '3.00')
+                ->where('gateway_fee.percent', '3')
                 ->where('gateway_fee.topup_partner_pays', true)
                 // Worked examples at the current rate, for the card to show.
                 ->where('gateway_fee.examples.topup.partner_pays.amount', '10300.00')

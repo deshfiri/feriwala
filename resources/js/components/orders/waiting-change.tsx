@@ -11,6 +11,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useConfirm } from '@/hooks/use-confirm';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
+import type { PlatformFeeLine } from '@/types/orders';
 
 /** A change waiting for money (App\Domain\Order\Queries\WholesaleChangePanel). */
 export type WaitingChangeData = {
@@ -27,7 +28,7 @@ export type WaitingChangeData = {
     preview:
         | {
               ok: true;
-              totals: { total: Money };
+              totals: { total: Money; platform_fee?: PlatformFeeLine | null };
               settlement: ChangeSettlement;
           }
         | { ok: false; message: string }
@@ -124,13 +125,32 @@ export default function WaitingChange({
                 </p>
                 {preview?.ok && (
                     <>
-                        <dl className="flex items-baseline justify-between gap-3">
-                            <dt className="text-muted-foreground">
-                                {t('orders.changes.now_total')}
-                            </dt>
-                            <dd className="font-semibold">
-                                <MoneyAmount amount={preview.totals.total} />
-                            </dd>
+                        <dl className="space-y-1.5">
+                            <div className="flex items-baseline justify-between gap-3">
+                                <dt className="text-muted-foreground">
+                                    {t('orders.changes.now_total')}
+                                </dt>
+                                <dd className="font-semibold">
+                                    <MoneyAmount
+                                        amount={preview.totals.total}
+                                    />
+                                </dd>
+                            </div>
+                            {preview.totals.platform_fee && (
+                                <div className="flex items-baseline justify-between gap-3">
+                                    <dt className="text-muted-foreground">
+                                        {t('platform_fee.included')}
+                                    </dt>
+                                    <dd>
+                                        <MoneyAmount
+                                            amount={
+                                                preview.totals.platform_fee
+                                                    .amount
+                                            }
+                                        />
+                                    </dd>
+                                </div>
+                            )}
                         </dl>
                         <SettlementSummary settlement={preview.settlement} />
                     </>

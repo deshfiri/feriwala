@@ -127,6 +127,9 @@ use Tests\TestCase;
 // Fixtures for the return, exchange and damage screens: shared by several test files.
 require_once __DIR__.'/Support/CaseFixtures.php';
 require_once __DIR__.'/Support/LabelFixtures.php';
+require_once __DIR__.'/Support/PlatformFeeFixtures.php';
+require_once __DIR__.'/Support/VendorPayFixtures.php';
+require_once __DIR__.'/Support/WholesaleFeeFixtures.php';
 
 /*
 |--------------------------------------------------------------------------
@@ -209,6 +212,7 @@ pest()->group('address')->in('Feature/Address');
 pest()->group('bank')->in('Feature/Bank');
 pest()->group('payout')->in('Feature/Payout');
 pest()->group('mobile')->in('Feature/Mobile');
+pest()->group('platform-fee')->in('Feature/PlatformFee');
 
 /*
 |--------------------------------------------------------------------------
@@ -1800,6 +1804,15 @@ function concurrencyTestForgetCostLots(int $accountId): void
             DB::table($table)->whereIn($table === 'partner_storefront_profits' ? 'id' : 'partner_storefront_profit_id', $profits)->delete();
             DB::statement("ALTER TABLE {$table} ENABLE TRIGGER {$trigger}");
         }
+    }
+
+    // The Platform fee those orders were placed under, and what was taken of it (D140).
+    $fees = DB::table('platform_fees')->whereIn('order_id', DB::table('orders')->where('business_account_id', $accountId)->select('id'))->pluck('id');
+
+    foreach (['platform_fee_entries' => 'platform_fee_id', 'platform_fees' => 'id'] as $table => $column) {
+        DB::statement("ALTER TABLE {$table} DISABLE TRIGGER {$table}_no_delete");
+        DB::table($table)->whereIn($column, $fees)->delete();
+        DB::statement("ALTER TABLE {$table} ENABLE TRIGGER {$table}_no_delete");
     }
 
     DB::statement('ALTER TABLE partner_stock_lot_movements DISABLE TRIGGER partner_stock_lot_movements_no_delete');

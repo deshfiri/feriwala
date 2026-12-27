@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Supplier;
 use App\Domain\Supplier\Data\SupplierAllocatedLine;
 use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Supplier\Queries\SupplierAllocatedLines;
+use App\Domain\Supplier\Queries\SupplierPayableBreakdowns;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -23,17 +24,22 @@ use Inertia\Response;
  */
 class AllocationController extends Controller
 {
-    public function __construct(protected SupplierAllocatedLines $lines) {}
+    public function __construct(
+        protected SupplierAllocatedLines $lines,
+        protected SupplierPayableBreakdowns $breakdowns,
+    ) {}
 
     public function index(Request $request): Response
     {
         /** @var Supplier $supplier */
         $supplier = $request->user('supplier');
 
-        $items = $this->lines->paginate($supplier)
-            ->through(fn (SupplierAllocatedLine $line) => $this->row($line));
+        $lines = $this->lines->paginate($supplier);
+        $this->breakdowns->prepare(array_map(fn (SupplierAllocatedLine $line) => $line->payable, $lines->items()));
 
-        return Inertia::render('supplier/allocations/index', ['allocations' => $items]);
+        return Inertia::render('supplier/allocations/index', [
+            'allocations' => $lines->through(fn (SupplierAllocatedLine $line) => $this->row($line)),
+        ]);
     }
 
     public function show(Request $request, string $item): Response
@@ -71,7 +77,11 @@ class AllocationController extends Controller
                 'status_label' => $payable->status->label(),
                 'status_tone' => $payable->status->tone(),
                 'gross_amount' => $payable->gross_amount->jsonSerialize(),
-                'net_amount' => $payable->netAmount()->jsonSerialize(),
+                // What this Supplier gets: after what was taken off and the Platform fee (D140).
+                'net_amount' => $this->breakdowns->of($payable)->net->jsonSerialize(),
+                'paid_on_approval' => $payable->isPaidOnApproval(),
+                'quantity' => $payable->quantity,
+                'approved_quantity' => $detailed ? $payable->approvedQuantity() : null,
                 'delivered_at' => $payable->delivered_at?->toIso8601String(),
                 'payment_settled_at' => $payable->payment_settled_at?->toIso8601String(),
                 'eligible_at' => $payable->eligible_at?->toIso8601String(),

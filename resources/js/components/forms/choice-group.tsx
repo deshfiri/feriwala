@@ -57,7 +57,9 @@ export default function ChoiceGroup<T extends string>({
                         <label
                             key={choice.value}
                             className={cn(
-                                'flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-sm transition-colors',
+                                // `relative` holds the hidden input: without it, one far down a
+                                // form gave the dialog round it an empty strip to scroll into.
+                                'relative flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-sm transition-colors',
                                 tall && 'min-h-[74px] rounded-xl px-4',
                                 'has-[:focus-visible]:ring-ring/50 has-[:focus-visible]:ring-[3px]',
                                 selected

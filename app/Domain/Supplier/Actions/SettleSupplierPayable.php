@@ -13,11 +13,16 @@ use App\Domain\Supplier\Models\SupplierPayable;
 use App\Domain\Supplier\SupplierWalletService;
 use App\Notifications\Supplier\SupplierPayableSettled;
 use App\Support\Money\Currency;
+use App\Support\Money\Money;
 use App\Support\StatusHistory\StatusChange;
 use Illuminate\Database\DatabaseManager;
 
 /**
  * Pay an `Eligible` Supplier payable into the Supplier's own wallet (D25, P13-23).
+ *
+ * The goods are credited in full, and the Platform fee on them is taken out of that same
+ * money at once, as an entry of its own ({@see SettleSupplierPlatformFee}, D140). The
+ * purchase invoice and the settlement reference are the credit's.
  *
  * The payable row is locked first, and that lock is what makes two workers
  * settling the same payable produce one credit: the second to arrive waits
@@ -38,6 +43,7 @@ class SettleSupplierPayable
         protected SupplierWalletService $wallets,
         protected OpenSupplierWallet $openWallet,
         protected IssueSupplierPurchaseInvoice $invoices,
+        protected SettleSupplierPlatformFee $platformFee,
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
     ) {}
@@ -75,6 +81,8 @@ class SettleSupplierPayable
                 supplierPayableId: $locked->id,
             ));
 
+            $fee = $this->platformFee->handle($locked, $wallet)->amount ?? Money::zero($netAmount->currency);
+
             $locked->forceFill([
                 'settled_at' => now(),
                 'settlement_reference' => $entry->reference,
@@ -98,6 +106,7 @@ class SettleSupplierPayable
                 auditableId: $locked->id,
                 after: [
                     'amount' => $netAmount->toDecimal(),
+                    'platform_fee' => $fee->toDecimal(),
                     'settlement_reference' => $entry->reference,
                 ],
                 accountId: $locked->supplier_id,
@@ -105,7 +114,7 @@ class SettleSupplierPayable
             ));
 
             $locked->supplier->notify(
-                (new SupplierPayableSettled($locked, $netAmount))->locale($locked->supplier->locale)
+                (new SupplierPayableSettled($locked, $netAmount, $fee))->locale($locked->supplier->locale)
             );
 
             return $locked;

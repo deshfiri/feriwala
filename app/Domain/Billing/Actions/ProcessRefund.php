@@ -16,6 +16,8 @@ use App\Domain\Billing\Models\PaymentLog;
 use App\Domain\Billing\Models\RefundRequest;
 use App\Domain\Billing\PaymentLogRedactor;
 use App\Domain\Billing\Queries\RefundableAmount;
+use App\Domain\Order\WholesalePlatformFee;
+use App\Domain\PlatformFee\Models\PlatformFeeEntry;
 use App\Domain\Referral\Actions\ReverseQualifyingEvent;
 use App\Domain\Wallet\WalletPaymentMethod;
 use App\Integrations\Payment\Data\GatewayCapability;
@@ -73,6 +75,7 @@ class ProcessRefund
         protected ReverseQualifyingEvent $referralReversal,
         protected RefundPaymentToWallet $walletRefunds,
         protected SettleCouponRedemption $coupons,
+        protected WholesalePlatformFee $wholesaleFee,
     ) {}
 
     /**
@@ -390,11 +393,13 @@ class ProcessRefund
 
     /**
      * Move the refund to where the provider's answer puts it.
+     *
+     * @param  string  $why  why the Platform fee in it goes back, for the record (D140)
      */
-    public function apply(Payment $payment, RefundRequest $request, RefundResult $result): RefundRequest
+    public function apply(Payment $payment, RefundRequest $request, RefundResult $result, string $why = PlatformFeeEntry::RETURNED): RefundRequest
     {
         if ($result->isSucceeded()) {
-            return $this->complete($payment, $request, $result);
+            return $this->complete($payment, $request, $result, $why);
         }
 
         if ($result->isPending()) {
@@ -450,9 +455,9 @@ class ProcessRefund
     /**
      * The provider confirmed it. Now, and only now, reverse anything.
      */
-    protected function complete(Payment $payment, RefundRequest $request, RefundResult $result): RefundRequest
+    protected function complete(Payment $payment, RefundRequest $request, RefundResult $result, string $why): RefundRequest
     {
-        $processed = $this->database->transaction(function () use ($request, $result) {
+        $processed = $this->database->transaction(function () use ($request, $result, $why) {
             /** @var RefundRequest $locked */
             $locked = RefundRequest::query()->lockForUpdate()->findOrFail($request->id);
 
@@ -474,6 +479,9 @@ class ProcessRefund
                 'evidence' => $this->redactor->redact($result->raw),
                 'failure_reason' => null,
             ])->save();
+
+            // The part of it that is a wholesale order's Platform fee has gone back (D140).
+            $this->wholesaleFee->returnedWith($locked, $why);
 
             return $locked;
         });

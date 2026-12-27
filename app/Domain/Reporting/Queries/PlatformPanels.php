@@ -8,6 +8,7 @@ use App\Domain\Health\Queries\BackgroundWorkHealth;
 use App\Domain\Order\Queries\PartnerOwed;
 use App\Domain\Reporting\Data\DashboardFilters;
 use App\Domain\Reporting\Metric;
+use App\Domain\Supplier\Queries\SupplierPayableBreakdowns;
 use App\Domain\SupportTicket\Enums\SupportTicketStatus;
 use App\Domain\Website\Enums\WebsiteStatus;
 use Carbon\CarbonImmutable;
@@ -32,6 +33,7 @@ class PlatformPanels
     public function __construct(
         protected AccountDirectory $accounts,
         protected BackgroundWorkHealth $health,
+        protected SupplierPayableBreakdowns $breakdowns,
     ) {}
 
     /**
@@ -358,14 +360,25 @@ class PlatformPanels
             'approved' => $byStatus['approved'] ?? 0,
             'in_review' => ($byStatus['verification_pending'] ?? 0) + ($byStatus['kyc_pending'] ?? 0) + ($byStatus['under_review'] ?? 0) + ($byStatus['correction_required'] ?? 0),
             'suspended' => $byStatus['suspended'] ?? 0,
-            'payables_open' => Metric::money(Metric::decimal(DB::table('supplier_payables')->whereIn('status', ['pending', 'eligible', 'on_hold'])
-                ->selectRaw('coalesce(sum(gross_amount), 0)::text as total')->value('total'))),
-            'payables_settled' => Metric::money(Metric::decimal(DB::table('supplier_payables')->where('status', 'settled')
-                ->tap(fn (Builder $q) => $this->between($q, 'settled_at', $filters->start, $filters->end))
-                ->selectRaw('coalesce(sum(gross_amount), 0)::text as total')->value('total'))),
+            'payables_open' => Metric::money($this->vendorsGet(DB::table('supplier_payables', 'payables')->whereIn('status', ['pending', 'eligible', 'on_hold']))),
+            'payables_settled' => Metric::money($this->vendorsGet(DB::table('supplier_payables', 'payables')->whereNotNull('settled_at')
+                ->tap(fn (Builder $q) => $this->between($q, 'settled_at', $filters->start, $filters->end)))),
             'purchase_orders' => Metric::unavailable(__('dashboard.admin.reasons.purchase_orders')),
             'href' => route('admin.suppliers.index'),
         ];
+    }
+
+    /**
+     * What vendors get for these payables, as the payables' own pages say it: less the units
+     * taken off them and the Platform fee (D140).
+     *
+     * @return numeric-string
+     */
+    protected function vendorsGet(Builder $payables): string
+    {
+        return Metric::decimal($payables
+            ->selectRaw('coalesce(sum('.SupplierPayableBreakdowns::netSql().'), 0)::numeric(19,2)::text as total', [$this->breakdowns->rateInForce()])
+            ->value('total'));
     }
 
     /**

@@ -154,6 +154,7 @@ class PartnerOrderEditor
                 'discount' => $order->discount->jsonSerialize(),
                 'delivery' => $order->delivery->jsonSerialize(),
                 'tax' => $order->tax->jsonSerialize(),
+                'platform_fee' => $order->platformFeeLine(),
                 'total' => $order->total->jsonSerialize(),
             ],
             'can' => ['revise_items' => true, 'revise_prices' => false, 'edit_delivery' => false],

@@ -268,7 +268,7 @@ export default function SearchSelect({
                                         option.id === value && 'font-medium',
                                     )}
                                 >
-                                    <span className="min-w-0 truncate">
+                                    <span className="min-w-0 break-words">
                                         {option.label}
                                     </span>
                                     {option.note && (

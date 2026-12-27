@@ -99,13 +99,14 @@ afterEach(function () {
     $orderIds = DB::table('orders')->whereIn('business_account_id', $accountIds)->pluck('id');
     $paymentIds = DB::table('payments')->whereIn('business_account_id', $accountIds)->pluck('id');
 
-    foreach (['order_status_history', 'order_items', 'orders', 'stock_movements', 'products'] as $table) {
+    foreach (['order_status_history', 'order_items', 'platform_fees', 'orders', 'stock_movements', 'products'] as $table) {
         DB::statement("ALTER TABLE {$table} DISABLE TRIGGER USER");
     }
 
     try {
         DB::table('order_status_history')->whereIn('order_id', $orderIds)->delete();
         DB::table('order_items')->whereIn('order_id', $orderIds)->delete();
+        DB::table('platform_fees')->whereIn('order_id', $orderIds)->delete();
         DB::table('orders')->whereIn('id', $orderIds)->delete();
         DB::table('payment_tax_lines')->whereIn('payment_id', $paymentIds)->delete();
         DB::table('payment_allocations')->whereIn('payment_id', $paymentIds)->delete();
@@ -126,7 +127,7 @@ afterEach(function () {
         DB::table('users')->whereIn('id', $ownerIds)->delete();
         DB::table('settings')->whereIn('key', $this->createdSettings)->delete();
     } finally {
-        foreach (['order_status_history', 'order_items', 'orders', 'stock_movements', 'products'] as $table) {
+        foreach (['order_status_history', 'order_items', 'platform_fees', 'orders', 'stock_movements', 'products'] as $table) {
             DB::statement("ALTER TABLE {$table} ENABLE TRIGGER USER");
         }
     }

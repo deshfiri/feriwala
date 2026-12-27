@@ -357,7 +357,13 @@ export type EstimatePreview = {
     customer_pays?: Money | null;
     /** An exchange: who pays the replacement's delivery, as chosen. */
     delivery_bearer?: string | null;
-    /** Cash on delivery: Banij's COD fee on what the courier collects, and its rate. */
+    /**
+     * The Platform fee on the price difference, and its rate (D140): below zero,
+     * given back, when the replacement costs less.
+     */
+    platform_fee?: Money | null;
+    platform_fee_percent?: string | null;
+    /** On an order from before it, the COD fee on what the courier collects instead. */
     cod_fee?: Money | null;
     cod_fee_percent?: string | null;
     exchange: {

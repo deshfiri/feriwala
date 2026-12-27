@@ -7,6 +7,7 @@ use App\Domain\Order\Enums\StorefrontProfitStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\PartnerPayable;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
+use App\Domain\PlatformFee\PlatformFeeRates;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -33,8 +34,8 @@ class StorefrontProfitSummary
     /**
      * One profit with its calculation, as the Partner reads it: the order, when
      * it was delivered, how it was paid, the product selling price, the product
-     * cost, the delivery charge, the cash-on-delivery charge, the profit, when
-     * it is credited and when it was. The figures are the server's own, frozen
+     * cost, the delivery charge, the Platform fee, the profit, when it is
+     * credited and when it was. The figures are the server's own, frozen
      * with the profit; nothing here works anything out.
      *
      * Partners read two settlement states by name: **Awaiting Payment** (the
@@ -63,6 +64,13 @@ class StorefrontProfitSummary
         // order's, so none of them is shown as if it were what the sale earned.
         $uncounted = $profit->status_reason === 'kept_not_recorded';
 
+        // Under the Platform fee (D140); an order paid before it keeps the COD charge.
+        $platformFeePercent = $breakdown['platform_fee_percent'] ?? null;
+        $platformFee = $platformFeePercent === null ? null : Money::fromDecimal((string) $breakdown['platform_fee'], Currency::from($currency));
+        $paymentMethod = $breakdown['payment_method'] ?? ($order->isCashOnDelivery() ? 'cod' : 'online');
+        // Paid on delivery, its Platform fee may still change too: one paid online has its own.
+        $help = $settlement === 'awaiting_payment' && $platformFeePercent !== null && $paymentMethod === 'cod' ? 'awaiting_payment_cod' : $settlement;
+
         return [
             'id' => $profit->public_id,
             'order' => ['id' => $order->public_id, 'reference' => $order->reference],
@@ -70,7 +78,7 @@ class StorefrontProfitSummary
             'status_label' => $settlement !== null ? (string) __('storefront_profit.partner.settlement.'.$settlement) : $profit->status->label(),
             'status_tone' => $profit->status->tone(),
             'settlement' => $settlement,
-            'description' => $settlement !== null ? (string) __('storefront_profit.partner.settlement.'.$settlement.'_help') : null,
+            'description' => $help !== null ? (string) __('storefront_profit.partner.settlement.'.$help.'_help') : null,
             'reason' => $profit->status_reason === null ? null : $this->reason($profit->status_reason),
             'profit' => $uncounted ? null : $profit->profit_amount?->jsonSerialize(),
             'credited' => $profit->netCredited()->jsonSerialize(),
@@ -93,7 +101,7 @@ class StorefrontProfitSummary
                 },
             ],
             'reported_only' => $profit->status === StorefrontProfitStatus::ReportedOnly,
-            'payment_method' => $breakdown['payment_method'] ?? ($order->isCashOnDelivery() ? 'cod' : 'online'),
+            'payment_method' => $paymentMethod,
             'breakdown' => $uncounted ? null : [
                 'selling' => $money($breakdown['net_product_selling'] ?? null),
                 'delivery' => $money($breakdown['delivery_charge'] ?? null),
@@ -101,11 +109,16 @@ class StorefrontProfitSummary
                 'cost' => $money($breakdown['calculated_wholesale_price_total'] ?? null),
                 // Already paid for the Partner's own units: shown, never deducted (formula 4).
                 'prepaid_cost' => $money($breakdown['prepaid_cost'] ?? '0'),
+                // Null when there is none: the rate is 0%, or the order was paid before it.
+                'platform_fee' => $platformFee?->isPositive() === true ? $platformFee->jsonSerialize() : null,
+                'platform_fee_percent' => $platformFeePercent === null ? null : PlatformFeeRates::shown((string) $platformFeePercent),
+                'platform_fee_products' => $platformFee?->isPositive() === true ? $money($breakdown['platform_fee_products'] ?? null) : null,
+                // Nothing on an order under the Platform fee, which never has both.
                 'cod_charge' => $money($breakdown['cod_charge'] ?? '0'),
                 'cod_charge_percent' => (string) ($breakdown['cod_charge_percent'] ?? '0'),
-                // Online orders carry the payment gateway fee instead (D54).
+                // The payment gateway fee, on an order paid online (D54).
                 'gateway_fee' => $money($breakdown['gateway_fee'] ?? '0'),
-                'gateway_fee_percent' => isset($breakdown['gateway_fee_percent']) ? (string) $breakdown['gateway_fee_percent'] : null,
+                'gateway_fee_percent' => isset($breakdown['gateway_fee_percent']) ? PlatformFeeRates::shown((string) $breakdown['gateway_fee_percent']) : null,
                 'gateway_fee_payer' => isset($breakdown['gateway_fee_payer']) ? (string) $breakdown['gateway_fee_payer'] : null,
                 'formula_version' => $profit->formula_version,
             ],

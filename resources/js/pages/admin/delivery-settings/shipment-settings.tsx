@@ -32,7 +32,6 @@ export type ShipmentValues = {
     minimum_charge: Money;
     maximum_charge: Money | null;
     free_delivery_threshold: Money | null;
-    delivery_success_fee_percent: string;
 };
 
 export type ShipmentRule = {
@@ -116,12 +115,6 @@ export default function ShipmentSettings({
                                 'delivery_settings.admin.free_delivery_threshold',
                             ),
                             value: settings.free_delivery_threshold?.formatted,
-                        },
-                        {
-                            label: t(
-                                'delivery_settings.admin.delivery_success_fee_percent',
-                            ),
-                            value: `${settings.delivery_success_fee_percent}%`,
                         },
                     ]}
                     title={t('delivery_settings.admin.settings_title')}
@@ -312,37 +305,6 @@ export default function ShipmentSettings({
                                                     settings
                                                         .free_delivery_threshold
                                                         ?.amount
-                                                }
-                                            />
-                                        )}
-                                    </FormField>
-                                </div>
-
-                                <div className="grid gap-4 sm:grid-cols-3">
-                                    <FormField
-                                        label={t(
-                                            'delivery_settings.admin.delivery_success_fee_percent',
-                                        )}
-                                        hint={t(
-                                            'delivery_settings.admin.delivery_success_fee_percent_help',
-                                        )}
-                                        error={
-                                            errors.delivery_success_fee_percent
-                                        }
-                                        required
-                                    >
-                                        {(field) => (
-                                            <Input
-                                                {...field}
-                                                name="delivery_success_fee_percent"
-                                                type="number"
-                                                inputMode="decimal"
-                                                min={0}
-                                                max={100}
-                                                step="0.01"
-                                                className="tabular-nums"
-                                                defaultValue={
-                                                    settings.delivery_success_fee_percent
                                                 }
                                             />
                                         )}

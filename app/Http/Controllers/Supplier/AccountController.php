@@ -43,7 +43,7 @@ class AccountController extends Controller
             'description' => RestrictionNotice::isRestrictionEvent((string) ($notification->data['event'] ?? ''))
                 ? (string) RestrictionNotice::description((array) $notification->data)
                 : trim(
-                    SupplierLifecycleNotification::line((string) ($notification->data['event'] ?? 'unknown'), 'description')
+                    SupplierLifecycleNotification::description((string) ($notification->data['event'] ?? 'unknown'), (array) $notification->data)
                     .(filled($notification->data['reference'] ?? null)
                         ? ' '.__('notification.reference', ['reference' => $notification->data['reference']])
                         : '')

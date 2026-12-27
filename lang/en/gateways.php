@@ -140,7 +140,7 @@ return [
         'read_only' => 'You can see which gateways are on, but switching them needs the permission to manage gateways.',
         'summary' => [
             'received' => 'Received through gateways',
-            'received_hint' => 'Settled payments only — paid, or paid and partly refunded.',
+            'received_hint' => 'Settled payments only',
             'payments' => 'Settled payments',
             'taking_payments' => 'Gateways taking payments',
             'of_total' => ':count of :total',
