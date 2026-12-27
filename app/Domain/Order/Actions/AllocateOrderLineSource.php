@@ -421,8 +421,9 @@ class AllocateOrderLineSource
         // are all that is set aside for it (found 2026-12-17: the hold lapsed and the
         // units left uncounted). Paid for, they go on to be worked on, as payment
         // does with a line's units. Before payment they are held as long as the
-        // customer has to pay, and the payment commits them. Where the line's own
-        // hold still stands, this one only doubles it, and is left to lapse.
+        // customer has to pay, or as staff have the order on hold (2026-12-27), and the
+        // payment commits them. Where the line's own hold still stands, this one only
+        // doubles it, and is left to lapse.
         if ($reservation !== null && ! $asItsHold && $offer === null && $this->nothingHolds($held)) {
             /** @var Order $order */
             $order = $line->order()->with('payment')->firstOrFail();
@@ -433,7 +434,7 @@ class AllocateOrderLineSource
                 // storefront payment does not commit it (a Partner's gateway, the Partner's
                 // Wallet), so it keeps its window.
                 $until = match (true) {
-                    $order->source === OrderSource::ErpWholesale => $order->payment?->expires_at,
+                    $order->source === OrderSource::ErpWholesale => $order->isOnHold() ? CarbonImmutable::now()->addYear() : $order->payment?->expires_at,
                     $order->status === OrderStatus::OnHold && $order->isCashOnDelivery() => CarbonImmutable::now()->addYear(),
                     $order->source === OrderSource::Website && in_array($order->status, self::STOREFRONT_AWAITING_CONFIRMATION, true) => $order->payment?->expires_at,
                     default => null,
@@ -634,7 +635,8 @@ class AllocateOrderLineSource
             return $this->reservations->commit($reservation);
         }
 
-        $until = collect([$live?->expires_at, $order->payment?->expires_at, $order->status === OrderStatus::OnHold ? CarbonImmutable::now()->addYear() : null])->filter()->max();
+        $onHold = $order->status === OrderStatus::OnHold || $order->isOnHold();
+        $until = collect([$live?->expires_at, $order->payment?->expires_at, $onHold ? CarbonImmutable::now()->addYear() : null])->filter()->max();
 
         if ($until instanceof CarbonImmutable && $until->isFuture()) {
             $this->reservations->extend($reservation, $until);

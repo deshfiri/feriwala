@@ -17,7 +17,9 @@ use App\Domain\Inventory\StockLedger;
 use App\Domain\Inventory\StockReservations;
 use App\Domain\Order\Actions\AllocateOrderLineSource;
 use App\Domain\Order\Actions\GiveBackOrderStock;
+use App\Domain\Order\Actions\HoldOrder;
 use App\Domain\Order\Actions\ReceiveCourierReturn;
+use App\Domain\Order\Actions\ReleaseOrderHold;
 use App\Domain\Order\Actions\ResendUndeliveredOrder;
 use App\Domain\Order\Actions\StoreWholesalePurchase;
 use App\Domain\Order\Enums\AllocationSourceType;
@@ -524,6 +526,42 @@ describe('a line nothing is held for', function () {
         app(ReleaseExpiredReservations::class)->handle();
         expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 7, 'processing' => 3]);
     });
+
+    // Found 2026-12-27: an unpaid order on hold kept its own stock, not what staff picked for it.
+    it('holds what was picked for as long as the unpaid order is on hold, then while its buyer may pay', function (bool $before, ?int $quantity) {
+        $order = pickedSourceUnheld(4);
+        $pick = fn () => pickedSource($order->refresh(), $this->mirpur->warehouse, quantity: $quantity);
+
+        if ($before) {
+            $pick();
+        }
+
+        app(HoldOrder::class)->handle($order, $this->staff, 'The business asked us to wait.');
+        $this->travel(1)->hour();
+
+        if (! $before) {
+            $pick();
+        }
+
+        $this->travel(3)->days();
+        app(ReleaseExpiredReservations::class)->handle();
+        $picked = $quantity ?? 4;
+        expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 10 - $picked, 'reserved' => $picked]);
+
+        app(ReleaseOrderHold::class)->handle($order, $this->staff);
+        $payBy = $order->refresh()->payment->expires_at;
+
+        expect($payBy->isFuture())->toBeTrue()
+            ->and(OrderItemAllocation::query()->sole()->reservation->expires_at->equalTo($payBy->addMinute()))->toBeTrue();
+
+        wholesaleOpsPayOnline($order);
+
+        expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 10 - $picked, 'processing' => $picked]);
+    })->with([
+        'a part, picked before the hold' => [true, 3],
+        'a part, picked while on hold' => [false, 3],
+        'the whole line, picked while on hold' => [false, null],
+    ]);
 
     it('lets a part picked before payment go when the whole line is set aside again on letting the order go on', function () {
         // Stock blocks orders here: the line's own hold ran out before payment, so payment holds the order.

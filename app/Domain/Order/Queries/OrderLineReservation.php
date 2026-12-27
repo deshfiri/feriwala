@@ -121,6 +121,20 @@ class OrderLineReservation
             ->get();
     }
 
+    /**
+     * The holds still active for a line: the one that stands for it, or, where nothing of
+     * its own does, those of the parts staff picked for it. What a hold on the order
+     * keeps, and letting it go on gives an end again (2026-12-27).
+     *
+     * @return Collection<int, StockReservation>
+     */
+    public static function active(OrderItem $item): Collection
+    {
+        $own = self::current($item);
+
+        return $own?->status === StockReservationStatus::Active ? collect([$own]) : self::waitingPartPicks($item);
+    }
+
     /** How many of the line's units are out with its parcel: all of them on its own hold, else what its part picks hold. */
     public static function unitsOut(OrderItem $item): int
     {

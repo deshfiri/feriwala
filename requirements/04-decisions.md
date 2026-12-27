@@ -2443,6 +2443,25 @@ existing functionality"). The recommendation was approved the same day.
   a server command only. It is offered while nothing of it has left; cancelling it stays refused while its
   units are held or sold, and now says how many, and in which orders.
 
+### Amendment, 2026-12-27 — the customer's time stands still on hold
+
+**Asked for by the owner on 2026-12-27.** An order still waiting for its customer had their time run on
+while staff had it on hold: once that was over, a website order was cancelled within a minute of being let
+go on, and a wholesale one while still on hold.
+
+- **Running out of time never ends it while it is on hold**, however long that takes. What it set aside stays
+  set aside, and so does what staff picked for it from a warehouse.
+- **The customer gets a new time when it goes on**, website and wholesale alike, the same as when a
+  cancellation is taken back (D40). To confirm: as long as a new order (24 hours). To pay: one hour, or the
+  online time in Settings when that is longer. Never less than was left to them when it was held.
+- **Money that arrives while it is on hold pays for it**, also after the first time ran out. On a website, an
+  attempt that fails then leaves it open to pay again. A wholesale payment that fails ends the order, on hold
+  or not, as before.
+- **Changing its products while it is on hold leaves it waiting for its customer.** Before, its stock was taken
+  as if they had confirmed or paid, and then they could not.
+- **Its pages say so.** A wholesale order whose first time ran out says it is on hold and that new time to pay
+  comes. A cash-on-delivery order nobody confirmed no longer reads "Confirmed by the customer".
+
 ## D51 — Store updates by release and on request (2026-12-05) — **amends D49**
 
 **Instructed by the Project Owner on 2026-12-05** ("our partners can also update … bulk update … release

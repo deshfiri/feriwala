@@ -377,7 +377,24 @@ class StockReservations
      */
     public function extend(StockReservation $reservation, CarbonImmutable $until): bool
     {
-        return $this->locks->run('inventory:reservation:'.$reservation->id, fn () => $this->database->transaction(function () use ($reservation, $until): bool {
+        return $this->keepUntil($reservation, $until, orLonger: true);
+    }
+
+    /**
+     * Keep an active reservation held until exactly `$until`, though it was to be held
+     * longer: an order on hold keeps its stock for as long as that takes, and one let go
+     * on keeps it for as long as its customer has (2026-12-27).
+     *
+     * @return bool whether the reservation is active and now held until `$until`
+     */
+    public function holdUntil(StockReservation $reservation, CarbonImmutable $until): bool
+    {
+        return $this->keepUntil($reservation, $until, orLonger: false);
+    }
+
+    protected function keepUntil(StockReservation $reservation, CarbonImmutable $until, bool $orLonger): bool
+    {
+        return $this->locks->run('inventory:reservation:'.$reservation->id, fn () => $this->database->transaction(function () use ($reservation, $until, $orLonger): bool {
             /** @var StockReservation $locked */
             $locked = StockReservation::query()->lockForUpdate()->findOrFail($reservation->id);
 
@@ -387,7 +404,7 @@ class StockReservations
                 return false;
             }
 
-            if ($locked->expires_at->lessThan($until)) {
+            if (! $orLonger || $locked->expires_at->lessThan($until)) {
                 $locked->forceFill(['expires_at' => $until])->save();
             }
 

@@ -6,12 +6,10 @@ use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Billing\Enums\PaymentStatus;
-use App\Domain\Billing\Models\Payment;
-use App\Domain\Inventory\Enums\ReservationKind;
 use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Inventory\Exceptions\InventoryRefused;
-use App\Domain\Inventory\ReservationWindows;
 use App\Domain\Inventory\StockReservations;
+use App\Domain\Order\CustomerDeadline;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStatus;
@@ -21,7 +19,6 @@ use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderHoldReservation;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderStatusChange;
-use App\Domain\Order\PartnerPaymentWindows;
 use App\Domain\Order\Queries\OrderLineReservation;
 use App\Models\User;
 use App\Support\Concurrency\Exceptions\LockTimeout;
@@ -38,9 +35,9 @@ use Illuminate\Database\DatabaseManager;
  * - **Its payment opens again**, as it was. The payment record cancelled with it is
  *   re-opened — no money ever moved — because an order never points at a
  *   different payment.
- * - **Its customer gets a new time to pay or confirm**, if it was still waiting for
- *   that. The first one is over, or nearly: on it the order would be cancelled again
- *   within the minute (found 2026-12-27).
+ * - **Its customer gets a new time to pay or confirm** ({@see CustomerDeadline}), if it
+ *   was still waiting for that. The first one is over, or nearly: on it the order would
+ *   be cancelled again within the minute (found 2026-12-27).
  * - **Its stock is set aside again**, under a new reference linked to each
  *   line (the released reservation is never revived). If any line's stock is
  *   gone, nothing changes and staff are told which.
@@ -53,7 +50,7 @@ class ReinstateCancelledOrder
 {
     public function __construct(
         protected StockReservations $reservations,
-        protected ReservationWindows $windows,
+        protected CustomerDeadline $deadline,
         protected SettleStorefrontProfit $storefrontProfit,
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
@@ -102,7 +99,7 @@ class ReinstateCancelledOrder
                 throw new StoreOrderRefused(__('orders.reinstate.no_step'));
             }
 
-            $until = $this->customerHasUntil($back, $payment);
+            $until = $this->deadline->from($back, $payment?->expires_at?->addSeconds(PlaceWebsiteOrder::SETTLEMENT_MARGIN_SECONDS));
 
             foreach ($locked->items()->with(['stockReservation', 'product', 'variant'])->get() as $item) {
                 $this->setStockAsideAgain($locked, $item, $back, $until);
@@ -157,24 +154,6 @@ class ReinstateCancelledOrder
             ->first();
 
         return $cancelled?->previous_status;
-    }
-
-    /**
-     * How long an order that goes back to waiting for its customer waits: to confirm it,
-     * as long as a new order; to pay, at least what a Partner gives a customer who is not
-     * at a checkout (D68), as this one is not. Never less than they had: a Partner may
-     * have given them a day. Null for an order past that.
-     */
-    protected function customerHasUntil(OrderStatus $back, ?Payment $payment): ?CarbonImmutable
-    {
-        $new = match ($back) {
-            OrderStatus::CustomerVerificationPending => $this->windows->expiryFor(ReservationKind::CashOnDelivery),
-            OrderStatus::PaymentPending => CarbonImmutable::now()->addMinutes(max(PartnerPaymentWindows::DEFAULT, $this->windows->onlineMinutes())),
-            default => null,
-        };
-        $had = $payment?->expires_at?->addSeconds(PlaceWebsiteOrder::SETTLEMENT_MARGIN_SECONDS);
-
-        return $new !== null && $had?->greaterThan($new) === true ? $had : $new;
     }
 
     /**
