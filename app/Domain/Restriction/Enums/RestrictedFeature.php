@@ -5,7 +5,8 @@ namespace App\Domain\Restriction\Enums;
 use App\Support\Status\HasTranslatedLabel;
 
 /**
- * One feature staff may stop for a single account without suspending it (D137).
+ * One feature staff may stop for a single account, or a customer's number,
+ * without suspending it (D137).
  *
  * Each blocks only **new** activity of its kind. Nothing here cancels an
  * order, unpublishes a product, removes a package, holds a refund or a
@@ -39,6 +40,11 @@ enum RestrictedFeature: string
     case ProductSupply = 'product_supply';
     case WithdrawalRequests = 'withdrawal_requests';
 
+    // A customer's, Banij-wide by mobile number.
+    case OrderPlacement = 'order_placement';
+    case CashOnDelivery = 'cash_on_delivery';
+    case CouponUsage = 'coupon_usage';
+
     protected static function statusLabelGroup(): string
     {
         return 'restricted_feature';
@@ -47,6 +53,11 @@ enum RestrictedFeature: string
     public function forVendor(): bool
     {
         return in_array($this, self::vendorFeatures(), true);
+    }
+
+    public function forCustomer(): bool
+    {
+        return in_array($this, self::customerFeatures(), true);
     }
 
     /**
@@ -67,7 +78,7 @@ enum RestrictedFeature: string
     /** @return list<self> */
     public static function partnerFeatures(): array
     {
-        return array_values(array_filter(self::cases(), fn (self $feature) => ! $feature->forVendor()));
+        return array_values(array_filter(self::cases(), fn (self $feature) => ! $feature->forVendor() && ! $feature->forCustomer()));
     }
 
     /** @return list<self> */
@@ -77,5 +88,11 @@ enum RestrictedFeature: string
             self::ProductSubmission, self::ProductModification, self::PriceModification,
             self::StockManagement, self::ProductSupply, self::WithdrawalRequests,
         ];
+    }
+
+    /** @return list<self> */
+    public static function customerFeatures(): array
+    {
+        return [self::OrderPlacement, self::CashOnDelivery, self::CouponUsage];
     }
 }

@@ -467,6 +467,13 @@ class StoreOrderController extends Controller
                 throw ValidationException::withMessages(['coupon_code' => $this->couponRefusal($refused)]);
             }
 
+            // Staff stopped new orders, or cash on delivery, for this number (D137).
+            if (($refused->internal['reason'] ?? null) === 'customer_restricted') {
+                throw ValidationException::withMessages($refused->errorCode === 'payment_method_unavailable'
+                    ? ['payment_method' => __('store_orders.create.customer_restricted.cod')]
+                    : ['customer_phone' => __('store_orders.create.customer_restricted.order')]);
+            }
+
             // A Conditional account whose wallet cannot cover the wholesale price
             // and delivery: the partner is told how much, with Add Balance.
             if ($refused->isInsufficientPartnerBalance()) {

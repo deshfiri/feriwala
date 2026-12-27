@@ -12,6 +12,8 @@ use App\Domain\Order\Data\WebsiteOrderQuote;
 use App\Domain\Order\Exceptions\WebsiteOrderRefused;
 use App\Domain\Order\Queries\PriceWebsiteOrder;
 use App\Domain\Package\Entitlements;
+use App\Domain\Restriction\Enums\RestrictedFeature;
+use App\Domain\Restriction\FeatureRestrictions;
 use App\Domain\Website\Enums\WebsiteCouponScope;
 use App\Domain\Website\Enums\WebsiteCouponType;
 use App\Domain\Website\Models\Website;
@@ -39,6 +41,7 @@ class WebsiteCouponDiscount
         protected ResolveWebsitePriceRule $priceRules,
         protected Entitlements $entitlements,
         protected CodFeeRate $codFee,
+        protected FeatureRestrictions $restrictions,
     ) {}
 
     /**
@@ -48,6 +51,11 @@ class WebsiteCouponDiscount
      */
     public function apply(Website $website, WebsiteCouponClaim $claim, array $lines, CarbonImmutable $at): WebsiteCouponResult
     {
+        // Staff stopped coupons for this customer's number, on every website (D137).
+        if ($this->restrictions->restrictsCustomer($claim->customerMobile, RestrictedFeature::CouponUsage)) {
+            throw WebsiteOrderRefused::couponRefused($claim->code, 'customer_restricted');
+        }
+
         $coupon = $this->find($website, $claim);
 
         $this->assertOpen($coupon, $claim, $at);

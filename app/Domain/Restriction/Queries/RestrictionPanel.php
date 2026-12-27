@@ -7,6 +7,7 @@ use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Restriction\Enums\RestrictedFeature;
 use App\Domain\Restriction\Enums\RestrictionLength;
 use App\Domain\Restriction\Models\FeatureRestriction;
+use App\Domain\Restriction\Models\RestrictedCustomer;
 use App\Domain\Restriction\RestrictionEvents;
 use App\Domain\Supplier\Models\Supplier;
 
@@ -33,7 +34,7 @@ class RestrictionPanel
      *     history: list<array<string, mixed>>,
      * }
      */
-    public function for(BusinessAccount|Supplier $subject): array
+    public function for(BusinessAccount|Supplier|RestrictedCustomer $subject): array
     {
         $rows = FeatureRestriction::query()->of($subject)
             ->with(['appliedBy:id,name', 'changedBy:id,name'])
