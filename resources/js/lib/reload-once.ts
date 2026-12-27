@@ -26,6 +26,23 @@ export function reloadOnce(): boolean {
     return true;
 }
 
+/**
+ * A page's code that is gone because Banij was deployed since this tab opened:
+ * the page is loaded again, once, rather than left white (2026-12-26). The page
+ * server runs the same start-up code and has no window: nothing to do there.
+ */
+export function startReloadingOnMissingCode(): void {
+    if (typeof window === 'undefined') {
+        return;
+    }
+
+    window.addEventListener('vite:preloadError', (event) => {
+        if (reloadOnce()) {
+            event.preventDefault();
+        }
+    });
+}
+
 /** Whether an error is a page's code that could not be fetched. */
 export function isStaleCode(error: unknown): boolean {
     const message = error instanceof Error ? error.message : String(error);
