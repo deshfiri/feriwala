@@ -12,6 +12,7 @@ use App\Domain\Billing\Enums\RefundStatus;
 use App\Domain\Billing\Models\RefundRequest;
 use App\Domain\Damage\Enums\DamageStatus;
 use App\Domain\Damage\Models\OrderDamage;
+use App\Domain\Order\CodFeeRate;
 use App\Domain\Order\Enums\ChargeParty;
 use App\Domain\Order\Enums\CollectionChannel;
 use App\Domain\Order\Enums\DeliveryChargeKind;
@@ -523,7 +524,7 @@ class SettleStorefrontProfit
         // the order awaits payment (D140). Credited: the one it was credited under,
         // at the rate it was credited at, so a later recalculation never takes back
         // what it was not under and a later rate never rewrites it
-        // ({@see PlatformFeeTerms}, {@see StorefrontProfitCalculator::codChargePercentFor()}).
+        // ({@see PlatformFeeTerms}, {@see CodFeeRate}).
         $fixed = $profit->figuresAreFixed();
         $formula = $fixed ? (int) $profit->formula_version : $this->calculator->currentFormula($order);
         $totals = $this->calculator->totals($order, $lines, $formula);

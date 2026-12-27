@@ -132,6 +132,12 @@ return [
         'nav' => 'Money owed and when it is due',
     ],
 
+    'platform_fee' => [
+        'report' => [
+            'title' => 'What the Platform fee brought in',
+        ],
+    ],
+
     'refunds' => [
         'nav' => 'Money given back to customers',
     ],

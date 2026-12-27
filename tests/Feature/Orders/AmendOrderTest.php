@@ -4,7 +4,6 @@ use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\Enums\AccountType;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Audit\Models\AuditLog;
-use App\Domain\Billing\DeliveryChargeSettings;
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Enums\RefundStatus;
@@ -295,7 +294,6 @@ describe('the Partner\'s own stock and profit', function () {
             ->and($preview['profit']['product_base_price']['amount'])->toBe('0.00')
             // Only the 1% Platform fee on the ৳7,800 of products comes off.
             ->and($preview['profit']['platform_fee']['amount'])->toBe('78.00')
-            ->and($preview['profit']['cod_charge'])->toBeNull()
             ->and($preview['profit']['partner_profit']['amount'])->toBe('7722.00');
     });
 
@@ -679,7 +677,6 @@ describe('the preview', function () {
             ->and($preview['profit']['delivery_charge']['amount'])->toBe('0.00')
             ->and($preview['profit']['platform_fee']['amount'])->toBe('78.00')
             ->and($preview['profit']['platform_fee_percent'])->toBe('1')
-            ->and($preview['profit']['cod_charge'])->toBeNull()
             ->and($preview['profit']['partner_profit']['amount'])->toBe('3222.00')
             // The base price and the Platform fee Banij keeps.
             ->and($preview['profit']['banij_receivable']['amount'])->toBe('4578.00')
@@ -688,27 +685,15 @@ describe('the preview', function () {
             ->and(OrderRevision::query()->count())->toBe(0);
     });
 
-    it('shows the COD charge at the rate set in Delivery settings on an order worked out before the Platform fee', function () {
-        $settings = app(SettingsRepository::class);
-        $settings->define(DeliveryChargeSettings::SUCCESS_FEE_PERCENT, 'delivery', SettingType::Decimal, label: 'COD fee (%)');
-        $settings->set(DeliveryChargeSettings::SUCCESS_FEE_PERCENT, '2');
+    it('shows the Platform fee on an order placed before it and not paid yet, and no COD charge', function () {
         platformFeeNotYet();
         $order = amendOrderPlace(2);
-
-        $preview = app(AmendOrder::class)->preview($this->staff, $order, amendOrderRequest($order, [amendOrderLine($order, 3)]));
-
-        // 2% of the ৳7,800 the customer pays.
-        expect($preview['profit']['cod_charge']['amount'])->toBe('156.00')
-            ->and($preview['profit']['cod_charge_percent'])->toBe('2.00')
-            ->and($preview['profit']['platform_fee'])->toBeNull()
-            ->and($preview['profit']['partner_profit']['amount'])->toBe('3144.00')
-            ->and(__('orders.amend.profit.cod_charge', ['percent' => $preview['profit']['cod_charge_percent']]))->toBe('COD charge (2.00% of the customer\'s payment, cash on delivery only)');
-
-        // Not paid yet when the Platform fee begins: 1% of the products instead.
         platformFeeBegins();
+
         $preview = app(AmendOrder::class)->preview($this->staff, $order->refresh(), amendOrderRequest($order, [amendOrderLine($order, 3)]));
 
-        expect($preview['profit']['cod_charge'])->toBeNull()
+        // 1% of the ৳7,800 of products.
+        expect($preview['profit'])->not->toHaveKey('cod_charge')
             ->and($preview['profit']['platform_fee']['amount'])->toBe('78.00')
             ->and($preview['profit']['partner_profit']['amount'])->toBe('3222.00');
     });

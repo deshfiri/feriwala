@@ -1441,7 +1441,6 @@ return [
             'product_base_price' => 'Calculated wholesale price (frozen at order)',
             'delivery_charge' => 'Delivery charge (Banij\'s, taken out of the selling price)',
             'platform_fee' => 'Platform fee (:percent% of the products)',
-            'cod_charge' => 'COD charge (:percent% of the customer\'s payment, cash on delivery only)',
             'gateway_fee' => 'Payment gateway fee',
             'partner_profit' => 'Partner profit',
             'banij_receivable' => 'Banij receivable',

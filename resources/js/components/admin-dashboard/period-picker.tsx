@@ -1,3 +1,4 @@
+import * as DialogPrimitive from '@radix-ui/react-dialog';
 import {
     CalendarDays,
     Check,
@@ -5,9 +6,16 @@ import {
     ChevronLeft,
     ChevronRight,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+    useCallback,
+    useEffect,
+    useRef,
+    useState,
+    type ReactNode,
+} from 'react';
 import MonthGrid from '@/components/month-grid';
 import { Button } from '@/components/ui/button';
+import { usePhoneScreen } from '@/hooks/use-phone-screen';
 import { useTranslation } from '@/hooks/use-translation';
 import { day, monthOf, shiftMonth } from '@/lib/calendar';
 import { cn } from '@/lib/utils';
@@ -43,7 +51,8 @@ type Draft = { period: string; from: string | null; to: string | null };
  * server (`filters.ranges`), which also says what today is, so no later day can
  * be picked. Choosing two days makes a custom range; either order works.
  *
- * Below `xl` one month shows; on a phone the quick periods sit above it.
+ * Below `xl` one month shows; on a phone the quick periods sit above it, in a
+ * {@see Panel} at the bottom of the screen.
  */
 export default function PeriodPicker({
     filters,
@@ -69,6 +78,7 @@ export default function PeriodPicker({
     const [month, setMonth] = useState(monthOf(filters.to ?? filters.today));
     const box = useRef<HTMLDivElement>(null);
     const trigger = useRef<HTMLButtonElement>(null);
+    const phone = usePhoneScreen();
 
     const date = (value: string, withYear = true) =>
         day(value).toLocaleDateString(locale, {
@@ -108,8 +118,9 @@ export default function PeriodPicker({
     };
 
     // Away by a press elsewhere or Escape, as a list closes; nothing is applied.
+    // On a phone the panel sees to that itself.
     useEffect(() => {
-        if (!open) {
+        if (!open || phone) {
             return;
         }
 
@@ -131,7 +142,7 @@ export default function PeriodPicker({
             document.removeEventListener('pointerdown', onPointer);
             document.removeEventListener('keydown', onKey);
         };
-    }, [open, close]);
+    }, [open, phone, close]);
 
     const choosePreset = (period: string) => {
         setFirst(null);
@@ -195,7 +206,7 @@ export default function PeriodPicker({
             : t(`dashboard.admin.filters.presets.${filters.period}`);
 
     return (
-        <div ref={box} className="relative min-w-0 sm:static">
+        <div ref={box} className="min-w-0">
             <Button
                 ref={trigger}
                 type="button"
@@ -223,13 +234,10 @@ export default function PeriodPicker({
             </Button>
 
             {open && (
-                <div
-                    role="dialog"
-                    aria-label={t('dashboard.admin.filters.choose_period')}
-                    data-test="period-panel"
-                    // Opens at every menu's pace (motion.css).
-                    data-slot="menu-panel"
-                    className="bg-popover text-popover-foreground animate-in fade-in-0 zoom-in-95 absolute inset-x-0 top-full z-50 mt-2 overflow-hidden rounded-xl border shadow-md motion-reduce:animate-none sm:inset-x-auto sm:end-0 sm:origin-top-right"
+                <Panel
+                    title={t('dashboard.admin.filters.choose_period')}
+                    phone={phone}
+                    onClose={close}
                 >
                     <div className="flex flex-col sm:flex-row">
                         <ul
@@ -340,7 +348,7 @@ export default function PeriodPicker({
                                             className={
                                                 index === 0
                                                     ? 'max-xl:hidden'
-                                                    : undefined
+                                                    : 'max-sm:w-full'
                                             }
                                         />
                                     ),
@@ -368,8 +376,59 @@ export default function PeriodPicker({
                             {t('dashboard.admin.filters.apply')}
                         </Button>
                     </div>
-                </div>
+                </Panel>
             )}
         </div>
+    );
+}
+
+/**
+ * Where the period opens: under its button, at the right of the controls it is
+ * among; on a phone at the bottom of the screen, over the page, as a date box
+ * does, so no narrow button or scrolling row cuts it short.
+ */
+function Panel({
+    title,
+    phone,
+    onClose,
+    children,
+}: {
+    title: string;
+    phone: boolean;
+    onClose: () => void;
+    children: ReactNode;
+}) {
+    const look = {
+        'data-test': 'period-panel',
+        // Opens at every menu's pace (motion.css).
+        'data-slot': 'menu-panel',
+        className: cn(
+            'bg-popover text-popover-foreground animate-in fade-in-0 zoom-in-95 z-50 rounded-xl border shadow-md outline-none motion-reduce:animate-none',
+            phone
+                ? 'fixed inset-x-2 bottom-2 max-h-[calc(100dvh-1rem)] overflow-y-auto'
+                : 'absolute end-0 top-full mt-2 origin-top-right overflow-hidden',
+        ),
+    };
+
+    if (!phone) {
+        return (
+            <div role="dialog" aria-label={title} {...look}>
+                {children}
+            </div>
+        );
+    }
+
+    return (
+        <DialogPrimitive.Root open onOpenChange={(next) => !next && onClose()}>
+            <DialogPrimitive.Portal>
+                <DialogPrimitive.Overlay className="animate-in fade-in-0 fixed inset-0 z-50 bg-(--overlay)" />
+                <DialogPrimitive.Content aria-describedby={undefined} {...look}>
+                    <DialogPrimitive.Title className="sr-only">
+                        {title}
+                    </DialogPrimitive.Title>
+                    {children}
+                </DialogPrimitive.Content>
+            </DialogPrimitive.Portal>
+        </DialogPrimitive.Root>
     );
 }

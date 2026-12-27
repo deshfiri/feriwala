@@ -112,7 +112,8 @@ class CaseEstimate
 
         // Banij's fee, taken from the Partner's share as on a Storefront sale.
         $fee = Money::zero($quote->currency);
-        $terms = $this->platformFeeTerms->of($order->isExchange() ? $order->originalOrder : $order);
+        $first = $order->isExchange() ? $order->originalOrder ?? $order : $order;
+        $terms = $this->platformFeeTerms->of($first);
 
         if ($terms !== null) {
             $fee = $this->goodsDifference($quote)->percentage($terms->percent);
@@ -122,9 +123,9 @@ class CaseEstimate
                 $estimate['platform_fee'] = $fee->jsonSerialize();
             }
         } elseif (($payment ?? ExchangePaymentMethod::Cod) === ExchangePaymentMethod::Cod && $split->customerDue->isPositive()) {
-            // The COD fee (the rate in Delivery settings) on what the courier collects, without the tax in it.
+            // The first order's own COD fee, on what the courier collects without the tax in it.
             $base = $split->customerDue->minus($quote->tax);
-            $estimate['cod_fee_percent'] = $this->codFee->percent();
+            $estimate['cod_fee_percent'] = $this->codFee->forOrder($first);
             $fee = $this->codFee->charge($base->isPositive() ? $base : Money::zero($quote->currency), $estimate['cod_fee_percent']);
             $estimate['cod_fee'] = $fee->jsonSerialize();
         }

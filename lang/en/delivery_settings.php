@@ -15,8 +15,6 @@ return [
         'maximum_charge_help' => 'Blank means no cap.',
         'free_delivery_threshold' => 'Free-delivery order threshold',
         'free_delivery_threshold_help' => 'Blank means delivery is never free regardless of order value.',
-        'delivery_success_fee_percent' => 'COD fee on older orders (%)',
-        'delivery_success_fee_percent_help' => 'Only for exchanges of orders paid before the Platform fee. The Platform fee is in Settings, under Payments.',
         'settings_saved' => 'Delivery charge settings saved.',
 
         'rules_title' => 'Weight-tier rules',

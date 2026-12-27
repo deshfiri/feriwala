@@ -232,7 +232,7 @@ it('shows money only to those allowed to see reports, and each area only to its 
             ->loadDeferredProps(fn (Assert $loaded) => $loaded
                 ->where('kpis.gmv_placed.value.amount', '1000.00')
                 ->where('kpis.net_profit.available', false)
-                ->has('kpis.revenue.pieces', 5)
+                ->has('kpis.revenue.pieces', 6)
                 ->has('charts.trend.series.0.points', 7)
                 ->has('panels.wallets')
                 ->has('panels.health')

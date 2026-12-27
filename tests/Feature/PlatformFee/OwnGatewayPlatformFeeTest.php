@@ -147,3 +147,37 @@ it('adds nothing, and says nothing, while the online rate is 0%', function () {
         ->and(platformFeeEntries($order))->toBe([])
         ->and(platformFeeBalance())->toBe('940.00');
 });
+
+it('is still to come in the report until the Wallet covers what is owed, then collected, once each', function () {
+    platformFeeRate(PlatformFeeCategory::PartnerOnline, '2');
+    ownGatewayFeeTopUp('5100.00');
+    $toCome = [
+        'partner_online' => '0.00 - 0.00 = 0.00, 104.00 to come',
+        'total' => '0.00 - 0.00 = 0.00, 104.00 to come',
+    ];
+
+    // Placed, and the customer yet to pay the Partner.
+    $order = partnerCheckoutPlace();
+    app(InitiateOrderPayment::class)->handle($order);
+    // Fixed as the order was placed: a later rate is not its own.
+    platformFeeRate(PlatformFeeCategory::PartnerOnline, '9');
+    expect(feeReportFigures())->toBe($toCome);
+
+    // Paid, and the Wallet short of what is owed.
+    $payment = $order->payment()->firstOrFail();
+    SettleGatewayNotification::dispatchSync($payment->id, partnerCheckoutPays($payment), 'ipn');
+    expect(feeReportFigures())->toBe($toCome)
+        ->and(feeReportRecords())->toBe(["pending 104.00 on {$order->reference}"]);
+
+    ownGatewayFeeTopUp('64.00');
+    $collected = [
+        'partner_online' => '104.00 - 0.00 = 104.00, 0.00 to come',
+        'total' => '104.00 - 0.00 = 104.00, 0.00 to come',
+    ];
+    expect(feeReportFigures())->toBe($collected)
+        ->and(feeReportRecords())->toBe(["collected 104.00 on {$order->reference}"]);
+
+    platformFeeDeliver($order->refresh());
+    platformFeeSweep();
+    expect(feeReportFigures())->toBe($collected);
+});

@@ -970,12 +970,9 @@ class AmendOrder
                 // The Partner's own units: already paid for, reported, never charged (formula 4).
                 'prepaid_cost' => $totals['prepaid_cost']->jsonSerialize(),
                 'delivery_charge' => $totals['delivery']->jsonSerialize(),
-                // The Platform fee the order is under (D140), or on one paid before it the
-                // COD fee of the customer's payment on a cash-on-delivery order (D40).
+                // The Platform fee the order is under (D140); one paid online before it has none.
                 'platform_fee' => $totals['platform_fee_percent'] === null ? null : $totals['platform_fee']->jsonSerialize(),
                 'platform_fee_percent' => $totals['platform_fee_percent'] === null ? null : PlatformFeeRates::shown($totals['platform_fee_percent']),
-                'cod_charge' => $totals['platform_fee_percent'] === null ? $totals['cod_charge']->jsonSerialize() : null,
-                'cod_charge_percent' => $totals['cod_charge_percent'],
                 'gateway_fee' => $totals['gateway_fee']->jsonSerialize(),
                 'partner_profit' => $totals['profit']?->jsonSerialize(),
                 'banij_receivable' => $totals['banij_receivable']?->jsonSerialize(),
