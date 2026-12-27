@@ -59,10 +59,19 @@ class DashboardController extends Controller
         $role = $request->user('web')?->accountRole();
         $viewsOrders = $role?->hasPermission(AccountPermission::ViewOrders) ?? false;
 
-        // Sales and profit are Partner Selling's (D136): a package without it,
-        // and no website, has no overview to show and none is worked out.
-        $sells = app(Entitlements::class)->allows($account, PackageFeature::PartnerSellingEnabled)
+        /*
+         * Sales and profit are Partner Selling's (D136). A package without it,
+         * and no website, sees what it bought at wholesale instead; with
+         * neither, there is no overview to show and none is worked out.
+         */
+        $entitlements = app(Entitlements::class);
+        $sells = $entitlements->allows($account, PackageFeature::PartnerSellingEnabled)
             || Website::accountHasOpen((int) $account->id);
+        $mode = match (true) {
+            $sells => 'sales',
+            $entitlements->allows($account, PackageFeature::WholesaleEnabled) => 'wholesale',
+            default => null,
+        };
 
         return Inertia::render('dashboard', [
             'greeting' => $this->greeting($request->user('web')),
@@ -82,11 +91,23 @@ class DashboardController extends Controller
              * its own so a slow or failing one never holds up the rest.
              */
             'filters' => $filters->toArray(),
-            'showsOverview' => $sells,
-            'websiteOptions' => $sells && $viewsOrders ? $overview->websiteOptions($account) : [],
-            'kpis' => Inertia::defer(fn () => $sells ? $this->safely(fn () => $overview->kpis($filters, $viewsOrders)) : [], 'overview'),
-            'charts' => Inertia::defer(fn () => $sells ? $this->safely(fn () => $overview->charts($filters, $viewsOrders)) : [], 'overview'),
-            'lists' => Inertia::defer(fn () => $sells ? $this->safely(fn () => $overview->lists($filters, $viewsOrders)) : [], 'lists'),
+            'overview' => $mode,
+            'websiteOptions' => $mode === 'sales' && $viewsOrders ? $overview->websiteOptions($account) : [],
+            'kpis' => Inertia::defer(fn () => match ($mode) {
+                'sales' => $this->safely(fn () => $overview->kpis($filters, $viewsOrders)),
+                'wholesale' => $this->safely(fn () => $overview->wholesaleKpis($filters, $viewsOrders)),
+                default => [],
+            }, 'overview'),
+            'charts' => Inertia::defer(fn () => match ($mode) {
+                'sales' => $this->safely(fn () => $overview->charts($filters, $viewsOrders)),
+                'wholesale' => $this->safely(fn () => $overview->wholesaleCharts($filters, $viewsOrders)),
+                default => [],
+            }, 'overview'),
+            'lists' => Inertia::defer(fn () => match ($mode) {
+                'sales' => $this->safely(fn () => $overview->lists($filters, $viewsOrders)),
+                'wholesale' => $this->safely(fn () => $overview->wholesaleLists($filters, $viewsOrders)),
+                default => [],
+            }, 'lists'),
             // The Learning Center's newest videos, for every member alike (decided 2026-12-14).
             'learning' => Inertia::defer(fn () => $this->safely(fn () => [
                 'videos' => $request->user('web') === null ? [] : $learning->dashboard(LearningViewer::partner($request->user('web'))),

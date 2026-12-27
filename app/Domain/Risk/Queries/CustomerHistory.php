@@ -8,6 +8,7 @@ use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Queries\OrderCustomerDetails;
+use App\Domain\Restriction\FeatureRestrictions;
 use App\Domain\Risk\Courier\CourierHistory;
 use App\Domain\Risk\Courier\CourierRecord;
 use App\Domain\Risk\Enums\RiskListKind;
@@ -40,6 +41,7 @@ class CustomerHistory
         protected RiskFingerprint $fingerprint,
         protected RiskLists $lists,
         protected MobileNumber $mobiles,
+        protected FeatureRestrictions $restrictions,
     ) {}
 
     /** The customer's number on an order, in the form orders are found by. */
@@ -96,6 +98,8 @@ class CustomerHistory
             ])->values()->all(),
             'couriers' => $this->couriers($mobile, $order, $account),
             'list' => $this->listState($mobile, $account),
+            // What staff stopped for this number on every website (D137); never why.
+            'restrictions' => $this->restrictions->forScreensWithLabels($this->restrictions->customer($mobile)),
             'origin' => $account !== null || $assessment === null ? null : [
                 'ip' => $assessment->ip_masked,
                 'browser' => $assessment->browser,

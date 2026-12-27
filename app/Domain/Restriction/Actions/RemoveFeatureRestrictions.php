@@ -6,6 +6,7 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Restriction\Exceptions\RestrictionRefused;
 use App\Domain\Restriction\FeatureRestrictions;
 use App\Domain\Restriction\Models\FeatureRestriction;
+use App\Domain\Restriction\Models\RestrictedCustomer;
 use App\Domain\Restriction\RestrictionEvents;
 use App\Domain\Supplier\Models\Supplier;
 use App\Models\User;
@@ -33,7 +34,7 @@ class RemoveFeatureRestrictions
      *
      * @throws RestrictionRefused when none of them is in force
      */
-    public function handle(User $actor, BusinessAccount|Supplier $subject, array $publicIds, string $reason): array
+    public function handle(User $actor, BusinessAccount|Supplier|RestrictedCustomer $subject, array $publicIds, string $reason): array
     {
         $ended = DB::transaction(function () use ($actor, $subject, $publicIds, $reason) {
             $rows = FeatureRestriction::query()

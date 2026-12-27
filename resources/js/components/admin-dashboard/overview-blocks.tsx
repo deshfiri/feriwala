@@ -81,7 +81,14 @@ export const withComparison = (
         ? { name: `${section}-compared`, shape: compared as Shape }
         : { name: section, shape: plain as Shape };
 
-export function SalesCharts({ charts }: { charts?: DashboardCharts }) {
+export function SalesCharts({
+    charts,
+    buying = false,
+}: {
+    charts?: DashboardCharts;
+    /** What a wholesale-only package bought, rather than what was sold (D136). */
+    buying?: boolean;
+}) {
     const { t } = useTranslation();
     const [measure, setMeasure] = useState<'gmv' | 'orders'>('gmv');
 
@@ -106,9 +113,15 @@ export function SalesCharts({ charts }: { charts?: DashboardCharts }) {
             {charts.trend && (
                 <Panel
                     className="lg:col-span-2"
-                    title={t('dashboard.admin.sales_trend.title')}
+                    title={t(
+                        buying
+                            ? 'dashboard.partner.wholesale.trend_title'
+                            : 'dashboard.admin.sales_trend.title',
+                    )}
                     description={t(
-                        `dashboard.admin.sales_trend.by_${charts.trend.granularity}`,
+                        buying
+                            ? `dashboard.partner.wholesale.by_${charts.trend.granularity}`
+                            : `dashboard.admin.sales_trend.by_${charts.trend.granularity}`,
                     )}
                     action={
                         <ToggleGroup
@@ -124,7 +137,11 @@ export function SalesCharts({ charts }: { charts?: DashboardCharts }) {
                             )}
                         >
                             <ToggleGroupItem value="gmv" className="h-9 sm:h-8">
-                                {t('dashboard.admin.sales_trend.gmv')}
+                                {t(
+                                    buying
+                                        ? 'dashboard.partner.wholesale.amount'
+                                        : 'dashboard.admin.sales_trend.gmv',
+                                )}
                             </ToggleGroupItem>
                             <ToggleGroupItem
                                 value="orders"

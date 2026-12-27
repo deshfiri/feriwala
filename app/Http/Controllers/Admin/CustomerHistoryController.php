@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Models\Order;
+use App\Domain\Restriction\Models\RestrictedCustomer;
+use App\Domain\Restriction\Queries\RestrictionPanel;
 use App\Domain\Risk\Actions\AssessOrderRisk;
 use App\Domain\Risk\Actions\CheckCustomerWithCouriers;
 use App\Domain\Risk\Actions\HoldOrderForReview;
@@ -40,6 +42,7 @@ class CustomerHistoryController extends Controller
         protected RiskLists $lists,
         protected RiskFingerprint $fingerprint,
         protected AssessOrderRisk $assess,
+        protected RestrictionPanel $panel,
     ) {}
 
     public function show(Request $request, string $order): JsonResponse
@@ -145,8 +148,14 @@ class CustomerHistoryController extends Controller
         $held = $this->holds->isHeld($order);
         $id = $order->public_id;
 
+        $restricts = FraudProtectionPolicy::canRestrictCustomers($this->actor($request));
+        $mobile = $this->history->mobileOf($order);
+        $customer = $mobile === null ? null : (RestrictedCustomer::findByMobile($mobile) ?? new RestrictedCustomer);
+
         return new JsonResponse([
             ...$this->history->for($order),
+            // Staff only: the restrictions panel for this number, reasons and all (D137).
+            'restriction_panel' => $customer === null ? null : $this->panel->for($customer),
             'problems' => $problems ?? [__('fraud.courier.too_often')],
             'urls' => [
                 'check' => route('admin.orders.customer-history.check', $id),
@@ -154,6 +163,12 @@ class CustomerHistoryController extends Controller
                 'hold' => $reviews && in_array($order->status, OrderHolds::HOLDABLE, true) ? route('admin.orders.customer-history.hold', $id) : null,
                 'release' => $reviews && $held ? route('admin.orders.customer-history.release', $id) : null,
                 'reject' => $reviews && $held ? route('admin.orders.customer-history.reject', $id) : null,
+                'restrictions' => $restricts && $customer !== null ? [
+                    'store' => route('admin.orders.customer-restrictions.store', $id),
+                    // The restriction's own id goes where the placeholder is.
+                    'update' => route('admin.orders.customer-restrictions.update', [$id, '__restriction__']),
+                    'remove' => route('admin.orders.customer-restrictions.remove', $id),
+                ] : null,
             ],
         ], 200, ['Cache-Control' => 'no-store, private']);
     }
