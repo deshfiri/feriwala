@@ -124,6 +124,7 @@ class WholesaleCheckoutController extends Controller
                 'delivery_charge' => ($quote->deliveryDiscount === null ? $quote->delivery : $quote->delivery->plus($quote->deliveryDiscount))->jsonSerialize(),
                 'tax' => $quote->tax->toArray(),
                 'tax_added' => $quote->tax->addedTotal()->jsonSerialize(),
+                'platform_fee' => $quote->platformFee->shown(),
                 'total' => $quote->total->jsonSerialize(),
                 'addresses' => [
                     'billing' => $quote->billingAddress?->toSnapshot(),

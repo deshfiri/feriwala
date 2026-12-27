@@ -815,6 +815,7 @@ class AmendWholesaleOrder
                 'delivery' => $order->delivery->jsonSerialize(),
                 'extra_charge' => $extra->jsonSerialize(),
                 'tax' => $order->tax->jsonSerialize(),
+                'platform_fee' => $order->platformFeeLine(),
                 'total' => $order->total->jsonSerialize(),
                 'total_before' => $revision->total_before->jsonSerialize(),
                 'difference' => $revision->total_difference->jsonSerialize(),

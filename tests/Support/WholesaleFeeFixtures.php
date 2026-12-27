@@ -64,10 +64,11 @@ function wholesaleFeeWorld(string $percent = '3', string $wallet = '0.00'): void
     $settings->define('payment.sslcommerz.sandbox.store_id', 'payment', SettingType::String, 'store', isEncrypted: true);
     $settings->define('payment.sslcommerz.sandbox.store_password', 'payment', SettingType::String, 'pass', isEncrypted: true);
 
-    // What the gateway says of a payment, changed by a test through this object.
-    test()->gateway = new ArrayObject(['status' => 'VALID', 'currency_type' => 'BDT']);
+    // What the gateway says of a payment, changed by a test through this object. Asked by
+    // Banij itself, it answers, and has nothing of the payment yet: nobody has paid.
+    test()->gateway = new ArrayObject(['status' => 'VALID', 'currency_type' => 'BDT', 'APIConnect' => 'DONE', 'element' => []]);
     Http::fake(fn (ClientRequest $request) => str_contains($request->url(), 'gwprocess')
-        ? Http::response(['status' => 'SUCCESS', 'GatewayPageURL' => 'https://pay.test/go', 'sessionkey' => 'session-1'])
+        ? Http::response(['status' => 'SUCCESS', 'GatewayPageURL' => test()->gateway['page'] ?? 'https://pay.test/go', 'sessionkey' => 'session-1'])
         : Http::response(test()->gateway->getArrayCopy()));
 
     websiteTestFee(FeeType::WholesaleDelivery, 10000);

@@ -108,6 +108,28 @@ server's; the app shows them and never works one out.
   part; the wallet's part is already set aside. Choosing `wallet` there pays the rest from the
   wallet too, when it can.
 
+### Platform fee (D140)
+
+Banij may charge a Platform fee on the products of a wholesale order. It is part of the order's
+total, and the same from the wallet, online or part of each.
+
+- **Show it** wherever the app lists the charges, as the last line before the total: "Platform fee
+  (3%)". `platform_fee` is `{ percent, amount }` (`amount` is Money) in `GET /wholesale/cart`,
+  `GET /wholesale/checkout` and an order's `totals`. It is `null` when there is no fee: show no
+  line. Without this line the figures on the screen do not add up to `total`.
+- **In the cart** show `subtotal`, the fee, and `total_so_far`, which is the two together. Delivery,
+  tax and a coupon come at checkout, so do not call it the total.
+- **The rate changed before the order was paid:** `POST /wholesale/orders` (sent again for the same
+  confirmation) and `POST /wholesale/orders/{order}/payment` answer `422` with
+  `errors.platform_fee`. The order is cancelled, nothing was charged, and any part set aside in the
+  wallet is back. The products are still in the cart. Show the message, load
+  `GET /wholesale/checkout` again, show the new total, and let the person confirm and place it
+  again.
+- **A payment page already open** when the rate changes stays good: the order is paid at the total
+  that page shows. When the gateway cannot say whether it was paid there, nothing changes:
+  paying again answers `422` with `errors.order`, and placing it again `200` with `message`. Show
+  it, and let the person try again in a moment.
+
 ## 4. Website charges and renewals (paid from the wallet, no gateway)
 
 | Method | Path                                             |

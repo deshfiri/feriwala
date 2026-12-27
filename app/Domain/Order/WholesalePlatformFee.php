@@ -172,18 +172,28 @@ class WholesalePlatformFee
             return;
         }
 
-        // What the business's own wallet got back, when that is where it went.
-        $credit = WalletTransaction::query()
+        $part = new PlatformFeePart($fee, $refund->platform_fee_amount, $refund->platform_fee_base_amount);
+
+        // What the business's own wallet got back, when that is where it went: a credit for
+        // each kind of money it had paid with, and each carries its share of the fee.
+        $credits = WalletTransaction::query()
             ->whereIn('idempotency_key', array_map(fn (BalanceType $kind): string => 'order-refund:'.$refund->public_id.':'.$kind->value, BalanceType::cases()))
             ->orderBy('id')
-            ->value('id');
+            ->get();
 
-        $this->settle->giveBack(
-            new PlatformFeePart($fee, $refund->platform_fee_amount, $refund->platform_fee_base_amount),
-            $cause,
-            $refund,
-            $credit,
-        );
+        if ($credits->isEmpty()) {
+            $this->settle->giveBack($part, $cause, $refund);
+
+            return;
+        }
+
+        $shares = $part->among(array_values($credits->map(fn (WalletTransaction $credit): Money => $credit->amount)->all()));
+
+        foreach ($shares as $position => $share) {
+            if ($share !== null) {
+                $this->settle->giveBack($share, $cause, $refund, $credits[$position]?->id);
+            }
+        }
     }
 
     protected function of(Order $order): ?PlatformFee

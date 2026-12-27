@@ -29,6 +29,7 @@ use App\Domain\Order\Enums\ReturnStatus;
 use App\Domain\Order\Enums\WholesaleDestination;
 use App\Domain\Order\Enums\WholesalePaymentModel;
 use App\Domain\PlatformFee\Models\PlatformFee;
+use App\Domain\PlatformFee\PlatformFeeRates;
 use App\Domain\PlatformFee\PlatformFeeTerms;
 use App\Domain\Risk\Models\OrderRiskAssessment;
 use App\Domain\Website\Models\Website;
@@ -365,6 +366,19 @@ class Order extends Model
     public function platformFee(): HasOne
     {
         return $this->hasOne(PlatformFee::class);
+    }
+
+    /**
+     * The Platform fee as every page lists it among a wholesale order's charges, with the
+     * rate it was worked out at (D140); null when there is none, which is not listed.
+     *
+     * @return array{percent: string, amount: array{amount: string, currency: string, formatted: string}}|null
+     */
+    public function platformFeeLine(): ?array
+    {
+        return $this->platform_fee->isPositive() && $this->platformFee !== null
+            ? ['percent' => PlatformFeeRates::shown($this->platformFee->percent), 'amount' => $this->platform_fee->jsonSerialize()]
+            : null;
     }
 
     /**

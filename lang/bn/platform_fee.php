@@ -12,6 +12,11 @@ return [
         'vendor' => 'ভেন্ডর',
     ],
 
+    // Among an order's charges, on every page and its invoice.
+    'line' => 'প্ল্যাটফর্ম ফি (:percent%)',
+    // In a payment or a refund that is partly the fee.
+    'included' => 'এর মধ্যে প্ল্যাটফর্ম ফি',
+
     // Admin → Settings → Payments.
     'settings' => [
         'title' => 'প্ল্যাটফর্ম ফি',

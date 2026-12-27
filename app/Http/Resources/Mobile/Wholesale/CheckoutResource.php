@@ -7,6 +7,7 @@ use App\Domain\Catalog\Models\ProductAttributeValue;
 use App\Domain\Wholesale\Data\CartLineQuote;
 use App\Domain\Wholesale\Data\CheckoutQuote;
 use App\Http\Resources\Mobile\MoneyResource;
+use App\Http\Resources\Mobile\PlatformFeeLineResource;
 use App\Support\Money\Money;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -89,6 +90,11 @@ class CheckoutResource extends JsonResource
             'tax' => $quote->tax->toArray(),
             /** Tax added on top of the prices; inclusive tax is already in them. */
             'tax_added' => new MoneyResource($quote->tax->addedTotal()),
+            /**
+             * The Platform fee on the products after their discount, part of `total`, or `null`
+             * when there is none (D140). The same whatever the order is paid with.
+             */
+            'platform_fee' => PlatformFeeLineResource::nullable($quote->platformFee),
             'total' => new MoneyResource($quote->total),
             'addresses' => [
                 'billing' => $quote->billingAddress?->toSnapshot(),

@@ -1,7 +1,7 @@
 import { RestrictedPage } from '@/components/restrictions/restricted-state';
 import type { RestrictedPageProp } from '@/lib/restrictions';
 import type { ComponentProps } from 'react';
-import { Form, Head, Link, router } from '@inertiajs/react';
+import { Form, Head, Link, router, usePage } from '@inertiajs/react';
 import { ArrowLeft, MapPin, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import AddressController from '@/actions/App/Http/Controllers/Erp/AddressController';
@@ -47,6 +47,7 @@ type Props = {
  */
 function WholesaleCheckoutPage({ checkout }: Props) {
     const { t } = useTranslation();
+    const { errors } = usePage().props;
     const coupon = checkout.coupon;
 
     return (
@@ -69,6 +70,17 @@ function WholesaleCheckoutPage({ checkout }: Props) {
 
                 <div className="grid grid-cols-1 items-start gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
                     <div className="min-w-0 space-y-4 sm:space-y-6">
+                        {/*
+                            Back from paying an order the Platform fee had moved
+                            on from (D140): it was closed, nothing was charged,
+                            and this page has the new total.
+                        */}
+                        {errors.platform_fee && (
+                            <Notice tone="warning" role="alert">
+                                {errors.platform_fee}
+                            </Notice>
+                        )}
+
                         <SectionCard
                             title={t('wholesale.checkout.items')}
                             contentClassName="p-0"
@@ -194,6 +206,20 @@ function WholesaleCheckoutPage({ checkout }: Props) {
                                     >
                                         <MoneyAmount
                                             amount={checkout.tax_added}
+                                        />
+                                    </SummaryRow>
+                                )}
+                                {checkout.platform_fee && (
+                                    <SummaryRow
+                                        label={t('platform_fee.line', {
+                                            percent:
+                                                checkout.platform_fee.percent,
+                                        })}
+                                    >
+                                        <MoneyAmount
+                                            amount={
+                                                checkout.platform_fee.amount
+                                            }
                                         />
                                     </SummaryRow>
                                 )}

@@ -29,6 +29,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
+use Laravel\Sanctum\Sanctum;
 
 /*
  * The Platform fee on wholesale buying (D140), from the cart to the order's payment: part
@@ -309,6 +310,80 @@ describe('an order still awaiting payment when the rate changes', function () {
         expect($order->refresh()->status)->toBe(OrderStatus::Paid)
             ->and(wholesaleFeeTotals($order))->toContain('fee 150.00, total 5250.00')
             ->and(platformFeeEntries($order))->toBe(['collected settled 150.00 on 5000.00']);
+    });
+
+    it('stays as it was while the gateway cannot say whether it was paid on the page it opened', function (Closure $pay) {
+        wholesaleFeeWorld(wallet: '6000.00');
+        wholesaleFeeCart();
+        wholesaleFeePlace()->assertSessionHasNoErrors();
+        $order = wholesaleFeeOrder();
+        test()->gateway['APIConnect'] = 'FAILED';
+        platformFeeRate(PlatformFeeCategory::Wholesale, '4');
+
+        $pay($order);
+
+        expect($order->refresh()->status)->toBe(OrderStatus::PaymentPending)
+            ->and($order->payment->status)->toBe(PaymentStatus::Initiated)
+            ->and(StockItem::query()->where('product_id', $this->panjabi->id)->sole()->available)->toBe(90)
+            ->and(wholesaleFeeWallet())->toBe('6000.00');
+
+        // It had been paid there all along, and the notice arrives.
+        wholesaleFeeNotify($order->payment)->assertOk();
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Paid)
+            ->and(platformFeeEntries($order))->toBe(['collected settled 150.00 on 5000.00']);
+    })->with([
+        'going back to the gateway' => [fn (Order $order) => test()->post(route('wholesale.orders.payment.store', $order->public_id))
+            ->assertSessionHasErrors(['order' => __('orders.refused.payment_unconfirmed')])],
+        'paying from the wallet instead' => [fn (Order $order) => test()->post(route('wholesale.orders.payment.store', $order->public_id), ['payment_method' => 'wallet'])
+            ->assertSessionHasErrors(['order' => __('orders.refused.payment_unconfirmed')])],
+        'placing the same checkout again' => [fn (Order $order) => test()->post(route('wholesale.orders.store'), ['fingerprint' => Cart::query()->sole()->confirmed_fingerprint])
+            ->assertRedirect(route('wholesale.orders.show', $order->public_id))],
+        'paying it in the app' => [function (Order $order) {
+            Sanctum::actingAs(test()->account->owner);
+            test()->postJson(route('mobile.v1.wholesale.orders.payment.store', $order->public_id))
+                ->assertUnprocessable()->assertJsonValidationErrors(['order' => __('orders.refused.payment_unconfirmed')]);
+        }],
+        'placing it again in the app' => [function (Order $order) {
+            Sanctum::actingAs(test()->account->owner);
+            test()->postJson(route('mobile.v1.wholesale.orders.store'), ['fingerprint' => Cart::query()->sole()->confirmed_fingerprint])
+                ->assertOk()->assertJsonPath('data.id', $order->public_id)
+                ->assertJsonPath('redirect_url', null)->assertJsonPath('message', __('orders.refused.payment_unconfirmed'));
+        }],
+    ]);
+
+    it('is paid and not closed when the gateway says so before its notice arrives', function () {
+        wholesaleFeeWorld(wallet: '6000.00');
+        wholesaleFeeCart();
+        wholesaleFeePlace()->assertSessionHasNoErrors();
+        $order = wholesaleFeeOrder();
+        $paid = ['status' => 'VALID', 'val_id' => 'val-1', 'tran_id' => $order->payment->reference, 'currency_amount' => '5250.00', 'currency_type' => 'BDT'];
+        test()->gateway->exchangeArray([...$paid, 'APIConnect' => 'DONE', 'element' => [$paid]]);
+        platformFeeRate(PlatformFeeCategory::Wholesale, '4');
+
+        $this->post(route('wholesale.orders.payment.store', $order->public_id))
+            ->assertSessionHasErrors(['payment_method' => __('orders.refused.already_paid_elsewhere')]);
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Paid)
+            ->and(wholesaleFeeTotals($order))->toContain('fee 150.00, total 5250.00')
+            ->and(platformFeeEntries($order))->toBe(['collected settled 150.00 on 5000.00'])
+            ->and(wholesaleFeeWallet())->toBe('6000.00');
+    });
+
+    it('closes when no payment page was ever opened for it, without asking the gateway', function () {
+        wholesaleFeeWorld();
+        test()->gateway['page'] = '';
+        test()->gateway['APIConnect'] = 'FAILED';
+        wholesaleFeeCart();
+        wholesaleFeePlace()->assertSessionHasNoErrors();
+        $order = wholesaleFeeOrder();
+        expect($order->payment->status)->toBe(PaymentStatus::Draft);
+        platformFeeRate(PlatformFeeCategory::Wholesale, '4');
+
+        $this->post(route('wholesale.orders.payment.store', $order->public_id))
+            ->assertSessionHasErrors(['platform_fee' => __('orders.refused.platform_fee_changed')]);
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Cancelled);
     });
 
     it('goes on as it was when what it comes to is the same', function (Closure $change) {

@@ -126,6 +126,7 @@ class WholesaleOrderTracking
                 'tax' => $order->tax->jsonSerialize(),
                 'tax_included' => $order->tax_included->jsonSerialize(),
                 'extra_charge' => $order->extra_charge?->isPositive() === true ? ['amount' => $order->extra_charge->jsonSerialize(), 'label' => $order->extra_charge_label] : null,
+                'platform_fee' => $order->platformFeeLine(),
                 'total' => $order->total->jsonSerialize(),
             ],
             'coupon_code' => $order->coupon_code,

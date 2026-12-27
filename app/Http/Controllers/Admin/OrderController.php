@@ -318,6 +318,7 @@ class OrderController extends Controller
                     'tax' => $record->tax->isPositive() ? $record->tax->jsonSerialize() : null,
                     'cod_fee' => $record->cod_fee->isPositive() ? $record->cod_fee->jsonSerialize() : null,
                     'extra_charge' => $record->extra_charge?->isPositive() === true ? ['amount' => $record->extra_charge->jsonSerialize(), 'label' => $record->extra_charge_label] : null,
+                    'platform_fee' => $record->platformFeeLine(),
                     'total' => $record->total->jsonSerialize(),
                 ],
                 'lines' => $record->items->map(function (OrderItem $item) use ($mediaStore, $allocation): array {
@@ -548,6 +549,7 @@ class OrderController extends Controller
                     'tax_included' => $record->tax_included->jsonSerialize(),
                     'cod_fee' => $record->cod_fee->isPositive() ? $record->cod_fee->jsonSerialize() : null,
                     'extra_charge' => $record->extra_charge?->isPositive() === true ? ['amount' => $record->extra_charge->jsonSerialize(), 'label' => $record->extra_charge_label] : null,
+                    'platform_fee' => $record->platformFeeLine(),
                     'total' => $record->total->jsonSerialize(),
                 ],
                 'lines' => $record->items->map(fn (OrderItem $item) => [
@@ -862,6 +864,7 @@ class OrderController extends Controller
                 'discount' => $record->discount->jsonSerialize(),
                 'delivery' => $record->delivery->jsonSerialize(),
                 'tax' => $record->tax->jsonSerialize(),
+                'platform_fee' => $record->platformFeeLine(),
                 'total' => $record->total->jsonSerialize(),
             ],
             'payment' => $payment === null ? null : [
@@ -975,7 +978,7 @@ class OrderController extends Controller
             return null;
         }
 
-        if (in_array($column, ['subtotal', 'discount', 'delivery', 'delivery_tax', 'tax', 'tax_included', 'cod_fee', 'extra_charge', 'total'], true)) {
+        if (in_array($column, ['subtotal', 'discount', 'delivery', 'delivery_tax', 'tax', 'tax_included', 'cod_fee', 'extra_charge', 'platform_fee', 'total'], true)) {
             return Money::fromDecimal((string) $value, Currency::from($currency))->format();
         }
 

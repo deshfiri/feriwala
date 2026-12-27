@@ -5,6 +5,7 @@ import StatCard, { StatCardGrid } from '@/components/stat-card';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import type { StatusTone } from '@/lib/status';
+import type { PlatformFeeLine } from '@/types/orders';
 import { cn } from '@/lib/utils';
 
 /**
@@ -139,6 +140,7 @@ export type OrderTotalsData = {
     cod_fee?: Money | null;
     /** One additional charge on a wholesale order, by the name staff gave it (D71). */
     extra_charge?: { amount: Money; label: string } | null;
+    platform_fee?: PlatformFeeLine | null;
     total: Money;
 };
 
@@ -220,6 +222,15 @@ export function OrderTotals({
                 {totals.extra_charge && (
                     <TotalRow label={totals.extra_charge.label}>
                         <MoneyAmount amount={totals.extra_charge.amount} />
+                    </TotalRow>
+                )}
+                {totals.platform_fee && (
+                    <TotalRow
+                        label={t('platform_fee.line', {
+                            percent: totals.platform_fee.percent,
+                        })}
+                    >
+                        <MoneyAmount amount={totals.platform_fee.amount} />
                     </TotalRow>
                 )}
                 <TotalRow label={t('orders.view.grand_total')} strong>

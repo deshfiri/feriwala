@@ -27,8 +27,8 @@ final class RevisableOrderState
         'customer', 'billing_address', 'shipping_address',
         'subtotal', 'discount', 'delivery',
         'delivery_area', 'delivery_district_id', 'delivery_fee_rule_id', 'delivery_tax', 'delivery_tax_mode',
-        'tax', 'tax_included', 'cod_fee', 'total', 'coupon_code',
-        'extra_charge', 'extra_charge_label', 'platform_fee',
+        'tax', 'tax_included', 'cod_fee', 'platform_fee', 'total', 'coupon_code',
+        'extra_charge', 'extra_charge_label',
     ];
 
     private const JSON_COLUMNS = ['customer', 'billing_address', 'shipping_address'];

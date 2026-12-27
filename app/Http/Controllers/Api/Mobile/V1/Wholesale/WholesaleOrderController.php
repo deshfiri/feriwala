@@ -98,7 +98,9 @@ class WholesaleOrderController extends MobileController
      * opened (the order stays placed and `message` says why; continue with
      * `POST /wholesale/orders/{order}/payment`). Errors: `403`
      * `wholesale_not_allowed`; `422` when the summary changed, the cart is not
-     * ready, stock is short or a KYC re-verification blocks new orders.
+     * ready, stock is short or a KYC re-verification blocks new orders, and with
+     * `errors.platform_fee` when the Platform fee changed before a placed order was
+     * paid: that order is closed, nothing was charged, and the cart is as it was.
      *
      * @response 201 array{data: array<string, mixed>, payment_methods: list<array<string, mixed>>, can: array{pay: bool, cancel: bool}, redirect_url: string|null, message: string|null}
      */
@@ -142,7 +144,9 @@ class WholesaleOrderController extends MobileController
      * Answers with `redirect_url` to open the gateway, or null once the wallet
      * has paid. Paying from the wallet twice does not charge twice. Errors:
      * `403` `wholesale_not_allowed`; `404`; `422` when the order cannot be paid
-     * any more, the method is unavailable or the wallet cannot cover it; `503`
+     * any more, the method is unavailable or the wallet cannot cover it, and with
+     * `errors.platform_fee` when the Platform fee changed since: the order is then
+     * closed, nothing was charged, and its products are still in the cart; `503`
      * `gateway_unavailable` when the gateway cannot be reached.
      *
      * @response array{data: array<string, mixed>, payment_methods: list<array<string, mixed>>, can: array{pay: bool, cancel: bool}, redirect_url: string|null, message: string|null}

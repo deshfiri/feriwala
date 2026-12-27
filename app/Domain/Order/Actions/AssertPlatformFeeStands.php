@@ -3,6 +3,8 @@
 namespace App\Domain\Order\Actions;
 
 use App\Domain\Billing\Actions\SettlePayment;
+use App\Domain\Billing\Enums\PaymentStatus;
+use App\Domain\Billing\Models\Payment;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\UnpaidOrderCancellation;
@@ -24,7 +26,8 @@ use App\Support\Concurrency\Exceptions\LockTimeout;
  * showing the old one.
  *
  * A gateway page opened before the change is honoured at the total it shows: paid there,
- * the order is paid. So the gateway is asked first, before an order is closed.
+ * the order is paid. So the gateway is asked first, and an order is closed only when it
+ * says nobody has paid. When it cannot say, the order stays as it is.
  */
 class AssertPlatformFeeStands
 {
@@ -36,7 +39,7 @@ class AssertPlatformFeeStands
     ) {}
 
     /**
-     * @throws OrderRefused when the fee has changed, or the order turns out to be paid
+     * @throws OrderRefused when the fee has changed, or the order is paid or may be
      * @throws LockTimeout when a settlement is holding the payment
      */
     public function handle(Order $order): void
@@ -49,21 +52,38 @@ class AssertPlatformFeeStands
             return;
         }
 
-        $payment = $order->payment;
-        $paid = $payment === null ? null : $this->paidAtGateway->reference($payment);
-
-        if ($payment !== null && $paid !== null) {
-            try {
-                $this->settle->handle($payment, $paid);
-            } catch (GatewayUnavailable) {
-                // The sweep will confirm it; either way it is not closed.
-            }
-
-            throw OrderRefused::alreadyPaidElsewhere();
+        // Nobody can have paid on a page that was never opened.
+        if ($order->payment !== null && $order->payment->status !== PaymentStatus::Draft) {
+            $this->assertNotPaid($order->payment);
         }
 
         $this->cancel->handle($order, UnpaidOrderCancellation::PlatformFeeChanged);
 
         throw OrderRefused::platformFeeChanged();
+    }
+
+    /**
+     * @throws OrderRefused when it was paid, and when the gateway cannot say
+     * @throws LockTimeout
+     */
+    protected function assertNotPaid(Payment $payment): void
+    {
+        try {
+            $paid = $this->paidAtGateway->answer($payment);
+        } catch (GatewayUnavailable) {
+            throw OrderRefused::paymentUnconfirmed();
+        }
+
+        if ($paid === null) {
+            return;
+        }
+
+        try {
+            $this->settle->handle($payment, $paid);
+        } catch (GatewayUnavailable) {
+            // The sweep will confirm it; either way it is not closed.
+        }
+
+        throw OrderRefused::alreadyPaidElsewhere();
     }
 }

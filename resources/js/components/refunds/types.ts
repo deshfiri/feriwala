@@ -20,6 +20,8 @@ export type RefundRow = {
 
 export type RefundDetail = RefundRow & {
     reason: string;
+    /** How much of it is a wholesale order's Platform fee (D140). */
+    platform_fee: Money | null;
     component: string;
     customer: { name: string | null; phone: string | null } | null;
     payment: {

@@ -127,6 +127,12 @@ class OrderRefused extends RuntimeException
         return new self(__('orders.refused.payment_in_flight'), 'order');
     }
 
+    /** The gateway cannot say whether it was paid there, so nothing about the order may change yet. */
+    public static function paymentUnconfirmed(): self
+    {
+        return new self(__('orders.refused.payment_unconfirmed'), 'order');
+    }
+
     /** A Partner-owned payment whose receivable snapshot is missing: the gateway is not contacted (D36). */
     public static function partnerGatewayNotReady(): self
     {

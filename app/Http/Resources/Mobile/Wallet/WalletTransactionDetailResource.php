@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Mobile\Wallet;
 
+use App\Domain\PlatformFee\Queries\PlatformFeeInMovement;
 use App\Domain\Wallet\Models\WalletTransaction;
 use App\Http\Resources\Mobile\MoneyResource;
 use Illuminate\Http\Request;
@@ -21,6 +22,8 @@ class WalletTransactionDetailResource extends WalletTransactionResource
         return [
             ...parent::toArray($request),
             'payment_reference' => $this->payment?->reference,
+            /** How much of it is a wholesale order's Platform fee (D140), or `null` when none is. */
+            'platform_fee' => MoneyResource::nullable(app(PlatformFeeInMovement::class)->of($this->resource)),
             'currency' => $this->currency_code,
             'entries' => $this->ledgerEntries->map(fn ($entry) => [
                 'reference' => $entry->reference,

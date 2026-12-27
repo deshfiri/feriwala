@@ -43,6 +43,7 @@ class OrderInvoiceDocument
         $cashOnDelivery = $order->isCashOnDelivery();
         $shipment = $order->shipments->last();
         $seller = $this->brand->forOrder($order);
+        $platformFee = $order->platformFeeLine();
 
         return [
             'reference' => $order->reference,
@@ -76,6 +77,11 @@ class OrderInvoiceDocument
             'extra_charge' => $order->extra_charge?->isPositive() === true
                 ? ['label' => (string) $order->extra_charge_label, 'amount' => $order->extra_charge->format()]
                 : null,
+            // On its products, part of a wholesale order's total (D140).
+            'platform_fee' => $platformFee === null ? null : [
+                'label' => __('platform_fee.line', ['percent' => $platformFee['percent']]),
+                'amount' => $platformFee['amount']['formatted'],
+            ],
             // What the courier collects at the door: the whole total for unpaid cash on delivery.
             'collect' => $cashOnDelivery && $payment !== OrderPaymentState::Paid ? $order->total->format() : null,
             'payment' => $payment?->value,

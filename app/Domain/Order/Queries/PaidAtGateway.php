@@ -20,6 +20,23 @@ class PaidAtGateway
      */
     public function reference(Payment $payment): ?string
     {
+        try {
+            return $this->answer($payment);
+        } catch (GatewayUnavailable) {
+            // It cannot say — and a gateway that is down is often why the payer is here.
+            return null;
+        }
+    }
+
+    /**
+     * The same, for a caller that may not go on without an answer.
+     *
+     * @return string|null the gateway's reference when it was paid, null only when it was not
+     *
+     * @throws GatewayUnavailable when the gateway cannot say
+     */
+    public function answer(Payment $payment): ?string
+    {
         $gateway = (string) $payment->gateway;
 
         if ($gateway === '' || ! $this->gateways->isImplemented($gateway)) {
@@ -32,12 +49,7 @@ class PaidAtGateway
             return null;
         }
 
-        try {
-            $result = $driver->status((string) ($payment->gateway_reference ?: $payment->reference));
-        } catch (GatewayUnavailable) {
-            // It cannot say — and a gateway that is down is often why the payer is here.
-            return null;
-        }
+        $result = $driver->status((string) ($payment->gateway_reference ?: $payment->reference));
 
         return $result->isPaid() ? $result->gatewayReference : null;
     }

@@ -58,6 +58,7 @@ const refund = (over: Partial<RefundDetail> = {}): RefundDetail => ({
     requested_by: null,
     requested_at: null,
     reason: 'One was not kept.',
+    platform_fee: null,
     component: 'Website goods',
     customer: { name: 'Ayesha Rahman', phone: null },
     payment: {
