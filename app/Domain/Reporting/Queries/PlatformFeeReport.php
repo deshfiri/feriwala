@@ -72,7 +72,7 @@ class PlatformFeeReport
     /** How an order is paid, as its own payment says. A vendor's payable has none. */
     public const METHODS = ['cod', 'online', 'wallet', 'wallet_online'];
 
-    /** An order that has not reached its customer, and still may. */
+    /** Website orders with no profit worked out yet, because they are still on their way. */
     protected const ON_THE_WAY = [
         OrderStage::Pending,
         OrderStage::Confirmed,
@@ -377,10 +377,12 @@ class PlatformFeeReport
     {
         return $this->ofOrders(DB::table('partner_storefront_profits as profits')->join('orders', 'orders.id', '=', 'profits.order_id'))
             ->whereIn('profits.status', array_map(fn (StorefrontProfitStatus $status): string => $status->value, StorefrontProfitStatus::owing()))
+            ->whereNotIn('orders.delivery_status', [OrderDeliveryStatus::Returned->value, OrderDeliveryStatus::Refunded->value])
             ->where(fn (Builder $query) => $query
                 ->whereNotNull('profits.delivered_at')
-                ->orWhereIn('orders.stage', self::stagesOnTheWay()))
-            ->whereNotIn('orders.delivery_status', [OrderDeliveryStatus::Returned->value, OrderDeliveryStatus::Refunded->value])
+                ->orWhere(fn (Builder $undelivered) => $undelivered
+                    ->whereNotIn('orders.stage', [OrderStage::Returned->value, OrderStage::Cancelled->value])
+                    ->where('orders.delivery_status', '!=', OrderDeliveryStatus::ReturnRequested->value)))
             // Without a rate it is under the COD fee.
             ->whereRaw("profits.breakdown->>'platform_fee_percent' is not null")
             ->selectRaw(
@@ -414,7 +416,7 @@ class PlatformFeeReport
             ->whereNotNull('orders.placed_at')
             ->whereNull('orders.cancelled_at')
             ->where('orders.status', '!=', OrderStatus::Draft->value)
-            ->whereIn('orders.stage', self::stagesOnTheWay())
+            ->whereIn('orders.stage', array_map(fn (OrderStage $stage): string => $stage->value, self::ON_THE_WAY))
             ->whereRaw('(payments.gateway is null or payments.completed_at is null or fees.id is not null)')
             ->whereNotExists(fn (Builder $profit) => $profit->from('partner_storefront_profits')->whereColumn('partner_storefront_profits.order_id', 'orders.id'))
             ->selectRaw(
@@ -509,14 +511,6 @@ class PlatformFeeReport
                 .'round('.SupplierPayableBreakdowns::standingSql().' * rates.vendor / 100, 2) as amount, '
                 .'null::text as cause',
             );
-    }
-
-    /**
-     * @return list<string>
-     */
-    protected static function stagesOnTheWay(): array
-    {
-        return array_map(fn (OrderStage $stage): string => $stage->value, self::ON_THE_WAY);
     }
 
     /** Orders in Taka, each with the payment it was placed with. */

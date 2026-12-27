@@ -252,7 +252,7 @@ describe('what is still to come', function () {
         ],
     ]);
 
-    it('is nothing of a parcel that came back', function (string $method, array $delivered) {
+    it('is nothing of a parcel that came back', function (string $method, OrderDeliveryStatus $before, string $askedFor) {
         $order = platformFeeOrder($method);
         if ($method === 'online') {
             platformFeePay($order);
@@ -264,10 +264,12 @@ describe('what is still to come', function () {
             app(SettleStorefrontProfit::class)->sync($order->refresh());
         };
 
-        $move(OrderDeliveryStatus::CourierAssigned, OrderDeliveryStatus::Shipped, OrderDeliveryStatus::OutForDelivery, ...$delivered);
+        $move(OrderDeliveryStatus::CourierAssigned, OrderDeliveryStatus::Shipped, OrderDeliveryStatus::OutForDelivery, $before);
         expect(feeReportFigures()['total'])->toBe($method === 'online' ? '0.00 - 0.00 = 0.00, 20.00 to come' : '0.00 - 0.00 = 0.00, 10.00 to come');
 
-        $move(OrderDeliveryStatus::ReturnRequested, OrderDeliveryStatus::Returned);
+        $move(OrderDeliveryStatus::ReturnRequested);
+        expect(feeReportFigures()['total'])->toBe("0.00 - 0.00 = 0.00, {$askedFor} to come");
+        $move(OrderDeliveryStatus::Returned);
 
         // Its profit still holds the whole order's fee, and will never be paid.
         $profit = platformFeeProfit($order);
@@ -276,9 +278,10 @@ describe('what is still to come', function () {
             ->and(feeReportFigures())->toBe(['total' => '0.00 - 0.00 = 0.00, 0.00 to come'])
             ->and(feeReportRecords())->toBe([]);
     })->with([
-        'refused at the door' => ['cod', [OrderDeliveryStatus::FailedDelivery]],
-        'refused, and paid for online' => ['online', [OrderDeliveryStatus::FailedDelivery]],
-        'delivered, and all of it back within the day' => ['cod', [OrderDeliveryStatus::Delivered]],
+        'refused at the door' => ['cod', OrderDeliveryStatus::FailedDelivery, '0.00'],
+        'refused, and paid for online' => ['online', OrderDeliveryStatus::FailedDelivery, '0.00'],
+        // Kept until it is back: it may still be turned down.
+        'delivered, and all of it back within the day' => ['cod', OrderDeliveryStatus::Delivered, '10.00'],
     ]);
 
     it('is on the goods a vendor is still to be paid for, at the rate in force, held or not', function () {

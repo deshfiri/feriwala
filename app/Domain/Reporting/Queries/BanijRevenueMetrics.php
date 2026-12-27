@@ -4,8 +4,6 @@ namespace App\Domain\Reporting\Queries;
 
 use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Domain\Order\Actions\SettleExchangeShare;
-use App\Domain\Order\Enums\DeliveryChargeKind;
-use App\Domain\Order\Enums\DeliveryChargeStatus;
 use App\Domain\Order\Enums\PartnerPayableStatus;
 use App\Domain\Order\Enums\StorefrontProfitStatus;
 use App\Domain\Order\Models\OrderDeliveryCharge;
@@ -181,11 +179,7 @@ class BanijRevenueMetrics
                         ->whereExists(fn (Builder $payable) => $payable->from('partner_payables')
                             ->whereColumn('partner_payables.order_id', 'profits.order_id')
                             ->where('partner_payables.status', '!=', PartnerPayableStatus::Reversed->value))
-                        ->orWhereExists(fn (Builder $charge) => $charge->from('order_delivery_charges')
-                            ->whereColumn('order_delivery_charges.order_id', 'profits.order_id')
-                            ->where('order_delivery_charges.kind', DeliveryChargeKind::CodShortfall->value)
-                            ->where('order_delivery_charges.entry_type', OrderDeliveryCharge::CHARGE)
-                            ->where('order_delivery_charges.status', '!=', DeliveryChargeStatus::Reversed->value)))))
+                        ->orWhereExists(OrderDeliveryCharge::query()->codShortfall()->whereColumn('order_delivery_charges.order_id', 'profits.order_id')))))
             ->tap(fn (Builder $q) => $this->between($q, DB::raw('coalesce(profits.released_at, profits.release_at)'), $from, $to))
             ->selectRaw("(profits.breakdown->>'cod_charge')::numeric as amount");
 
