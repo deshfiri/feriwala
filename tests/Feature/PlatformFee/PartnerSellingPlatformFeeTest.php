@@ -3,6 +3,7 @@
 use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Billing\Documents\BillingDocument;
 use App\Domain\Order\Actions\ConfirmOrderPayment;
+use App\Domain\Order\Actions\FollowPlatformFeeRate;
 use App\Domain\Order\Actions\ReleaseDueStorefrontProfits;
 use App\Domain\Order\Actions\SettleStorefrontProfit;
 use App\Domain\Order\Enums\DeliveryChargeStatus;
@@ -569,6 +570,38 @@ describe('an order from before it', function () {
 
         expect(platformFeeBalance())->toBe('390.00')
             ->and(platformFeeEntries($order))->toBe(['collected settled 10.00 on 1000.00']);
+    });
+
+    it('keeps the COD fee when a return is opened after the loss it left was charged', function () {
+        // ৳300 of the ৳1,100 collected: ৳1,000 − ৳600 − ৳800 − ৳3, 1% of the ৳300.
+        $order = platformFeeOrder();
+        platformFeeBefore(function () use ($order): void {
+            platformFeeDeliver($order, fields: ['collectedCod' => platformFeeTaka('300.00'), 'adjustmentReason' => 'Most of it was refused.']);
+            platformFeeSweep();
+        });
+        $charge = OrderDeliveryCharge::query()->where('order_id', $order->id)->sole();
+        expect($charge->amount->toDecimal())->toBe('403.00');
+
+        platformFeeRate(PlatformFeeCategory::PartnerCod, '20');
+        // Asked for, and turned down: nothing came back.
+        platformFeeReturn($order, 1, follow: false);
+        DB::table('order_return_items')->update(['received_quantity' => 0]);
+        $case = DB::table('order_returns')->where('order_id', $order->id);
+
+        foreach (['requested' => StorefrontProfitStatus::Blocked, 'rejected' => StorefrontProfitStatus::NoProfit] as $status => $stands) {
+            (clone $case)->update(['status' => $status, 'decision_note' => 'Nothing was sent back.', 'decided_at' => now()]);
+            app(SettleStorefrontProfit::class)->sync($order->refresh());
+            expect(app(FollowPlatformFeeRate::class)->handle(100))->toBe(0);
+            app(SettleStorefrontProfit::class)->sync($order->refresh());
+
+            $profit = platformFeeProfit($order);
+            expect($profit->status)->toBe($stands)
+                ->and($profit->formula_version)->toBe(StorefrontProfitCalculator::COD_FEE_FORMULA)
+                ->and($profit->breakdown['cod_charge'])->toBe('3.00');
+        }
+
+        expect(platformFeeEntries($order))->toBe([])
+            ->and(OrderDeliveryCharge::query()->where('order_id', $order->id)->sole()->status)->toBe($charge->status);
     });
 
     it('has none when its customer paid online before it began', function () {

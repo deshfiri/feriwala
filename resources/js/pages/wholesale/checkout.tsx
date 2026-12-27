@@ -115,9 +115,12 @@ function WholesaleCheckoutPage({ checkout }: Props) {
                             </ul>
                         </SectionCard>
 
-                        {!checkout.pending_order && (
-                            <DestinationPicker checkout={checkout} />
-                        )}
+                        {/* Only when there is a choice: a wholesale-only
+                            package has its purchases delivered (D136). */}
+                        {!checkout.pending_order &&
+                            checkout.destinations.length > 1 && (
+                                <DestinationPicker checkout={checkout} />
+                            )}
 
                         <AddressPicker checkout={checkout} />
 
@@ -563,6 +566,7 @@ function DestinationPicker({ checkout }: { checkout: CheckoutSummary }) {
                 name="destination"
                 label={t('wholesale.checkout.destination.title')}
                 className="[&_legend]:sr-only"
+                tall
                 value={checkout.destination ?? ''}
                 onChange={choose}
                 disabled={saving}

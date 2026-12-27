@@ -84,7 +84,7 @@ class WholesaleCartController extends Controller
             'variant' => ['nullable', 'string', 'max:64'],
             'quantity' => ['required', 'integer', 'min:1', 'max:1000000'],
             // "Buy more" from My Products keeps the purchase at Banij Warehouse (2026-12-14).
-            'destination' => ['nullable', Rule::enum(WholesaleDestination::class)],
+            'destination' => ['nullable', Rule::in(WholesaleDestination::valuesFor($account))],
             'order_now' => ['nullable', 'boolean'],
         ]);
 

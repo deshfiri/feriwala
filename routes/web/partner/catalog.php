@@ -27,10 +27,13 @@ use Illuminate\Support\Facades\Route;
 Route::get('catalog', [BusinessCatalogController::class, 'products'])
     ->name('catalog.index');
 // What the account has bought, with reordering. Products does not offer it again.
-// My Products: the Partner's own stock at Banij Warehouse (2026-12-14).
+// My Products: the Partner's own stock at Banij Warehouse (2026-12-14), kept
+// to sell from a website, so only with Partner Selling (D136).
 Route::get('my-products', [MyProductsController::class, 'index'])
+    ->middleware('entitled:partner_selling_enabled,my_products')
     ->name('catalog.mine');
 Route::get('my-products/{product}/history', [MyProductsController::class, 'history'])
+    ->middleware('entitled:partner_selling_enabled,my_products')
     ->name('catalog.mine.history');
 // Send my stock to me (2026-12-15): the quote, then holding, placing and paying.
 Route::post('my-products/send/quote', [WholesaleOrderController::class, 'sendQuote'])

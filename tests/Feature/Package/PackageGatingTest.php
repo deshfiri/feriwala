@@ -70,6 +70,7 @@ it('shows a page the package leaves out as not included, with the way up', funct
     'Partner Selling' => ['catalog.partner-selling.index', 'partner_selling'],
     'Content Library' => ['content-library.index', 'content_library'],
     'Staff' => ['staff.index', 'staff'],
+    'My Products' => ['catalog.mine', 'my_products'],
 ]);
 
 it('still refuses anything but opening the page', function () {

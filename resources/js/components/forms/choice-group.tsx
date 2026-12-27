@@ -22,6 +22,7 @@ export default function ChoiceGroup<T extends string>({
     onChange,
     columns = 2,
     disabled = false,
+    tall = false,
     className,
 }: {
     name: string;
@@ -33,6 +34,8 @@ export default function ChoiceGroup<T extends string>({
     /** 1 stacks the cards; 2 or 3 set them side by side from a small screen up. */
     columns?: 1 | 2 | 3;
     disabled?: boolean;
+    /** As tall as the icon cards beside them, such as checkout's address choice. */
+    tall?: boolean;
     className?: string;
 }) {
     return (
@@ -55,6 +58,7 @@ export default function ChoiceGroup<T extends string>({
                             key={choice.value}
                             className={cn(
                                 'flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-sm transition-colors',
+                                tall && 'min-h-[74px] rounded-xl px-4',
                                 'has-[:focus-visible]:ring-ring/50 has-[:focus-visible]:ring-[3px]',
                                 selected
                                     ? 'border-brand bg-brand-subtle'

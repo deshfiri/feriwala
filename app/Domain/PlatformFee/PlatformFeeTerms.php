@@ -5,6 +5,7 @@ namespace App\Domain\PlatformFee;
 use App\Domain\Order\Enums\OrderPaymentState;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderDeliveryCharge;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
 use App\Domain\Order\Queries\StorefrontProfitCalculator;
 use App\Domain\PlatformFee\Actions\RecordOrderPlatformFee;
@@ -134,7 +135,8 @@ class PlatformFeeTerms
     }
 
     /**
-     * Whether an order paid on delivery was settled before there was a Platform fee.
+     * Whether an order paid on delivery was settled before there was a Platform fee: its
+     * profit credited, or the loss it left charged, also while a return of it is open.
      * One settled since has its own kept with it, and is not asked about here.
      */
     protected function settledUnderTheCodFee(Order $order): bool
@@ -143,6 +145,8 @@ class PlatformFeeTerms
 
         return $profit !== null
             && $profit->formula_version < StorefrontProfitCalculator::PLATFORM_FEE_FORMULA
-            && (! $profit->status->owesPartner() || $profit->figuresAreFixed());
+            && (! $profit->status->owesPartner()
+                || $profit->figuresAreFixed()
+                || OrderDeliveryCharge::query()->codShortfall()->where('order_id', $order->id)->exists());
     }
 }
