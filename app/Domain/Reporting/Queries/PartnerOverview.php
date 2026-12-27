@@ -142,7 +142,13 @@ class PartnerOverview
 
         $bought = $this->purchases->kpis($filters);
         $stages = $this->purchases->stages($filters);
-        $delivered = collect($stages['slices'])->firstWhere('key', 'delivered');
+        $delivered = 0;
+
+        foreach (is_array($stages['slices']) ? $stages['slices'] : [] as $slice) {
+            if (is_array($slice) && ($slice['key'] ?? null) === 'delivered') {
+                $delivered = (int) $slice['value'];
+            }
+        }
 
         return [
             'purchases_placed' => $bought['gmv_placed'],
@@ -156,7 +162,7 @@ class PartnerOverview
             // Where the orders placed in the period stand now, as on the stage chart.
             'in_progress' => Metric::count((int) $stages['awaiting_processing']),
             'on_the_way' => Metric::count((int) $stages['in_delivery']),
-            'delivered_orders' => Metric::count((int) ($delivered['value'] ?? 0)),
+            'delivered_orders' => Metric::count($delivered),
         ];
     }
 
