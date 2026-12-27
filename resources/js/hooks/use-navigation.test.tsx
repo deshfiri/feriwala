@@ -1443,5 +1443,8 @@ describe('partner manage website', () => {
         expect(
             sidebarItems.some((item) => item.title === 'nav.customers'),
         ).toBe(false);
+        // Stock kept to sell from a website is Partner Selling's too.
+        expect(sidebarTitles).toContain('nav.browse_products');
+        expect(sidebarTitles).not.toContain('nav.my_products');
     });
 });

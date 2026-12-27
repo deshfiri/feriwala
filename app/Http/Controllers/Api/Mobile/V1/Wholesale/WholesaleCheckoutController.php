@@ -224,7 +224,9 @@ class WholesaleCheckoutController extends MobileController
      * `destination`: `warehouse` keeps it at Banij Warehouse as the account's own
      * stock (no delivery charge, no shipping address); `address` delivers it.
      * The summary is priced again for it and any confirmation is dropped. An app
-     * that never sends this gets `address`, as before (2026-12-14).
+     * that never sends this gets `address`, as before (2026-12-14). Only the
+     * values in the checkout's `destinations` are accepted: `warehouse` needs
+     * Partner Selling (D136).
      */
     public function chooseDestination(Request $request): CheckoutResource
     {
@@ -232,7 +234,7 @@ class WholesaleCheckoutController extends MobileController
         $this->requireWholesale($account);
 
         $validated = $request->validate([
-            'destination' => ['required', Rule::enum(WholesaleDestination::class)],
+            'destination' => ['required', Rule::in(WholesaleDestination::valuesFor($account))],
         ]);
 
         $cart = $this->carts->find($this->person($request), $account);
@@ -298,6 +300,7 @@ class WholesaleCheckoutController extends MobileController
             'selected_address_id' => $book['selected'],
             'pending_order' => $pending === null ? null : ['id' => $pending->public_id, 'reference' => $pending->reference],
             'resale_channels' => IntendedResaleChannel::values(),
+            'destinations' => WholesaleDestination::valuesFor($account),
         ]);
     }
 

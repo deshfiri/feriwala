@@ -373,11 +373,19 @@ export function useNavigation(): {
                                             href: productsIndex(),
                                             icon: ShoppingBag,
                                         },
-                                        {
-                                            title: t('nav.my_products'),
-                                            href: myProducts(),
-                                            icon: Package,
-                                        },
+                                        // Stock kept to sell from a website: only
+                                        // with Partner Selling (D136).
+                                        ...(account.allowsPartnerSelling
+                                            ? [
+                                                  {
+                                                      title: t(
+                                                          'nav.my_products',
+                                                      ),
+                                                      href: myProducts(),
+                                                      icon: Package,
+                                                  },
+                                              ]
+                                            : []),
                                     ]
                                   : []),
                               // The damaged items this Partner bears the loss for (D35).
