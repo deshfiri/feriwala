@@ -74,8 +74,8 @@ function crumbsFromNavigation(
  * data-dense ERP the header is the one thing that must always be within reach.
  *
  * Below `lg` there is no rail (the menu slides out over the page), so the bar
- * is an app's (mobile redesign, 2026-12-15): the menu first, the logo beside
- * it, a hairline along its foot and no frame around the page. A phone keeps
+ * is an app's (mobile redesign, 2026-12-15): the menu first (on a phone, More
+ * in the bottom bar instead, 2026-12-27), the logo beside it, a hairline along its foot and no frame around the page. A phone keeps
  * its few round controls on the right — search, the Partner's cart,
  * notifications and the account — the menu's mark and the account's picture
  * in line with the page's edges; language and appearance wait at the foot of
@@ -129,9 +129,13 @@ export function AppSidebarHeader({
              * Below `lg`, the menu's 20px mark sits at the page's own edge —
              * 16px in on a phone, 24px from `sm` — and the logo follows it.
              */}
-            <div className="flex min-w-0 items-center gap-1 pl-1.5 sm:pl-3.5 lg:gap-0 lg:pl-0">
+            <div className="flex min-w-0 items-center gap-1 pl-4 sm:pl-3.5 lg:gap-0 lg:pl-0">
+                {/* A phone's menu button is More, in its bottom bar. */}
                 <SidebarTrigger
-                    className={cn(headerIconControl, 'shrink-0 lg:hidden')}
+                    className={cn(
+                        headerIconControl,
+                        'hidden shrink-0 sm:inline-flex lg:hidden',
+                    )}
                 />
 
                 {/*

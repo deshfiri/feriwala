@@ -555,7 +555,8 @@ class AmendOrder
     {
         $changed = array_values(array_filter($entries, fn (array $entry) => $entry['change'] !== null));
         $account = $website->businessAccount;
-        $confirmed = ! in_array($order->status, self::UNCONFIRMED, true);
+        // On hold, by the step it stopped at: its customer may still have to confirm or pay.
+        $confirmed = ! in_array($order->stepBeforeHold(), self::UNCONFIRMED, true);
         $kind = $order->isCashOnDelivery() ? ReservationKind::CashOnDelivery : ReservationKind::OnlinePayment;
 
         foreach ($changed as $entry) {
@@ -614,6 +615,9 @@ class AmendOrder
                 $reservation->isPartnerSourced()
                     ? $this->reservations->holdUntilDispatch($reservation)
                     : $this->reservations->commit($reservation);
+            } elseif ($order->isOnHold()) {
+                // Waits with the order, as the stock it had when it was held ({@see HoldOrder}).
+                $this->reservations->extend($reservation, CarbonImmutable::now()->addYear());
             }
 
             $this->adjust($revision, RevisionAdjustmentKind::StockReserved, null, null, $reservation, ['sku' => $line->sku, 'quantity' => $line->quantity]);
