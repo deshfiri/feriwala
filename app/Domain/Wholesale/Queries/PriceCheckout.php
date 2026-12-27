@@ -73,7 +73,7 @@ class PriceCheckout
         // Kept at Banij Warehouse, nothing is delivered, so there is no delivery
         // charge (2026-12-14). Delivered unless the Partner chooses to store it,
         // as every purchase was before the choice existed.
-        $destination = $cart === null ? null : ($cart->destination ?? WholesaleDestination::Address);
+        $destination = $cart === null ? null : WholesaleDestination::resolveFor($cart->destination, $account);
         $delivery = $sold === [] || $destination === WholesaleDestination::Warehouse
             ? Money::zero($currency)
             : $this->fees->wholesaleDelivery($this->entitlements->activePackage($account)?->package, $currency, $at);
@@ -159,7 +159,7 @@ class PriceCheckout
             }
         }
 
-        $delivery = $sold === [] || ($cart->destination ?? WholesaleDestination::Address) === WholesaleDestination::Warehouse
+        $delivery = $sold === [] || WholesaleDestination::resolveFor($cart->destination, $account) === WholesaleDestination::Warehouse
             ? Money::zero($currency)
             : $this->fees->wholesaleDelivery($this->entitlements->activePackage($account)?->package, $currency, $at);
 

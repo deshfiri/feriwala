@@ -23,7 +23,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class CheckoutResource extends JsonResource
 {
     /**
-     * @param  array{fingerprint: string, payment_methods: list<array<string, mixed>>, confirmation: array{status: string, payment_method: array{name: string, label: string}, confirmed_at: string, total: Money, pay_part_from_wallet?: bool}|null, wallet_part?: array{balance: Money|null, wallet: Money, online: Money}|null, coupon_code: string|null, address_book: list<array<string, mixed>>, selected_address_id: string|null, pending_order: array{id: string, reference: string}|null, resale_channels: list<string>}  $context
+     * @param  array{fingerprint: string, payment_methods: list<array<string, mixed>>, confirmation: array{status: string, payment_method: array{name: string, label: string}, confirmed_at: string, total: Money, pay_part_from_wallet?: bool}|null, wallet_part?: array{balance: Money|null, wallet: Money, online: Money}|null, coupon_code: string|null, address_book: list<array<string, mixed>>, selected_address_id: string|null, pending_order: array{id: string, reference: string}|null, resale_channels: list<string>, destinations: list<string>}  $context
      */
     public function __construct(CheckoutQuote $resource, protected array $context)
     {
@@ -101,6 +101,8 @@ class CheckoutResource extends JsonResource
             'ready_to_confirm' => $quote->isReadyToConfirm(),
             /** `warehouse` (kept at Banij Warehouse as your own stock) or `address` (delivered). */
             'destination' => $quote->destination?->value,
+            /** The destinations this account may choose: `warehouse` only with Partner Selling. */
+            'destinations' => $this->context['destinations'],
             /** An order from this cart already waiting for payment. */
             'pending_order' => $context['pending_order'],
             /** Accepted values of `intended_resale_channel` when placing the order. */
