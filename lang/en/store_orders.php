@@ -157,6 +157,11 @@ return [
             'minimum' => 'This order is too small for this coupon.',
             'no_matching_items' => 'This coupon does not apply to these products.',
             'too_large' => 'This coupon cannot be used with a discount, or would take more off than the order is worth.',
+            'customer_restricted' => 'Banij has stopped coupons for this customer.',
+        ],
+        'customer_restricted' => [
+            'order' => 'Banij has stopped new orders for this customer.',
+            'cod' => 'Banij has stopped cash on delivery for this customer. Choose online payment.',
         ],
         'connection_lost' => 'The connection dropped before Banij answered, so the order may already be placed. Press Place order again: it is never placed twice, and you will be taken to it.',
         'no_storefronts_title' => 'No storefront can take an order yet',

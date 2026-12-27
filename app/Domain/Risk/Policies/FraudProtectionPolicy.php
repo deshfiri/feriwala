@@ -32,6 +32,12 @@ class FraudProtectionPolicy
         return self::can($user, PermissionAction::Edit);
     }
 
+    /** Stop a customer's orders, cash on delivery or coupons by number (D137). */
+    public static function canRestrictCustomers(User $user): bool
+    {
+        return self::can($user, PermissionAction::Restrict);
+    }
+
     public static function canManageSettings(User $user): bool
     {
         return self::can($user, PermissionAction::ManageSettings);

@@ -143,6 +143,12 @@ export default function VendorEditDialog({
                         section: 'personal',
                         read: phone('alternative_mobile'),
                     },
+                    {
+                        key: 'personal_address',
+                        section: 'personal',
+                        touched: picked.personal_address,
+                        read: (form) => detailedOf(form, 'personal_address'),
+                    },
                     { key: 'business_name', section: 'business' },
                     { key: 'business_type', section: 'business' },
                     { key: 'country_code', section: 'personal' },
@@ -283,6 +289,22 @@ export default function VendorEditDialog({
                             facts={facts}
                             errors={errors}
                         />
+                        {/* Their home, in the Banij format, as a partner's is (D133). */}
+                        <div className="sm:col-span-2">
+                            <BanijAddressFields
+                                name="personal_address"
+                                label={t('account.profile_edit.facts.address')}
+                                initial={places?.personal_address ?? null}
+                                oldText={values.personal_address ?? null}
+                                errors={errors}
+                                onPick={() =>
+                                    setPicked((was) => ({
+                                        ...was,
+                                        personal_address: true,
+                                    }))
+                                }
+                            />
+                        </div>
                     </div>
                 );
             case 'business':

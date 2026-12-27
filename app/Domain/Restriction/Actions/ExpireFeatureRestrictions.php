@@ -5,6 +5,7 @@ namespace App\Domain\Restriction\Actions;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Restriction\FeatureRestrictions;
 use App\Domain\Restriction\Models\FeatureRestriction;
+use App\Domain\Restriction\Models\RestrictedCustomer;
 use App\Domain\Restriction\RestrictionEvents;
 use App\Domain\Supplier\Models\Supplier;
 use Illuminate\Database\Eloquent\Builder;
@@ -37,7 +38,7 @@ class ExpireFeatureRestrictions
             ->where('ends_at', '<=', now())
             ->orderBy('id')
             ->get()
-            ->groupBy(fn (FeatureRestriction $row) => $row->supplier_id !== null ? 's'.$row->supplier_id : 'a'.$row->business_account_id)
+            ->groupBy(fn (FeatureRestriction $row) => $row->subjectKey())
             ->each(function ($rows) use (&$closed) {
                 $closed += $this->close(array_values($rows->all()));
             });
@@ -46,7 +47,7 @@ class ExpireFeatureRestrictions
     }
 
     /** Only one account's, before something reads or changes them. */
-    public function forSubject(BusinessAccount|Supplier $subject): int
+    public function forSubject(BusinessAccount|Supplier|RestrictedCustomer $subject): int
     {
         return $this->close(array_values(
             FeatureRestriction::query()->of($subject)
@@ -92,7 +93,7 @@ class ExpireFeatureRestrictions
                 $closed[] = $row;
             }
 
-            $subject = $rows[0]->supplier_id !== null ? $rows[0]->supplier : $rows[0]->businessAccount;
+            $subject = $rows[0]->subject();
 
             if ($subject !== null) {
                 $this->events->notify($subject, RestrictionEvents::EXPIRED, $closed);

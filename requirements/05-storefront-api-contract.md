@@ -644,8 +644,15 @@ case. `customer_mobile` is optional, used only to check a limit per customer, an
 carries `coupon` (`{code, discount}`, or null) and the same amount in `discount`. Send the code again as
 `coupon_code` on `POST /orders`, where it is checked afresh. A code that cannot be used is
 `422 coupon_not_applicable` with `details.reason`: `unknown`, `inactive`, `not_started`, `expired`,
-`used_up`, `customer_limit`, `minimum_order` (with `details.minimum`), `no_matching_items` or
-`too_large`. More reasons may be added. `GET /site` says in `checkout.coupons` whether to show a coupon
+`used_up`, `customer_limit`, `minimum_order` (with `details.minimum`), `no_matching_items`,
+`too_large` or `customer_restricted` (Banij stopped coupons for this number, D137). More reasons may
+be added.
+
+**Restricted customers (additive, D137).** Banij may stop new orders, cash on delivery or coupons for a
+mobile number on every website. Each is refused with a code storefronts already handle: a new order is
+`422 order_not_accepted`; cash on delivery is `422 payment_method_unavailable` (`details.method: "cod"`),
+and the quote answers `payment.cod.eligible: false` when `customer_mobile` names that number; a coupon is
+`coupon_not_applicable` as above. Orders already placed are not touched. `GET /site` says in `checkout.coupons` whether to show a coupon
 box at all; it never lists the codes.
 
 ### 6.0.2 What a shopper typed and has not sent (additive, D99)

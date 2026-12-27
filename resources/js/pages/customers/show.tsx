@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { Ban, CircleCheck, ShoppingBag, Undo2, Wallet } from 'lucide-react';
 import PhoneText from '@/components/phone-text';
+import { CustomerRestrictionsNotice } from '@/components/customer-history/customer-restrictions';
 import DetailList, { DetailItem } from '@/components/detail-list';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
@@ -32,6 +33,10 @@ export default function CustomerShow({ customer }: Props) {
                     title={name}
                     description={`${customer.store} · ${customer.kind_label}`}
                     back={{ href: index(), label: t('orders.customers.back') }}
+                />
+
+                <CustomerRestrictionsNotice
+                    restrictions={customer.restrictions}
                 />
 
                 <StatCardGrid

@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import Textarea from '@/components/forms/textarea';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -17,10 +17,13 @@ type Decision = 'hold' | 'release' | 'reject';
 export default function CustomerHistoryActions({
     history,
     act,
+    extra,
 }: {
     history: CustomerHistory;
     /** Sends it; answers what to show when it was refused. */
     act: (url: string, body: Record<string, string>) => Promise<string | null>;
+    /** Another button for the same row, such as Restrictions. */
+    extra?: ReactNode;
 }) {
     const { t } = useTranslation();
     const confirm = useConfirm();
@@ -116,7 +119,7 @@ export default function CustomerHistoryActions({
             </Button>
         );
 
-    const any = urls.list || urls.hold || urls.release || urls.reject;
+    const any = urls.list || urls.hold || urls.release || urls.reject || extra;
 
     if (!any) {
         return null;
@@ -178,6 +181,7 @@ export default function CustomerHistoryActions({
             */}
             <div className="flex flex-wrap gap-2 max-sm:*:grow max-sm:*:basis-[calc(50%-0.25rem)]">
                 {(['release', 'reject', 'hold'] as const).map(decisionButton)}
+                {extra}
                 {urls.list && (
                     <>
                         {history.customer.has_number &&

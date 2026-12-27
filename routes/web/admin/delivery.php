@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\CustomerHistoryController as AdminCustomerHistory
 use App\Http\Controllers\Admin\DeliveryChargeController;
 use App\Http\Controllers\Admin\DeliverySettingsController;
 use App\Http\Controllers\Admin\DeliveryZoneController;
+use App\Http\Controllers\Admin\FeatureRestrictionController;
 use App\Http\Controllers\Admin\FraudProtectionController;
 use Illuminate\Support\Facades\Route;
 
@@ -77,3 +78,8 @@ Route::patch('delivery-charges/weight', [DeliveryChargeController::class, 'weigh
     ->name('delivery-charges.weight');
 Route::delete('delivery-charges/{rule}', [DeliveryChargeController::class, 'destroy'])
     ->name('delivery-charges.destroy');
+
+// Restricting the customer on an order, Banij-wide by their number (D137).
+Route::post('orders/{order}/customer-restrictions', [FeatureRestrictionController::class, 'storeForCustomer'])->name('orders.customer-restrictions.store');
+Route::put('orders/{order}/customer-restrictions/{restriction}', [FeatureRestrictionController::class, 'updateForCustomer'])->name('orders.customer-restrictions.update');
+Route::post('orders/{order}/customer-restrictions/remove', [FeatureRestrictionController::class, 'removeForCustomer'])->name('orders.customer-restrictions.remove');

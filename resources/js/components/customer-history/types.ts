@@ -1,3 +1,4 @@
+import type { RestrictionPanelData } from '@/components/restrictions/restrictions-panel';
 import type { Money } from '@/lib/money';
 import type { StatusTone } from '@/lib/status';
 
@@ -12,6 +13,13 @@ export type CourierHistoryRecord = {
     rating: string | null;
     rating_label: string | null;
     reports: number | null;
+};
+
+/** A feature Banij stopped for a customer's number (D137); never why. */
+export type CustomerRestriction = {
+    feature: string;
+    label: string;
+    ends_at: string | null;
 };
 
 /** What `App\Domain\Risk\Queries\CustomerHistory` answers. */
@@ -73,6 +81,10 @@ export type CustomerHistory = {
         summary_tone: StatusTone;
     };
     list: { state: 'block' | 'allow' | null; reason: string | null };
+    /** In force on every Banij website for this number. */
+    restrictions: CustomerRestriction[];
+    /** Staff only: the number's whole restrictions panel. */
+    restriction_panel?: RestrictionPanelData | null;
     origin: {
         ip: string | null;
         browser: string | null;
@@ -93,5 +105,11 @@ export type CustomerHistory = {
         hold: string | null;
         release: string | null;
         reject: string | null;
+        /** Staff who may restrict customers; `update` holds `__restriction__`. */
+        restrictions?: {
+            store: string;
+            update: string;
+            remove: string;
+        } | null;
     };
 };
