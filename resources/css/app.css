@@ -768,6 +768,55 @@ body:has([data-slot='sheet-content'][data-full-phone][data-state='open'])
 }
 
 /*
+ * A phone's bottom bar (`TabBar`, 2026-12-27): 56px and its hairline, counted
+ * into the page's own `--safe-bottom`, so whatever already keeps clear of the
+ * home indicator (a page's end, a reply box, a form's buttons) keeps clear of
+ * the bar as well. Dialogs and sheets open over the bar, outside `main`, and
+ * keep the device's own figure.
+ */
+@media (width < 40rem) {
+    :root:has([data-slot='tab-bar']) {
+        --phone-bar: calc(3.5rem + 1px);
+    }
+
+    main {
+        --safe-bottom: calc(
+            env(safe-area-inset-bottom, 0px) + var(--phone-bar, 0px)
+        );
+    }
+}
+
+/*
+ * A thumb's reach on a phone: a tick box, a switch or a small icon button
+ * keeps its size and takes a press from the space around it, 40px across.
+ */
+@layer base {
+    @media (width < 40rem) {
+        :where(
+            [data-slot='checkbox'],
+            [role='switch'],
+            [data-slot$='-trigger']:is(.size-7, .size-8)
+        ) {
+            position: relative;
+        }
+
+        :where(
+            [data-slot='checkbox'],
+            [role='switch'],
+            [data-slot$='-trigger']:is(.size-7, .size-8)
+        )::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: max(100%, 2.5rem);
+            height: 2.5rem;
+            transform: translate(-50%, -50%);
+        }
+    }
+}
+
+/*
  * A phone's page is never wider than its screen. When anything on the page
  * sticks out past the edge — even something a browser add-on put there —
  * Chrome on Android widens the whole page to fit it, and every fixed panel

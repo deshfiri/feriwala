@@ -183,6 +183,13 @@ return [
         'no_results' => '":query" এর সাথে কোনো পেজ মেলেনি।',
     ],
 
+    // The bar along the foot of a phone's screen.
+    'tab_bar' => [
+        'more' => 'আরও',
+        'home' => 'হোম',
+        'label' => 'প্রধান পেজ',
+    ],
+
     'account_menu' => [
         'settings' => 'সেটিংস',
         'log_out' => 'লগ আউট',
