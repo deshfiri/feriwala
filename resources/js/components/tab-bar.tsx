@@ -1,5 +1,5 @@
 import { Link, type InertiaLinkProps } from '@inertiajs/react';
-import { Ellipsis } from 'lucide-react';
+import { Menu } from 'lucide-react';
 import { useSidebar } from '@/components/ui/sidebar';
 import type { IsCurrentUrlFn } from '@/hooks/use-current-url';
 import { useTranslation } from '@/hooks/use-translation';
@@ -152,10 +152,7 @@ export default function TabBar({ tabs }: { tabs: Tab[] }) {
                     onClick={() => setOpenMobile(true)}
                     className={place(inMore)}
                 >
-                    <Ellipsis
-                        aria-hidden="true"
-                        className="size-5.5 shrink-0"
-                    />
+                    <Menu aria-hidden="true" className="size-5.5 shrink-0" />
                     <span className="max-w-full truncate">
                         {t('nav.tab_bar.more')}
                     </span>

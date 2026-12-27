@@ -528,7 +528,9 @@ function SidebarMenuButton({
     />
   )
 
-  if (!tooltip) {
+  // The slide-out menu shows its labels, so it needs no hint. A hidden one still
+  // opened on focus and took the first Esc, which should close the menu.
+  if (!tooltip || isMobile) {
     return button
   }
 
@@ -544,7 +546,7 @@ function SidebarMenuButton({
       <TooltipContent
         side="right"
         align="center"
-        hidden={state !== "collapsed" || isMobile}
+        hidden={state !== "collapsed"}
         {...tooltip}
       />
     </Tooltip>
