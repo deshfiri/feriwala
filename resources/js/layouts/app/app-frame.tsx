@@ -7,6 +7,7 @@ import { AppSidebarHeader } from '@/components/app-sidebar-header';
 import BrandingHead from '@/components/branding-head';
 import ImpersonationBanner from '@/components/impersonation-banner';
 import NavigationSkeleton from '@/components/navigation-skeleton';
+import TabBar from '@/components/tab-bar';
 import { useRealtimeUpdates } from '@/hooks/use-realtime-updates';
 import type { BreadcrumbItem, NavGroup, NavItem } from '@/types';
 
@@ -35,6 +36,7 @@ export function AppFrame({
     groups,
     footer = [],
     searchGroups,
+    phoneTabs,
     accountCard,
     tools,
     notifications,
@@ -53,6 +55,8 @@ export function AppFrame({
     footer?: NavItem[];
     /** What Search pages looks through. */
     searchGroups: NavGroup[];
+    /** The pages a phone's bottom bar puts first ({@see TabBar}). */
+    phoneTabs: NonNullable<InertiaLinkProps['href']>[];
     /** Whose account this is, at the head of the rail. */
     accountCard?: ReactNode;
     /** The panel's own shortcuts, at the start of the bar's controls. */
@@ -95,6 +99,7 @@ export function AppFrame({
                     <NavigationSkeleton>{children}</NavigationSkeleton>
                 </AppContent>
             </div>
+            <TabBar groups={groups} wanted={phoneTabs} />
         </AppShell>
     );
 }

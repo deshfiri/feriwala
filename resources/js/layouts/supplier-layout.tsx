@@ -247,6 +247,7 @@ export default function SupplierLayout({
             groups={lockedGroups}
             footer={footer}
             searchGroups={searchGroups}
+            phoneTabs={[dashboard(), offers(), allocations(), wallet()]}
             accountCard={
                 account ? <SupplierAccountBadge account={account} /> : null
             }
