@@ -187,7 +187,6 @@ return [
     'tab_bar' => [
         'home' => 'হোম',
         'label' => 'প্রধান পেজ',
-        'menu' => 'মেনু',
     ],
 
     'account_menu' => [

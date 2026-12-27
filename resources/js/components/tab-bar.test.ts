@@ -1,3 +1,4 @@
+import { Undo2 } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 import { tabsFrom } from '@/components/tab-bar';
 import type { NavGroup } from '@/types';
@@ -51,6 +52,21 @@ describe("the places in a phone's bottom bar", () => {
             '/wallet',
             '/support',
         ]);
+        // A locked entry never fills a place.
+        expect(tabs.map((tab) => tab.href)).not.toContain('/websites');
+    });
+
+    it('names a page inside a wider menu by itself, and lights it alone', () => {
+        const wanted = [
+            '/dashboard',
+            { page: '/cases', title: 'Back', icon: Undo2 },
+        ];
+
+        expect(tabsFrom(groups, wanted, on('/cases'))[1]).toMatchObject({
+            title: 'Back',
+            isActive: true,
+        });
+        expect(tabsFrom(groups, wanted, on('/orders'))[1].isActive).toBe(false);
     });
 
     it('lights the place whose menu holds the page being read', () => {

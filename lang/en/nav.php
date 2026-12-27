@@ -200,7 +200,6 @@ return [
     'tab_bar' => [
         'home' => 'Home',
         'label' => 'Main pages',
-        'menu' => 'Menu',
     ],
 
     'account_menu' => [

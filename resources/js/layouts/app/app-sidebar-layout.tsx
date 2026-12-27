@@ -1,3 +1,4 @@
+import { LifeBuoy } from 'lucide-react';
 import { AccountBadge } from '@/components/account-badge';
 import { HeaderUserMenu } from '@/components/header/header-account-menu';
 import NotificationMenu from '@/components/notification-menu';
@@ -7,6 +8,8 @@ import { useTranslation } from '@/hooks/use-translation';
 import { useWorkingAccount } from '@/hooks/use-working-account';
 import { AppFrame } from '@/layouts/app/app-frame';
 import { dashboard } from '@/routes';
+import { index as adminSupport } from '@/routes/admin/support';
+import { index as partnerSupport } from '@/routes/support';
 import { dashboard as adminDashboard } from '@/routes/admin';
 import { index as productCatalogue } from '@/routes/admin/catalog/products';
 import { index as adminOrders } from '@/routes/admin/orders';
@@ -42,12 +45,27 @@ export default function AppSidebarLayout({
             searchGroups={searchGroups}
             phoneTabs={
                 account
-                    ? [dashboard(), productsIndex(), businessOrders(), wallet()]
+                    ? [
+                          dashboard(),
+                          productsIndex(),
+                          businessOrders(),
+                          wallet(),
+                          {
+                              page: partnerSupport(),
+                              title: t('nav.support'),
+                              icon: LifeBuoy,
+                          },
+                      ]
                     : [
                           adminDashboard(),
                           adminOrders(),
                           shipments(),
                           productCatalogue(),
+                          {
+                              page: adminSupport(),
+                              title: t('nav.support'),
+                              icon: LifeBuoy,
+                          },
                       ]
             }
             accountCard={account ? <AccountBadge /> : null}

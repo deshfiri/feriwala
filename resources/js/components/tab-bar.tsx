@@ -1,6 +1,5 @@
 import { Link, type InertiaLinkProps } from '@inertiajs/react';
-import { House, LayoutGrid, Menu } from 'lucide-react';
-import { useSidebar } from '@/components/ui/sidebar';
+import { House, LayoutGrid } from 'lucide-react';
 import { useCurrentUrl, type IsCurrentUrlFn } from '@/hooks/use-current-url';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn, toUrl } from '@/lib/utils';
@@ -13,7 +12,15 @@ export type Tab = Pick<NavItem, 'title' | 'href' | 'icon'> & {
     isActive: boolean;
 };
 
-const PLACES = 4;
+/**
+ * A page a panel wants in its bar. One that sits inside a wider menu (Support
+ * under Business) brings its own name and icon, and is lit only by itself.
+ */
+export type WantedPage =
+    | Href
+    | { page: Href; title: string; icon: NonNullable<NavItem['icon']> };
+
+const PLACES = 5;
 
 /** Whether this menu entry, or a page inside it, is the one being read. */
 function holdsPage(item: NavItem, isCurrentUrl: IsCurrentUrlFn): boolean {
@@ -24,21 +31,25 @@ function holdsPage(item: NavItem, isCurrentUrl: IsCurrentUrlFn): boolean {
 }
 
 /**
- * The four places in the bar, taken from the panel's own menu, so an account
+ * The five places in the bar, taken from the panel's own menu, so an account
  * is only ever offered what its package and permissions already show it. The
  * pages the panel asks for come first; where the menu has not got one, the
  * next entry of the menu takes its place.
  */
 export function tabsFrom(
     groups: NavGroup[],
-    wanted: Href[],
+    wanted: WantedPage[],
     isCurrentUrl: IsCurrentUrlFn,
 ): Tab[] {
     const entries = groups.flatMap((group) => group.items);
     const taken = new Set<NavItem>();
     const tabs: Tab[] = [];
 
-    const take = (entry: NavItem, page: NavItem) => {
+    const take = (
+        entry: NavItem,
+        page: NavItem,
+        own?: Extract<WantedPage, { page: Href }>,
+    ) => {
         if (tabs.length === PLACES || taken.has(entry)) {
             return;
         }
@@ -48,17 +59,20 @@ export function tabsFrom(
             // The shorter of the menu's name and the page's: "Orders" rather
             // than "All orders", "Shipments" than "Shipments & delivery".
             title:
-                page.title.length < entry.title.length
+                own?.title ??
+                (page.title.length < entry.title.length
                     ? page.title
-                    : entry.title,
+                    : entry.title),
             href: page.href,
-            icon: entry.icon ?? page.icon,
-            isActive: holdsPage(entry, isCurrentUrl),
+            icon: own?.icon ?? entry.icon ?? page.icon,
+            isActive: holdsPage(own ? page : entry, isCurrentUrl),
         });
     };
 
-    for (const href of wanted) {
-        const url = toUrl(href);
+    for (const place of wanted) {
+        const own =
+            typeof place === 'object' && 'page' in place ? place : undefined;
+        const url = toUrl(own ? own.page : (place as Href));
 
         for (const entry of entries) {
             const page = [entry, ...(entry.items ?? [])].findLast(
@@ -66,7 +80,7 @@ export function tabsFrom(
             );
 
             if (page) {
-                take(entry, page);
+                take(entry, page, own);
                 break;
             }
         }
@@ -83,9 +97,10 @@ export function tabsFrom(
 
 /**
  * The bar along the foot of a phone's screen (the owner, 2026-12-27: "make
- * the mobile responsive 100% app like"): the panel's four most used pages and
- * its whole menu, under the thumb, as a phone app has them. Every panel has
- * it. From `sm` up it is not there.
+ * the mobile responsive 100% app like"): the five pages the panel's people need
+ * most, under the thumb, as a phone app has them. The whole menu stays behind
+ * the top bar's button alone, never in both places (the owner, the same day).
+ * From `sm` up the bar is not there.
  *
  * While it shows, app.css counts its height into the page's `--safe-bottom`
  * and lifts the pop-up messages, so it never covers the end of a page.
@@ -95,15 +110,14 @@ export default function TabBar({
     wanted,
 }: {
     groups: NavGroup[];
-    wanted: Href[];
+    wanted: WantedPage[];
 }) {
     const { t } = useTranslation();
     const { isCurrentUrl } = useCurrentUrl();
-    const { openMobile, setOpenMobile } = useSidebar();
     const tabs = tabsFrom(groups, wanted, isCurrentUrl);
 
     const place =
-        'text-2xs focus-visible:ring-ring/50 active:bg-muted flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-0.5 font-medium transition-colors focus-visible:ring-2 focus-visible:outline-hidden';
+        'text-2xs max-[22rem]:text-[0.625rem] focus-visible:ring-ring/50 active:bg-muted flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-0.5 font-medium transition-colors focus-visible:ring-2 focus-visible:outline-hidden';
 
     return (
         <nav
@@ -115,7 +129,7 @@ export default function TabBar({
                 {tabs.map((tab) => {
                     // The dashboard comes first, by the name a phone app
                     // gives it, which fits the narrowest screen.
-                    const isHome = toUrl(tab.href) === toUrl(wanted[0]);
+                    const isHome = tab === tabs[0];
                     const Icon = isHome ? House : (tab.icon ?? LayoutGrid);
 
                     return (
@@ -141,18 +155,6 @@ export default function TabBar({
                         </Link>
                     );
                 })}
-                <button
-                    type="button"
-                    aria-haspopup="dialog"
-                    aria-expanded={openMobile}
-                    onClick={() => setOpenMobile(true)}
-                    className={cn(place, 'text-muted-foreground')}
-                >
-                    <Menu aria-hidden="true" className="size-5.5 shrink-0" />
-                    <span className="max-w-full truncate">
-                        {t('nav.tab_bar.menu')}
-                    </span>
-                </button>
             </div>
         </nav>
     );
