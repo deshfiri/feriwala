@@ -685,7 +685,7 @@ function SearchRow({
                     while highlighted. */}
                 <span
                     className={cn(
-                        'block truncate text-sm leading-5 sm:leading-[1.125rem]',
+                        'block truncate text-sm leading-5 sm:text-[0.8125rem] sm:leading-[1.125rem]',
                         highlighted
                             ? 'font-semibold'
                             : hit.subPage
@@ -699,7 +699,7 @@ function SearchRow({
                     <span
                         id={`${id}-about`}
                         className={cn(
-                            'block truncate text-xs leading-4 sm:-mt-[0.1875rem] sm:leading-[1.125rem]',
+                            'sm:text-2xs block truncate text-xs leading-4 sm:-mt-px',
                             highlighted
                                 ? 'text-nav-active-foreground/85'
                                 : 'text-muted-foreground',
@@ -714,7 +714,7 @@ function SearchRow({
                 className={cn(
                     // A soft fill rather than a box, so the column of menu
                     // names stays quiet.
-                    'inline-flex h-6 max-w-48 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs',
+                    'sm:text-2xs inline-flex h-6 max-w-48 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs',
                     highlighted
                         ? 'bg-white text-(--nav-base)'
                         : 'bg-muted text-muted-foreground',
