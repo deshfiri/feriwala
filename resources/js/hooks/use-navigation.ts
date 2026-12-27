@@ -401,8 +401,9 @@ export function useNavigation(): {
                                     ]
                                   : []),
                           ]),
-                          // What Banij released for the products it may use (D90).
-                          ...(buys
+                          // What Banij released for the products it may use (D90),
+                          // only with the Content Library in the package (D136).
+                          ...(buys && account.allowsContentLibrary
                               ? [
                                     {
                                         title: t('nav.content_library'),
@@ -533,7 +534,9 @@ export function useNavigation(): {
                               ),
                           ),
                           // The people who placed the orders: a section of its own, after Orders.
-                          ...(account.viewsOrders
+                          // Website customers, so only with Partner Selling or a website (D136).
+                          ...(account.viewsOrders &&
+                          (account.allowsPartnerSelling || account.hasWebsites)
                               ? [
                                     {
                                         title: t('nav.customers'),
@@ -544,78 +547,79 @@ export function useNavigation(): {
                               : []),
                           // Websites: managing each one (its settings), and the
                           // day-to-day pages kept out of Manage website (D68).
-                          // Manage website is always here (D125): locked when the
-                          // package has no website; the day-to-day pages join it
-                          // once Banij has set one up.
-                          ...(!account.hasWebsites
-                              ? [
-                                    // My Websites with Manage website inside,
-                                    // as always, even with only the one page.
-                                    {
-                                        title: t('nav.websites'),
-                                        href: websites(),
-                                        icon: Globe,
-                                        items: [
-                                            {
-                                                title: t('nav.manage_websites'),
-                                                href: websites(),
-                                                icon: Globe,
-                                                isActive:
-                                                    partnerPath ===
-                                                    websites().url,
-                                                // Locked without a website in the package.
-                                                ...(account.allowsWebsites
-                                                    ? {}
-                                                    : { locked: true }),
-                                            },
-                                        ],
-                                    },
-                                ]
-                              : section(t('nav.websites'), Globe, [
-                                    {
-                                        title: t('nav.manage_websites'),
-                                        // Straight into the website last worked
-                                        // on; its page switches websites and
-                                        // leads to the full list.
-                                        href: websiteGo('manage'),
-                                        icon: Globe,
-                                        isActive:
-                                            partnerPath === websites().url ||
-                                            (/^\/websites\/[^/]+/.test(
-                                                partnerPath,
-                                            ) &&
-                                                !/^\/websites\/[^/]+\/(products|coupons|messages)/.test(
-                                                    partnerPath,
-                                                )),
-                                    },
-                                    {
-                                        title: t('nav.website_products'),
-                                        href: websiteGo('products'),
-                                        icon: PackageSearch,
-                                        isActive:
-                                            /^\/websites\/[^/]+\/products/.test(
-                                                partnerPath,
-                                            ),
-                                    },
-                                    {
-                                        title: t('nav.website_coupons'),
-                                        href: websiteGo('coupons'),
-                                        icon: TicketPercent,
-                                        isActive:
-                                            /^\/websites\/[^/]+\/coupons/.test(
-                                                partnerPath,
-                                            ),
-                                    },
-                                    {
-                                        title: t('nav.website_messages'),
-                                        href: websiteGo('messages'),
-                                        icon: Mail,
-                                        isActive:
-                                            /^\/websites\/[^/]+\/messages/.test(
-                                                partnerPath,
-                                            ),
-                                    },
-                                ])),
+                          // Manage website is here when the package includes a
+                          // website (D125); a package without one shows nothing of
+                          // it (D136). The day-to-day pages join it once Banij has
+                          // set one up, and a website already there stays.
+                          ...(!account.hasWebsites && !account.allowsWebsites
+                              ? []
+                              : !account.hasWebsites
+                                ? [
+                                      // My Websites with Manage website inside,
+                                      // as always, even with only the one page.
+                                      {
+                                          title: t('nav.websites'),
+                                          href: websites(),
+                                          icon: Globe,
+                                          items: [
+                                              {
+                                                  title: t(
+                                                      'nav.manage_websites',
+                                                  ),
+                                                  href: websites(),
+                                                  icon: Globe,
+                                                  isActive:
+                                                      partnerPath ===
+                                                      websites().url,
+                                              },
+                                          ],
+                                      },
+                                  ]
+                                : section(t('nav.websites'), Globe, [
+                                      {
+                                          title: t('nav.manage_websites'),
+                                          // Straight into the website last worked
+                                          // on; its page switches websites and
+                                          // leads to the full list.
+                                          href: websiteGo('manage'),
+                                          icon: Globe,
+                                          isActive:
+                                              partnerPath === websites().url ||
+                                              (/^\/websites\/[^/]+/.test(
+                                                  partnerPath,
+                                              ) &&
+                                                  !/^\/websites\/[^/]+\/(products|coupons|messages)/.test(
+                                                      partnerPath,
+                                                  )),
+                                      },
+                                      {
+                                          title: t('nav.website_products'),
+                                          href: websiteGo('products'),
+                                          icon: PackageSearch,
+                                          isActive:
+                                              /^\/websites\/[^/]+\/products/.test(
+                                                  partnerPath,
+                                              ),
+                                      },
+                                      {
+                                          title: t('nav.website_coupons'),
+                                          href: websiteGo('coupons'),
+                                          icon: TicketPercent,
+                                          isActive:
+                                              /^\/websites\/[^/]+\/coupons/.test(
+                                                  partnerPath,
+                                              ),
+                                      },
+                                      {
+                                          title: t('nav.website_messages'),
+                                          href: websiteGo('messages'),
+                                          icon: Mail,
+                                          isActive:
+                                              /^\/websites\/[^/]+\/messages/.test(
+                                                  partnerPath,
+                                              ),
+                                      },
+                                  ])),
                           ...section(t('nav.groups.finance'), WalletIcon, [
                               ...(active
                                   ? [

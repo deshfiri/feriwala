@@ -12,9 +12,12 @@ use App\Domain\Kyc\Enums\KycStatus;
 use App\Domain\Kyc\Models\KycSubmission;
 use App\Domain\Learning\LearningViewer;
 use App\Domain\Learning\Queries\LearningLibrary;
+use App\Domain\Package\Entitlements;
+use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Reporting\Data\DashboardFilters;
 use App\Domain\Reporting\Queries\PartnerOverview;
 use App\Domain\Wallet\Models\Wallet;
+use App\Domain\Website\Models\Website;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -56,6 +59,11 @@ class DashboardController extends Controller
         $role = $request->user('web')?->accountRole();
         $viewsOrders = $role?->hasPermission(AccountPermission::ViewOrders) ?? false;
 
+        // Sales and profit are Partner Selling's (D136): a package without it,
+        // and no website, has no overview to show and none is worked out.
+        $sells = app(Entitlements::class)->allows($account, PackageFeature::PartnerSellingEnabled)
+            || Website::accountHasOpen((int) $account->id);
+
         return Inertia::render('dashboard', [
             'greeting' => $this->greeting($request->user('web')),
             'standing' => $this->standing($account),
@@ -74,10 +82,11 @@ class DashboardController extends Controller
              * its own so a slow or failing one never holds up the rest.
              */
             'filters' => $filters->toArray(),
-            'websiteOptions' => $viewsOrders ? $overview->websiteOptions($account) : [],
-            'kpis' => Inertia::defer(fn () => $this->safely(fn () => $overview->kpis($filters, $viewsOrders)), 'overview'),
-            'charts' => Inertia::defer(fn () => $this->safely(fn () => $overview->charts($filters, $viewsOrders)), 'overview'),
-            'lists' => Inertia::defer(fn () => $this->safely(fn () => $overview->lists($filters, $viewsOrders)), 'lists'),
+            'showsOverview' => $sells,
+            'websiteOptions' => $sells && $viewsOrders ? $overview->websiteOptions($account) : [],
+            'kpis' => Inertia::defer(fn () => $sells ? $this->safely(fn () => $overview->kpis($filters, $viewsOrders)) : [], 'overview'),
+            'charts' => Inertia::defer(fn () => $sells ? $this->safely(fn () => $overview->charts($filters, $viewsOrders)) : [], 'overview'),
+            'lists' => Inertia::defer(fn () => $sells ? $this->safely(fn () => $overview->lists($filters, $viewsOrders)) : [], 'lists'),
             // The Learning Center's newest videos, for every member alike (decided 2026-12-14).
             'learning' => Inertia::defer(fn () => $this->safely(fn () => [
                 'videos' => $request->user('web') === null ? [] : $learning->dashboard(LearningViewer::partner($request->user('web'))),

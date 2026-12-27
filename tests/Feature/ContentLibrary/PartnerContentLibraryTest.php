@@ -34,6 +34,7 @@ beforeEach(function () {
     $this->account = websiteTestAccount(1, true, [
         PackageFeature::PartnerSellingEnabled->value => '1',
         PackageFeature::WholesaleEnabled->value => '1',
+        PackageFeature::ContentLibrary->value => '1',
     ]);
     $this->account->owner->forceFill(['created_at' => now()->subYear()])->save();
     $this->pants = websiteTestProduct(['name' => 'Cotton Pants', 'sku' => 'BPC-PANTS']);
@@ -189,7 +190,7 @@ it('counts an item as seen when it is opened, saved or copied, and not before', 
     expect($new())->toBe(0)->and($fourth->refresh()->downloads_count)->toBe(0)->and($second->refresh()->downloads_count)->toBe(1);
 
     // Another person of another account still has all four.
-    $other = websiteTestAccount(1, true, [PackageFeature::PartnerSellingEnabled->value => '1'])->owner;
+    $other = websiteTestAccount(1, true, [PackageFeature::PartnerSellingEnabled->value => '1', PackageFeature::ContentLibrary->value => '1'])->owner;
     $other->forceFill(['created_at' => now()->subYear()])->save();
     $this->actingAs($other)->get(route('content-library.index'))->assertInertia(fn (Assert $page) => $page->where('new_count', 4));
 });

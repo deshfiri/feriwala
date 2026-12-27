@@ -168,6 +168,7 @@ describe('catalogue navigation', () => {
             status: 'active',
             allowsWholesale: false,
             allowsPartnerSelling: true,
+            allowsContentLibrary: true,
             managesStaff: false,
         };
 
@@ -1381,53 +1382,66 @@ describe('partner manage website', () => {
         expect(manage?.badge).toBeUndefined();
     });
 
-    // Always there (D125): locked without a website in the package, and alone
-    // until Banij has set one up.
-    it.each([
-        [false, true],
-        [true, undefined],
-    ])(
-        'shows Manage website when the package allows a website: %s',
-        (allowsWebsites, locked) => {
-            Object.assign(page, { url: '/websites' });
-            page.props = {
-                translations: {},
-                permissions: {},
-                account: {
-                    status: 'active',
-                    allowsWholesale: false,
-                    allowsPartnerSelling: false,
-                    allowsWebsites,
-                    hasWebsites: false,
-                    viewsOrders: true,
-                    managesStaff: false,
-                },
-            };
-            act(() => root.render(<Harness />));
+    // Only with a website in the package (D136), and alone until Banij has
+    // set one up; a package without one shows no My Websites at all.
+    it('shows Manage website alone when the package allows a website', () => {
+        Object.assign(page, { url: '/websites' });
+        page.props = {
+            translations: {},
+            permissions: {},
+            account: {
+                status: 'active',
+                allowsWholesale: false,
+                allowsPartnerSelling: false,
+                allowsWebsites: true,
+                hasWebsites: false,
+                viewsOrders: true,
+                managesStaff: false,
+            },
+        };
+        act(() => root.render(<Harness />));
 
-            // My Websites, with Manage website inside it, as always.
-            const group = sidebarItems.find(
-                (item) => item.title === 'nav.websites',
-            );
-            const manage = group?.items?.find(
-                (item) => item.title === 'nav.manage_websites',
-            );
+        const group = sidebarItems.find(
+            (item) => item.title === 'nav.websites',
+        );
+        const manage = group?.items?.find(
+            (item) => item.title === 'nav.manage_websites',
+        );
 
-            expect(group?.items).toHaveLength(1);
-            expect(
-                typeof manage?.href === 'string'
-                    ? manage.href
-                    : manage?.href.url,
-            ).toBe('/websites');
-            expect(manage?.locked).toBe(locked);
-            // No tag in the menu: the page itself says setup is pending.
-            expect(manage?.badge).toBeUndefined();
-            expect(Boolean(manage?.isActive)).toBe(true);
-            expect(
-                sidebarItems.some(
-                    (item) => item.title === 'nav.website_products',
-                ),
-            ).toBe(false);
-        },
-    );
+        expect(group?.items).toHaveLength(1);
+        expect(
+            typeof manage?.href === 'string' ? manage.href : manage?.href.url,
+        ).toBe('/websites');
+        expect(manage?.locked).toBeUndefined();
+        expect(manage?.badge).toBeUndefined();
+        expect(Boolean(manage?.isActive)).toBe(true);
+        expect(
+            sidebarItems.some((item) => item.title === 'nav.website_products'),
+        ).toBe(false);
+    });
+
+    it('shows no My Websites when the package has no website and the account none', () => {
+        Object.assign(page, { url: '/dashboard' });
+        page.props = {
+            translations: {},
+            permissions: {},
+            account: {
+                status: 'active',
+                allowsWholesale: true,
+                allowsPartnerSelling: false,
+                allowsWebsites: false,
+                hasWebsites: false,
+                viewsOrders: true,
+                managesStaff: false,
+            },
+        };
+        act(() => root.render(<Harness />));
+
+        expect(sidebarItems.some((item) => item.title === 'nav.websites')).toBe(
+            false,
+        );
+        expect(
+            sidebarItems.some((item) => item.title === 'nav.customers'),
+        ).toBe(false);
+    });
 });
