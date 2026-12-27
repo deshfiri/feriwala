@@ -108,6 +108,8 @@ export type WholesaleOrderDetail = WholesaleOrderSummary & {
     account_type: 'conditional' | 'non_conditional';
     /** "Send my stock to me": the Partner's own units, delivery charge only. */
     ships_partner_stock?: boolean;
+    /** Held by staff. Once its time to pay is over, new time comes when it goes on. */
+    on_hold?: boolean;
     lines: WholesaleOrderLine[];
     totals: {
         subtotal: Money;

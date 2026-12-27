@@ -11,6 +11,9 @@ use App\Domain\Billing\StorefrontPaymentHub;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Inventory\PartnerStock;
 use App\Domain\Order\Actions\AnnounceWebsitePayment;
+use App\Domain\Order\Actions\ExpireUnpaidOrders;
+use App\Domain\Order\Actions\HoldOrder;
+use App\Domain\Order\Actions\ReleaseOrderHold;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderStatusChange;
@@ -541,6 +544,30 @@ describe('the payment spec, checked', function () {
 
         expect($landing)->toContain('payment=fail')
             ->and($order->refresh()->status)->toBe(OrderStatus::PaymentPending)
+            ->and($order->payment->status)->toBe(PaymentStatus::Initiated);
+    });
+
+    // Found 2026-12-27: its first time to pay over, an attempt that failed ended an order staff had on hold.
+    it('keeps an order on hold open to pay again too, however late the attempt is declined', function () {
+        $this->seed(RolesAndPermissionsSeeder::class);
+        hubOn();
+        $placed = hubOrder()->assertCreated();
+        $order = Order::query()->where('public_id', $placed->json('id'))->sole();
+        $this->get((string) $placed->json('payment.redirect_url'))->assertRedirect(HUB_CHECKOUT);
+        $staff = testPlatformStaff(PlatformRole::OrderManager);
+        app(HoldOrder::class)->handle($order, $staff, 'Checking the address with them.');
+        $this->travel(1)->hour();
+
+        $this->validation['status'] = 'FAILED';
+        $this->post(route('website-orders.payment.failed', $order->public_id), hubSignedPost((string) $order->payment->reference, 'FAILED'))->assertStatus(303);
+
+        expect($order->refresh()->status)->toBe(OrderStatus::OnHold)
+            ->and($order->payment->status)->toBe(PaymentStatus::Initiated);
+
+        app(ReleaseOrderHold::class)->handle($order, $staff);
+        app(ExpireUnpaidOrders::class)->handle();
+
+        expect($order->refresh()->status)->toBe(OrderStatus::PaymentPending)
             ->and($order->payment->status)->toBe(PaymentStatus::Initiated);
     });
 

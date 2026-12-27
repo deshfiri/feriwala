@@ -74,9 +74,38 @@ describe('the Banij figure card', () => {
             'leading-[13px]',
         );
         expect(hint).not.toHaveClass('sm:text-xs');
-        // Only what the figure leaves: a note that shrinks beside the figure
-        // takes a hair of a pixel from it, and its last digits with it.
-        expect(hint).toHaveClass('min-w-0', 'flex-1');
+        // Never narrower than its longest word, and never at the figure's
+        // cost: with no room beside the figure it wraps into the line above.
+        expect(hint).toHaveClass('min-w-min', 'max-w-max', 'flex-1');
+        expect(line).toHaveClass('flex-wrap-reverse', 'content-start');
+    });
+
+    it('gives a status in words more lines instead of cutting it, and keeps a figure on one', () => {
+        render(
+            <>
+                <StatCard label="Order status" value="Partially delivered" />
+                <StatCard label="Payment" value="Needs reconciliation" />
+                <StatCard label="Sales" value="৳1,250.00" />
+            </>,
+        );
+
+        const words = screen.getByText('Partially delivered');
+
+        // 3 + 20 + 3px: one line of words stands exactly as high as a figure.
+        expect(words).toHaveClass('line-clamp-3', 'py-[3px]', 'leading-5');
+        expect(words).not.toHaveClass('truncate');
+        expect(words).toHaveAttribute('title', 'Partially delivered');
+
+        // The longest step down as well, where cards are narrowest.
+        expect(screen.getByText('Needs reconciliation')).toHaveClass(
+            'max-sm:text-sm',
+            'lg:max-xl:text-sm',
+        );
+
+        expect(screen.getByText('৳1,250.00')).toHaveClass(
+            'truncate',
+            'leading-[26px]',
+        );
     });
 
     it('presses in under the finger when it opens something', () => {

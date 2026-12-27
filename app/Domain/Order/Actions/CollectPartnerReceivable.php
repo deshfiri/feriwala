@@ -315,7 +315,7 @@ class CollectPartnerReceivable
      */
     protected function expire(Order $order, OrderReceivableCollection $collection): void
     {
-        $this->releaseStock($order, $collection, 'partner_wallet_deadline_expired');
+        $this->releaseStock($order, 'partner_wallet_deadline_expired');
 
         $collection->transitionTo(ReceivableCollectionStatus::DeadlineExpiredRefundRequired);
         $collection->forceFill([
@@ -368,7 +368,7 @@ class CollectPartnerReceivable
             }
 
             // Held stock is given back rather than locked up under a review nobody has started.
-            $this->releaseStock($order, $collection, 'partner_stock_recovery_required');
+            $this->releaseStock($order, 'partner_stock_recovery_required');
 
             if ($collection->status !== ReceivableCollectionStatus::ReservationRecoveryRequired) {
                 $collection->transitionTo(ReceivableCollectionStatus::ReservationRecoveryRequired);
@@ -405,10 +405,10 @@ class CollectPartnerReceivable
      * Give back whatever stock the order still holds: the original reservations
      * and any made since, each only while it is still active.
      */
-    protected function releaseStock(Order $order, OrderReceivableCollection $collection, string $reason): void
+    protected function releaseStock(Order $order, string $reason): void
     {
         $ids = $order->items()->pluck('stock_reservation_id')
-            ->merge(OrderHoldReservation::query()->where('order_receivable_collection_id', $collection->id)->pluck('stock_reservation_id'))
+            ->merge(OrderHoldReservation::query()->whereIn('order_item_id', $order->items()->select('id'))->pluck('stock_reservation_id'))
             ->filter()
             ->unique();
 

@@ -2204,6 +2204,32 @@ above. The wholesale base cost and the top-up mechanism from that amendment stan
   lists every settlement with the order, delivery time, payment method, selling price, product
   cost, delivery charge, COD charge, profit, due time and paid time.
 
+### Amendment, 2026-12-27 — a cancellation taken back
+
+**Asked for by the owner on 2026-12-27.** "Undo cancellation" gave a website order its step and its
+stock back, but its profit stayed cancelled for good: the order was delivered and its Partner was
+never paid. And one still waiting for its customer could not go on: the payment link stayed closed,
+and once the first time had run out the order was cancelled again within a minute.
+
+- **The profit is open again with the order**, in the same step, and follows it as any other does:
+  credited 24 hours after delivery, on the price and the charges of that day. A loss is owed as D86
+  says.
+- **The customer gets a new time.** To confirm: as long as a new order (24 hours). To pay: one hour,
+  or the online time in Settings when that is longer. Never less than they had. Its stock is held as
+  long. "Pay now" in the shop works again, a new payment link can be sent, and so can a new code
+  while the order has had fewer than five.
+- **Only undoing the cancellation opens a cancelled payment again** (`Payment::reopen()`). No callback
+  and no sweep can: money that arrives for one still waits for staff.
+- **What an order holds is the stock set aside for it now**, not the hold that ended with the
+  cancellation: for what the Partner's own units cost them, for Banij's share of an order paid on the
+  Partner's own gateway (D36), and wherever the stock or the parcel is shown.
+- **The orders missed before this** are listed by `storefront-profit:taken-back` and settled by
+  `--apply`, run on the live server through the `storefront-profit-taken-back` workflows. Like any
+  profit not paid yet, each is on the wholesale price and the COD fee of the day it is paid; the list
+  shows what it came to when it was cancelled too. Where staff have given its Partner money by hand
+  since the order was placed (or, for a loss, taken money or added a due), it is not settled: it
+  waits for them, whatever they wrote and however much it was.
+
 ## D41 — Centralized payment hub for partner storefronts (2026-12-02) — **extends D12, keeps D36 and D40**
 
 - **What.** Every partner storefront's online payment is taken by Banij (merchant of record, D12)
@@ -2416,6 +2442,25 @@ existing functionality"). The recommendation was approved the same day.
   the Partner's own stock already, can be ended by staff on its page with **Keep as Warehoused**, which was
   a server command only. It is offered while nothing of it has left; cancelling it stays refused while its
   units are held or sold, and now says how many, and in which orders.
+
+### Amendment, 2026-12-27 — the customer's time stands still on hold
+
+**Asked for by the owner on 2026-12-27.** An order still waiting for its customer had their time run on
+while staff had it on hold: once that was over, a website order was cancelled within a minute of being let
+go on, and a wholesale one while still on hold.
+
+- **Running out of time never ends it while it is on hold**, however long that takes. What it set aside stays
+  set aside, and so does what staff picked for it from a warehouse.
+- **The customer gets a new time when it goes on**, website and wholesale alike, the same as when a
+  cancellation is taken back (D40). To confirm: as long as a new order (24 hours). To pay: one hour, or the
+  online time in Settings when that is longer. Never less than was left to them when it was held.
+- **Money that arrives while it is on hold pays for it**, also after the first time ran out. On a website, an
+  attempt that fails then leaves it open to pay again. A wholesale payment that fails ends the order, on hold
+  or not, as before.
+- **Changing its products while it is on hold leaves it waiting for its customer.** Before, its stock was taken
+  as if they had confirmed or paid, and then they could not.
+- **Its pages say so.** A wholesale order whose first time ran out says it is on hold and that new time to pay
+  comes. A cash-on-delivery order nobody confirmed no longer reads "Confirmed by the customer".
 
 ## D51 — Store updates by release and on request (2026-12-05) — **amends D49**
 

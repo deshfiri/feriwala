@@ -16,6 +16,7 @@ use App\Domain\Inventory\Models\PartnerStockTransfer;
 use App\Domain\Inventory\Queries\PartnerStockWarehouseEvidence;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderReturnItem;
+use App\Domain\Order\Queries\OrderLineReservation;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
@@ -136,6 +137,20 @@ class PartnerStockCostLots
     }
 
     /**
+     * What the sale of one line took, as {@see allocationsFor()}: by the hold that
+     * stands for the line, which is not the one it was placed with once its order's
+     * cancellation was taken back. Empty for a line nothing was set aside for.
+     *
+     * @return Collection<int, array{lot: PartnerStockCostLot, quantity: int, cost: Money|null}>
+     */
+    public function allocationsOf(OrderItem $line): Collection
+    {
+        $hold = OrderLineReservation::current($line);
+
+        return $hold === null ? collect() : $this->allocationsFor($hold->id);
+    }
+
+    /**
      * What the units of one sale that were kept cost — every unit of the line
      * less the `$returned` that came back, those taken from the newest lots of
      * the sale first.
@@ -145,11 +160,7 @@ class PartnerStockCostLots
      */
     public function keptCost(OrderItem $line, int $returned): ?Money
     {
-        if ($line->stock_reservation_id === null) {
-            return null;
-        }
-
-        $allocations = $this->allocationsFor($line->stock_reservation_id);
+        $allocations = $this->allocationsOf($line);
 
         if ((int) $allocations->sum('quantity') !== $line->quantity) {
             return null;
@@ -388,7 +399,7 @@ class PartnerStockCostLots
             ->latest('id')
             ->value('warehouse_id');
 
-        if ($line?->stock_reservation_id !== null) {
+        if ($line !== null) {
             $alreadyBack = PartnerStockLotMovement::query()
                 ->where('order_item_id', $line->id)
                 ->where('type', PartnerStockLotMovement::TYPE_RETURNED)
@@ -396,7 +407,7 @@ class PartnerStockCostLots
                 ->groupBy('partner_stock_cost_lot_id')
                 ->map(fn (Collection $rows) => (int) $rows->sum('quantity'));
 
-            foreach ($this->allocationsFor($line->stock_reservation_id)->reverse() as $allocation) {
+            foreach ($this->allocationsOf($line)->reverse() as $allocation) {
                 if ($left === 0) {
                     break;
                 }

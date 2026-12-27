@@ -11,6 +11,7 @@ use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Exceptions\WebsiteOrderRefused;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Queries\OrderLineReservation;
 use App\Domain\Risk\Actions\AssessOrderRisk;
 use App\Domain\Risk\OrderHolds;
@@ -217,7 +218,7 @@ class ConfirmCodOrder
         }
 
         foreach ($order->items()->with('stockReservation')->get() as $item) {
-            if ($item->stockReservation?->status !== StockReservationStatus::Active) {
+            if (OrderLineReservation::current($item)?->status !== StockReservationStatus::Active) {
                 throw WebsiteOrderRefused::confirmationExpired();
             }
         }
@@ -232,7 +233,7 @@ class ConfirmCodOrder
     protected function windowClosed(Order $order): bool
     {
         $deadline = $order->items()->with('stockReservation')->get()
-            ->map(fn ($item) => $item->stockReservation?->expires_at)
+            ->map(fn (OrderItem $item) => OrderLineReservation::current($item)?->expires_at)
             ->filter()
             ->min();
 
@@ -256,7 +257,8 @@ class ConfirmCodOrder
     protected function commitStock(Order $order, bool $alreadyTaken = false): void
     {
         foreach ($order->items()->with('stockReservation')->get() as $item) {
-            $reservation = $item->stockReservation;
+            // The line's own reservation, or the stock set aside again for it.
+            $reservation = OrderLineReservation::current($item);
 
             // Nothing of the line's own holds it: the parts staff picked from warehouses
             // are its stock, and are taken with the confirmation (2026-12-17). One that

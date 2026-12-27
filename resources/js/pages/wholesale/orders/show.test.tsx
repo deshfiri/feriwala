@@ -173,6 +173,35 @@ describe('wholesale order page', () => {
         expect(state).not.toHaveTextContent('orders.states.awaiting_held');
     });
 
+    it('says an order on hold gets new time once the first has run out, and may be paid until then', () => {
+        const payment = {
+            reference: 'PAY-260915-TEST0001',
+            gateway: 'SSLCommerz',
+            expires_at: '2026-09-15T10:14:00+06:00',
+            window_open: false,
+        };
+        const { rerender } = render(
+            <WholesaleOrder order={order({ on_hold: true, payment })} />,
+        );
+
+        expect(screen.getByRole('status')).toHaveTextContent(
+            'orders.states.held_titleorders.states.held_body',
+        );
+
+        rerender(
+            <WholesaleOrder
+                order={order({
+                    on_hold: true,
+                    payment: { ...payment, window_open: true },
+                })}
+            />,
+        );
+
+        expect(screen.getByRole('status')).toHaveTextContent(
+            'orders.states.awaiting_held',
+        );
+    });
+
     it('offers to continue to payment and to cancel when the server allows both', () => {
         render(
             <WholesaleOrder

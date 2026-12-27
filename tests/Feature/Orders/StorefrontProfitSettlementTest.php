@@ -3,6 +3,7 @@
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\Enums\AccountType;
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Billing\Enums\AllocationType;
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\Enums\GatewayOwnership;
@@ -20,8 +21,11 @@ use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Notification\Queries\RecentNotifications;
 use App\Domain\Order\Actions\AuditStorefrontProfits;
+use App\Domain\Order\Actions\CancelStoreOrder;
 use App\Domain\Order\Actions\ConfirmOrderPayment;
+use App\Domain\Order\Actions\PartnerPayables;
 use App\Domain\Order\Actions\PlaceWebsiteOrder;
+use App\Domain\Order\Actions\ReinstateCancelledOrder;
 use App\Domain\Order\Actions\ReleaseDueStorefrontProfits;
 use App\Domain\Order\Actions\SettleStorefrontProfit;
 use App\Domain\Order\CodFeeRate;
@@ -42,9 +46,11 @@ use App\Domain\Order\Queries\StorefrontProfitCalculator;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
+use App\Domain\Wallet\Actions\CorrectLedgerEntry;
 use App\Domain\Wallet\Actions\OpenWallet;
 use App\Domain\Wallet\Data\PostingContext;
 use App\Domain\Wallet\Enums\BalanceType;
+use App\Domain\Wallet\Enums\LedgerDirection;
 use App\Domain\Wallet\Enums\LedgerTransactionType;
 use App\Domain\Wallet\Models\LedgerEntry;
 use App\Domain\Wallet\Models\Wallet;
@@ -56,6 +62,7 @@ use App\Domain\Website\Enums\WebsiteProductStatus;
 use App\Domain\Website\Enums\WebsiteSyncStatus;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteProduct;
+use App\Models\User;
 use App\Notifications\Orders\StorefrontProfitUpdated;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
@@ -63,6 +70,7 @@ use App\Support\StatusHistory\StatusChange;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
@@ -279,6 +287,26 @@ function storefrontProfitSweep(CarbonImmutable $at): void
 function storefrontProfitOf(Order $order): PartnerStorefrontProfit
 {
     return PartnerStorefrontProfit::query()->where('order_id', $order->id)->firstOrFail();
+}
+
+/** Banij's wholesale price of the product, from now on. */
+function storefrontProfitWholesale(string $price): void
+{
+    test()->product->refresh()->forceFill(['wholesale_price' => Money::fromDecimal($price, Currency::BDT)])->save();
+}
+
+/** Cancelled by staff, then taken back. */
+function storefrontProfitTakenBack(Order $order): void
+{
+    app(CancelStoreOrder::class)->handle($order->refresh(), test()->staff, 'The customer changed their mind.');
+    app(ReinstateCancelledOrder::class)->handle($order->refresh(), test()->staff, 'They want it after all.');
+}
+
+/** The same, as it was left before 2026-12-27: its profit cancelled for good. */
+function storefrontProfitMissed(Order $order, string $reason = 'order_cancelled'): void
+{
+    storefrontProfitTakenBack($order);
+    DB::table('partner_storefront_profits')->where('order_id', $order->id)->update(['status' => 'cancelled', 'status_reason' => $reason]);
 }
 
 /** Withdrawable money credited to the account for Storefront profit. */
@@ -1124,6 +1152,313 @@ describe('what blocks it, and what takes it back', function () {
             ->and(WalletTransaction::query()->where('idempotency_key', 'like', 'partner-storefront-profit%')->count())->toBe(0);
     });
 
+});
+
+/*
+ * Found 2026-12-27: staff took a cancellation back, the order was delivered and paid for,
+ * and its Partner was never paid, because the profit stayed cancelled for good.
+ */
+describe('an order whose cancellation is taken back', function () {
+    it('earns again: its profit is open, and is credited 24 hours after delivery like any other', function (AccountType $type, string $profit) {
+        [$account, $website] = storefrontProfitPartner($type);
+        $type === AccountType::Conditional && storefrontProfitPurchase($account, $this->product, 2, '1500.00');
+        $order = storefrontProfitPlace($website, 2, '2600.00');
+        app(CancelStoreOrder::class)->handle($order, $this->staff, 'The customer changed their mind.');
+        expect(storefrontProfitOf($order)->status)->toBe(StorefrontProfitStatus::Cancelled);
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.orders.reinstate', $order->public_id), ['reason' => 'They want it after all.'])
+            ->assertSessionHasNoErrors();
+
+        expect(storefrontProfitOf($order)->status)->toBe(StorefrontProfitStatus::AwaitingFacts)
+            ->and(storefrontProfitOf($order)->status_reason)->toBe('awaiting_delivery')
+            ->and(storefrontProfitOf($order)->profit_amount->toDecimal())->toBe($profit);
+
+        $delivered = CarbonImmutable::parse('2026-11-01 10:00:00');
+        storefrontProfitDeliver($order, $delivered);
+        storefrontProfitSweep($delivered->addHours(24)->subMinute());
+        expect(storefrontProfitOf($order)->status)->toBe(StorefrontProfitStatus::Holding)
+            ->and(storefrontProfitCredited($account))->toBe('0.00');
+
+        storefrontProfitSweep($delivered->addHours(24));
+        storefrontProfitSweep($delivered->addDays(2));
+
+        expect(storefrontProfitOf($order)->status)->toBe(StorefrontProfitStatus::Released)
+            ->and(storefrontProfitCredited($account))->toBe($profit);
+    })->with([
+        // Two at ৳2,600 less two at ৳1,500 wholesale and the ৳52 COD charge.
+        'Banij\'s stock' => [AccountType::NonConditional, '2148.00'],
+        // The Partner's own were paid for when they were bought.
+        'the Partner\'s own stock' => [AccountType::Conditional, '5148.00'],
+    ]);
+
+    it('still knows what the Partner\'s own units cost them', function () {
+        [$account, $website] = storefrontProfitPartner(AccountType::Conditional);
+        storefrontProfitPurchase($account, $this->product, 1, '1500.00', paidAt: CarbonImmutable::parse('2026-10-01'));
+        storefrontProfitPurchase($account, $this->product, 2, '1600.00', paidAt: CarbonImmutable::parse('2026-10-02'));
+        $order = storefrontProfitPlace($website, 2, '2600.00');
+        storefrontProfitTakenBack($order);
+        storefrontProfitDeliver($order, CarbonImmutable::parse('2026-11-01 10:00:00'));
+
+        // First in, first out: one bought at ৳1,500 and one at ৳1,600.
+        expect(storefrontProfitOf($order)->breakdown['prepaid_cost'])->toBe('3100.00');
+    });
+
+    it('earns again when the customer then pays online, and is only reported on the Partner\'s own gateway', function (GatewayOwnership $gateway, StorefrontProfitStatus $status, string $credited) {
+        [$account, $website] = storefrontProfitPartner(AccountType::NonConditional);
+        $order = storefrontProfitPlace($website, 1, '2600.00', method: 'online');
+        storefrontProfitTakenBack($order);
+
+        storefrontProfitPay($order->refresh(), $gateway);
+        $delivered = CarbonImmutable::parse('2026-11-01 10:00:00');
+        storefrontProfitDeliver($order, $delivered);
+        storefrontProfitSweep($delivered->addHours(24));
+
+        expect(storefrontProfitOf($order)->status)->toBe($status)
+            ->and(storefrontProfitCredited($account))->toBe($credited);
+    })->with([
+        // ৳2,600 less ৳1,500 wholesale and the 3% gateway fee (৳78, D54).
+        'Banij\'s gateway' => [GatewayOwnership::Platform, StorefrontProfitStatus::Released, '1022.00'],
+        'the Partner\'s own' => [GatewayOwnership::Partner, StorefrontProfitStatus::ReportedOnly, '0.00'],
+    ]);
+
+    it('earns nothing when it is cancelled again, until that is taken back too', function () {
+        [, $website] = storefrontProfitPartner(AccountType::NonConditional);
+        $order = storefrontProfitPlace($website, 1, '2600.00');
+        storefrontProfitTakenBack($order);
+
+        app(CancelStoreOrder::class)->handle($order->refresh(), $this->staff, 'No, they do not.');
+        expect(storefrontProfitOf($order)->status)->toBe(StorefrontProfitStatus::Cancelled);
+
+        app(ReinstateCancelledOrder::class)->handle($order->refresh(), $this->staff, 'Yes, they do.');
+        expect(storefrontProfitOf($order)->status)->toBe(StorefrontProfitStatus::AwaitingFacts);
+    });
+
+    it('opens only a profit cancelled with an order that no longer is', function () {
+        [, $website] = storefrontProfitPartner(AccountType::NonConditional);
+        $cancelled = storefrontProfitPlace($website, 1, '2600.00');
+        app(CancelStoreOrder::class)->handle($cancelled, $this->staff, 'The customer changed their mind.');
+        $refunded = storefrontProfitPlace($website, 1, '2600.00');
+        storefrontProfitMissed($refunded, reason: 'refunded_undelivered');
+
+        app(SettleStorefrontProfit::class)->reopen($cancelled);
+        app(SettleStorefrontProfit::class)->reopen($refunded);
+
+        expect(storefrontProfitOf($cancelled)->status)->toBe(StorefrontProfitStatus::Cancelled)
+            ->and(storefrontProfitOf($refunded)->status)->toBe(StorefrontProfitStatus::Cancelled);
+    });
+
+    it('still refuses another collected amount while the order is cancelled', function () {
+        [, $website] = storefrontProfitPartner(AccountType::NonConditional);
+        $order = storefrontProfitPlace($website, 1, '2600.00');
+        storefrontProfitDeliver($order, CarbonImmutable::parse('2026-11-01 10:00:00'));
+        DB::table('orders')->where('id', $order->id)->update(['cancelled_at' => now()]);
+        app(SettleStorefrontProfit::class)->sync($order->refresh());
+
+        expect(fn () => app(SettleStorefrontProfit::class)->confirmCodCollection($this->staff, $order, Money::fromDecimal('100.00', Currency::BDT)))
+            ->toThrow(InvalidArgumentException::class, __('storefront_profit.refused.already_collected'));
+    });
+});
+
+describe('php artisan storefront-profit:taken-back', function () {
+    it('lists the orders missed before that was put right, and pays each once when told to', function () {
+        [$account, $website] = storefrontProfitPartner(AccountType::NonConditional);
+        $delivered = CarbonImmutable::parse('2026-11-01 10:00:00');
+        $due = storefrontProfitPlace($website, 2, '2600.00');
+        $onItsWay = storefrontProfitPlace($website, 1, '2600.00');
+        $refunded = storefrontProfitPlace($website, 1, '2600.00');
+        $cancelled = storefrontProfitPlace($website, 1, '2600.00');
+        storefrontProfitMissed($due);
+        storefrontProfitMissed($onItsWay);
+        storefrontProfitMissed($refunded, reason: 'refunded_undelivered');
+        app(CancelStoreOrder::class)->handle($cancelled, $this->staff, 'The customer changed their mind.');
+        storefrontProfitDeliver($due, $delivered);
+        storefrontProfitSweep($delivered->addDays(3));
+        Notification::fake();
+        $audited = AuditLog::query()->count();
+        $statuses = fn () => array_map(fn (Order $order) => storefrontProfitOf($order)->status->value, [$due, $onItsWay, $refunded, $cancelled]);
+
+        expect(Artisan::call('storefront-profit:taken-back'))->toBe(0);
+        $output = Artisan::output();
+        $row = fn (Order $order) => collect(explode("\n", $output))->first(fn (string $line) => str_contains($line, $order->reference));
+
+        expect($row($due))->toContain('2026-11-01')->toContain('paid 2148.00')
+            ->and($row($onItsWay))->toContain('not yet')->toContain('is paid once it is delivered')
+            ->and($row($refunded))->toBeNull()
+            ->and($row($cancelled))->toBeNull()
+            ->and($output)->toContain('1 of 2 would be paid, 2148.00 in all. Nothing was changed')
+            ->and($statuses())->toBe(['cancelled', 'cancelled', 'cancelled', 'cancelled'])
+            ->and(storefrontProfitCredited($account))->toBe('0.00')
+            ->and(AuditLog::query()->count())->toBe($audited);
+        Notification::assertNothingSent();
+
+        $this->artisan('storefront-profit:taken-back --apply')->expectsOutputToContain('Paid 1 of 2, 2148.00 in all.')->assertSuccessful();
+
+        expect($statuses())->toBe(['released', 'awaiting_facts', 'cancelled', 'cancelled'])
+            ->and(storefrontProfitCredited($account))->toBe('2148.00');
+
+        $this->artisan('storefront-profit:taken-back --apply')->expectsOutputToContain('No storefront order was taken back')->assertSuccessful();
+        storefrontProfitDeliver($onItsWay, $delivered->addDays(4));
+        storefrontProfitSweep($delivered->addDays(5));
+
+        // And the other as any order: ৳2,600 less ৳1,500 and the ৳26 COD charge.
+        expect(storefrontProfitCredited($account))->toBe('3222.00');
+    });
+
+    it('leaves one staff may have settled by hand to them', function (string $wholesale, Closure $byHand, string $amount, string $sort) {
+        [$account, $website] = storefrontProfitPartner(AccountType::NonConditional);
+        storefrontProfitWholesale($wholesale);
+        $order = storefrontProfitPlace($website, 2, '2600.00');
+        storefrontProfitMissed($order);
+        $delivered = CarbonImmutable::parse('2026-11-01 10:00:00');
+        storefrontProfitDeliver($order, $delivered);
+        $this->travelTo($delivered->addDays(3));
+        $wallet = app(OpenWallet::class)->handle($account, Currency::BDT);
+        $entry = $byHand($wallet, $this->staff);
+
+        $this->artisan('storefront-profit:taken-back --apply')
+            ->expectsOutputToContain("waits for staff: {$entry->reference} of {$amount}, made by hand, may already settle it")
+            ->expectsOutputToContain('Paid 0 of 1, 0.00 in all.')
+            ->assertSuccessful();
+        storefrontProfitSweep($delivered->addDays(4));
+
+        expect(storefrontProfitOf($order)->status)->toBe(StorefrontProfitStatus::ReviewRequired)
+            ->and(storefrontProfitOf($order)->status_reason)->toBe('possible_duplicate')
+            ->and(storefrontProfitCredited($account))->toBe('0.00')
+            ->and(PartnerPayable::query()->where('kind', PartnerPayable::WHOLESALE_SHORTFALL)->count())->toBe(0);
+
+        // Theirs to say: it was for something else.
+        app(SettleStorefrontProfit::class)->clearReviewHold($this->staff, storefrontProfitOf($order), 'That was for the damaged sample.');
+        storefrontProfitSweep($delivered->addDays(5));
+
+        expect(storefrontProfitCredited($account))->toBe($sort === 'profit' ? '2148.00' : '0.00')
+            ->and(PartnerPayable::query()->where('kind', PartnerPayable::WHOLESALE_SHORTFALL)->count())->toBe($sort === 'profit' ? 0 : 1);
+    })->with([
+        // Whatever they wrote and however much it was: one payment for several orders, at another day's price.
+        'a profit they paid' => ['1500.00', fn (Wallet $wallet, User $staff) => app(CorrectLedgerEntry::class)->adjust($wallet, $staff, Money::fromDecimal('5000.00', Currency::BDT), LedgerDirection::Credit, 'Two sales the system missed.', balanceType: BalanceType::Withdrawable), '5000.00', 'profit'],
+        'a loss they took' => ['2700.00', function (Wallet $wallet, User $staff) {
+            app(WalletService::class)->credit($wallet, LedgerTransactionType::TopUpCredit, Money::fromDecimal('1000.00', Currency::BDT), new PostingContext(source: 'test', description: 'Funding', idempotencyKey: 'taken-back-funding'));
+
+            return app(CorrectLedgerEntry::class)->adjust($wallet->refresh(), $staff, Money::fromDecimal('200.00', Currency::BDT), LedgerDirection::Debit, 'Sold below cost.');
+        }, '200.00', 'loss'],
+        'a loss they added as a due' => ['2700.00', fn (Wallet $wallet, User $staff) => app(PartnerPayables::class)->raiseManual($wallet->businessAccount, Money::fromDecimal('252.00', Currency::BDT), 'Sold below cost.', null, $staff, 'taken-back-due'), '252.00', 'loss'],
+    ]);
+
+    it('pays one beside money that cannot have been for it', function () {
+        [$account, $website] = storefrontProfitPartner(AccountType::NonConditional);
+        $wallet = app(OpenWallet::class)->handle($account, Currency::BDT);
+        $byHand = fn (LedgerDirection $direction, string $amount) => app(CorrectLedgerEntry::class)->adjust($wallet->refresh(), $this->staff, Money::fromDecimal($amount, Currency::BDT), $direction, 'Something else.', balanceType: BalanceType::Withdrawable);
+        // Given before it was placed.
+        $before = $byHand(LedgerDirection::Credit, '500.00');
+        $this->travel(1)->minutes();
+        $order = storefrontProfitPlace($website, 2, '2600.00');
+        storefrontProfitMissed($order);
+        $delivered = CarbonImmutable::now()->addDay();
+        storefrontProfitDeliver($order, $delivered);
+        $this->travelTo($delivered->addDays(3));
+        // Taken from them, and one that only undoes another.
+        $byHand(LedgerDirection::Debit, '100.00');
+        app(CorrectLedgerEntry::class)->reverseTransaction(WalletTransaction::query()->where('direction', LedgerDirection::Debit->value)->sole(), $this->staff, 'Taken by mistake.');
+
+        $this->artisan('storefront-profit:taken-back --apply')->expectsOutputToContain('Paid 1 of 1, 2148.00 in all.')->assertSuccessful();
+
+        expect($before->amount->toDecimal())->toBe('500.00')
+            ->and(storefrontProfitCredited($account))->toBe('2148.00');
+    });
+
+    it('pays at the prices in force, as any profit not paid yet, and shows what it was when it was cancelled', function () {
+        [$account, $website] = storefrontProfitPartner(AccountType::NonConditional);
+        $order = storefrontProfitPlace($website, 2, '2600.00');
+        storefrontProfitMissed($order);
+        storefrontProfitWholesale('1400.00');
+        $delivered = CarbonImmutable::parse('2026-11-01 10:00:00');
+        storefrontProfitDeliver($order, $delivered);
+        $this->travelTo($delivered->addDays(3));
+
+        Artisan::call('storefront-profit:taken-back', ['--apply' => true]);
+        $row = collect(explode("\n", Artisan::output()))->first(fn (string $line) => str_contains($line, $order->reference));
+
+        // ৳5,200 less the ৳52 COD charge and two at ৳1,500, now two at ৳1,400.
+        expect(array_values(array_filter(array_map(trim(...), explode('|', $row)))))->toBe([
+            $order->reference, $account->name, '2026-11-01', '2148.00', '2348.00', 'paid 2348.00',
+        ])->and(storefrontProfitCredited($account))->toBe('2348.00');
+    });
+
+    it('goes on past one that fails, which it leaves as it was and pays another time', function () {
+        [$account, $website] = storefrontProfitPartner(AccountType::NonConditional);
+        $delivered = CarbonImmutable::parse('2026-11-01 10:00:00');
+        [$fails, $goes] = [storefrontProfitPlace($website, 2, '2600.00'), storefrontProfitPlace($website, 1, '2600.00')];
+        storefrontProfitMissed($fails);
+        storefrontProfitMissed($goes);
+        storefrontProfitDeliver($fails, $delivered);
+        storefrontProfitDeliver($goes, $delivered);
+        $this->travelTo($delivered->addDays(3));
+        $broken = true;
+        PartnerStorefrontProfit::updating(function (PartnerStorefrontProfit $profit) use ($fails, &$broken) {
+            if ($broken && $profit->order_id === $fails->id) {
+                throw new RuntimeException('its row could not be written');
+            }
+        });
+
+        $this->artisan('storefront-profit:taken-back --apply')
+            ->expectsOutputToContain('failed, and left as it was: its row could not be written')
+            // ৳2,600 less ৳1,500 and the ৳26 COD charge.
+            ->expectsOutputToContain('Paid 1 of 2, 1074.00 in all.')
+            ->expectsOutputToContain('1 failed and stayed as before.')
+            ->assertFailed();
+
+        expect(storefrontProfitOf($fails)->status)->toBe(StorefrontProfitStatus::Cancelled)
+            ->and(storefrontProfitOf($goes)->status)->toBe(StorefrontProfitStatus::Released);
+
+        $broken = false;
+        $this->artisan('storefront-profit:taken-back --apply')->expectsOutputToContain('Paid 1 of 1, 2148.00 in all.')->assertSuccessful();
+
+        expect(storefrontProfitCredited($account))->toBe('3222.00');
+    });
+
+    it('leaves out one another run has opened since they were listed', function () {
+        [$account, $website] = storefrontProfitPartner(AccountType::NonConditional);
+        $order = storefrontProfitPlace($website, 2, '2600.00');
+        storefrontProfitMissed($order);
+        $delivered = CarbonImmutable::parse('2026-11-01 10:00:00');
+        storefrontProfitDeliver($order, $delivered);
+        $this->travelTo($delivered->addDays(3));
+        // The other run, between this one's list and its work.
+        $first = true;
+        PartnerStorefrontProfit::retrieved(function (PartnerStorefrontProfit $profit) use (&$first) {
+            if ($first) {
+                $first = false;
+                Artisan::call('storefront-profit:taken-back', ['--apply' => true]);
+            }
+        });
+
+        $this->artisan('storefront-profit:taken-back --apply')->expectsOutputToContain('No storefront order was taken back')->assertSuccessful();
+
+        expect($first)->toBeFalse()
+            ->and(storefrontProfitCredited($account))->toBe('2148.00');
+    });
+
+    it('charges one sold at a loss, but not a loss that a later price made', function (bool $raisedBefore, string $outcome, array $owed) {
+        [, $website] = storefrontProfitPartner(AccountType::NonConditional);
+        $order = storefrontProfitPlace($website, 1, '2600.00');
+        $raise = fn () => storefrontProfitWholesale('2700.00');
+        $raisedBefore && $raise();
+        storefrontProfitMissed($order);
+        $raisedBefore || $raise();
+        $delivered = CarbonImmutable::parse('2026-11-01 10:00:00');
+        storefrontProfitDeliver($order, $delivered);
+        $this->travelTo($delivered->addDays(3));
+
+        $this->artisan('storefront-profit:taken-back')->expectsOutputToContain($outcome)->assertSuccessful();
+        expect(PartnerPayable::query()->count())->toBe(0);
+
+        $this->artisan('storefront-profit:taken-back --apply')->expectsOutputToContain($outcome)->assertSuccessful();
+        // ৳2,600 less ৳2,700 wholesale and the ৳26 COD charge.
+        expect(PartnerPayable::query()->get()->map(fn (PartnerPayable $payable) => $payable->original_amount->toDecimal())->all())->toBe($owed);
+    })->with([
+        'sold at a loss' => [true, 'the Partner owes 126.00', ['126.00']],
+        'its price raised since' => [false, 'waits: The profit is below zero.', []],
+    ]);
 });
 
 describe('failures and staff', function () {

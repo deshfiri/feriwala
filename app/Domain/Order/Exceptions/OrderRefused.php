@@ -2,6 +2,7 @@
 
 namespace App\Domain\Order\Exceptions;
 
+use App\Domain\Order\Models\Order;
 use RuntimeException;
 
 /**
@@ -115,10 +116,10 @@ class OrderRefused extends RuntimeException
         return new self(__('orders.refused.not_awaiting_payment'), 'order');
     }
 
-    /** The time to pay for this order has run out. */
-    public static function paymentWindowClosed(): self
+    /** The time to pay for this order has run out, or stands still while staff have it on hold. */
+    public static function paymentWindowClosed(Order $order): self
     {
-        return new self(__('orders.refused.payment_window_closed'), 'order');
+        return new self(__($order->isOnHold() ? 'orders.refused.on_hold' : 'orders.refused.payment_window_closed'), 'order');
     }
 
     /** The gateway is still confirming this payment; nothing may close it now. */

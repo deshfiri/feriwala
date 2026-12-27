@@ -7,12 +7,14 @@ use App\Concerns\HasPublicId;
 use App\Concerns\HasReference;
 use App\Concerns\HasStateMachine;
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Billing\Actions\ReconcileGatewayPayments;
 use App\Domain\Billing\Enums\AllocationType;
 use App\Domain\Billing\Enums\GatewayOwnership;
 use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\ExchangeRates;
 use App\Domain\Order\Actions\AnnounceWebsitePayment;
+use App\Domain\Order\Actions\ReinstateCancelledOrder;
 use App\Support\Money\Money;
 use App\Support\References\ReferencePrefix;
 use App\Support\StateMachine\Exceptions\IllegalStateTransition;
@@ -372,6 +374,31 @@ class Payment extends Model
         $this->setAttribute('status', PaymentStatus::Paid);
 
         return $this;
+    }
+
+    /**
+     * Open again a payment cancelled with its order, as it was before that, when the
+     * cancellation is taken back ({@see ReinstateCancelledOrder}). Nobody had paid it, so
+     * no money ever moved. One that was sent to a gateway is `Initiated` again, as its
+     * customer may still be there; any other is a draft. Never `Pending` again: some
+     * gateways call it that while the customer is only on their page, and it could not be
+     * paid again then. Banij still asks the gateway about it ({@see ReconcileGatewayPayments}).
+     *
+     * Not one of {@see PaymentStatus::transitionsTo()}: no callback, sweep or stray
+     * request may revive a payment that ended. Does not persist, like
+     * {@see HasStateMachine::transitionTo()}.
+     *
+     * @throws IllegalStateTransition
+     */
+    public function reopen(): static
+    {
+        $as = $this->initiated_at === null ? PaymentStatus::Draft : PaymentStatus::Initiated;
+
+        if ($this->status !== PaymentStatus::Cancelled) {
+            throw IllegalStateTransition::between(static::class, $this->status, $as);
+        }
+
+        return $this->forceFill(['status' => $as, 'cancelled_at' => null]);
     }
 
     /**

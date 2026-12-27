@@ -3,6 +3,7 @@
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\Enums\AccountType;
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Account\VerificationCodes;
 use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\Enums\PaymentStatus;
@@ -10,15 +11,20 @@ use App\Domain\Billing\Enums\RefundStatus;
 use App\Domain\Billing\Models\RefundRequest;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Inventory\Actions\ReceivePartnerPurchase;
+use App\Domain\Inventory\Actions\ReleaseExpiredReservations;
 use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Inventory\Models\StockAllocation;
 use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Inventory\StockAllocations;
 use App\Domain\Order\Actions\AmendOrder;
+use App\Domain\Order\Actions\ConfirmCodOrder;
 use App\Domain\Order\Actions\ConfirmOrderPayment;
+use App\Domain\Order\Actions\HoldOrder;
 use App\Domain\Order\Actions\PlaceWebsiteOrder;
 use App\Domain\Order\Actions\RecordDeliveryOutcome;
+use App\Domain\Order\Actions\ReleaseOrderHold;
+use App\Domain\Order\Actions\SendCodConfirmationCode;
 use App\Domain\Order\Actions\SettleStorefrontProfit;
 use App\Domain\Order\Data\DeliveryOutcomeSubmission;
 use App\Domain\Order\Data\OrderAmendment;
@@ -383,6 +389,40 @@ describe('prices and money', function () {
         expect(StockAllocation::query()->sole()->quantity)->toBe(17)
             ->and([$stock->refresh()->available, $stock->allocated, $stock->processing])->toBe([30, 17, 3]);
     });
+
+    // Found 2026-12-27: changed while on hold, an order still waiting for its customer had
+    // its stock taken as if they had confirmed or paid, so afterwards they could not.
+    it('keeps what a held order waiting for its customer needs, however long, and lets them go on', function (string $method) {
+        $this->website->forceFill(['sms_verification_enabled' => true])->save();
+        $order = amendOrderPlace(2, $method);
+        app(HoldOrder::class)->handle($order, $this->staff, 'The customer wants one more.');
+        amendOrderApply($order, amendOrderRequest($order, [amendOrderLine($order, 3)]));
+        $line = $order->refresh()->items()->sole();
+        $shelf = fn () => StockItem::query()->where('product_id', $this->product->id)->first()->only(['available', 'reserved', 'processing']);
+
+        expect($order->status)->toBe(OrderStatus::OnHold)
+            ->and($line->stockReservation->status)->toBe(StockReservationStatus::Active)
+            ->and($shelf())->toBe(['available' => 47, 'reserved' => 3, 'processing' => 0]);
+
+        $this->travel(3)->days();
+        app(ReleaseExpiredReservations::class)->handle();
+        expect($shelf())->toBe(['available' => 47, 'reserved' => 3, 'processing' => 0]);
+        app(ReleaseOrderHold::class)->handle($order, $this->staff);
+
+        if ($method === 'cod') {
+            $code = app(VerificationCodes::class)->issue(SendCodConfirmationCode::PURPOSE, app(SendCodConfirmationCode::class)->identifierFor($order->refresh()));
+            app(ConfirmCodOrder::class)->handle($order, $code);
+        } else {
+            $payment = $order->refresh()->payment;
+            $payment->transitionTo(PaymentStatus::Initiated)->save();
+            $payment->transitionTo(PaymentStatus::Paid);
+            $payment->forceFill(['completed_at' => now(), 'gateway_reference' => 'am-'.Str::random(8)])->save();
+            app(ConfirmOrderPayment::class)->handle($payment->refresh());
+        }
+
+        expect($order->refresh()->status)->toBe($method === 'cod' ? OrderStatus::Confirmed : OrderStatus::Paid)
+            ->and($shelf())->toBe(['available' => 47, 'reserved' => 0, 'processing' => 3]);
+    })->with(['to be confirmed by code' => 'cod', 'to be paid online' => 'online']);
 
     it('confirms an order the customer pays for after staff changed its products', function () {
         $order = amendOrderPlace(2, 'online');
