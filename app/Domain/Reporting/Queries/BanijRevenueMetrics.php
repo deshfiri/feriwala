@@ -3,6 +3,7 @@
 namespace App\Domain\Reporting\Queries;
 
 use App\Domain\Billing\Enums\PaymentPurpose;
+use App\Domain\PlatformFee\Models\PlatformFeeEntry;
 use App\Domain\Reporting\Data\DashboardFilters;
 use App\Domain\Reporting\Metric;
 use Carbon\CarbonImmutable;
@@ -22,7 +23,9 @@ use Illuminate\Support\Facades\DB;
  *                     supplier-sourced lines of orders delivered in the period.
  *   Central stock     the amount Banij keeps on central-stock storefront lines
  *                     (`platform_retained_amount`), orders delivered in the period.
- *   Delivery success fees  charged to suppliers, by `created_at`.
+ *   Fees from vendors  the Platform fee kept from what Banij pays them, less what
+ *                     was given back (D140), by the day it was; and the COD fee
+ *                     it replaced, by `created_at`.
  *   SMS charges       collected from partners, by `charged_at`.
  *
  * Gross: nothing is deducted for cost, gateway fees or refunds. Net profit is
@@ -101,14 +104,7 @@ class BanijRevenueMetrics
                 ->whereNotNull('order_items.platform_retained_amount')
                 ->selectRaw('coalesce(sum(order_items.platform_retained_amount), 0)::text as total')
                 ->value('total')),
-            'delivery_success_fees' => Metric::decimal(DB::table('delivery_success_fees')
-                ->join('orders', 'orders.id', '=', 'delivery_success_fees.order_id')
-                ->where('delivery_success_fees.currency_code', 'BDT')
-                ->when($filters->accountId !== null, fn (Builder $q) => $q->where('orders.business_account_id', $filters->accountId))
-                ->when($filters->websiteId !== null, fn (Builder $q) => $q->where('orders.website_id', $filters->websiteId))
-                ->tap(fn (Builder $q) => $this->between($q, 'delivery_success_fees.created_at', $from, $to))
-                ->selectRaw('coalesce(sum(delivery_success_fees.fee_amount), 0)::text as total')
-                ->value('total')),
+            'delivery_success_fees' => $this->feesFromVendors($filters, $from, $to),
             'sms_charges' => Metric::decimal(DB::table('sms_messages')
                 ->where('charge_status', 'collected')
                 ->when($filters->accountId !== null, fn (Builder $q) => $q->where('business_account_id', $filters->accountId))
@@ -117,6 +113,37 @@ class BanijRevenueMetrics
                 ->selectRaw('coalesce(sum(charge_amount), 0)::text as total')
                 ->value('total')),
         ];
+    }
+
+    /**
+     * What Banij kept of the vendors' money. Stock ordered for Banij's own warehouse is for
+     * no partner's order, so it is left out when one partner or website is asked about.
+     *
+     * @return numeric-string
+     */
+    protected function feesFromVendors(DashboardFilters $filters, ?CarbonImmutable $from, ?CarbonImmutable $to): string
+    {
+        $platformFees = DB::table('platform_fee_entries as entries')
+            ->join('platform_fees as fees', 'fees.id', '=', 'entries.platform_fee_id')
+            ->join('supplier_payables as payables', 'payables.id', '=', 'fees.supplier_payable_id')
+            ->leftJoin('orders', 'orders.id', '=', 'payables.order_id')
+            ->where('entries.currency_code', 'BDT')
+            ->when($filters->accountId !== null, fn (Builder $q) => $q->where('orders.business_account_id', $filters->accountId))
+            ->when($filters->websiteId !== null, fn (Builder $q) => $q->where('orders.website_id', $filters->websiteId))
+            ->tap(fn (Builder $q) => $this->between($q, 'entries.created_at', $from, $to))
+            ->selectRaw('coalesce(sum(case when entries.type = ? then -entries.amount else entries.amount end), 0)::text as total', [PlatformFeeEntry::REFUNDED])
+            ->value('total');
+
+        $codFees = DB::table('delivery_success_fees')
+            ->join('orders', 'orders.id', '=', 'delivery_success_fees.order_id')
+            ->where('delivery_success_fees.currency_code', 'BDT')
+            ->when($filters->accountId !== null, fn (Builder $q) => $q->where('orders.business_account_id', $filters->accountId))
+            ->when($filters->websiteId !== null, fn (Builder $q) => $q->where('orders.website_id', $filters->websiteId))
+            ->tap(fn (Builder $q) => $this->between($q, 'delivery_success_fees.created_at', $from, $to))
+            ->selectRaw('coalesce(sum(delivery_success_fees.fee_amount), 0)::text as total')
+            ->value('total');
+
+        return bcadd(Metric::decimal($platformFees), Metric::decimal($codFees), 2);
     }
 
     protected function between(Builder $query, string $column, ?CarbonImmutable $from, ?CarbonImmutable $to): void

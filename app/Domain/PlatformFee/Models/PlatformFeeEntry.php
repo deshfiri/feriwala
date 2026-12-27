@@ -5,6 +5,7 @@ namespace App\Domain\PlatformFee\Models;
 use App\Casts\MoneyCast;
 use App\Concerns\HasPublicId;
 use App\Domain\PlatformFee\Enums\PlatformFeeCategory;
+use App\Domain\Supplier\Models\SupplierLedgerEntry;
 use App\Domain\Wallet\Models\WalletTransaction;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
@@ -32,10 +33,12 @@ use LogicException;
  * @property string|null $subject_type
  * @property int|null $subject_id
  * @property int|null $wallet_transaction_id
+ * @property int|null $supplier_ledger_entry_id a vendor's own wallet entry, for a vendor's fee
  * @property string $idempotency_key
  * @property CarbonImmutable $created_at
  * @property-read PlatformFee $platformFee
  * @property-read WalletTransaction|null $walletTransaction
+ * @property-read SupplierLedgerEntry|null $supplierLedgerEntry
  * @property-read Model|null $subject
  */
 class PlatformFeeEntry extends Model
@@ -49,7 +52,7 @@ class PlatformFeeEntry extends Model
     /** The order's own products. An exchange of them is settled beside it. */
     public const SALE = 'sale';
 
-    /** Taken, with the sale's profit or the loss it left. */
+    /** Taken, with the sale's profit or the loss it left, or with what Banij paid a vendor. */
     public const SETTLED = 'settled';
 
     /** Given back: products came back, or were not kept. */
@@ -110,6 +113,14 @@ class PlatformFeeEntry extends Model
     public function walletTransaction(): BelongsTo
     {
         return $this->belongsTo(WalletTransaction::class);
+    }
+
+    /**
+     * @return BelongsTo<SupplierLedgerEntry, $this>
+     */
+    public function supplierLedgerEntry(): BelongsTo
+    {
+        return $this->belongsTo(SupplierLedgerEntry::class);
     }
 
     /**

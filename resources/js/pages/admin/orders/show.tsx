@@ -82,6 +82,8 @@ export type SupplierPayableSummary = {
     status_tone: StatusTone;
     gross_amount: Money;
     reversed_amount: Money;
+    /** Already off the net amount; null when there is none (D140). */
+    platform_fee: Money | null;
     net_amount: Money;
     delivered_at: string | null;
     payment_settled_at: string | null;
@@ -803,6 +805,24 @@ export default function AdminOrder({
                                                                             allocation
                                                                                 .payable
                                                                                 .reversed_amount
+                                                                                .formatted
+                                                                        }
+                                                                        )
+                                                                    </span>
+                                                                )}
+                                                                {allocation
+                                                                    .payable
+                                                                    .platform_fee && (
+                                                                    <span className="text-muted-foreground text-xs">
+                                                                        (
+                                                                        {t(
+                                                                            'orders.admin.payable.platform_fee',
+                                                                        )}
+                                                                        {': '}
+                                                                        {
+                                                                            allocation
+                                                                                .payable
+                                                                                .platform_fee
                                                                                 .formatted
                                                                         }
                                                                         )

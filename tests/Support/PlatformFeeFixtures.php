@@ -24,10 +24,12 @@ use App\Domain\PlatformFee\Actions\ChangePlatformFeeRates;
 use App\Domain\PlatformFee\Enums\PlatformFeeCategory;
 use App\Domain\PlatformFee\Models\PlatformFee;
 use App\Domain\PlatformFee\Models\PlatformFeeEntry;
+use App\Domain\PlatformFee\Models\PlatformFeeRate;
 use App\Domain\PlatformFee\PlatformFeeRates;
 use App\Domain\PlatformFee\PlatformFeeTerms;
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
+use App\Domain\Supplier\Models\SupplierPayable;
 use App\Domain\Wallet\Models\Wallet;
 use App\Domain\Website\CodTerms;
 use App\Domain\Website\Data\WebsiteCustomerDetails;
@@ -135,12 +137,17 @@ function platformFeeBegan(string $at): void
     DB::statement('ALTER TABLE platform_fee_rates ENABLE TRIGGER USER');
 }
 
-/** Banij as it was before there was a Platform fee: no order is under one, until {@see platformFeeBegins()}. */
+/** Banij as it was before there was a Platform fee: no order or vendor is under one, until {@see platformFeeBegins()}. */
 function platformFeeNotYet(): void
 {
     app()->instance(PlatformFeeTerms::class, new class(app(PlatformFeeRates::class)) extends PlatformFeeTerms
     {
         public function of(?Order $order, ?string $paidWith = null): ?PlatformFee
+        {
+            return null;
+        }
+
+        public function ofPayable(SupplierPayable $payable, ?PlatformFeeRate $rate = null): ?PlatformFee
         {
             return null;
         }

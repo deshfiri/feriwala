@@ -14,7 +14,6 @@ use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderProceedsSettlement;
-use App\Domain\Supplier\Actions\ApplyDeliverySuccessFee;
 use App\Domain\Supplier\Actions\OpenSupplierWallet;
 use App\Domain\Supplier\Data\SupplierPostingContext;
 use App\Domain\Supplier\Enums\SupplierStatus;
@@ -34,13 +33,13 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /*
- * The Delivery Success Fee and a Non-Conditional reseller's earning
- * settlement (D-new), both wired onto the same `AdvanceOrderDeliveryStatus`
- * hook `SynchronizeSupplierPayablesWithDelivery` already uses.
+ * What a delivery settles: a Non-Conditional reseller's earning (D-new), wired onto
+ * the same `AdvanceOrderDeliveryStatus` hook `SynchronizeSupplierPayablesWithDelivery`
+ * already uses, and no longer the vendor's COD fee ("Delivery Success Fee").
  *
- * The fee is calculated on the supplier's own gross payable, frozen at the
- * rate in force, charged once per payable regardless of repeated
- * transitions. The reseller's earning becomes real only once both
+ * The Platform fee replaced that one (D140) and is taken when Banij pays the vendor,
+ * so a delivery takes nothing from them. A fee charged before then stays exactly as it
+ * was. The reseller's earning becomes real only once both
  * `Delivered` and an explicit COD-collection confirmation are in — never
  * from `Delivered` alone, and never silently zeroed when a confirmed
  * collection falls short of what Banij is owed.
@@ -91,7 +90,7 @@ function dsfAllocate(SupplierOffer $offer): void
         'Chosen by staff after comparing sources.',
     );
 
-    // The fee is charged only on payables made before D131 release 3.
+    // Only a payable made before D131 release 3 was ever charged it.
     supplierTestOldEarningRule(test()->line);
 }
 
@@ -141,37 +140,38 @@ function dsfOrderWithLine(AccountType $accountType, ?string $resaleAmount = null
     return [$order, $line];
 }
 
-describe('Delivery Success Fee', function () {
-    it('charges the configured default (1%) of the supplier\'s gross payable, into recovery when the wallet holds nothing yet', function () {
-        $offer = dsfOffer('900.00'); // gross = 900 x 2 = 1800.00
+/** The COD fee as staff set it, before the Platform fee replaced it. */
+function dsfSetCodFee(string $percent): void
+{
+    app(SetDeliveryChargeSettings::class)->handle(
+        test()->staff,
+        volumetricDivisor: 5000,
+        useGreaterOfActualAndVolumetric: true,
+        additionalPerKgCharge: Money::zero(Currency::BDT),
+        perBoxCharge: Money::zero(Currency::BDT),
+        fragileHandlingCharge: Money::zero(Currency::BDT),
+        minimumCharge: Money::zero(Currency::BDT),
+        maximumCharge: null,
+        freeDeliveryThreshold: null,
+        deliverySuccessFeePercent: $percent,
+    );
+}
+
+describe('the vendor\'s COD fee, which the Platform fee replaced (D140)', function () {
+    it('is no longer charged on delivery, and leaves nothing to recover', function () {
+        $offer = dsfOffer('900.00');
         dsfAllocate($offer);
-        $payable = SupplierPayable::query()->sole();
 
         dsfAdvanceToDelivered($this->order);
 
-        $fee = DeliverySuccessFee::query()->sole();
-
-        expect($fee->base_amount->toDecimal())->toBe('1800.00')
-            ->and($fee->rate_percent)->toBe('1.00')
-            ->and($fee->fee_amount->toDecimal())->toBe('18.00')
-            ->and($fee->supplier_payable_id)->toBe($payable->id)
-            ->and($fee->order_id)->toBe($this->order->id);
-
-        $wallet = SupplierWallet::query()->where('supplier_id', $offer->supplier_id)->sole();
-
-        // Nothing was available (the payable has not settled into the
-        // wallet), so the whole fee lands in recovery, never a negative total.
-        expect($wallet->total->isZero())->toBeTrue()
-            ->and($wallet->recovery->toDecimal())->toBe('18.00');
-
-        expect($fee->ledgerEntry->type->value)->toBe('delivery_success_fee_debit')
-            ->and($fee->ledgerEntry->debit->toDecimal())->toBe('0.00');
+        expect(DeliverySuccessFee::query()->count())->toBe(0)
+            ->and(SupplierWallet::query()->where('supplier_id', $offer->supplier_id)->exists())->toBeFalse()
+            ->and(SupplierPayable::query()->sole()->delivered_at)->not->toBeNull();
     });
 
-    it('debits straight from the available balance when the wallet already holds enough', function () {
+    it('takes nothing from money the vendor already has', function () {
         $offer = dsfOffer('900.00');
         dsfAllocate($offer);
-        $payable = SupplierPayable::query()->sole();
         $wallet = app(OpenSupplierWallet::class)->handle($offer->supplier, Currency::BDT);
 
         app(SupplierWalletService::class)->credit($wallet, Money::fromDecimal('500.00', Currency::BDT), new SupplierPostingContext(
@@ -181,92 +181,44 @@ describe('Delivery Success Fee', function () {
 
         dsfAdvanceToDelivered($this->order);
 
-        expect($wallet->refresh()->total->toDecimal())->toBe('482.00')
-            ->and($wallet->recovery->isZero())->toBeTrue();
-
-        expect(SupplierPayable::query()->find($payable->id)->gross_amount->toDecimal())->toBe('1800.00');
+        expect($wallet->refresh()->total->toDecimal())->toBe('500.00')
+            ->and($wallet->recovery->isZero())->toBeTrue()
+            ->and(SupplierPayable::query()->sole()->gross_amount->toDecimal())->toBe('1800.00');
     });
 
-    it('respects an admin-configured percentage, and freezes it on the fee row', function () {
-        app(SetDeliveryChargeSettings::class)->handle(
-            $this->staff,
-            volumetricDivisor: 5000,
-            useGreaterOfActualAndVolumetric: true,
-            additionalPerKgCharge: Money::zero(Currency::BDT),
-            perBoxCharge: Money::zero(Currency::BDT),
-            fragileHandlingCharge: Money::zero(Currency::BDT),
-            minimumCharge: Money::zero(Currency::BDT),
-            maximumCharge: null,
-            freeDeliveryThreshold: null,
-            deliverySuccessFeePercent: '2.5',
-        );
+    it('stays as it was charged, whatever the old setting says afterwards', function () {
+        dsfAllocate(dsfOffer('900.00'));
+        $fee = vendorFeeOldCodFee(SupplierPayable::query()->sole(), '2.50');
 
-        $offer = dsfOffer('900.00');
-        dsfAllocate($offer);
+        dsfSetCodFee('9.00');
 
-        dsfAdvanceToDelivered($this->order);
-
-        $fee = DeliverySuccessFee::query()->sole();
-        expect($fee->rate_percent)->toBe('2.50')
+        expect($fee->refresh()->rate_percent)->toBe('2.50')
+            ->and($fee->base_amount->toDecimal())->toBe('1800.00')
             ->and($fee->fee_amount->toDecimal())->toBe('45.00');
 
-        // Changing the rate afterwards never rewrites a fee already charged.
-        app(SetDeliveryChargeSettings::class)->handle(
-            $this->staff,
-            volumetricDivisor: 5000,
-            useGreaterOfActualAndVolumetric: true,
-            additionalPerKgCharge: Money::zero(Currency::BDT),
-            perBoxCharge: Money::zero(Currency::BDT),
-            fragileHandlingCharge: Money::zero(Currency::BDT),
-            minimumCharge: Money::zero(Currency::BDT),
-            maximumCharge: null,
-            freeDeliveryThreshold: null,
-            deliverySuccessFeePercent: '9.00',
-        );
-
-        expect($fee->refresh()->rate_percent)->toBe('2.50');
         expect(fn () => DB::table('delivery_success_fees')->where('id', $fee->id)->update(['rate_percent' => '9.00']))
             ->toThrow(QueryException::class);
     });
 
-    it('charges exactly once per payable, however many times Delivered is reached', function () {
-        $offer = dsfOffer('900.00');
-        dsfAllocate($offer);
+    it('is never charged a second time to a payable that already paid it', function () {
+        dsfAllocate(dsfOffer('900.00'));
+        $payable = SupplierPayable::query()->sole();
+        vendorFeeOldCodFee($payable);
 
         dsfAdvanceToDelivered($this->order);
-        expect(DeliverySuccessFee::query()->count())->toBe(1);
 
-        // A repeated call against the same payable -- a retried webhook or a
-        // replayed admin action -- is a no-op, not a second charge.
-        $payable = SupplierPayable::query()->sole();
-        app(ApplyDeliverySuccessFee::class)->handle($payable);
-        app(ApplyDeliverySuccessFee::class)->handle($payable);
-
-        expect(DeliverySuccessFee::query()->count())->toBe(1)
+        expect(DeliverySuccessFee::query()->sole()->fee_amount->toDecimal())->toBe('18.00')
             ->and(SupplierLedgerEntry::query()->where('type', 'delivery_success_fee_debit')->count())->toBe(1);
     });
 
-    it('charges nothing, and creates no row, when the configured rate is 0%', function () {
-        app(SetDeliveryChargeSettings::class)->handle(
-            $this->staff,
-            volumetricDivisor: 5000,
-            useGreaterOfActualAndVolumetric: true,
-            additionalPerKgCharge: Money::zero(Currency::BDT),
-            perBoxCharge: Money::zero(Currency::BDT),
-            fragileHandlingCharge: Money::zero(Currency::BDT),
-            minimumCharge: Money::zero(Currency::BDT),
-            maximumCharge: null,
-            freeDeliveryThreshold: null,
-            deliverySuccessFeePercent: '0',
-        );
-
-        $offer = dsfOffer('900.00');
-        dsfAllocate($offer);
+    it('is not charged whatever the old setting is', function (string $percent) {
+        dsfSetCodFee($percent);
+        dsfAllocate(dsfOffer('900.00'));
 
         dsfAdvanceToDelivered($this->order);
 
         expect(DeliverySuccessFee::query()->count())->toBe(0);
-    });
+    })->with(['0%' => '0', '2.5%' => '2.5']);
 
     it('charges no fee for a line with no supplier', function () {
         dsfAdvanceToDelivered($this->order);
@@ -274,16 +226,14 @@ describe('Delivery Success Fee', function () {
         expect(DeliverySuccessFee::query()->count())->toBe(0);
     });
 
-    it('charges the fee identically for a Non-Conditional order', function () {
+    it('is not charged on a Non-Conditional order either', function () {
         [$order, $line] = dsfOrderWithLine(AccountType::NonConditional, '3200.00');
         test()->line = $line;
-
-        $offer = dsfOffer('900.00');
-        dsfAllocate($offer);
+        dsfAllocate(dsfOffer('900.00'));
 
         dsfAdvanceToDelivered($order);
 
-        expect(DeliverySuccessFee::query()->sole()->fee_amount->toDecimal())->toBe('18.00');
+        expect(DeliverySuccessFee::query()->count())->toBe(0);
     });
 });
 

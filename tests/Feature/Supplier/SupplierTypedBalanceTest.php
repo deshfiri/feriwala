@@ -113,17 +113,47 @@ describe('what a credit is', function () {
     });
 });
 
+describe('the Platform fee (D140)', function () {
+    it('comes out of the money just earned, never platform credit, and goes back as the same kind', function () {
+        supplierTypedFund($this->wallet, '300.00', '500.00');
+        $service = app(SupplierWalletService::class);
+
+        $taken = $service->debitPlatformFee($this->wallet->refresh(), supplierTypedMoney('60.00'), supplierTypedContext('platform-fee:1'));
+
+        expect($taken->balance_type)->toBe(BalanceType::Withdrawable)
+            ->and($this->wallet->refresh()->platformCredit()->toDecimal())->toBe('300.00')
+            ->and($this->wallet->withdrawableHolding()->toDecimal())->toBe('440.00');
+
+        $back = $service->refundPlatformFee($this->wallet->refresh(), supplierTypedMoney('15.00'), supplierTypedContext('platform-fee:2'));
+
+        expect($back->balance_type)->toBe(BalanceType::Withdrawable)
+            ->and($this->wallet->refresh()->withdrawableHolding()->toDecimal())->toBe('455.00')
+            // Sent again, neither moves anything.
+            ->and($service->debitPlatformFee($this->wallet, supplierTypedMoney('60.00'), supplierTypedContext('platform-fee:1'))->id)->toBe($taken->id)
+            ->and($service->refundPlatformFee($this->wallet, supplierTypedMoney('15.00'), supplierTypedContext('platform-fee:2'))->id)->toBe($back->id)
+            ->and($this->wallet->refresh()->total->toDecimal())->toBe('755.00');
+    });
+
+    it('refuses to take or give back nothing', function () {
+        supplierTypedFund($this->wallet, '0.00', '500.00');
+        $service = app(SupplierWalletService::class);
+
+        expect(fn () => $service->debitPlatformFee($this->wallet->refresh(), supplierTypedMoney('0.00'), supplierTypedContext('platform-fee:none')))->toThrow(SupplierWalletOperationRefused::class)
+            ->and(fn () => $service->refundPlatformFee($this->wallet->refresh(), supplierTypedMoney('0.00'), supplierTypedContext('platform-fee:none')))->toThrow(SupplierWalletOperationRefused::class);
+    });
+});
+
 describe('what a spend takes', function () {
     it('takes platform credit first, and writes one entry for each kind it used', function () {
         supplierTypedFund($this->wallet, '300.00', '500.00');
 
-        $first = app(SupplierWalletService::class)->debitFee(
+        $first = app(SupplierWalletService::class)->debitForReversal(
             $this->wallet->refresh(),
             supplierTypedMoney('400.00'),
-            supplierTypedContext('fee:mixed'),
+            supplierTypedContext('reversal:mixed', ['reason' => 'Returned after settlement']),
         );
 
-        $entries = SupplierLedgerEntry::query()->forCommand('fee:mixed')->get();
+        $entries = SupplierLedgerEntry::query()->forCommand('reversal:mixed')->get();
 
         expect($first->id)->toBe($entries->first()->id)
             ->and($entries)->toHaveCount(2)
@@ -144,11 +174,12 @@ describe('what a spend takes', function () {
         supplierTypedFund($this->wallet, '300.00', '500.00');
         $service = app(SupplierWalletService::class);
 
-        $first = $service->debitFee($this->wallet->refresh(), supplierTypedMoney('400.00'), supplierTypedContext('fee:once'));
-        $second = $service->debitFee($this->wallet->refresh(), supplierTypedMoney('400.00'), supplierTypedContext('fee:once'));
+        $spend = fn () => $service->debitForReversal($this->wallet->refresh(), supplierTypedMoney('400.00'), supplierTypedContext('reversal:once', ['reason' => 'Returned after settlement']));
+        $first = $spend();
+        $second = $spend();
 
         expect($second->id)->toBe($first->id)
-            ->and(SupplierLedgerEntry::query()->forCommand('fee:once')->count())->toBe(2)
+            ->and(SupplierLedgerEntry::query()->forCommand('reversal:once')->count())->toBe(2)
             ->and($this->wallet->refresh()->total->toDecimal())->toBe('400.00');
     });
 

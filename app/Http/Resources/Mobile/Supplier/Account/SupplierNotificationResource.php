@@ -35,7 +35,7 @@ class SupplierNotificationResource extends JsonResource
             'description' => RestrictionNotice::isRestrictionEvent($event)
                 ? (string) RestrictionNotice::description((array) $this->data)
                 : trim(
-                    SupplierLifecycleNotification::line($event, 'description')
+                    SupplierLifecycleNotification::description($event, (array) $this->data)
                     .(filled($reference) ? ' '.__('notification.reference', ['reference' => $reference]) : '')
                 ),
             /** A reviewer's own note, when one was written for the supplier. */

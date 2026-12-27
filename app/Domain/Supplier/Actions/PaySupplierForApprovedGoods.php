@@ -47,7 +47,7 @@ class PaySupplierForApprovedGoods
         }
 
         return $this->database->transaction(function () use ($commitment, $receipt) {
-            $payable = $this->payableFor($commitment);
+            $payable = $commitment->findPayable();
 
             if ($payable === null || ! $payable->isPaidOnApproval()) {
                 return $payable;
@@ -139,22 +139,5 @@ class PaySupplierForApprovedGoods
         );
 
         $commitment->setRawAttributes($locked->getAttributes(), sync: true);
-    }
-
-    protected function payableFor(SupplierFulfilmentCommitment $commitment): ?SupplierPayable
-    {
-        if ($commitment->isStockOrder()) {
-            return SupplierPayable::query()->where('supplier_fulfilment_commitment_id', $commitment->id)->first();
-        }
-
-        if ($commitment->order_item_allocation_id !== null) {
-            return SupplierPayable::query()->where('order_item_allocation_id', $commitment->order_item_allocation_id)->first();
-        }
-
-        return SupplierPayable::query()
-            ->where('order_item_id', $commitment->order_item_id)
-            ->whereNull('order_item_allocation_id')
-            ->latest('id')
-            ->first();
     }
 }

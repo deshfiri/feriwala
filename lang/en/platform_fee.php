@@ -8,12 +8,13 @@ return [
     'categories' => [
         'partner_cod' => 'Partner Selling, cash on delivery',
         'partner_online' => 'Partner Selling, paid online',
+        'vendor' => 'Vendors',
     ],
 
     // Admin → Settings → Payments.
     'settings' => [
         'title' => 'Platform fee',
-        'description' => 'A share of the product price after discounts. A new rate also applies to orders still awaiting payment.',
+        'description' => 'Worked out on products only, after discounts. A new rate also applies to orders and vendor payables not paid yet.',
         'off' => 'Off',
         'example' => ':fee on :products of products',
         'percent' => 'Rate (%)',
@@ -29,5 +30,11 @@ return [
     'ledger' => [
         'returned' => 'Platform fee given back for order :order',
         'returned_reason' => 'Products of order :order came back, and their part of the Platform fee with them.',
+    ],
+
+    // A vendor's wallet, entry by entry.
+    'vendor_ledger' => [
+        'charged' => 'Platform fee',
+        'given_back' => 'Platform fee given back',
     ],
 ];

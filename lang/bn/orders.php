@@ -776,6 +776,7 @@ return [
             'gross_amount' => 'মোট',
             'net_amount' => 'নিট',
             'reversed_amount' => 'প্রত্যাহৃত',
+            'platform_fee' => 'প্ল্যাটফর্ম ফি',
             'delivered_at' => ':date তারিখে প্রদান করা হয়েছে',
             'payment_settled_at' => ':date তারিখে পেমেন্ট নিষ্পত্তি হয়েছে',
             'eligible_at' => ':date থেকে যোগ্য',

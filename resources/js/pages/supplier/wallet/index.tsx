@@ -8,7 +8,7 @@ import StatCard, { StatCardGrid } from '@/components/stat-card';
 import EmptyState from '@/components/states/empty-state';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
-import type { Money } from '@/lib/money';
+import { isZero, type Money } from '@/lib/money';
 import { transactions } from '@/routes/supplier/wallet';
 
 type WalletSummary = {
@@ -42,6 +42,7 @@ type Props = {
         eligible: Money;
         settled: Money;
         earned: Money;
+        platform_fees: Money;
         withdrawn: Money;
     };
     recent_entries: Entry[];
@@ -235,6 +236,22 @@ export default function SupplierWalletIndex({
                                         />
                                     </dd>
                                 </div>
+                                {!isZero(payableTotals.platform_fees) && (
+                                    <div className="flex items-baseline justify-between gap-3 sm:block">
+                                        <dt className="text-muted-foreground text-xs">
+                                            {t(
+                                                'supplier.wallet.platform_fees_total',
+                                            )}
+                                        </dt>
+                                        <dd>
+                                            <MoneyAmount
+                                                amount={
+                                                    payableTotals.platform_fees
+                                                }
+                                            />
+                                        </dd>
+                                    </div>
+                                )}
                                 <div className="flex items-baseline justify-between gap-3 sm:block">
                                     <dt className="text-muted-foreground text-xs">
                                         {t('supplier.wallet.withdrawn_total')}

@@ -8,6 +8,8 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Order\Models\Order;
 use App\Domain\PlatformFee\Enums\PlatformFeeCategory;
 use App\Domain\PlatformFee\PlatformFeeTerms;
+use App\Domain\Supplier\Models\Supplier;
+use App\Domain\Supplier\Models\SupplierPayable;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
@@ -23,15 +25,20 @@ use LogicException;
  * rate in force, or was paid before the Platform fee and stays under the COD fee:
  * {@see PlatformFeeTerms} says which.
  *
+ * A vendor's is kept the same way, on what Banij owes them instead of on an order: it
+ * has a payable and a vendor, and no order, partner or payment method.
+ *
  * What the fee comes to **now** follows the order's products and is worked out
  * from them at this rate; what was taken and given back is in the entries.
  *
  * @property int $id
  * @property string $public_id
- * @property int $order_id
- * @property int $business_account_id
+ * @property int|null $order_id null for a vendor's
+ * @property int|null $business_account_id null for a vendor's
+ * @property int|null $supplier_payable_id only a vendor's
+ * @property int|null $supplier_id only a vendor's
  * @property PlatformFeeCategory $category
- * @property string $payment_method
+ * @property string|null $payment_method null for a vendor's
  * @property string $percent
  * @property int $rate_version
  * @property PlatformFeeCategory|null $other_category
@@ -41,8 +48,10 @@ use LogicException;
  * @property Money $base_amount
  * @property Money $amount
  * @property CarbonImmutable $created_at
- * @property-read Order $order
- * @property-read BusinessAccount $businessAccount
+ * @property-read Order|null $order
+ * @property-read BusinessAccount|null $businessAccount
+ * @property-read SupplierPayable|null $supplierPayable
+ * @property-read Supplier|null $supplier
  * @property-read Collection<int, PlatformFeeEntry> $entries
  */
 class PlatformFee extends Model
@@ -71,17 +80,17 @@ class PlatformFee extends Model
 
     protected static function booted(): void
     {
-        static::updating(fn () => throw new LogicException('The Platform fee an order was paid under cannot be changed.'));
-        static::deleting(fn () => throw new LogicException('The Platform fee an order was paid under cannot be removed.'));
+        static::updating(fn () => throw new LogicException('The Platform fee something was paid under cannot be changed.'));
+        static::deleting(fn () => throw new LogicException('The Platform fee something was paid under cannot be removed.'));
     }
 
-    /** The order's own rate for how it is paid now. */
-    public function percentFor(string $paymentMethod): string
+    /** The order's own rate for how it is paid now; a vendor's has only the one. */
+    public function percentFor(?string $paymentMethod): string
     {
         return $paymentMethod === $this->payment_method ? $this->percent : ($this->other_percent ?? $this->percent);
     }
 
-    public function categoryFor(string $paymentMethod): PlatformFeeCategory
+    public function categoryFor(?string $paymentMethod): PlatformFeeCategory
     {
         return $paymentMethod === $this->payment_method ? $this->category : ($this->other_category ?? $this->category);
     }
@@ -100,6 +109,22 @@ class PlatformFee extends Model
     public function businessAccount(): BelongsTo
     {
         return $this->belongsTo(BusinessAccount::class);
+    }
+
+    /**
+     * @return BelongsTo<SupplierPayable, $this>
+     */
+    public function supplierPayable(): BelongsTo
+    {
+        return $this->belongsTo(SupplierPayable::class);
+    }
+
+    /**
+     * @return BelongsTo<Supplier, $this>
+     */
+    public function supplier(): BelongsTo
+    {
+        return $this->belongsTo(Supplier::class);
     }
 
     /**

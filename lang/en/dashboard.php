@@ -159,7 +159,7 @@ return [
             'fees' => 'Fees (packages, website, domain, hosting, maintenance)',
             'supplier_margin' => 'Margin on vendor-sourced lines',
             'central_stock' => 'Kept on central-stock storefront lines',
-            'delivery_success_fees' => 'COD fees from vendors',
+            'delivery_success_fees' => 'Fees from vendors',
             'sms_charges' => 'SMS charges collected',
         ],
         'reasons' => [

@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Api\Mobile\V1\Supplier\Allocations;
 
+use App\Domain\Supplier\Data\SupplierAllocatedLine;
 use App\Domain\Supplier\Queries\SupplierAllocatedLines;
+use App\Domain\Supplier\Queries\SupplierPayableBreakdowns;
 use App\Http\Controllers\Api\Mobile\V1\MobileController;
 use App\Http\Controllers\Api\Mobile\V1\Supplier\ResolvesSupplier;
 use App\Http\Resources\Mobile\Supplier\Allocations\SupplierAllocationDetailResource;
@@ -22,7 +24,10 @@ class AllocationController extends MobileController
 {
     use ResolvesSupplier;
 
-    public function __construct(protected SupplierAllocatedLines $lines) {}
+    public function __construct(
+        protected SupplierAllocatedLines $lines,
+        protected SupplierPayableBreakdowns $breakdowns,
+    ) {}
 
     /**
      * Allocations
@@ -32,9 +37,10 @@ class AllocationController extends MobileController
      */
     public function index(Request $request): AnonymousResourceCollection
     {
-        return SupplierAllocationResource::collection(
-            $this->lines->paginate($this->supplierFor($request)),
-        );
+        $lines = $this->lines->paginate($this->supplierFor($request));
+        $this->breakdowns->prepare(array_map(fn (SupplierAllocatedLine $line) => $line->payable, $lines->items()));
+
+        return SupplierAllocationResource::collection($lines);
     }
 
     /**

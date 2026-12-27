@@ -89,6 +89,7 @@ use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
 use App\Domain\Supplier\Models\SupplierGoodsReceipt;
 use App\Domain\Supplier\Models\SupplierOffer;
 use App\Domain\Supplier\Queries\StaffCommitmentSummary;
+use App\Domain\Supplier\Queries\SupplierPayableBreakdowns;
 use App\Domain\Tax\Enums\TaxMode;
 use App\Http\Controllers\Controller;
 use App\Integrations\Courier\CourierManager;
@@ -1652,6 +1653,8 @@ class OrderController extends Controller
             return null;
         }
 
+        $breakdown = app(SupplierPayableBreakdowns::class)->of($payable);
+
         return [
             'id' => $payable->public_id,
             'status' => $payable->status->value,
@@ -1659,7 +1662,9 @@ class OrderController extends Controller
             'status_tone' => $payable->status->tone(),
             'gross_amount' => $payable->gross_amount->jsonSerialize(),
             'reversed_amount' => $payable->reversedAmount()->jsonSerialize(),
-            'net_amount' => $payable->netAmount()->jsonSerialize(),
+            'platform_fee' => $breakdown->hasFee() ? $breakdown->fee->jsonSerialize() : null,
+            // What the vendor gets: after what was taken off and the Platform fee (D140).
+            'net_amount' => $breakdown->net->jsonSerialize(),
             'delivered_at' => $payable->delivered_at?->toIso8601String(),
             'payment_settled_at' => $payable->payment_settled_at?->toIso8601String(),
             'eligible_at' => $payable->eligible_at?->toIso8601String(),

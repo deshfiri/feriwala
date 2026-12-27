@@ -437,6 +437,42 @@ return [
             'description' => 'It is no longer available for purchase until reactivated.',
         ],
 
+        // Banij paid a vendor, and took units off a payable it had paid (D25, D131).
+        'supplier.payable_settled' => [
+            'title' => 'You were paid',
+            'description' => 'Banij paid you for goods you supplied. The money is in your wallet.',
+            'description_amount' => ':amount is in your wallet for goods you supplied.',
+        ],
+
+        'supplier.payable_reversal_settled' => [
+            'title' => 'Units came off a payable you were paid for',
+            'description' => 'What you were paid for them comes out of your wallet. Open the payable to see how many, and why.',
+        ],
+
+        'supplier.withdrawal_requested' => [
+            'title' => 'Your withdrawal request was received',
+            'description' => 'We will review it and let you know the outcome.',
+            'description_amount' => 'You asked to withdraw :amount. We will review it and let you know the outcome.',
+        ],
+
+        'supplier.withdrawal_rejected' => [
+            'title' => 'Your withdrawal was not approved',
+            'description' => 'The money is back in your wallet. Open the request to see why.',
+            'description_amount' => ':amount is back in your wallet. Open the request to see why.',
+        ],
+
+        'supplier.withdrawal_paid' => [
+            'title' => 'Your withdrawal was paid',
+            'description' => 'The money was sent to your payout method.',
+            'description_amount' => ':amount was sent to your payout method.',
+        ],
+
+        'supplier.withdrawal_failed' => [
+            'title' => 'Your withdrawal could not be paid',
+            'description' => 'The money is back in your wallet. Open the request to see why.',
+            'description_amount' => ':amount is back in your wallet. Open the request to see why.',
+        ],
+
         /*
          * Work that has arrived in a staff queue (StaffQueue). The bell appends
          * the submission's own reference to each description.

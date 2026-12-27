@@ -11,9 +11,11 @@ use App\Domain\PlatformFee\Actions\RecordOrderPlatformFee;
 use App\Domain\PlatformFee\Enums\PlatformFeeCategory;
 use App\Domain\PlatformFee\Models\PlatformFee;
 use App\Domain\PlatformFee\Models\PlatformFeeRate;
+use App\Domain\Supplier\Actions\SettleSupplierPlatformFee;
+use App\Domain\Supplier\Models\SupplierPayable;
 
 /**
- * Which Platform fee an order is under (D140).
+ * Which Platform fee an order, or what Banij owes a vendor, is under (D140).
  *
  * **Until it is paid, the one in force** (owner's rule of 2026-12-27): an order still
  * "Awaiting payment" follows a new rate, the way its profit follows a new wholesale
@@ -25,6 +27,9 @@ use App\Domain\PlatformFee\Models\PlatformFeeRate;
  * **Once it is paid, its own**, kept with it for good ({@see RecordOrderPlatformFee}).
  *
  * An order paid before there was a Platform fee has none: it stays under the COD fee.
+ *
+ * **What Banij owes a vendor** goes by the same rule: until Banij pays it, the rate in
+ * force; once paid, its own ({@see SettleSupplierPlatformFee}).
  */
 class PlatformFeeTerms
 {
@@ -51,7 +56,8 @@ class PlatformFeeTerms
         $category = PlatformFeeCategory::forPartnerSelling($paidWith ?? ($order->isCashOnDelivery() ? PlatformFeeCategory::COD : PlatformFeeCategory::ONLINE));
         $rates = $this->ratesFor($order, $category);
         $rate = $rates[$category->value] ?? null;
-        $other = $rates[$category->otherWayOfPaying()->value] ?? null;
+        $otherWay = $category->otherWayOfPaying();
+        $other = $otherWay === null ? null : ($rates[$otherWay->value] ?? null);
 
         if ($rate === null) {
             return null;
@@ -71,6 +77,41 @@ class PlatformFeeTerms
         ]);
 
         $order->setRelation('platformFee', $fee);
+
+        return $fee;
+    }
+
+    /**
+     * The fee kept with a vendor's payable when Banij paid it, or while it waits to be
+     * paid, the one in force: not saved, and the same one for everything that asks about
+     * this same payable again.
+     *
+     * @param  PlatformFeeRate|null  $rate  the vendor rate in force, where a whole list is asked about at once
+     * @return PlatformFee|null null for one paid before vendors had a fee, one that will
+     *                          never be paid, and one already charged the COD fee, which keeps that
+     */
+    public function ofPayable(SupplierPayable $payable, ?PlatformFeeRate $rate = null): ?PlatformFee
+    {
+        if ($payable->platformFee !== null) {
+            return $payable->platformFee;
+        }
+
+        if (! $payable->awaitsPayment() || $payable->deliverySuccessFee !== null) {
+            return null;
+        }
+
+        $rate ??= $this->rates->current(PlatformFeeCategory::Vendor);
+
+        $fee = new PlatformFee([
+            'supplier_payable_id' => $payable->id,
+            'supplier_id' => $payable->supplier_id,
+            'category' => PlatformFeeCategory::Vendor,
+            'percent' => $rate->charged(),
+            'rate_version' => $rate->version,
+            'currency_code' => $payable->currency_code,
+        ]);
+
+        $payable->setRelation('platformFee', $fee);
 
         return $fee;
     }
