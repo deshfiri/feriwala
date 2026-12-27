@@ -40,6 +40,32 @@ function getServerSnapshot(): boolean {
     return false;
 }
 
+/**
+ * A phone: below Tailwind's `sm`, where the bottom bar (`TabBar`) carries the
+ * main pages and its More button opens the rest of the menu.
+ */
+const PHONE_QUERY = '(width < 40rem)';
+
+function onPhoneChange(callback: () => void) {
+    if (typeof window.matchMedia !== 'function') {
+        return () => {};
+    }
+
+    const query = window.matchMedia(PHONE_QUERY);
+
+    query.addEventListener('change', callback);
+
+    return () => query.removeEventListener('change', callback);
+}
+
+export function useIsPhone(): boolean {
+    return useSyncExternalStore(
+        onPhoneChange,
+        () => window.matchMedia?.(PHONE_QUERY).matches ?? false,
+        getServerSnapshot,
+    );
+}
+
 export function useIsMobile(): boolean {
     return useSyncExternalStore(
         mediaQueryListener,
