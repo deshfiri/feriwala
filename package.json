@@ -5,6 +5,7 @@
     "scripts": {
         "build": "vp build",
         "build:ssr": "vp build && vp build --ssr",
+        "check:ssr": "vp build --ssr && node scripts/check-page-server.mjs",
         "dev": "vp dev",
         "check": "vp check",
         "check:fix": "vp check --fix",

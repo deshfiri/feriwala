@@ -147,6 +147,12 @@ jobs:
       - name: Build assets
         run: npm run build
 
+      # The live site draws every page on the server first. When that server cannot
+      # start, no page fails: they only open more slowly (2026-12-26).
+      - name: The page server starts
+        if: matrix.part == 'code'
+        run: npm run check:ssr
+
       # Pint, PHPStan, plus the frontend format, lint and type checks and the
       # screen (Vitest) tests.
       - name: Check formatting, lint, types and screen tests
