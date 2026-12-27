@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -7,6 +7,10 @@ import type {
     StoreOrderFilters,
     StoreOrderRow,
 } from '@/components/store-order-list';
+import {
+    NewOrderLink,
+    NewOrderPopup,
+} from '@/components/store-order-form/new-order-popup';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
 import { show } from '@/routes/store-orders';
@@ -33,7 +37,7 @@ export default function StoreOrders({
     const { t } = useTranslation();
 
     return (
-        <>
+        <NewOrderPopup>
             <Head title={t('store_orders.title')} />
             <PageContainer>
                 <PageHeader
@@ -41,13 +45,13 @@ export default function StoreOrders({
                     description={t('store_orders.partner_description')}
                     actions={
                         <Button asChild size="sm">
-                            <Link
+                            <NewOrderLink
                                 href={create_urls.create}
                                 data-test="new-store-order"
                             >
                                 <Plus aria-hidden="true" />
                                 {t('store_orders.create.button')}
-                            </Link>
+                            </NewOrderLink>
                         </Button>
                     }
                 />
@@ -60,6 +64,6 @@ export default function StoreOrders({
                     showUrl={(id) => show(id).url}
                 />
             </PageContainer>
-        </>
+        </NewOrderPopup>
     );
 }

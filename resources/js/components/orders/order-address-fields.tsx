@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import AreaPicker from '@/components/address-book/area-picker';
 import type { AddressPlace } from '@/components/address-book/area-picker';
 import PhoneField from '@/components/forms/phone-field';
@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
 import { parsePhone, readPhone } from '@/lib/phone';
+import { cn } from '@/lib/utils';
 import { areas, districts } from '@/routes/locations';
 
 type Fields = Record<string, string | null>;
@@ -31,7 +32,9 @@ export function OrderPhoneField({
     value,
     codes,
     disabled,
+    required,
     error,
+    className,
     onChange,
 }: {
     id: string;
@@ -39,13 +42,24 @@ export function OrderPhoneField({
     value: string | null;
     codes: DiallingCode[];
     disabled?: boolean;
+    required?: boolean;
     error?: string;
+    className?: string;
     onChange: (value: string) => void;
 }) {
-    const saved = readPhone(value);
-    const stored = saved?.national ?? value ?? '';
+    // As it was when the field opened: `value` follows what is typed.
+    const [saved] = useState(() => {
+        const found = readPhone(value);
+
+        return codes.some((code) => code.value === found?.country)
+            ? found
+            : null;
+    });
+    const [stored] = useState(saved?.national ?? value ?? '');
     const [country, setCountry] = useState(saved?.country ?? 'BD');
     const [number, setNumber] = useState(stored);
+    // A number pasted in full changes its country and itself in one go.
+    const owner = useRef(country);
 
     const report = (nextCountry: string, nextNumber: string) => {
         const whole = parsePhone(nextCountry, nextNumber);
@@ -54,7 +68,7 @@ export function OrderPhoneField({
     };
 
     return (
-        <div className="grid min-w-0 content-start gap-1.5">
+        <div className={cn('grid min-w-0 content-start gap-1.5', className)}>
             <Label htmlFor={id}>{label}</Label>
             <PhoneField
                 id={id}
@@ -62,16 +76,18 @@ export function OrderPhoneField({
                 country={country}
                 number={number}
                 disabled={disabled}
+                required={required}
                 stored={saved ? undefined : stored}
                 hideMessage={error !== undefined}
                 aria-invalid={error ? true : undefined}
                 onCountryChange={(next) => {
+                    owner.current = next;
                     setCountry(next);
                     report(next, number);
                 }}
                 onNumberChange={(next) => {
                     setNumber(next);
-                    report(country, next);
+                    report(owner.current, next);
                 }}
             />
             <InputError message={error} />

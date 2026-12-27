@@ -4049,3 +4049,15 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **Who:** the wallet is spent by the account owner only (the permission to change the account), never by a staff member, whole or in part.
 - **Never** for a wallet deposit line (money going into the wallet), and never for a payment of nothing.
 - **Not yet:** the first package bought at sign-up, renewals (lifetime packages have none) and the mobile app's upgrade, which keep paying online.
+
+## D141 — A New order opens in a popup over the page it was asked for on (2026-12-28) — **amends D68's "a full page, not a popup"**
+
+**Asked for by the Project Owner on 2026-12-28:** "Update the Partner Panel's Add New Order functionality to open in a responsive popup instead of a separate page … Preserve all existing fields, features, validations, calculations, APIs, and business logic."
+
+- **Every way in opens the popup:** New order on the orders lists, Repeat order on an order's page, and Create order on Unfinished orders.
+- **It is the same form.** One component is drawn in the popup and on the page; the steps, prices, checks and what is sent are D68's, unchanged. Placing the order opens the order's own page, as before.
+- **One screen** (owner, 2026-12-28: "Banij consistent UI and fit in one screen"). On a computer the customer and address, the products with the payment, and the summary stand side by side, 30%, 45% and 25% of the width (owner, 2026-12-28); a long order's products scroll inside their own card. The total and a full-width Place order end the summary. On a phone it is Banij's usual sheet from the bottom, one column, with the total and Place order in a bar that stays in view. The step numbers and help lines are gone, and the summary no longer lists the products a second time.
+- **The mobile number** is Banij's shared phone field: the Bangladesh flag and +880, fixed, then the number. Only a Bangladeshi mobile is valid for an order a Partner places; the server refuses any other (owner, 2026-12-28).
+- **Closing** asks first when something was entered, a click beside it does not close it, and it does not close while the order is being placed.
+- **The address stays** (`/store-orders/create`): a bookmark, a refresh or "open in a new tab" finds the same form as a page.
+- **Restricted (D137)**, the popup shows the locked state and the server refuses its data.

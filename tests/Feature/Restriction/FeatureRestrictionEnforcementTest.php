@@ -162,6 +162,19 @@ it('stops the storefront taking orders but leaves orders placed by hand to their
         ->toThrow(FeatureRestricted::class);
 });
 
+it('refuses the New order popup its data, while the page shows only the locked state', function () {
+    restrictionEnforce($this, $this->account, [RestrictedFeature::ManualOrderCreation]);
+
+    $this->actingAs($this->owner)->getJson(route('store-orders.create'))
+        ->assertForbidden()
+        ->assertJsonMissingPath('storefronts');
+    $this->actingAs($this->owner)->get(route('store-orders.create'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('store-orders/create')
+            ->where('restricted.feature', 'manual_order_creation')
+            ->missing('storefronts'));
+});
+
 it('stops new Partner Selling products being added to a website', function () {
     $website = Website::factory()->active()->forAccount($this->account)->create();
     restrictionEnforce($this, $this->account, [RestrictedFeature::PartnerSelling]);

@@ -13,6 +13,10 @@ import EmptyState from '@/components/states/empty-state';
 import PaymentCell from '@/components/orders/payment-cell';
 import SuccessRateCell from '@/components/orders/success-rate-cell';
 import StatusPill from '@/components/status-pill';
+import {
+    NewOrderLink,
+    NewOrderPopup,
+} from '@/components/store-order-form/new-order-popup';
 import { Button } from '@/components/ui/button';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
@@ -350,7 +354,7 @@ export default function OrdersIndex({
         : allColumns;
 
     return (
-        <>
+        <NewOrderPopup>
             <Head title={title} />
 
             <PageContainer>
@@ -360,13 +364,13 @@ export default function OrdersIndex({
                         <>
                             {!wholesale && (
                                 <Button asChild size="sm">
-                                    <Link
+                                    <NewOrderLink
                                         href={create_urls.create}
                                         data-test="new-store-order"
                                     >
                                         <Plus aria-hidden="true" />
                                         {t('store_orders.create.button')}
-                                    </Link>
+                                    </NewOrderLink>
                                 </Button>
                             )}
                             {filters.section !== 'store' &&
@@ -604,7 +608,7 @@ export default function OrdersIndex({
                 order={viewing}
                 onClose={() => setDrawer(null)}
             />
-        </>
+        </NewOrderPopup>
     );
 }
 

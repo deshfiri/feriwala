@@ -25,6 +25,10 @@ import { ProductThumb } from '@/components/product-search-select';
 import StatCard, { StatCardGrid } from '@/components/stat-card';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
+import {
+    NewOrderLink,
+    NewOrderPopup,
+} from '@/components/store-order-form/new-order-popup';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -282,13 +286,15 @@ export default function UnfinishedOrders({
                 )}
                 {row.can_create_order && (
                     <Button size="sm" asChild>
-                        <Link
-                            href={createOrder({
-                                query: { unfinished: row.id },
-                            })}
+                        <NewOrderLink
+                            href={
+                                createOrder({
+                                    query: { unfinished: row.id },
+                                }).url
+                            }
                         >
                             {t('unfinished_orders.actions.create')}
-                        </Link>
+                        </NewOrderLink>
                     </Button>
                 )}
                 <DropdownMenu>
@@ -382,7 +388,7 @@ export default function UnfinishedOrders({
         search !== '' || filters.show !== 'open' || filters.storefront !== null;
 
     return (
-        <>
+        <NewOrderPopup>
             <Head title={t('unfinished_orders.title')} />
 
             <PageContainer>
@@ -553,6 +559,6 @@ export default function UnfinishedOrders({
                 storefronts={storefronts}
                 price={sms.price}
             />
-        </>
+        </NewOrderPopup>
     );
 }

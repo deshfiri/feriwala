@@ -1,5 +1,12 @@
 import { ChevronDown } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+    useCallback,
+    useEffect,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
 import type { ComponentProps } from 'react';
 import CountryFlag from '@/components/country-flag';
 import CountryList from '@/components/forms/country-list';
@@ -27,6 +34,8 @@ export type DiallingCode = {
  * The number must be a mobile of the chosen country; until it is, the form does
  * not submit and the field says what one looks like. A number pasted in full
  * (`+44 7…`) chooses its own country. The server checks the same rules again.
+ * With one country in `codes` there is nothing to choose: its flag and code
+ * stand still, and a number of any other country is wrong.
  */
 export default function PhoneField({
     codes,
@@ -56,6 +65,8 @@ export default function PhoneField({
     const [open, setOpen] = useState(false);
     const [focused, setFocused] = useState(false);
     const [left, setLeft] = useState(false);
+    // Tabbing in selects the whole number, to type over it.
+    const selected = useRef(false);
     const close = useCallback(() => setOpen(false), []);
 
     const options = useMemo<CountryOption[]>(
@@ -80,9 +91,21 @@ export default function PhoneField({
         input.current?.setCustomValidity(wrong ? message : '');
     }, [wrong, message]);
 
+    // Writing it as plain digits loses that selection, and what is typed next
+    // would land after a full number and be dropped.
+    useLayoutEffect(() => {
+        if (focused && selected.current) {
+            selected.current = false;
+            input.current?.select();
+        }
+    }, [focused]);
+
     const type = (text: string) => {
         const digits = limitPhone(country, text);
-        const fullCountry = phoneCountry(digits, country);
+        const typedIn = phoneCountry(digits, country);
+        const fullCountry = codes.some(({ value }) => value === typedIn)
+            ? typedIn
+            : null;
         const owner = fullCountry ?? country;
         const found = parsePhone(owner, digits);
         const next = found?.country ?? owner;
@@ -107,22 +130,32 @@ export default function PhoneField({
                     className,
                 )}
             >
-                <button
-                    type="button"
-                    disabled={disabled}
-                    aria-haspopup="listbox"
-                    aria-expanded={open}
-                    aria-label={`${t('onboarding.mobile.country')}: ${chosen?.label ?? ''}`}
-                    onClick={() => setOpen((was) => !was)}
-                    className="hover:bg-accent focus-visible:bg-accent flex h-full shrink-0 items-center gap-2 rounded-s-md border-e px-3 text-sm outline-none disabled:cursor-not-allowed"
-                >
-                    {chosen && <CountryFlag country={chosen.value} />}
-                    <span className="tabular-nums">+{chosen?.code}</span>
-                    <ChevronDown
-                        className="text-muted-foreground size-4"
-                        aria-hidden="true"
-                    />
-                </button>
+                {codes.length === 1 ? (
+                    <span
+                        className="bg-muted flex h-full shrink-0 items-center gap-2 rounded-s-md border-e px-3 text-sm"
+                        data-test="phone-code"
+                    >
+                        <CountryFlag country={codes[0].value} />
+                        <span className="tabular-nums">+{codes[0].code}</span>
+                    </span>
+                ) : (
+                    <button
+                        type="button"
+                        disabled={disabled}
+                        aria-haspopup="listbox"
+                        aria-expanded={open}
+                        aria-label={`${t('onboarding.mobile.country')}: ${chosen?.label ?? ''}`}
+                        onClick={() => setOpen((was) => !was)}
+                        className="hover:bg-accent focus-visible:bg-accent flex h-full shrink-0 items-center gap-2 rounded-s-md border-e px-3 text-sm outline-none disabled:cursor-not-allowed"
+                    >
+                        {chosen && <CountryFlag country={chosen.value} />}
+                        <span className="tabular-nums">+{chosen?.code}</span>
+                        <ChevronDown
+                            className="text-muted-foreground size-4"
+                            aria-hidden="true"
+                        />
+                    </button>
+                )}
                 <input
                     {...props}
                     ref={input}
@@ -138,7 +171,13 @@ export default function PhoneField({
                             ? formatNational(parsed.country, parsed.national)
                             : number
                     }
-                    onFocus={() => setFocused(true)}
+                    onFocus={({ currentTarget: field }) => {
+                        selected.current =
+                            field.value !== '' &&
+                            field.selectionStart === 0 &&
+                            field.selectionEnd === field.value.length;
+                        setFocused(true);
+                    }}
                     onBlur={() => {
                         setFocused(false);
                         setLeft(true);

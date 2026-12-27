@@ -79,6 +79,7 @@ export default function AreaPicker({
     onPostcodeChange,
     postcodeName,
     postcodeError,
+    compact = false,
 }: {
     initial?: AddressPlace | null;
     error?: string;
@@ -101,6 +102,8 @@ export default function AreaPicker({
     /** Sent as a hidden field of this name, for a form that posts its fields. */
     postcodeName?: string;
     postcodeError?: string;
+    /** Half-width fields: "Select…", which is never cut off, as the prompt. */
+    compact?: boolean;
 }) {
     const { t, locale } = useTranslation();
     const named = (names: Names) => (locale === 'bn' ? names.bn : names.en);
@@ -205,7 +208,9 @@ export default function AreaPicker({
                         id={`${idPrefix}-district`}
                         value={district}
                         loading={districts === null}
-                        placeholder={t('address.select.district')}
+                        placeholder={
+                            compact ? undefined : t('address.select.district')
+                        }
                         options={(districts ?? []).map((one) => ({
                             id: one.id,
                             label: named(one.name),
@@ -233,11 +238,15 @@ export default function AreaPicker({
                         disabled={district === ''}
                         loading={areas === null}
                         invalid={error !== undefined}
-                        placeholder={t(
-                            district === ''
-                                ? 'address.select.district_first'
-                                : 'address.select.area',
-                        )}
+                        placeholder={
+                            compact
+                                ? undefined
+                                : t(
+                                      district === ''
+                                          ? 'address.select.district_first'
+                                          : 'address.select.area',
+                                  )
+                        }
                         options={(areas ?? []).map((one) => ({
                             id: one.id,
                             label: named(one.name),

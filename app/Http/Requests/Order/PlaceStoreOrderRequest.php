@@ -4,7 +4,9 @@ namespace App\Http\Requests\Order;
 
 use App\Domain\Order\PartnerPaymentWindows;
 use App\Domain\Order\WebsiteCheckoutRules;
+use App\Support\Localization\MobileNumber;
 use App\Support\Money\Rules\DecimalAmountRule;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -29,7 +31,12 @@ class PlaceStoreOrderRequest extends FormRequest
             'storefront' => ['required', 'string', 'max:40'],
             'token' => ['required', 'uuid'],
             'customer_name' => ['required', 'string', 'max:160'],
-            'customer_phone' => ['required', 'string', 'max:32'],
+            // Only a Bangladeshi mobile (D141).
+            'customer_phone' => ['bail', 'required', 'string', 'max:32', function (string $attribute, string $value, Closure $fail): void {
+                if (! str_starts_with((string) app(MobileNumber::class)->normalise($value), '+880')) {
+                    $fail(__('onboarding.mobile.invalid', ['country' => 'Bangladesh', 'example' => '1712-345678']));
+                }
+            }],
             'customer_email' => ['nullable', 'email', 'max:254'],
             // The area of the address list (D46), or the older four.
             'area_id' => ['nullable', 'string', 'max:80'],

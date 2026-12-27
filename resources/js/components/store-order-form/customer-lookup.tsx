@@ -133,7 +133,7 @@ export default function CustomerLookup({
         });
 
     return (
-        <div ref={box} className="relative grid gap-1.5">
+        <div ref={box} className="relative grid gap-2">
             <Label htmlFor="new-order-customer-search">
                 {t('store_orders.create.customer_search')}
             </Label>

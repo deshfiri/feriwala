@@ -300,7 +300,29 @@ describe('the New order page', function () {
                 ->where('payment_windows.0.minutes', 30)
                 ->where('payment_windows.5.minutes', 1440)
                 ->where('default_payment_window', 60)
+                ->has('dialling_codes', 1)
+                ->where('dialling_codes.0.value', 'BD')
                 ->where('prefill', null));
+    });
+
+    it('takes only a Bangladeshi mobile number (D141)', function (string $number) {
+        $this->actingAs($this->partner)
+            ->post(route('store-orders.store'), partnerOnlineBody(['customer_phone' => $number]))
+            ->assertSessionHasErrors('customer_phone');
+
+        expect(partnerOnlineOrders()->count())->toBe(0);
+    })->with(['+447400123456', '+14155552671', '12345']);
+
+    it('gives the popup the same starting point as the page, as JSON (D141)', function () {
+        $order = partnerOnlineOrder();
+        $address = route('store-orders.create', ['repeat' => $order->public_id]);
+        $page = $this->actingAs($this->partner)->get($address)->inertiaProps();
+
+        $this->getJson($address)
+            ->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertJsonPath('prefill.customer_name', 'Ayesha Rahman')
+            ->assertExactJson(collect($page)->only(['storefronts', 'payment_windows', 'default_payment_window', 'dialling_codes', 'prefill', 'urls'])->all());
     });
 
     it('starts from an earlier order of the account when asked to repeat it', function () {
