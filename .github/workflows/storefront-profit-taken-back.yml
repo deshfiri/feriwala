@@ -1,0 +1,41 @@
+name: storefront-profit-taken-back
+
+# Actions → storefront-profit-taken-back → Run workflow. Waits for approval in the
+# `production` environment, then runs `php artisan storefront-profit:taken-back` on
+# the server: a read-only report of the storefront orders that were cancelled and
+# taken back while their profit stayed cancelled, so their Partner was never paid
+# (found 2026-12-27), and what paying them would do. Each is worked out inside a
+# transaction that is rolled back. Changes nothing.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 5
+
+    steps:
+      - name: Ask the server
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd $(printf '%q' "${DEPLOY_PATH:-/var/www/banij}") && php artisan storefront-profit:taken-back --no-ansi"
+
+      - name: Forget the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

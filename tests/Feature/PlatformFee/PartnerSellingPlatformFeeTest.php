@@ -1,10 +1,15 @@
 <?php
 
+use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Billing\Documents\BillingDocument;
+use App\Domain\Order\Actions\CancelStoreOrder;
 use App\Domain\Order\Actions\ConfirmOrderPayment;
 use App\Domain\Order\Actions\FollowPlatformFeeRate;
+use App\Domain\Order\Actions\HoldOrder;
+use App\Domain\Order\Actions\ReinstateCancelledOrder;
 use App\Domain\Order\Actions\ReleaseDueStorefrontProfits;
+use App\Domain\Order\Actions\ReleaseOrderHold;
 use App\Domain\Order\Actions\SettleStorefrontProfit;
 use App\Domain\Order\Enums\DeliveryChargeStatus;
 use App\Domain\Order\Enums\DeliveryOutcome;
@@ -288,6 +293,51 @@ describe('a rate changed while orders await payment (owner, 2026-12-27)', functi
         expect($order->refresh()->status)->toBe(OrderStatus::OnHold)
             ->and($order->platformFee->percent)->toBe('2.00');
     });
+
+    it('is the one in force when its customer pays an order that waited on hold', function () {
+        platformFeeRate(PlatformFeeCategory::PartnerOnline, '2');
+        $staff = testPlatformStaff(PlatformRole::OrderManager);
+        $order = platformFeeOrder('online');
+        app(HoldOrder::class)->handle($order, $staff, 'Checking the address with them.');
+
+        // Longer than the customer has to pay: the hold keeps that time for them.
+        $this->travelTo(now()->addDays(2));
+        platformFeeRate(PlatformFeeCategory::PartnerOnline, '3');
+        $this->travelTo(now()->addMinutes(5));
+        app(ReleaseOrderHold::class)->handle($order->refresh(), $staff);
+        platformFeePay($order);
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Paid)
+            ->and($order->platformFee->percent)->toBe('3.00');
+    });
+
+    it('is taken once, at the rate in force, on an order whose cancellation was taken back', function (string $method, string $category, string $fee, string $profit) {
+        $staff = testPlatformStaff(PlatformRole::OrderManager);
+        $order = platformFeeOrder($method);
+        app(CancelStoreOrder::class)->handle($order->refresh(), $staff, 'The customer changed their mind.');
+        platformFeeRate(PlatformFeeCategory::PartnerCod, '2');
+        platformFeeRate(PlatformFeeCategory::PartnerOnline, '1.5');
+        app(ReinstateCancelledOrder::class)->handle($order->refresh(), $staff, 'They want it after all.');
+        expect(platformFeeProfit($order)->profit_amount->toDecimal())->toBe($profit)
+            ->and(PlatformFee::query()->count())->toBe(0);
+
+        $method === 'online' && platformFeePay($order->refresh());
+        platformFeeDeliver($order->refresh());
+        platformFeeSweep();
+        platformFeeSweep();
+
+        $record = PlatformFee::query()->sole();
+        expect($record->category->value)->toBe($category)
+            ->and($record->amount->toDecimal())->toBe($fee)
+            ->and($record->entries()->count())->toBe(1)
+            ->and(platformFeeProfit($order)->status)->toBe(StorefrontProfitStatus::Released)
+            ->and(platformFeeProfit($order)->released_amount->toDecimal())->toBe($profit);
+    })->with([
+        // ৳1,000 less ৳600 and 2%.
+        'cash on delivery' => ['cod', 'partner_cod', '20.00', '380.00'],
+        // ৳1,000 less ৳600, the 3% gateway fee on ৳1,100 (৳33) and 1.5%.
+        'online' => ['online', 'partner_online', '15.00', '352.00'],
+    ]);
 });
 
 describe('what it takes from a cash on delivery sale', function () {

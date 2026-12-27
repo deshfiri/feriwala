@@ -8,6 +8,7 @@ use App\Domain\Order\Enums\OrderPaymentState;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderStatusChange;
+use App\Domain\Order\Queries\OrderLineReservation;
 use App\Http\Resources\Mobile\MoneyResource;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -101,10 +102,10 @@ class WebsiteOrderDetailResource extends JsonResource
                 'unit_price' => new MoneyResource($item->unit_price),
                 'total' => new MoneyResource($item->line_total),
                 /** How long the stock is held, and nothing about where it is. */
-                'reservation' => $item->stockReservation === null ? null : [
-                    'status' => $item->stockReservation->status->value,
-                    'status_label' => __('inventory.reservation_statuses.'.$item->stockReservation->status->value),
-                    'expires_at' => $item->stockReservation->expires_at->toIso8601String(),
+                'reservation' => ($hold = OrderLineReservation::current($item)) === null ? null : [
+                    'status' => $hold->status->value,
+                    'status_label' => __('inventory.reservation_statuses.'.$hold->status->value),
+                    'expires_at' => $hold->expires_at->toIso8601String(),
                 ],
             ])->values()->all(),
             'payment' => $payment === null ? null : [

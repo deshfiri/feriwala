@@ -256,7 +256,7 @@ export default function SupplierLayout({
                         url={quickView.url()}
                         details={wallet()}
                         // Only where the bar has room for its words (owner, 2026-12-18).
-                        className="hidden xl:block"
+                        className="hidden shrink-0 xl:block"
                     />
                 ) : null
             }

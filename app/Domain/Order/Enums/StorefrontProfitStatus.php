@@ -20,7 +20,8 @@ use App\Support\Status\HasTranslatedLabel;
  *   - **no_profit** — worked out to exactly nothing: no Wallet entry.
  *   - **reported_only** — paid on the Partner's own gateway: shown, never credited.
  *   - **failed** — a technical failure while crediting; staff may retry.
- *   - **cancelled** — the order was cancelled before anything was credited.
+ *   - **cancelled** — the order was cancelled before anything was credited. Open
+ *     again when that cancellation is taken back.
  */
 enum StorefrontProfitStatus: string implements TransitionableState
 {
@@ -54,7 +55,7 @@ enum StorefrontProfitStatus: string implements TransitionableState
             self::Released => [self::Reversed],
             // Given back after everything had been taken back (decided 2026-12-14).
             self::Reversed => [self::Released],
-            self::Cancelled => [],
+            self::Cancelled => [self::AwaitingFacts],
         };
     }
 

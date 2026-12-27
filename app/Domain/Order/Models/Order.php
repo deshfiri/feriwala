@@ -15,6 +15,7 @@ use App\Domain\Billing\Models\Payment;
 use App\Domain\Courier\Models\Shipment;
 use App\Domain\Notification\Actions\AnnounceCaseEvent;
 use App\Domain\Order\Actions\AnnounceWebsiteOrderStatus;
+use App\Domain\Order\Actions\HoldOrder;
 use App\Domain\Order\Enums\ExchangePaymentMethod;
 use App\Domain\Order\Enums\IntendedResaleChannel;
 use App\Domain\Order\Enums\OrderCourierStatus;
@@ -576,6 +577,30 @@ class Order extends Model
                 ->where('exchange_difference_state', 'collection_pending')
                 ->whereNotIn('status', OrderReturn::CALLED_OFF)
                 ->exists();
+    }
+
+    /**
+     * Whether staff have it on hold, with what it set aside kept for it
+     * ({@see HoldOrder}). The time its customer has to pay for or confirm it stands
+     * still until staff let it go on (2026-12-27).
+     */
+    public function isOnHold(): bool
+    {
+        return $this->stage === OrderStage::OnHold && $this->held_at !== null;
+    }
+
+    /**
+     * The step it is at, or was at when a hold stopped it: Confirmed for one held
+     * without its step, by fraud protection or before steps were remembered (D50).
+     */
+    public function stepBeforeHold(): OrderStatus
+    {
+        // Only a storefront order is held on its own status; any other keeps it.
+        if ($this->status !== OrderStatus::OnHold) {
+            return $this->status;
+        }
+
+        return OrderStatus::tryFrom((string) ($this->hold_resume['value'] ?? '')) ?? OrderStatus::Confirmed;
     }
 
     /**

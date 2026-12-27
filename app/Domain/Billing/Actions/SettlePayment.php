@@ -847,14 +847,18 @@ class SettlePayment
     /**
      * A storefront order's payment, or what a shop's customer pays for an
      * exchange through the same link and page (D35, amended 2027-01-16): one
-     * attempt that did not go through leaves it open to pay again.
+     * attempt that did not go through leaves it open to pay again. So it does
+     * past its time while staff have its order on hold: its customer gets new
+     * time when it goes on (2026-12-27).
      */
     protected function staysOpenToPayAgain(Payment $payment): bool
     {
         return $payment->website_id !== null
             && ($payment->purpose->paysForOrder() || $payment->purpose === PaymentPurpose::ExchangeDifference)
             && $payment->status === PaymentStatus::Initiated
-            && ($payment->expires_at === null || $payment->expires_at->isFuture());
+            && ($payment->expires_at === null
+                || $payment->expires_at->isFuture()
+                || Order::query()->where('payment_id', $payment->id)->first()?->isOnHold() === true);
     }
 
     protected function markFailed(Payment $payment, string $reason): void
