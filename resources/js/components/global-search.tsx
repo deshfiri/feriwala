@@ -116,11 +116,9 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
     // hidden: built on the press, its rows took the first frame of the
     // opening, which then jumped rather than eased in.
     const [ready, setReady] = useState(false);
-    const [place, setPlace] = useState<{
-        top: number;
-        left: number;
-        width: number;
-    } | null>(null);
+    // Whether the bar has its field for the panel to hang from; a phone uses
+    // the sheet, and never builds both lists at once.
+    const [hasField, setHasField] = useState(false);
 
     // Each page's line, by the title the menus give it in this language.
     const descriptions = useMemo(() => {
@@ -287,8 +285,6 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
         return () => document.removeEventListener('pointerdown', onPointer);
     }, [isOpen]);
 
-    // The panel hangs beneath the field: as wide as it, and never narrower
-    // than its rows need, nor past the screen's edges.
     useEffect(() => {
         const settle = () => setReady(true);
 
@@ -304,35 +300,14 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
     }, []);
 
     useLayoutEffect(() => {
-        if (!ready && !isOpen) {
-            return;
-        }
+        const wide = window.matchMedia(FIELD_FROM);
+        const read = () => setHasField(wide.matches);
 
-        const measure = () => {
-            const box = fieldRef.current?.getBoundingClientRect();
+        read();
+        wide.addEventListener('change', read);
 
-            // No field to hang from on a phone, where the sheet is used.
-            if (!box || !window.matchMedia(FIELD_FROM).matches) {
-                return;
-            }
-
-            const width = Math.min(
-                Math.max(box.width, 448),
-                window.innerWidth - 16,
-            );
-            const left = Math.min(
-                Math.max(box.left + box.width / 2 - width / 2, 8),
-                window.innerWidth - width - 8,
-            );
-
-            setPlace({ top: box.bottom + 8, left, width });
-        };
-
-        measure();
-        window.addEventListener('resize', measure);
-
-        return () => window.removeEventListener('resize', measure);
-    }, [ready, isOpen]);
+        return () => wide.removeEventListener('change', read);
+    }, []);
 
     // A stale highlight after the list shrinks would send Enter somewhere the
     // user cannot see; the new list starts at its top.
@@ -429,15 +404,14 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
 
             {/*
              * From `sm`, the field itself: a soft fill on the brand's bar,
-             * outlined on hover and while it is in use. As tall as the bar's
-             * other controls on a tablet; from `lg`, 40px, a little taller and
-             * longer than they are, inside the bar's same 56px. Longer as the
-             * screen allows, never into the wallet pill: at 1280px the
+             * outlined on hover and while it is in use. 40px tall (the
+             * owner's pick, 2026-12-27), inside the bar's 50px. Longer as
+             * the screen allows, never into the wallet pill: at 1280px the
              * Partner's bar has room for 20rem only.
              */}
             <div
                 ref={fieldRef}
-                className="relative hidden sm:block sm:w-56 md:w-72 xl:w-80 min-[90rem]:w-[25rem] 2xl:w-[28rem]"
+                className="relative hidden sm:block sm:w-56 md:w-72 xl:w-80 min-[90rem]:w-[22rem] 2xl:w-[28rem]"
             >
                 <Search
                     aria-hidden="true"
@@ -492,7 +466,7 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
              * opening at the pace of the bar's menus.
              */}
             {(ready || panel) &&
-                place &&
+                hasField &&
                 createPortal(
                     <div
                         ref={panelRef}
@@ -500,6 +474,13 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
                         data-state={panel ?? undefined}
                         hidden={panel === null}
                         className={cn(
+                            // Centred on the screen, as the bar centres the
+                            // field, and 8px beneath it (half the bar, half
+                            // the 40px field, the gap). Placed by the layout,
+                            // never measured: a measured place could be out of
+                            // date and left it at the screen's edge
+                            // (2026-12-27).
+                            'inset-x-0 top-[calc(var(--safe-top)+var(--header-height)/2+1.75rem)] mx-auto w-[min(28rem,calc(100vw-1rem))]',
                             // It grows down from beneath the field, its top
                             // edge first, and lifts away as it goes; nothing
                             // moves for someone who asks for less motion.
@@ -507,11 +488,6 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
                             'data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-98 data-[state=open]:slide-in-from-top-1',
                             'data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-98 data-[state=closed]:slide-out-to-top-1 data-[state=closed]:fill-mode-forwards data-[state=closed]:pointer-events-none',
                         )}
-                        style={{
-                            top: place.top,
-                            left: place.left,
-                            width: place.width,
-                        }}
                     >
                         {list}
                     </div>,
@@ -617,7 +593,7 @@ function SearchResults({
     return (
         <div
             ref={listRef}
-            className="max-h-[calc(85dvh-3.25rem-var(--safe-top))] scrollbar-thin overflow-y-auto overscroll-contain p-1.5 sm:max-h-[min(28rem,60dvh)]"
+            className="max-h-[calc(85dvh-3.25rem-var(--safe-top))] scrollbar-thin overflow-y-auto overscroll-contain p-1.5 sm:max-h-[min(26.5rem,60dvh)]"
         >
             {results.length === 0 ? (
                 <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
@@ -688,8 +664,9 @@ function SearchRow({
             onMouseEnter={onReach}
             className={cn(
                 // A thin row, name and line close together, a breath between
-                // rows (owner, 2026-12-25).
-                'text-sidebar-foreground flex h-12 w-full scroll-my-1.5 items-center gap-3 rounded-lg px-3 text-left outline-hidden',
+                // rows (owner, 2026-12-25): 44px (the owner's size,
+                // 2026-12-27), and 48px to touch on a phone.
+                'text-sidebar-foreground flex h-12 w-full scroll-my-1.5 items-center gap-3 rounded-lg px-3 text-left outline-hidden sm:h-11',
                 highlighted && 'bg-nav-active text-nav-active-foreground',
             )}
         >
@@ -708,7 +685,7 @@ function SearchRow({
                     while highlighted. */}
                 <span
                     className={cn(
-                        'block truncate text-sm leading-5',
+                        'block truncate text-sm leading-5 sm:text-[0.8125rem] sm:leading-[1.125rem]',
                         highlighted
                             ? 'font-semibold'
                             : hit.subPage
@@ -722,7 +699,7 @@ function SearchRow({
                     <span
                         id={`${id}-about`}
                         className={cn(
-                            'block truncate text-xs leading-4',
+                            'sm:text-2xs block truncate text-xs leading-4 sm:-mt-px',
                             highlighted
                                 ? 'text-nav-active-foreground/85'
                                 : 'text-muted-foreground',
@@ -737,7 +714,7 @@ function SearchRow({
                 className={cn(
                     // A soft fill rather than a box, so the column of menu
                     // names stays quiet.
-                    'inline-flex h-6 max-w-48 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs',
+                    'sm:text-2xs inline-flex h-6 max-w-48 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs',
                     highlighted
                         ? 'bg-white text-(--nav-base)'
                         : 'bg-muted text-muted-foreground',

@@ -17,9 +17,12 @@ import { cn } from '@/lib/utils';
  * is open — read from `aria-expanded`, because a menu trigger that also
  * carries a hint takes the hint's `data-state`. From `lg`, the computer's bar
  * as it was redesigned the same day: 36px, rounded corners, a quieter ink.
+ *
+ * It never gives up its width: in a crowded bar the icons were squeezed until
+ * they all but touched (2026-12-27). The account's name gives way instead.
  */
 export const headerControl = cn(
-    'text-foreground/80 hover:bg-muted hover:text-foreground data-[state=open]:bg-muted data-[state=open]:text-foreground h-10 rounded-full transition-colors',
+    'text-foreground/80 hover:bg-muted hover:text-foreground data-[state=open]:bg-muted data-[state=open]:text-foreground h-10 shrink-0 rounded-full transition-colors',
     'max-lg:active:bg-muted max-lg:aria-expanded:bg-muted max-lg:aria-expanded:text-foreground',
     'lg:text-muted-foreground lg:h-9 lg:rounded-lg',
 );
@@ -56,10 +59,10 @@ export const headerBadge =
  *
  * The corners are drawn from `lg` only, where the rail is; below it the menu
  * slides out over the page and the page runs plain and full width under the
- * bar (mobile redesign, 2026-12-15). The bar keeps its 56px for its
- * controls and grows by the device's safe area above them, so on a phone that
- * runs Banij from its home screen the bar's colour runs up under the status
- * bar and the controls stay clear of it.
+ * bar (mobile redesign, 2026-12-15). The bar is 56px there and 50px from
+ * `lg` (2026-12-27), and grows by the device's safe area above its controls,
+ * so on a phone that runs Banij from its home screen the bar's colour runs up
+ * under the status bar and the controls stay clear of it.
  */
 export function HeaderBar({
     className,

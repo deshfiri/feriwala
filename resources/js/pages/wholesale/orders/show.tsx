@@ -362,6 +362,10 @@ function OrderState({ order }: Props) {
             body = t('orders.states.confirming_body', {
                 gateway: order.payment?.gateway ?? '',
             });
+        } else if (order.on_hold && order.payment?.window_open === false) {
+            tone = 'warning';
+            heading = t('orders.states.held_title');
+            body = t('orders.states.held_body');
         } else {
             const held =
                 order.stock.state === 'held' &&

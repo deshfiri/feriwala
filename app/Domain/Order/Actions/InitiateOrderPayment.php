@@ -86,7 +86,7 @@ class InitiateOrderPayment
         }
 
         if ($payment->expires_at === null || ! $payment->expires_at->isFuture()) {
-            throw OrderRefused::paymentWindowClosed();
+            throw OrderRefused::paymentWindowClosed($order);
         }
 
         // An exchange's customer pays what the case says they owe now, never an

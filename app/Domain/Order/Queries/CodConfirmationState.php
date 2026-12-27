@@ -56,11 +56,12 @@ class CodConfirmationState
 
         $state = [
             'state' => match (true) {
-                $waiting => 'pending',
+                // On hold, by the step it stopped at: its customer has still not confirmed it.
+                $order->stepBeforeHold() === OrderStatus::CustomerVerificationPending => 'pending',
                 $order->status === OrderStatus::Cancelled => 'cancelled',
                 default => 'confirmed',
             },
-            // A deadline only while there is still something to meet it.
+            // A deadline only while there is still something to meet it, and time to: on hold it stands still.
             'expires_at' => $waiting ? $this->deadline($order)?->toIso8601String() : null,
             'code_outstanding' => $waiting && $this->codes->isPending($order),
             'resend_available_in' => $waiting ? $this->codes->secondsUntilResend($order) : 0,
@@ -94,7 +95,7 @@ class CodConfirmationState
      */
     protected function deadline(Order $order): ?CarbonImmutable
     {
-        $reservations = $order->items->map(fn (OrderItem $item) => $item->stockReservation)
+        $reservations = $order->items->map(fn (OrderItem $item) => OrderLineReservation::current($item))
             ->filter(fn (?StockReservation $reservation) => $reservation?->status === StockReservationStatus::Active)
             ->map(fn (StockReservation $reservation) => $reservation->expires_at)
             ->filter();

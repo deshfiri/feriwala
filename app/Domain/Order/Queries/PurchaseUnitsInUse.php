@@ -9,6 +9,7 @@ use App\Domain\Inventory\Models\PartnerStockLotMovement;
 use App\Domain\Inventory\Models\StockReservation;
 use App\Domain\Order\Actions\KeepLegacyPurchaseStored;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderHoldReservation;
 use App\Domain\Order\Models\OrderItem;
 use Illuminate\Support\Collection;
 
@@ -82,8 +83,13 @@ class PurchaseUnitsInUse
                     ->pluck('stock_reservation_id'));
         }
 
+        $reservations = $reservations->unique()->values();
+
         return Order::query()
-            ->whereHas('items', fn ($items) => $items->whereIn('stock_reservation_id', $reservations->unique()->values()))
+            ->whereHas('items', fn ($items) => $items->where(fn ($line) => $line
+                ->whereIn('stock_reservation_id', $reservations)
+                // Set aside again since, as when its order's cancellation was taken back.
+                ->orWhereIn('order_items.id', OrderHoldReservation::query()->whereIn('stock_reservation_id', $reservations)->select('order_item_id'))))
             ->orderBy('id')
             ->pluck('reference');
     }

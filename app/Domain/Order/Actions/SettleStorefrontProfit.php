@@ -144,6 +144,30 @@ class SettleStorefrontProfit
     }
 
     /**
+     * The order's cancellation was taken back ({@see ReinstateCancelledOrder}): its
+     * profit is open again, and follows the order's facts as if it had never been
+     * cancelled. Nothing was credited while it was. Works nothing out itself, so it can
+     * be part of the change that takes the cancellation back: an order never goes ahead
+     * with a profit that is cancelled for good (found 2026-12-27).
+     *
+     * @return bool whether it was cancelled with its order, and is open now
+     */
+    public function reopen(Order $order): bool
+    {
+        return $this->locked($order, function (PartnerStorefrontProfit $profit, Order $lockedOrder): bool {
+            if ($profit->status !== StorefrontProfitStatus::Cancelled || $profit->status_reason !== 'order_cancelled' || $lockedOrder->cancelled_at !== null) {
+                return false;
+            }
+
+            $profit->transitionTo(StorefrontProfitStatus::AwaitingFacts);
+            $profit->forceFill(['status_reason' => 'awaiting_delivery'])->save();
+            $this->announce($profit, StorefrontProfitStatus::Cancelled);
+
+            return true;
+        });
+    }
+
+    /**
      * Staff confirm the cash collected on delivery for a Storefront order.
      *
      * The whole order's collection, once: a second confirmation of the same
@@ -171,8 +195,7 @@ class SettleStorefrontProfit
             // the courier collected a different amount.
             $assumedFromDelivery = $profit->collected_at !== null
                 && $profit->cod_confirmed_by === null
-                && $profit->status !== StorefrontProfitStatus::Released
-                && ! $profit->status->isTerminal();
+                && ! in_array($profit->status, [StorefrontProfitStatus::Released, StorefrontProfitStatus::Cancelled], true);
 
             if ($profit->collected_at !== null) {
                 if ($profit->collected_amount?->equals($amount) === true) {

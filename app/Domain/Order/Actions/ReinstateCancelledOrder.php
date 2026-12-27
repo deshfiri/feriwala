@@ -9,6 +9,7 @@ use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Inventory\Exceptions\InventoryRefused;
 use App\Domain\Inventory\StockReservations;
+use App\Domain\Order\CustomerDeadline;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStatus;
@@ -31,21 +32,25 @@ use Illuminate\Database\DatabaseManager;
  *
  * - **Unpaid only.** An order that had been paid went to Refund pending, where
  *   the money has its own course; it is never reinstated here.
- * - **Its payment opens again.** The payment record cancelled with it is
+ * - **Its payment opens again**, as it was. The payment record cancelled with it is
  *   re-opened — no money ever moved — because an order never points at a
  *   different payment.
+ * - **Its customer gets a new time to pay or confirm** ({@see CustomerDeadline}), if it
+ *   was still waiting for that. The first one is over, or nearly: on it the order would
+ *   be cancelled again within the minute (found 2026-12-27).
  * - **Its stock is set aside again**, under a new reference linked to each
  *   line (the released reservation is never revived). If any line's stock is
  *   gone, nothing changes and staff are told which.
  * - **One step back, on the record**: the step it was cancelled at comes from
  *   its own history, with who took the cancellation back and why.
- *
- * Partner profit is worked out again once it commits.
+ * - **The Partner earns on it again.** Its profit is opened in the same step, and
+ *   worked out once it commits.
  */
 class ReinstateCancelledOrder
 {
     public function __construct(
         protected StockReservations $reservations,
+        protected CustomerDeadline $deadline,
         protected SettleStorefrontProfit $storefrontProfit,
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
@@ -94,13 +99,21 @@ class ReinstateCancelledOrder
                 throw new StoreOrderRefused(__('orders.reinstate.no_step'));
             }
 
+            $until = $this->deadline->from($back, $payment?->expires_at?->addSeconds(PlaceWebsiteOrder::SETTLEMENT_MARGIN_SECONDS));
+
             foreach ($locked->items()->with(['stockReservation', 'product', 'variant'])->get() as $item) {
-                $this->setStockAsideAgain($locked, $item, $back);
+                $this->setStockAsideAgain($locked, $item, $back, $until);
             }
 
             if ($payment !== null && $payment->status === PaymentStatus::Cancelled) {
-                $payment->transitionTo(PaymentStatus::Pending);
-                $payment->forceFill(['cancelled_at' => null])->save();
+                $payment->reopen();
+
+                if ($until !== null) {
+                    // Closed the same margin before the stock is let go as a new order's.
+                    $payment->forceFill(['expires_at' => $until->subSeconds(PlaceWebsiteOrder::SETTLEMENT_MARGIN_SECONDS)]);
+                }
+
+                $payment->save();
             }
 
             $locked->forceFill(['cancelled_at' => null, 'cancellation_reason' => null]);
@@ -110,7 +123,8 @@ class ReinstateCancelledOrder
                 OrderStatusChangeSource::Staff,
             );
 
-            // It earns again: profit is worked out once this commits.
+            // It earns again: open from here on, and worked out once this commits.
+            $this->storefrontProfit->reopen($locked);
             $this->storefrontProfit->syncAfterCommit($locked);
 
             $this->audit->handle(new AuditEntry(
@@ -146,9 +160,11 @@ class ReinstateCancelledOrder
      * A line whose stock was released gets it set aside again, linked to the
      * line under a new reference.
      *
+     * @param  CarbonImmutable|null  $until  while the order waits for its customer: held at least this long
+     *
      * @throws StoreOrderRefused
      */
-    protected function setStockAsideAgain(Order $order, OrderItem $item, OrderStatus $back): void
+    protected function setStockAsideAgain(Order $order, OrderItem $item, OrderStatus $back, ?CarbonImmutable $until): void
     {
         $current = OrderLineReservation::current($item);
 
@@ -208,6 +224,8 @@ class ReinstateCancelledOrder
         } elseif ($back === OrderStatus::OnHold) {
             // What a held order sets aside waits with it (D50).
             $this->reservations->extend($reservation, CarbonImmutable::now()->addYear());
+        } elseif ($until !== null) {
+            $this->reservations->extend($reservation, $until);
         }
     }
 
