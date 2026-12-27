@@ -21,6 +21,10 @@ import { useTranslation } from '@/hooks/use-translation';
 import { xsrfToken } from '@/lib/xsrf';
 import CourierHistory from './courier-history';
 import CustomerHistoryActions from './customer-history-actions';
+import {
+    CustomerRestrictionsButton,
+    CustomerRestrictionsNotice,
+} from './customer-restrictions';
 import { Figures, Section } from './parts';
 import type { CustomerHistory } from './types';
 import customerHistoryShape from '@/skeletons/customer-history.json';
@@ -158,6 +162,16 @@ export default function CustomerHistoryDrawer({
         }
     };
 
+    /** The same answer again, quietly, after a change made elsewhere. */
+    const refresh = async () => {
+        const answer = await send(url);
+
+        if ('history' in answer) {
+            changed.current = true;
+            setHistory(answer.history);
+        }
+    };
+
     /** Returns what to show when it was refused. */
     const act = async (
         actionUrl: string,
@@ -245,7 +259,18 @@ export default function CustomerHistoryDrawer({
 
                 {history && (
                     <SheetFooter className="border-t empty:hidden">
-                        <CustomerHistoryActions history={history} act={act} />
+                        <CustomerHistoryActions
+                            history={history}
+                            act={act}
+                            extra={
+                                history.restriction_panel ? (
+                                    <CustomerRestrictionsButton
+                                        history={history}
+                                        onSaved={() => void refresh()}
+                                    />
+                                ) : undefined
+                            }
+                        />
                     </SheetFooter>
                 )}
             </SheetContent>
@@ -270,6 +295,13 @@ function Body({
 
     return (
         <div className="divide-y">
+            {history.restrictions.length > 0 && (
+                <div className="p-4">
+                    <CustomerRestrictionsNotice
+                        restrictions={history.restrictions}
+                    />
+                </div>
+            )}
             {hold && (
                 <div className="p-4">
                     {hold.state === 'held' ? (

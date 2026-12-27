@@ -716,6 +716,9 @@ return [
         'stock_management' => 'স্টক ব্যবস্থাপনা',
         'product_supply' => 'পণ্য সরবরাহ',
         'withdrawal_requests' => 'উত্তোলনের অনুরোধ',
+        'order_placement' => 'অর্ডার দেওয়া',
+        'cash_on_delivery' => 'ক্যাশ অন ডেলিভারি',
+        'coupon_usage' => 'কুপন ব্যবহার',
     ],
     'supplier_fulfilment_commitment' => [
         'awaiting_confirmation' => 'গ্রহণের অপেক্ষায়',

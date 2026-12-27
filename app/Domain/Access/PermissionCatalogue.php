@@ -309,9 +309,12 @@ class PermissionCatalogue
 
             // Fraud protection (D47): `edit` reviews held orders and keeps the
             // blacklist and whitelist; `manage_settings` switches the checks;
-            // `manage_integrations` holds the courier services' details.
+            // `manage_integrations` holds the courier services' details;
+            // `restrict` stops a customer's orders, cash on delivery or coupons
+            // by mobile number, Banij-wide (D137).
             Module::FraudProtection->value => [
                 Action::View, Action::Edit, Action::ManageSettings, Action::ManageIntegrations,
+                Action::Restrict,
             ],
 
             // Product Sourcing Groups: which catalogue products fulfil the

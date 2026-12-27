@@ -7,6 +7,7 @@ use App\Domain\ExternalStore\ExternalOrderStatusDisplay;
 use App\Domain\ExternalStore\Models\ExternalCustomer;
 use App\Domain\ExternalStore\Models\ExternalOrder;
 use App\Domain\Order\Models\Order;
+use App\Domain\Restriction\FeatureRestrictions;
 use App\Domain\Website\Models\WebsiteCustomer;
 use App\Domain\Website\Queries\CustomerAccountOrders;
 use App\Support\Money\Currency;
@@ -35,6 +36,7 @@ class CustomerDirectory
 {
     public function __construct(
         protected CustomerAccountOrders $accountOrders,
+        protected FeatureRestrictions $restrictions,
     ) {}
 
     /** Order statuses that count as delivered, cancelled or returned. */
@@ -184,6 +186,8 @@ class CustomerDirectory
             'store' => $customer->website->name,
             'registered_at' => $customer->registered_at?->toIso8601String(),
             'mobile_verified' => $customer->mobile_verified_at !== null,
+            // What Banij stopped for this number on every website (D137), read-only; never why.
+            'restrictions' => $this->restrictions->forScreensWithLabels($this->restrictions->customer($customer->mobile)),
             'email_verified' => $customer->email_verified_at !== null,
             'total_spent' => $this->accountOrders->spent($query)->jsonSerialize(),
             'stats' => [
@@ -238,6 +242,8 @@ class CustomerDirectory
             'store' => $customer->store->name,
             'registered_at' => null,
             'mobile_verified' => false,
+            // A connected store's checkout is not Banij's: nothing to stop there (D137).
+            'restrictions' => [],
             'email_verified' => false,
             'total_spent' => null,
             'stats' => [

@@ -6,6 +6,7 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Restriction\Models\FeatureRestriction;
+use App\Domain\Restriction\Models\RestrictedCustomer;
 use App\Domain\Supplier\Models\Supplier;
 use App\Notifications\Restriction\FeatureRestrictionsChanged;
 use Illuminate\Support\Facades\DB;
@@ -51,7 +52,11 @@ class RestrictionEvents
             after: self::state($row),
             reason: $reason,
             accountId: $row->business_account_id,
-            module: $row->supplier_id !== null ? 'supplier' : 'account',
+            module: match ($row->subjectKind()) {
+                'vendor' => 'supplier',
+                'customer' => 'fraud_protection',
+                default => 'account',
+            },
         ));
     }
 
@@ -64,7 +69,7 @@ class RestrictionEvents
     {
         return [
             'feature' => $row->feature->value,
-            'subject' => $row->supplier_id !== null ? 'vendor' : 'partner',
+            'subject' => $row->subjectKind(),
             'starts_at' => $row->starts_at->toIso8601String(),
             'ends_at' => $row->ends_at?->toIso8601String(),
             'state' => $row->ended_at === null ? 'in_force' : (string) $row->end_kind,
@@ -74,12 +79,17 @@ class RestrictionEvents
 
     /**
      * Tell the account, once the change is saved: the owner of a partner
-     * account, or the vendor. Never the reason staff gave.
+     * account, or the vendor. Never the reason staff gave. A customer has no
+     * account to tell: the shop's checkout says what they may not do.
      *
      * @param  iterable<FeatureRestriction>  $rows
      */
-    public function notify(BusinessAccount|Supplier $subject, string $event, iterable $rows): void
+    public function notify(BusinessAccount|Supplier|RestrictedCustomer $subject, string $event, iterable $rows): void
     {
+        if ($subject instanceof RestrictedCustomer) {
+            return;
+        }
+
         $items = [];
 
         foreach ($rows as $row) {
