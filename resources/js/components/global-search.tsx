@@ -430,14 +430,14 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
             {/*
              * From `sm`, the field itself: a soft fill on the brand's bar,
              * outlined on hover and while it is in use. As tall as the bar's
-             * other controls on a tablet; from `lg`, 40px, a little taller and
-             * longer than they are, inside the bar's same 56px. Longer as the
-             * screen allows, never into the wallet pill: at 1280px the
-             * Partner's bar has room for 20rem only.
+             * other controls: 40px on a tablet, 36px from `lg`, Banij's one
+             * control height (2026-12-27). Longer as the screen allows, never
+             * into the wallet pill: at 1280px the Partner's bar has room for
+             * 20rem only.
              */}
             <div
                 ref={fieldRef}
-                className="relative hidden sm:block sm:w-56 md:w-72 xl:w-80 min-[90rem]:w-[25rem] 2xl:w-[28rem]"
+                className="relative hidden sm:block sm:w-56 md:w-72 xl:w-80 min-[90rem]:w-[22rem] 2xl:w-[28rem]"
             >
                 <Search
                     aria-hidden="true"
@@ -475,7 +475,7 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
                         // Solid, in the page's own colours, on the brand's
                         // bar (the owner's pick, 2026-12-25): a soft lift
                         // under the pointer, a white ring while in use.
-                        'h-10 w-full rounded-lg border border-transparent bg-(--background) pr-3 pl-9 text-sm text-(--foreground) shadow-sm transition-[box-shadow] outline-none placeholder:text-(--muted-foreground) hover:shadow-md lg:pr-16',
+                        'h-10 w-full rounded-lg border border-transparent bg-(--background) pr-3 pl-9 text-sm text-(--foreground) shadow-sm transition-[box-shadow] outline-none placeholder:text-(--muted-foreground) hover:shadow-md lg:h-9 lg:pr-16',
                         isOpen && 'shadow-md ring-2 ring-white/70',
                     )}
                 />

@@ -203,7 +203,10 @@ export function AppSidebarHeader({
              * phone, 24px from `sm`. One 4px step between every control, at
              * every width; the rule before the account stands further off.
              */}
-            <div className="flex min-w-0 items-center justify-end gap-1 pr-3 sm:pr-5 lg:pr-4">
+            <div
+                data-tools={Boolean(tools)}
+                className="group/bar-end flex min-w-0 items-center justify-end gap-1 pr-3 sm:pr-5 lg:pr-4"
+            >
                 {tools}
                 <LanguageSwitcher
                     variant="header"
