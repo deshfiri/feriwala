@@ -114,7 +114,7 @@ class PayOrderFromWallet
             }
 
             if ($payment->expires_at === null || ! $payment->expires_at->isFuture()) {
-                throw OrderRefused::paymentWindowClosed();
+                throw OrderRefused::paymentWindowClosed($order);
             }
 
             $debit = null;

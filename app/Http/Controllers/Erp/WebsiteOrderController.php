@@ -23,6 +23,7 @@ use App\Domain\Order\Models\OrderReturn;
 use App\Domain\Order\Models\OrderStatusChange;
 use App\Domain\Order\Queries\CodConfirmationState;
 use App\Domain\Order\Queries\OrderCustomerDetails;
+use App\Domain\Order\Queries\OrderLineReservation;
 use App\Domain\Order\Queries\OrderTimeline;
 use App\Domain\Order\Queries\PartnerOrderEditor;
 use App\Domain\Order\Queries\ReturnEligibility;
@@ -347,10 +348,10 @@ class WebsiteOrderController extends Controller
                 'unit_price' => $item->unit_price->jsonSerialize(),
                 'total' => $item->line_total->jsonSerialize(),
                 // How long the stock is held, and nothing about where it is.
-                'reservation' => $item->stockReservation === null ? null : [
-                    'status' => $item->stockReservation->status->value,
-                    'status_label' => __('inventory.reservation_statuses.'.$item->stockReservation->status->value),
-                    'expires_at' => $item->stockReservation->expires_at->toIso8601String(),
+                'reservation' => ($hold = OrderLineReservation::current($item)) === null ? null : [
+                    'status' => $hold->status->value,
+                    'status_label' => __('inventory.reservation_statuses.'.$hold->status->value),
+                    'expires_at' => $hold->expires_at->toIso8601String(),
                 ],
             ])->all(),
             'payment' => $payment === null ? null : [

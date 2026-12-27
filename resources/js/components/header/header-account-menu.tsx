@@ -53,7 +53,7 @@ export function HeaderAccountMenu({
                     type="button"
                     className={cn(
                         headerControl,
-                        'flex size-10 items-center justify-center gap-2 focus-visible:ring-2 focus-visible:outline-hidden lg:w-auto lg:justify-start lg:px-0.5 xl:pr-2.5',
+                        'flex size-10 items-center justify-center gap-2 focus-visible:ring-2 focus-visible:outline-hidden lg:w-auto lg:min-w-0 lg:shrink lg:justify-start lg:px-0.5 xl:pr-2.5',
                         'focus-visible:ring-ring/50',
                     )}
                     aria-label={label}
@@ -61,13 +61,15 @@ export function HeaderAccountMenu({
                 >
                     {avatar}
                     {name ? (
-                        <span className="text-foreground hidden max-w-40 truncate text-sm font-medium xl:block">
+                        // Beside the wallet and cart there is room for the
+                        // name from 1440px; it shortens before anything else.
+                        <span className="text-foreground hidden max-w-40 min-w-0 truncate text-sm font-medium xl:block xl:group-data-[tools=true]/bar-end:hidden min-[90rem]:group-data-[tools=true]/bar-end:block">
                             {name}
                         </span>
                     ) : null}
                     <ChevronDown
                         aria-hidden="true"
-                        className="hidden size-3.5 xl:block"
+                        className="hidden size-3.5 shrink-0 xl:block"
                     />
                 </button>
             </DropdownMenuTrigger>

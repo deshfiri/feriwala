@@ -40,7 +40,7 @@ export default function PartnerHeaderTools() {
         <div
             className={cn(
                 // The bar's one 4px step between controls, at every width.
-                'flex items-center gap-1',
+                'flex shrink-0 items-center gap-1',
                 !account.allowsWholesale && 'hidden md:flex',
             )}
         >

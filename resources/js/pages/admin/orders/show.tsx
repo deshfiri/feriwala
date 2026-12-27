@@ -344,11 +344,13 @@ export default function AdminOrder({
     // warehouse, paid or not. Every other order keeps the unpaid-order cancel.
     const mayCancel = store_order ? store_order.can.cancel : can.cancel;
     const [allocating, setAllocating] = useState<AllocationLine | null>(null);
+    // The line outlives `codOpen`, so its window keeps its words while it slides away.
     const [recordingCod, setRecordingCod] = useState<{
         id: string;
         name: string;
         resaleAmount: Money | null;
     } | null>(null);
+    const [codOpen, setCodOpen] = useState(false);
     const at = (value: string | null) =>
         value ? new Date(value).toLocaleString(locale) : '—';
     // What the customer kept of a partial delivery is asked in its own notice (D74).
@@ -386,6 +388,7 @@ export default function AdminOrder({
                                     <CustomerHistoryButton
                                         url={showCustomerHistory.url(order.id)}
                                         shortOnPhone
+                                        size="default"
                                     />
                                 )}
                                 {/* What happened to the parcel: delivered, partly, returned (D55). */}
@@ -841,14 +844,15 @@ export default function AdminOrder({
                                                 line.resale_amount && (
                                                     <ProceedsBlock
                                                         line={line}
-                                                        onRecordCollection={() =>
+                                                        onRecordCollection={() => {
                                                             setRecordingCod({
                                                                 id: line.id,
                                                                 name: line.name,
                                                                 resaleAmount:
                                                                     line.resale_amount,
-                                                            })
-                                                        }
+                                                            });
+                                                            setCodOpen(true);
+                                                        }}
                                                     />
                                                 )}
                                         </div>
@@ -1255,11 +1259,8 @@ export default function AdminOrder({
                 </div>
             </PageContainer>
 
-            {mayCancel && cancelling && (
-                <Dialog
-                    open
-                    onOpenChange={(next) => !next && setCancelling(false)}
-                >
+            {mayCancel && (
+                <Dialog open={cancelling} onOpenChange={setCancelling}>
                     <DialogContent className="sm:max-w-lg">
                         <DialogHeader>
                             <DialogTitle>
@@ -1367,10 +1368,7 @@ export default function AdminOrder({
             />
 
             {can.record_cod_collection && recordingCod && (
-                <Dialog
-                    open
-                    onOpenChange={(next) => !next && setRecordingCod(null)}
-                >
+                <Dialog open={codOpen} onOpenChange={setCodOpen}>
                     <DialogContent className="sm:max-w-md">
                         <DialogHeader>
                             <DialogTitle>
@@ -1389,7 +1387,7 @@ export default function AdminOrder({
                                 item: recordingCod.id,
                             })}
                             options={{ preserveScroll: true }}
-                            onSuccess={() => setRecordingCod(null)}
+                            onSuccess={() => setCodOpen(false)}
                             className="space-y-4"
                         >
                             {({ errors, processing }) => (
@@ -1427,9 +1425,7 @@ export default function AdminOrder({
                                         <Button
                                             type="button"
                                             variant="ghost"
-                                            onClick={() =>
-                                                setRecordingCod(null)
-                                            }
+                                            onClick={() => setCodOpen(false)}
                                         >
                                             {t('common.actions.cancel')}
                                         </Button>

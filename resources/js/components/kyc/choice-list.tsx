@@ -77,7 +77,7 @@ export function ChoiceRow({
     return (
         <label
             className={cn(
-                'flex min-w-0 cursor-pointer items-start gap-3 px-4 py-3 transition-colors',
+                'relative flex min-w-0 cursor-pointer items-start gap-3 px-4 py-3 transition-colors',
                 'has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset',
                 checked ? 'bg-brand-subtle/40' : 'hover:bg-accent/40',
                 disabled && 'cursor-not-allowed opacity-60',

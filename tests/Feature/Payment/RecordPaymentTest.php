@@ -197,6 +197,30 @@ describe('status lifecycle', function () {
             ->toBe([PaymentStatus::ReconciliationRequired]);
     });
 
+    it('opens a cancelled payment again only when its order is, as it was before', function (?string $sentAt, PaymentStatus $was) {
+        $payment = recordActivation();
+        $payment->forceFill(['initiated_at' => $sentAt, 'status' => $was]);
+        $payment->transitionTo(PaymentStatus::Cancelled)->forceFill(['cancelled_at' => now()]);
+
+        // No ordinary move leads back, whoever asks.
+        expect($payment->currentState()->transitionsTo())->toBe([PaymentStatus::ReconciliationRequired]);
+
+        $payment->reopen();
+
+        expect($payment->status)->toBe($was)
+            ->and($payment->cancelled_at)->toBeNull();
+    })->with([
+        'never sent to a gateway' => [null, PaymentStatus::Draft],
+        'its customer was at the gateway' => ['2026-12-27 10:00:00', PaymentStatus::Initiated],
+    ]);
+
+    it('never opens a payment again that was not cancelled', function (PaymentStatus $status) {
+        $payment = recordActivation()->forceFill(['status' => $status]);
+
+        expect(fn () => $payment->reopen())->toThrow(IllegalStateTransition::class)
+            ->and($payment->status)->toBe($status);
+    })->with([PaymentStatus::Pending, PaymentStatus::Paid, PaymentStatus::Failed, PaymentStatus::Refunded, PaymentStatus::ReconciliationRequired]);
+
     it('treats pending as not yet settled', function () {
         // "Pending" looks like success on a gateway redirect page and is not.
         $payment = recordActivation();

@@ -161,9 +161,8 @@ class StorefrontProfitOwnStockBackPayCommand extends Command
     protected function split(PartnerStorefrontProfitLine $line, PartnerStockCostLots $lots, PartnerPurchaseOutcome $outcomes): array
     {
         $charged = $line->cost_amount ?? Money::zero(Currency::from($line->currency_code));
-        $reservationId = $line->orderItem->stock_reservation_id;
 
-        if ($line->cost_basis !== 'fifo_lots' || $reservationId === null) {
+        if ($line->cost_basis !== 'fifo_lots') {
             return [self::DECIDE => $charged];
         }
 
@@ -171,7 +170,7 @@ class StorefrontProfitOwnStockBackPayCommand extends Command
         $toGiveBack = max(0, $line->returned_quantity);
         $sum = Money::zero($charged->currency);
 
-        foreach ($lots->allocationsFor($reservationId)->reverse() as $allocation) {
+        foreach ($lots->allocationsOf($line->orderItem)->reverse() as $allocation) {
             $back = min($toGiveBack, $allocation['quantity']);
             $toGiveBack -= $back;
             $kept = $allocation['quantity'] - $back;
