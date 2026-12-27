@@ -4,7 +4,7 @@ return [
     'undelivered_orders' => 'Undelivered',
     'store_orders' => 'Storefront Orders',
     'unfinished_orders' => 'Unfinished orders',
-    'cases' => 'Returns, Exchanges & Damages',
+    'cases' => 'Returns & Exchanges',
     'support' => 'Support',
     'support_tickets' => 'Support tickets',
     'support_settings' => 'Support settings',
