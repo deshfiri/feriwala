@@ -137,6 +137,10 @@ class ChooseWebsiteOrderGateway
         try {
             $this->database->transaction(fn () => $this->receivables->handle($order->refresh(), $quote, $accountType));
         } catch (Throwable) {
+            // The Platform fee kept with it went back too (D140): the order is Banij's to
+            // collect, and has its rate once its customer pays.
+            $order->unsetRelation('platformFee');
+
             return PartnerGatewayFallbackReason::SnapshotIncomplete;
         }
 

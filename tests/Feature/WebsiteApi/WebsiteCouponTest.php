@@ -1,15 +1,13 @@
 <?php
 
 use App\Domain\Account\Enums\AccountType;
-use App\Domain\Billing\DeliveryChargeSettings;
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Catalog\Models\Brand;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\Package\Enums\PackageFeature;
-use App\Domain\Settings\Enums\SettingType;
-use App\Domain\Settings\SettingsRepository;
+use App\Domain\PlatformFee\Enums\PlatformFeeCategory;
 use App\Domain\Website\Enums\CredentialScope;
 use App\Domain\Website\Enums\WebsiteProductStatus;
 use App\Domain\Website\Enums\WebsiteSyncStatus;
@@ -17,6 +15,7 @@ use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteCoupon;
 use App\Domain\Website\Models\WebsiteCouponUse;
 use App\Domain\Website\Models\WebsiteProduct;
+use App\Models\User;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Illuminate\Support\Facades\Http;
@@ -314,14 +313,14 @@ it('refuses the order when the coupon\'s discount is claimed differently', funct
 });
 
 it('refuses, never trims, a coupon that would lose money on the sale', function () {
-    // Wholesale 3,000 and 1% of the collection for two: at most about 2,152 off 5,200.
+    // Wholesale 3,000 for two, and a 1% Platform fee on the products: at most 2,169.69 off 5,200.
     $coupon = shopCouponCoupon(['amount_off' => '2150']);
     shopCouponQuote()->assertOk()->assertJsonPath('data.discount.amount', '2150.00');
 
     $coupon->forceFill(['amount_off' => Money::fromDecimal('2170', Currency::BDT)])->save();
     shopCouponRefused(shopCouponQuote(), 'too_large');
 
-    // Paid online there is no 1% charge, but the Partner carries the 3% gateway fee by default (D54), so less fits.
+    // Paid online the Platform fee starts at 0%, but the Partner carries the 3% gateway fee by default (D54), so less fits.
     shopCouponQuote(['payment_method' => 'online'])->assertUnprocessable();
     $coupon->forceFill(['amount_off' => Money::fromDecimal('2000', Currency::BDT)])->save();
     shopCouponQuote(['payment_method' => 'online'])->assertOk()->assertJsonPath('data.discount.amount', '2000.00');
@@ -335,32 +334,40 @@ it('refuses, never trims, a coupon that would lose money on the sale', function 
     shopCouponRefused(shopCouponQuote(), 'too_large');
 });
 
-it('counts the COD fee at the rate set in Delivery settings when deciding whether a coupon loses money', function () {
-    $fee = function (string $percent): void {
-        $settings = app(SettingsRepository::class);
-        $settings->define(DeliveryChargeSettings::SUCCESS_FEE_PERCENT, 'delivery', SettingType::Decimal, label: 'COD fee (%)');
-        $settings->set(DeliveryChargeSettings::SUCCESS_FEE_PERCENT, $percent);
-    };
+it('counts the Platform fee the order would be placed under when deciding whether a coupon loses money', function () {
+    $this->admin = User::factory()->create();
 
-    // 2,170 off two at 2,600 leaves 30 over the 3,000 wholesale: less than 1% of the 3,090 collected.
+    // 2,170 off two at 2,600 leaves 30 over the 3,000 wholesale: less than 1% of the 3,030 of products.
     $coupon = shopCouponCoupon(['amount_off' => '2170']);
     shopCouponRefused(shopCouponQuote(), 'too_large');
 
-    // No COD fee: the 30 is enough.
-    $fee('0');
+    // No Platform fee: the 30 is enough.
+    platformFeeRate(PlatformFeeCategory::PartnerCod, '0');
     shopCouponQuote()->assertOk()->assertJsonPath('data.discount.amount', '2170.00');
 
-    // 2%: 2,150 off leaves 50, less than the 62.20 fee on 3,110; 2,100 off leaves 100 over 63.20.
-    $fee('2');
+    // 2%: 2,150 off leaves 50, less than the 61 on 3,050; 2,100 off leaves 100, more than the 62 on 3,100.
+    platformFeeRate(PlatformFeeCategory::PartnerCod, '2');
     $coupon->forceFill(['amount_off' => Money::fromDecimal('2150', Currency::BDT)])->save();
     shopCouponRefused(shopCouponQuote(), 'too_large');
     $coupon->forceFill(['amount_off' => Money::fromDecimal('2100', Currency::BDT)])->save();
     shopCouponQuote()->assertOk()->assertJsonPath('data.discount.amount', '2100.00');
+});
 
-    // Paid online there is no COD fee at any rate: the gateway fee instead (D54).
-    $fee('10');
-    $coupon->forceFill(['amount_off' => Money::fromDecimal('2000', Currency::BDT)])->save();
+it('counts the online rate and the payment gateway fee together on an order paid online, and never the cash on delivery rate', function () {
+    $this->admin = User::factory()->create();
+    shopCouponCoupon(['amount_off' => '2000']);
+
+    // 2,000 off leaves 200 over the 3,000 wholesale. The gateway fee is 3% of the 3,260 paid: 97.80.
+    platformFeeRate(PlatformFeeCategory::PartnerCod, '20');
     shopCouponQuote(['payment_method' => 'online'])->assertOk()->assertJsonPath('data.discount.amount', '2000.00');
+
+    // 3% of the 3,200 of products is 96 more: 193.80 in all still fits.
+    platformFeeRate(PlatformFeeCategory::PartnerOnline, '3');
+    shopCouponQuote(['payment_method' => 'online'])->assertOk()->assertJsonPath('data.discount.amount', '2000.00');
+
+    // 4% is 128: 225.80 in all does not.
+    platformFeeRate(PlatformFeeCategory::PartnerOnline, '4');
+    shopCouponRefused(shopCouponQuote(['payment_method' => 'online']), 'too_large');
 });
 
 it('refuses a coupon that takes a Non-Conditional shop under the minimum price', function () {

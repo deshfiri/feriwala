@@ -29,6 +29,8 @@ use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\ReturnStatus;
 use App\Domain\Order\Enums\WholesaleDestination;
 use App\Domain\Order\Enums\WholesalePaymentModel;
+use App\Domain\PlatformFee\Models\PlatformFee;
+use App\Domain\PlatformFee\PlatformFeeTerms;
 use App\Domain\Risk\Models\OrderRiskAssessment;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteCustomer;
@@ -130,6 +132,7 @@ use LogicException;
  * @property-read WebsiteCustomer|null $websiteCustomer
  * @property-read Cart|null $cart
  * @property-read Payment|null $payment
+ * @property-read PlatformFee|null $platformFee
  * @property-read Collection<int, OrderItem> $items
  * @property-read Collection<int, OrderItem> $allItems
  * @property-read Collection<int, OrderRevision> $revisions
@@ -348,6 +351,19 @@ class Order extends Model
     public function payment(): BelongsTo
     {
         return $this->belongsTo(Payment::class);
+    }
+
+    /**
+     * The Platform fee it was paid under (D140), kept once it is paid. While it awaits
+     * payment, and on one paid before there was a fee, there is none: ask
+     * {@see PlatformFeeTerms} what the order is under. Never on an exchange or a
+     * delivery of the Partner's own stock.
+     *
+     * @return HasOne<PlatformFee, $this>
+     */
+    public function platformFee(): HasOne
+    {
+        return $this->hasOne(PlatformFee::class);
     }
 
     /**

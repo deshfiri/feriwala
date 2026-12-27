@@ -12,6 +12,7 @@ use App\Domain\Wallet\Models\WalletTransaction;
 use App\Models\User;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use RuntimeException;
@@ -111,6 +112,20 @@ class OrderDeliveryCharge extends Model
     public function isReversal(): bool
     {
         return $this->entry_type === self::REVERSAL;
+    }
+
+    /**
+     * What a reduced collection left the Partner owing, charged to them (D55), while it stands.
+     *
+     * @param  Builder<OrderDeliveryCharge>  $query
+     * @return Builder<OrderDeliveryCharge>
+     */
+    public function scopeCodShortfall(Builder $query): Builder
+    {
+        return $query
+            ->where('order_delivery_charges.kind', DeliveryChargeKind::CodShortfall->value)
+            ->where('order_delivery_charges.entry_type', self::CHARGE)
+            ->where('order_delivery_charges.status', '!=', DeliveryChargeStatus::Reversed->value);
     }
 
     /** A charge that still stands: not a reversal, and not reversed. */

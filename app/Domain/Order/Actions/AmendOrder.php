@@ -51,6 +51,8 @@ use App\Domain\Order\Queries\OrderRevisionEligibility;
 use App\Domain\Order\Queries\PriceWebsiteOrder;
 use App\Domain\Order\Queries\StorefrontProfitCalculator;
 use App\Domain\Package\Entitlements;
+use App\Domain\PlatformFee\PlatformFeeRates;
+use App\Domain\PlatformFee\PlatformFeeTerms;
 use App\Domain\Website\CodTerms;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteProduct;
@@ -125,6 +127,7 @@ class AmendOrder
         protected SensitiveActionGuard $guard,
         protected GiveBackOrderStock $stock,
         protected AccountTypeRules $accountTypes,
+        protected PlatformFeeTerms $platformFeeTerms,
     ) {}
 
     /**
@@ -368,6 +371,12 @@ class AmendOrder
 
         $attributes = RevisableOrderState::attributes($after, $currency->value);
 
+        // The products the Platform fee is on, before and after (D140).
+        $products = $plan === null ? null : [
+            $locked->subtotal->minus($locked->discount)->minus($locked->tax_included),
+            $plan['quote']->subtotal->minus($plan['quote']->discount)->minus($plan['quote']->tax->includedTotal()),
+        ];
+
         $locked->forceFill([
             ...array_intersect_key($attributes, array_flip($changed)),
             'customer_note' => $noteAfter,
@@ -401,10 +410,52 @@ class AmendOrder
                 isSensitive: true,
             ));
 
+            if ($products !== null) {
+                $this->recordPlatformFeeChange($actor, $locked, $revision, ...$products);
+            }
+
             $this->settle->syncAfterCommit($locked);
         }
 
         return $revision;
+    }
+
+    /**
+     * The Platform fee follows the products (D140): the audit log keeps what an
+     * edit made of it. Nothing of it has been taken yet, so no money moves.
+     */
+    protected function recordPlatformFeeChange(User $actor, Order $order, OrderRevision $revision, Money $productsBefore, Money $productsAfter): void
+    {
+        $percent = $this->platformFeeTerms->of($order)?->percent;
+
+        if ($percent === null) {
+            return;
+        }
+
+        $before = $productsBefore->percentage($percent);
+        $after = $productsAfter->percentage($percent);
+
+        if ($before->equals($after)) {
+            return;
+        }
+
+        $this->audit->handle(new AuditEntry(
+            action: 'platform_fee.recalculated',
+            actorId: $actor->id,
+            auditableType: Order::class,
+            auditableId: $order->id,
+            before: ['products' => $productsBefore->toDecimal(), 'amount' => $before->toDecimal()],
+            after: [
+                'order' => $order->reference,
+                'revision' => $revision->public_id,
+                'percent' => $percent,
+                'products' => $productsAfter->toDecimal(),
+                'amount' => $after->toDecimal(),
+            ],
+            reason: $revision->reason,
+            accountId: $order->business_account_id,
+            module: 'order',
+        ));
     }
 
     /**
@@ -923,8 +974,11 @@ class AmendOrder
                 // The Partner's own units: already paid for, reported, never charged (formula 4).
                 'prepaid_cost' => $totals['prepaid_cost']->jsonSerialize(),
                 'delivery_charge' => $totals['delivery']->jsonSerialize(),
-                // The COD fee of the customer's payment on a cash-on-delivery order (D40).
-                'cod_charge' => $totals['cod_charge']->jsonSerialize(),
+                // The Platform fee the order is under (D140), or on one paid before it the
+                // COD fee of the customer's payment on a cash-on-delivery order (D40).
+                'platform_fee' => $totals['platform_fee_percent'] === null ? null : $totals['platform_fee']->jsonSerialize(),
+                'platform_fee_percent' => $totals['platform_fee_percent'] === null ? null : PlatformFeeRates::shown($totals['platform_fee_percent']),
+                'cod_charge' => $totals['platform_fee_percent'] === null ? $totals['cod_charge']->jsonSerialize() : null,
                 'cod_charge_percent' => $totals['cod_charge_percent'],
                 'gateway_fee' => $totals['gateway_fee']->jsonSerialize(),
                 'partner_profit' => $totals['profit']?->jsonSerialize(),

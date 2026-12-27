@@ -18,6 +18,7 @@ use App\Domain\Order\Models\PartnerStorefrontProfit;
 use App\Domain\Order\Models\PartnerStorefrontProfitLine;
 use App\Domain\Order\Models\PartnerStorefrontProfitReversal;
 use App\Domain\Order\Queries\ExchangeProfitReview;
+use App\Domain\PlatformFee\PlatformFeeRates;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Money\Currency;
@@ -400,10 +401,12 @@ class StorefrontProfitController extends Controller
             'selling' => $profit->selling_amount?->jsonSerialize(),
             'cost' => $profit->cost_amount?->jsonSerialize(),
             'profit' => $profit->profit_amount?->jsonSerialize(),
-            // The cash-on-delivery charge (formula 2, at the COD fee rate) and what it was worked out under.
             'payment_method' => $profit->breakdown['payment_method'] ?? null,
             'delivery_charge' => isset($profit->breakdown['delivery_charge']) ? Money::fromDecimal((string) $profit->breakdown['delivery_charge'], Currency::from($profit->currency_code))->jsonSerialize() : null,
-            'cod_charge' => isset($profit->breakdown['cod_charge']) ? Money::fromDecimal((string) $profit->breakdown['cod_charge'], Currency::from($profit->currency_code))->jsonSerialize() : null,
+            // The Platform fee, or on an order paid before it the COD charge: never both (D140).
+            'platform_fee' => isset($profit->breakdown['platform_fee_percent']) ? Money::fromDecimal((string) $profit->breakdown['platform_fee'], Currency::from($profit->currency_code))->jsonSerialize() : null,
+            'platform_fee_percent' => isset($profit->breakdown['platform_fee_percent']) ? PlatformFeeRates::shown((string) $profit->breakdown['platform_fee_percent']) : null,
+            'cod_charge' => isset($profit->breakdown['cod_charge']) && ! isset($profit->breakdown['platform_fee_percent']) ? Money::fromDecimal((string) $profit->breakdown['cod_charge'], Currency::from($profit->currency_code))->jsonSerialize() : null,
             'gateway_fee' => isset($profit->breakdown['gateway_fee']) ? Money::fromDecimal((string) $profit->breakdown['gateway_fee'], Currency::from($profit->currency_code))->jsonSerialize() : null,
             'gateway_fee_percent' => $profit->breakdown['gateway_fee_percent'] ?? null,
             'gateway_fee_payer' => $profit->breakdown['gateway_fee_payer'] ?? null,

@@ -22,7 +22,9 @@ use Throwable;
  *   3. takes every owed reversal the Partner's Wallet can now carry;
  *   4. catches up a delivered Storefront order whose after-commit update
  *      failed: one with no profit yet, or one whose profit still waits for a
- *      delivery that has happened.
+ *      delivery that has happened;
+ *   5. works out again the profits awaiting payment that are still shown at an
+ *      earlier Platform fee ({@see FollowPlatformFeeRate}).
  *
  * Each row on its own: one that fails is logged and left for the next run.
  */
@@ -32,16 +34,17 @@ class ReleaseDueStorefrontProfits
 
     public function __construct(
         protected SettleStorefrontProfit $settle,
+        protected FollowPlatformFeeRate $platformFee,
         protected LogManager $log,
     ) {}
 
     /**
-     * @return array{released: int, unblocked: int, recovered: int, caught_up: int}
+     * @return array{released: int, unblocked: int, recovered: int, caught_up: int, repriced: int}
      */
     public function handle(?CarbonImmutable $now = null): array
     {
         $now ??= CarbonImmutable::now();
-        $counts = ['released' => 0, 'unblocked' => 0, 'recovered' => 0, 'caught_up' => 0];
+        $counts = ['released' => 0, 'unblocked' => 0, 'recovered' => 0, 'caught_up' => 0, 'repriced' => 0];
 
         PartnerStorefrontProfit::query()->due($now)->orderBy('release_at')->limit(self::BATCH)->pluck('id')
             ->each(function (int $id) use ($now, &$counts): void {
@@ -96,6 +99,8 @@ class ReleaseDueStorefrontProfits
                     $counts['caught_up']++;
                 });
             });
+
+        $counts['repriced'] = $this->platformFee->handle(self::BATCH);
 
         return $counts;
     }

@@ -200,14 +200,14 @@ describe('a successful delivery', function () {
         deliveryOutcomeSweep(CarbonImmutable::parse('2026-11-02 10:00:00'));
 
         $profit = deliveryOutcomeProfit($order);
-        // ৳2,720 − ৳120 delivery − ৳1,500 wholesale − ৳27.20 COD charge (1% of ৳2,720).
+        // ৳2,720 − ৳120 delivery − ৳1,500 wholesale − ৳26 Platform fee (1% of the ৳2,600 product).
         expect($profit->status)->toBe(StorefrontProfitStatus::Released)
-            ->and($profit->released_amount->toDecimal())->toBe('1072.80');
+            ->and($profit->released_amount->toDecimal())->toBe('1074.00');
     });
 });
 
 describe('a delivery with a reduced COD amount', function () {
-    it('keeps the original total, records the adjustment, works the COD charge out on what was collected and credits the rest after 24 hours', function () {
+    it('keeps the original total, records the adjustment, works the Platform fee out on what was left of the products and credits the rest after 24 hours', function () {
         $order = deliveryOutcomeShippedOrder();
         $this->travelTo(CarbonImmutable::parse('2026-11-01 10:00:00'));
 
@@ -228,13 +228,13 @@ describe('a delivery with a reduced COD amount', function () {
         deliveryOutcomeSweep(CarbonImmutable::parse('2026-11-02 10:00:00'));
 
         $profit = deliveryOutcomeProfit($order);
-        // ৳2,720 − ৳120 − ৳1,500 − ৳25.20 (1% of the ৳2,520 collected) − ৳200 adjustment.
+        // ৳2,720 − ৳120 − ৳1,500 − ৳24 (1% of the ৳2,600 product less the ৳200) − ৳200 adjustment.
         expect($profit->status)->toBe(StorefrontProfitStatus::Released)
-            ->and($profit->released_amount->toDecimal())->toBe('874.80')
+            ->and($profit->released_amount->toDecimal())->toBe('876.00')
             ->and($profit->breakdown['cod_adjustment'])->toBe('200.00')
-            ->and($profit->breakdown['cod_charge'])->toBe('25.20')
+            ->and($profit->breakdown['platform_fee'])->toBe('24.00')
             // Banij's wholesale price and delivery charge are not reduced.
-            ->and($profit->breakdown['banij_receivable'])->toBe('1645.20');
+            ->and($profit->breakdown['banij_receivable'])->toBe('1644.00');
     });
 
     it('refuses a reduced collection without a reason, and more than the order total', function () {
@@ -251,7 +251,7 @@ describe('a delivery with a reduced COD amount', function () {
         $order = deliveryOutcomeShippedOrder();
         $this->travelTo(CarbonImmutable::parse('2026-11-01 10:00:00'));
 
-        // ৳1,320 collected: profit = ৳2,720 − ৳120 − ৳1,500 − ৳13.20 − ৳1,400 = −৳313.20.
+        // ৳1,320 collected: profit = ৳2,720 − ৳120 − ৳1,500 − ৳12 − ৳1,400 = −৳312.
         deliveryOutcomeRecord($order, DeliveryOutcome::Delivered, [
             'collectedCod' => deliveryOutcomeTaka('1320.00'),
             'adjustmentReason' => 'Most of the order was refused at the door',
@@ -261,7 +261,7 @@ describe('a delivery with a reduced COD amount', function () {
 
         expect(deliveryOutcomeProfit($order)->status)->toBe(StorefrontProfitStatus::NoProfit)
             ->and(deliveryOutcomeProfit($order)->status_reason)->toBe('cod_shortfall')
-            ->and(deliveryOutcomeCharges($order))->toBe(['cod_shortfall:partner:313.20:outstanding'])
+            ->and(deliveryOutcomeCharges($order))->toBe(['cod_shortfall:partner:312.00:outstanding'])
             ->and(deliveryOutcomeBalance($this->account))->toBe('0.00');
 
         // A second sweep charges nothing more.
@@ -271,8 +271,8 @@ describe('a delivery with a reduced COD amount', function () {
         // Money arrives: the owed shortfall is collected from it at once.
         websiteTestWallet($this->account, '500.00');
 
-        expect(deliveryOutcomeCharges($order))->toBe(['cod_shortfall:partner:313.20:settled'])
-            ->and(deliveryOutcomeBalance($this->account))->toBe('186.80');
+        expect(deliveryOutcomeCharges($order))->toBe(['cod_shortfall:partner:312.00:settled'])
+            ->and(deliveryOutcomeBalance($this->account))->toBe('188.00');
     });
 });
 
@@ -303,7 +303,7 @@ describe('correcting the cash collected from the COD box', function () {
 
         $profit = deliveryOutcomeProfit($order);
         expect($profit->status)->toBe(StorefrontProfitStatus::Released)
-            ->and($profit->released_amount->toDecimal())->toBe('874.80');
+            ->and($profit->released_amount->toDecimal())->toBe('876.00');
     });
 
     it('may be corrected again until the profit is credited, on an order delivered without an outcome of its own', function () {
@@ -320,7 +320,7 @@ describe('correcting the cash collected from the COD box', function () {
         $correct('2720.00')->assertSessionHasNoErrors();
 
         deliveryOutcomeSweep(CarbonImmutable::parse('2026-11-02 10:00:00'));
-        expect(deliveryOutcomeProfit($order)->released_amount->toDecimal())->toBe('1072.80');
+        expect(deliveryOutcomeProfit($order)->released_amount->toDecimal())->toBe('1074.00');
 
         // Credited: the money has moved, so it is locked.
         $correct('2520.00', 'Too late')->assertSessionHasErrors(['amount_collected' => __('storefront_profit.cod.refused.credited')]);
@@ -349,7 +349,7 @@ describe('correcting the cash collected from the COD box', function () {
             ->postJson(route('admin.orders.storefront-cod-collection.preview', $order->public_id), ['amount_collected' => '2520.00', 'adjustment_reason' => 'Short'])
             ->assertOk()
             ->assertJsonPath('valid', true)
-            ->assertJsonPath('preview.partner_profit.amount', '874.80');
+            ->assertJsonPath('preview.partner_profit.amount', '876.00');
 
         expect(OrderDeliveryOutcome::query()->where('order_id', $order->id)->count())->toBe(1);
 

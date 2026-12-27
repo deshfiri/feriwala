@@ -23,8 +23,8 @@ use Throwable;
  * stayed cancelled, so their Partner was never paid (found 2026-12-27; an order taken
  * back since then opens its profit itself). Each is opened again and follows its facts
  * as any order does: paid when its 24 hours are over, waiting when it is not delivered,
- * and a loss is owed. Like any profit not paid yet it follows the wholesale price and
- * the COD fee in force, so the report shows what it came to when it was cancelled too.
+ * and a loss is owed. Like any profit not paid yet it follows the wholesale price and the
+ * Platform fee in force, so the report shows what it came to when it was cancelled too.
  *
  * Without `--apply` it changes nothing: each is worked out inside a transaction that is
  * rolled back, so the report shows exactly what `--apply` would do. One staff may have

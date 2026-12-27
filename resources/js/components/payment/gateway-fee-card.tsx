@@ -7,7 +7,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 
 export type GatewayFeeSettings = {
-    /** The rate, in percent, as an exact decimal string ("3.00"). */
+    /** The rate, in percent, as the server writes it ("3", "2.5"). */
     percent: string;
     /** Whether a Partner pays the fee on a top-up (true) or Banij does. */
     topup_partner_pays: boolean;

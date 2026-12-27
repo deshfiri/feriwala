@@ -104,7 +104,10 @@ use App\Domain\Order\Models\ReturnCharge;
 use App\Domain\Order\Queries\ExchangeProfitReview;
 use App\Domain\Order\Queries\OrderDeliveryPanel;
 use App\Domain\Order\Queries\PaidBeforeCount;
+use App\Domain\Order\Queries\StorefrontProfitCalculator;
 use App\Domain\Package\Enums\PackageFeature;
+use App\Domain\PlatformFee\Actions\ChangePlatformFeeRates;
+use App\Domain\PlatformFee\Models\PlatformFeeEntry;
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
 use App\Domain\Wallet\Enums\LedgerTransactionType;
@@ -1434,6 +1437,34 @@ function exDeliverOriginal(Order $order): void
     }
 }
 
+/** An order whose own sale has been paid to the Partner, a day after its delivery: its Platform fee is fixed (D140). */
+function exPaidOrder(): Order
+{
+    $order = exDeliveredOrder();
+    exDeliverOriginal($order);
+    app(SettleStorefrontProfit::class)->sync($order->refresh());
+    test()->travelTo(now()->addHours(25));
+    app(ReleaseDueStorefrontProfits::class)->handle(CarbonImmutable::now());
+
+    return $order->refresh();
+}
+
+/** The same, paid before there was a Platform fee: under the COD fee for good. */
+function exPaidBeforePlatformFee(): Order
+{
+    platformFeeNotYet();
+    $order = exPaidOrder();
+    platformFeeBegins();
+
+    return $order->refresh();
+}
+
+/** Every rate of a cash on delivery sale from now on. */
+function exPlatformFeeRate(string $percent): void
+{
+    app(ChangePlatformFeeRates::class)->handle(testPlatformStaff(PlatformRole::SuperAdmin), ['partner_cod' => ['enabled' => true, 'percent' => $percent]]);
+}
+
 /** @return Collection<string, array<string, mixed>> the case's money rows, by key, as staff see them */
 function exMoneyRows(OrderReturn $case): Collection
 {
@@ -1503,7 +1534,22 @@ describe('the original sale, on an exchange (D35, amended 2027-01-16)', function
 /** The customer sends the replacement back on a plain return of `$quantity` units, received and approved. */
 function exSendReplacementBack(Order $replacement, int $quantity): OrderReturn
 {
-    // Dispatched and delivered from stock, as fulfilment and the courier would record it.
+    exReplacementArrived($replacement);
+
+    $line = $replacement->refresh()->items()->sole();
+    [$return] = app(RequestOrderReturn::class)->handle($replacement, new ReturnSubmission(
+        reason: ReturnReason::NotAsDescribed,
+        lines: [['sku' => $line->sku, 'quantity' => $quantity]],
+        customerNote: 'Not as described either.',
+        caseType: ReturnCaseType::Return,
+    ), OrderStatusChangeSource::Account);
+
+    return exAdvance($return, ReturnStatus::InspectionApproved);
+}
+
+/** The replacement dispatched and delivered from stock, as fulfilment and the courier would record it. */
+function exReplacementArrived(Order $replacement): void
+{
     foreach ($replacement->refresh()->items()->with('stockReservation')->get() as $sent) {
         if ($sent->stockReservation?->status === StockReservationStatus::Active) {
             app(StockReservations::class)->commit($sent->stockReservation);
@@ -1521,16 +1567,6 @@ function exSendReplacementBack(Order $replacement, int $quantity): OrderReturn
             $replacement->moveTo($status, new StatusChange(reason: 'Moved by the test.'), OrderStatusChangeSource::System);
         }
     }
-
-    $line = $replacement->refresh()->items()->sole();
-    [$return] = app(RequestOrderReturn::class)->handle($replacement, new ReturnSubmission(
-        reason: ReturnReason::NotAsDescribed,
-        lines: [['sku' => $line->sku, 'quantity' => $quantity]],
-        customerNote: 'Not as described either.',
-        caseType: ReturnCaseType::Return,
-    ), OrderStatusChangeSource::Account);
-
-    return exAdvance($return, ReturnStatus::InspectionApproved);
 }
 
 describe('the review of exchanges settled before the sale stood (decided 2026-12-14)', function () {
@@ -1765,8 +1801,163 @@ describe('a replacement that comes back after its share was credited (decided 20
     });
 });
 
+describe('the Platform fee on an exchange (D140)', function () {
+    /** @return list<string> what was taken and given back on the exchange, oldest first */
+    function exPlatformFeeEntries(OrderReturn $case): array
+    {
+        return PlatformFeeEntry::query()->where('track', 'exchange:'.$case->public_id)->orderBy('id')->get()
+            ->map(fn (PlatformFeeEntry $entry): string => "{$entry->type} {$entry->cause} {$entry->amount->toDecimal()} on {$entry->base_amount->toDecimal()}")
+            ->all();
+    }
+
+    it('takes the difference\'s fee with the share, once, at the rate the first order was paid under', function () {
+        websiteTestWallet($this->account, '0.00');
+        $order = exPaidOrder();
+        exPlatformFeeRate('9');
+        $case = exDearerCase(['order' => $order]);
+        exHandOver(exShip($case, cod: '800.00'));
+        expect(exPlatformFeeEntries($case))->toBe([]);
+
+        $share = app(SettleExchangeShare::class);
+        $share->releaseDue(now()->addHours(25)->toImmutable());
+        $share->releaseDue(now()->addHours(26)->toImmutable());
+
+        $entry = PlatformFeeEntry::query()->where('track', 'exchange:'.$case->public_id)->sole();
+        expect(exPlatformFeeEntries($case))->toBe(['collected exchanged 8.00 on 800.00'])
+            ->and($entry->platform_fee_id)->toBe($order->platformFee->id)
+            ->and($entry->percent)->toBe('1.00')
+            ->and($entry->subject->is($case))->toBeTrue()
+            ->and($entry->wallet_transaction_id)->toBe($case->refresh()->exchange_share_wallet_transaction_id);
+    });
+
+    it('follows a rate changed while the first order awaits payment, and fixes it for that order when it is settled first', function () {
+        websiteTestWallet($this->account, '0.00');
+        $order = exDeliveredOrder();
+        $case = exDearerCase(['order' => $order]);
+        $replacement = exShip($case, cod: '800.00');
+        exHandOver($replacement);
+        expect($case->refresh()->exchange_share_breakdown['platform_fee'])->toBe('8.00');
+
+        exPlatformFeeRate('9');
+        app(SettleExchangeShare::class)->releaseDue(now()->addHours(25)->toImmutable());
+
+        // 9% of the ৳800 more, and the first order's sale is at 9% whatever is set after.
+        exPlatformFeeRate('5');
+        $calculator = app(StorefrontProfitCalculator::class);
+        $order = Order::query()->findOrFail($order->id);
+
+        expect(exPlatformFeeEntries($case))->toBe(['collected exchanged 72.00 on 800.00'])
+            ->and($order->platformFee->percent)->toBe('9.00')
+            ->and($calculator->totals($order, $calculator->lines($order))['platform_fee_percent'])->toBe('9.00');
+
+        // And one unit back gives back half of what was taken, not of what is charged now.
+        exSendReplacementBack($replacement, 1);
+        expect(exPlatformFeeEntries($case))->toBe(['collected exchanged 72.00 on 800.00', 'refunded returned 36.00 on 400.00']);
+    });
+
+    it('stays settled the way it was when the first order is still unpaid as the Platform fee begins', function () {
+        websiteTestWallet($this->account, '0.00');
+        platformFeeNotYet();
+        $case = exDearerCase();
+        $replacement = exShip($case, cod: '800.00');
+        exHandOver($replacement);
+        app(SettleExchangeShare::class)->releaseDue(now()->addHours(25)->toImmutable());
+        platformFeeBegins();
+
+        // The COD fee's ৳592; one of two units back takes back half of it, and no Platform fee moves.
+        exSendReplacementBack($replacement, 1);
+
+        expect($case->refresh()->exchange_share_breakdown['taken_back'])->toBe('296.00')
+            ->and(PlatformFeeEntry::query()->count())->toBe(0);
+    });
+
+    it('gives back its share when the replacement costs less', function () {
+        websiteTestWallet($this->account, '500.00');
+        $cheaper = exOtherProduct('2500.00');
+        $case = exAsk(exDeliveredOrder(), options: ['replacements' => [test()->selection->product->sku => $cheaper->product->sku]]);
+        exAdvance($case, ReturnStatus::InspectionApproved);
+        exHandOver(exShip($case));
+        app(SettleExchangeShare::class)->releaseDue(now()->addHours(25)->toImmutable());
+
+        expect(exPlatformFeeEntries($case))->toBe(['refunded exchanged 2.00 on 200.00'])
+            ->and(exMoneyRows($case)['exchange_platform_fee']['amount']['amount'])->toBe('2.00')
+            ->and(exMoneyRows($case)['exchange_platform_fee']['direction'])->toBe('credit');
+    });
+
+    it('is at the first order\'s rate however many exchanges follow it', function () {
+        websiteTestWallet($this->account, '0.00');
+        $order = exPaidOrder();
+        $fee = $order->platformFee;
+        exPlatformFeeRate('9');
+        $first = exDearerCase(['order' => $order]);
+        $replacement = exShip($first, cod: '800.00');
+        exHandOver($replacement);
+        exReplacementArrived($replacement);
+        app(SettleExchangeShare::class)->releaseDue(now()->addHours(25)->toImmutable());
+
+        // One of those two, exchanged again for a dearer product.
+        $dearest = exOtherProduct('3300.00', units: 0);
+        exOwnsAt($dearest, 10, '1650.00');
+        $second = exAsk($replacement->refresh(), 1, ['replacements' => [$replacement->items()->sole()->sku => $dearest->product->sku]]);
+        exAdvance($second, ReturnStatus::InspectionApproved);
+        exHandOver(exShip($second, cod: $second->exchange_customer_due->toDecimal()));
+        app(SettleExchangeShare::class)->releaseDue(now()->addHours(25)->toImmutable());
+
+        // 1%, on the first order's own record, though orders paid since are at 9%.
+        expect(PlatformFeeEntry::query()->orderBy('id')->get()->map(fn (PlatformFeeEntry $entry): array => [$entry->track, $entry->percent, $entry->platform_fee_id])->all())->toBe([
+            ['sale', '1.00', $fee->id],
+            ['exchange:'.$first->public_id, '1.00', $fee->id],
+            ['exchange:'.$second->public_id, '1.00', $fee->id],
+        ]);
+    });
+
+    it('goes back with the units that come back, and no further', function (int $units, array $entries) {
+        websiteTestWallet($this->account, '0.00');
+        $case = exDearerCase();
+        $replacement = exShip($case, cod: '800.00');
+        exHandOver($replacement);
+        app(SettleExchangeShare::class)->releaseDue(now()->addHours(25)->toImmutable());
+
+        exSendReplacementBack($replacement, $units);
+        app(SettleExchangeShare::class)->replacementCameBack($case->id);
+
+        expect(exPlatformFeeEntries($case))->toBe($entries);
+    })->with([
+        'one of two' => [1, ['collected exchanged 8.00 on 800.00', 'refunded returned 4.00 on 400.00']],
+        'both' => [2, ['collected exchanged 8.00 on 800.00', 'refunded returned 8.00 on 800.00']],
+    ]);
+
+    it('is part of what the Partner owes when the shop collected the difference itself', function () {
+        websiteTestWallet($this->account, '500.00');
+        $case = exDearerCase(['bearer' => ExchangeDeliveryBearer::Customer]);
+        app(RecordExchangeCollection::class)->handle($this->finance, $case, 'The customer paid the shop in cash, receipt 4471.');
+        exHandOver(exShip($case));
+        app(SettleExchangeShare::class)->releaseDue(now()->addHours(25)->toImmutable());
+
+        expect($case->refresh()->exchange_share_breakdown['banij_part'])->toBe('288.00')
+            ->and(exPlatformFeeEntries($case))->toBe(['collected exchanged 8.00 on 800.00']);
+    });
+
+    it('is nothing on a swap for the same product, and nothing on an order paid before it', function () {
+        websiteTestWallet($this->account, '0.00');
+        $same = exAsk(exDeliveredOrder());
+        exAdvance($same, ReturnStatus::InspectionApproved);
+        exHandOver(exShip($same));
+
+        // Paid before the Platform fee: 1% of the ৳800 the courier collected, as the COD fee.
+        $old = exDearerCase(['order' => exPaidBeforePlatformFee()]);
+        exHandOver(exShip($old, cod: '800.00'));
+        app(SettleExchangeShare::class)->releaseDue(now()->addHours(25)->toImmutable());
+
+        expect($old->refresh()->exchange_share_breakdown['cod_charge'])->toBe('8.00')
+            ->and($old->exchange_partner_share->toDecimal())->toBe('592.00')
+            ->and(exMoneyRows($old)->has('exchange_platform_fee'))->toBeFalse()
+            ->and(PlatformFeeEntry::query()->where('track', 'like', 'exchange:%')->count())->toBe(0);
+    });
+});
+
 describe('the Partner\'s share of an exchange (D35, amended 2027-01-16)', function () {
-    it('is the owner\'s example: ৳800 more, ৳200 more at wholesale, all collected — ৳800 − ৳200 − the ৳8 COD charge, 24 hours on', function () {
+    it('is the owner\'s example: ৳800 more, ৳200 more at wholesale, all collected — ৳800 − ৳200 − the ৳8 Platform fee, 24 hours on', function () {
         $wallet = websiteTestWallet($this->account, '0.00');
         $case = exDearerCase();
         $replacement = exShip($case, cod: '800.00');
@@ -1781,10 +1972,12 @@ describe('the Partner\'s share of an exchange (D35, amended 2027-01-16)', functi
             ->and($case->exchange_partner_share->toDecimal())->toBe('592.00')
             ->and($case->exchange_share_breakdown['goods_difference'])->toBe('800.00')
             ->and($case->exchange_share_breakdown['extra_wholesale'])->toBe('200.00')
-            ->and($case->exchange_share_breakdown['cod_charge'])->toBe('8.00')
+            ->and($case->exchange_share_breakdown['platform_fee'])->toBe('8.00')
+            ->and($case->exchange_share_breakdown['cod_charge'])->toBe('0.00')
             ->and($case->exchange_share_breakdown['cod_shortfall'])->toBe('0.00')
             ->and(exMoneyRows($case)['exchange_partner_share']['note'])->toBe(__('cases.financials.share.holding'))
-            ->and(exMoneyRows($case)['exchange_cod_charge']['amount']['amount'])->toBe('8.00')
+            ->and(exMoneyRows($case)['exchange_platform_fee']['amount']['amount'])->toBe('8.00')
+            ->and(exMoneyRows($case)->has('exchange_cod_charge'))->toBeFalse()
             ->and(exMoneyRows($case)['exchange_extra_wholesale']['amount']['amount'])->toBe('200.00');
 
         $share = app(SettleExchangeShare::class);
@@ -1807,10 +2000,10 @@ describe('the Partner\'s share of an exchange (D35, amended 2027-01-16)', functi
 
         exHandOver($replacement, collected: '500.00', reason: 'The customer paid only part of it at the door.');
 
-        // ৳800 − ৳200 wholesale − 1% of the ৳500 collected − the ৳300 not collected.
+        // ৳800 − ৳200 wholesale − 1% of the ৳500 the products came to − the ৳300 not collected.
         expect($case->refresh()->exchange_partner_share->toDecimal())->toBe('295.00')
             ->and($case->exchange_share_breakdown['collected'])->toBe('500.00')
-            ->and($case->exchange_share_breakdown['cod_charge'])->toBe('5.00')
+            ->and($case->exchange_share_breakdown['platform_fee'])->toBe('5.00')
             ->and($case->exchange_share_breakdown['cod_shortfall'])->toBe('300.00')
             ->and(exMoneyRows($case)['exchange_cod_shortfall']['amount']['amount'])->toBe('300.00');
 
@@ -1819,7 +2012,7 @@ describe('the Partner\'s share of an exchange (D35, amended 2027-01-16)', functi
         expect($wallet->refresh()->total->toDecimal())->toBe('295.00');
     });
 
-    it('keeps a delivery the customer paid Banij\'s, and takes the COD charge on all the cash collected', function () {
+    it('keeps a delivery the customer paid Banij\'s, and takes the Platform fee on the products alone', function () {
         $wallet = websiteTestWallet($this->account, '0.00');
         $case = exDearerCase(['bearer' => ExchangeDeliveryBearer::Customer]);
 
@@ -1828,9 +2021,9 @@ describe('the Partner\'s share of an exchange (D35, amended 2027-01-16)', functi
         exHandOver(exShip($case, cod: '880.00'));
         app(SettleExchangeShare::class)->releaseDue(now()->addHours(25)->toImmutable());
 
-        // ৳800 − ৳200 − 1% of ৳880; the ৳80 delivery is Banij's.
-        expect($case->refresh()->exchange_partner_share->toDecimal())->toBe('591.20')
-            ->and($wallet->refresh()->total->toDecimal())->toBe('591.20');
+        // ৳800 − ৳200 − 1% of the ৳800; the ৳80 delivery is Banij's and never in the fee.
+        expect($case->refresh()->exchange_partner_share->toDecimal())->toBe('592.00')
+            ->and($wallet->refresh()->total->toDecimal())->toBe('592.00');
     });
 
     it('settles a partly delivered replacement on what the customer kept', function () {
@@ -1844,7 +2037,7 @@ describe('the Partner\'s share of an exchange (D35, amended 2027-01-16)', functi
             keptQuantities: [$line->public_id => 1],
         ));
 
-        // One unit kept: ৳400 more, ৳100 more at wholesale, 1% of the ৳400 collected for it.
+        // One unit kept: ৳400 more, ৳100 more at wholesale, 1% of the ৳400.
         expect($replacement->refresh()->delivery_status)->toBe(OrderDeliveryStatus::PartiallyDelivered)
             ->and($case->refresh()->exchange_share_status)->toBe(SettleExchangeShare::HOLDING)
             ->and($case->exchange_share_breakdown['partial'])->toBeTrue()
@@ -1933,7 +2126,7 @@ describe('the Partner\'s share of an exchange (D35, amended 2027-01-16)', functi
         $wallet = websiteTestWallet($this->account, '2000.00');
         $replacement = exPartlyKept(exDearerCase(), $credited);
 
-        // ৳800 more was due and ৳100 paid: ৳800 − ৳200 wholesale − ৳1 COD charge − ৳700.
+        // ৳800 more was due and ৳100 paid: ৳800 − ৳200 wholesale − ৳1 Platform fee − ৳700.
         app(RecordDeliveryOutcome::class)->handle($this->manager, $replacement, new DeliveryOutcomeSubmission(
             outcome: DeliveryOutcome::PartiallyDelivered,
             collectedCod: Money::fromDecimal('100.00', Currency::BDT),
@@ -1972,11 +2165,12 @@ describe('the Partner\'s share of an exchange (D35, amended 2027-01-16)', functi
 
         expect($rows['exchange_partner_share']['amount'])->toBeNull()
             ->and($rows['exchange_partner_share']['note'])->toBe(__('cases.financials.share.blocked.kept_not_recorded'))
+            ->and($rows->has('exchange_platform_fee'))->toBeFalse()
             ->and($rows->has('exchange_cod_charge'))->toBeFalse()
             ->and($rows->has('exchange_extra_wholesale'))->toBeFalse();
     });
 
-    it('credits an online payment\'s share less the gateway fee the Partner covers', function () {
+    it('credits an online payment\'s share less the gateway fee the Partner covers, beside the Platform fee at the original order\'s rate', function () {
         exGatewayOn();
         $wallet = websiteTestWallet($this->account, '0.00');
         $case = exDearerCase(['payment' => ExchangePaymentMethod::Online]);
@@ -1989,12 +2183,14 @@ describe('the Partner\'s share of an exchange (D35, amended 2027-01-16)', functi
         exHandOver(exShip($case));
         app(SettleExchangeShare::class)->releaseDue(now()->addHours(25)->toImmutable());
 
-        // ৳800 − ৳200 − 3% of the ৳800 paid through Banij's gateway; no COD charge.
+        // ৳800 − ৳200 − 3% of the ৳800 paid through Banij's gateway − the 1% the
+        // original order was placed under, however its difference is paid.
         expect($case->refresh()->exchange_collected_by)->toBe('gateway')
+            ->and($case->exchange_share_breakdown['platform_fee'])->toBe('8.00')
             ->and($case->exchange_share_breakdown['cod_charge'])->toBe('0.00')
             ->and($case->exchange_share_breakdown['gateway_fee'])->toBe('24.00')
-            ->and($case->exchange_partner_share->toDecimal())->toBe('576.00')
-            ->and($wallet->refresh()->total->toDecimal())->toBe('576.00');
+            ->and($case->exchange_partner_share->toDecimal())->toBe('568.00')
+            ->and($wallet->refresh()->total->toDecimal())->toBe('568.00');
     });
 
     it('charges a share below zero to the Partner\'s wallet, with its reason, once', function () {
@@ -2005,8 +2201,9 @@ describe('the Partner\'s share of an exchange (D35, amended 2027-01-16)', functi
 
         exHandOver(exShip($case));
 
-        // ৳200 less for the goods, the same wholesale: the Partner gives back ৳200.
-        expect($case->refresh()->exchange_partner_share->toDecimal())->toBe('-200.00')
+        // ৳200 less for the goods, the same wholesale: the Partner gives back ৳200,
+        // less the ৳2 of Platform fee that is no longer due on it.
+        expect($case->refresh()->exchange_partner_share->toDecimal())->toBe('-198.00')
             ->and(exMoneyRows($case)['exchange_partner_share']['note'])->toBe(__('cases.financials.share.holding_charge'));
 
         $share = app(SettleExchangeShare::class);
@@ -2018,10 +2215,10 @@ describe('the Partner\'s share of an exchange (D35, amended 2027-01-16)', functi
 
         expect($case->refresh()->exchange_share_status)->toBe(SettleExchangeShare::CHARGED)
             ->and($charge->status)->toBe(ReturnChargeStatus::Posted)
-            ->and($charge->amount->toDecimal())->toBe('200.00')
+            ->and($charge->amount->toDecimal())->toBe('198.00')
             ->and($charge->reason)->toBe(__('cases.exchange_share.charge_reason', ['reference' => $case->reference]))
             ->and($entry->wallet_transaction_id)->toBe($case->exchange_share_wallet_transaction_id)
-            ->and($wallet->refresh()->total->toDecimal())->toBe('300.00')
+            ->and($wallet->refresh()->total->toDecimal())->toBe('302.00')
             ->and(exMoneyRows($case)['exchange_partner_share']['note'])->toBe(__('cases.financials.share.charged'));
     });
 
@@ -2050,7 +2247,7 @@ describe('the Partner\'s share of an exchange (D35, amended 2027-01-16)', functi
         app(RecoverOutstandingCharges::class)->handle($this->account->id);
 
         expect($charge->refresh()->status)->toBe(ReturnChargeStatus::Settled)
-            ->and($wallet->refresh()->total->toDecimal())->toBe('300.00')
+            ->and($wallet->refresh()->total->toDecimal())->toBe('302.00')
             ->and(exMoneyRows($case)['exchange_partner_share']['note'])->toBe(__('cases.financials.share.owed_collected'));
     });
 
@@ -2119,13 +2316,15 @@ describe('the Partner\'s share of an exchange (D35, amended 2027-01-16)', functi
         exHandOver($replacement);
         app(SettleExchangeShare::class)->releaseDue(now()->addHours(25)->toImmutable());
 
-        // Banij had none of the ৳880: it is owed its ৳200 wholesale and the ৳80 delivery the customer paid.
-        expect($case->refresh()->exchange_partner_share->toDecimal())->toBe('-280.00')
-            ->and($case->exchange_share_breakdown['banij_part'])->toBe('280.00')
+        // Banij had none of the ৳880: it is owed its ৳200 wholesale, the ৳80 delivery
+        // the customer paid and the ৳8 Platform fee on the ৳800.
+        expect($case->refresh()->exchange_partner_share->toDecimal())->toBe('-288.00')
+            ->and($case->exchange_share_breakdown['banij_part'])->toBe('288.00')
+            ->and($case->exchange_share_breakdown['platform_fee'])->toBe('8.00')
             ->and($case->exchange_share_breakdown['cod_charge'])->toBe('0.00')
             ->and($case->exchange_share_status)->toBe(SettleExchangeShare::CHARGED)
-            ->and($wallet->refresh()->total->toDecimal())->toBe('220.00')
-            ->and(exMoneyRows($case)['exchange_banij_part']['amount']['amount'])->toBe('280.00');
+            ->and($wallet->refresh()->total->toDecimal())->toBe('212.00')
+            ->and(exMoneyRows($case)['exchange_banij_part']['amount']['amount'])->toBe('288.00');
     });
 });
 
@@ -2421,14 +2620,42 @@ describe('the replacement\'s delivery, for an order placed before zones were kep
     });
 });
 
-describe('the COD fee in an exchange estimate', function () {
-    it('takes the COD fee set in Delivery settings on what the courier collects, and none online', function () {
+describe('the fee in an exchange estimate', function () {
+    it('is the Platform fee on the price difference at the original order\'s rate, however the difference is paid', function () {
+        $dearer = exOtherProduct('3000.00');
+        $order = exPaidOrder();
+        exPlatformFeeRate('9');
+        $sku = test()->selection->product->sku;
+
+        // ৳800 more; the ৳80 delivery the customer pays is not in it. 1% of ৳800 is ৳8.
+        foreach (ExchangePaymentMethod::cases() as $method) {
+            $estimate = app(CaseEstimate::class)->for($order, ReturnCaseType::Exchange, [$sku => 2], [$sku => $dearer->product->sku], ExchangeDeliveryBearer::Customer, $method);
+
+            expect($estimate['platform_fee']['amount'])->toBe('8.00', $method->value)
+                ->and($estimate['platform_fee_percent'])->toBe('1')
+                ->and($estimate['cod_fee'])->toBeNull()
+                // The ৳40 return charge and the fee.
+                ->and($estimate['return_charge']['amount'])->toBe('40.00')
+                ->and($estimate['estimated_total']['amount'])->toBe('48.00');
+        }
+
+        // The same product in another size: no difference, so no fee.
+        $same = app(CaseEstimate::class)->for($order, ReturnCaseType::Exchange, [$sku => 2]);
+        expect($same['platform_fee'])->toBeNull();
+
+        // An order still awaiting payment is at the rate in force: 9% of the ৳800.
+        $unpaid = app(CaseEstimate::class)->for(exDeliveredOrder(), ReturnCaseType::Exchange, [$sku => 2], [$sku => $dearer->product->sku]);
+        expect($unpaid['platform_fee']['amount'])->toBe('72.00')
+            ->and($unpaid['platform_fee_percent'])->toBe('9');
+    });
+
+    it('is the COD fee set in Delivery settings on an order paid before the Platform fee: on what the courier collects, and none online', function () {
         $settings = app(SettingsRepository::class);
         $settings->define(DeliveryChargeSettings::SUCCESS_FEE_PERCENT, 'delivery', SettingType::Decimal, label: 'COD fee (%)');
         $settings->set(DeliveryChargeSettings::SUCCESS_FEE_PERCENT, '2.5');
 
         $dearer = exOtherProduct('3000.00');
-        $order = exDeliveredOrder();
+        $order = exPaidBeforePlatformFee();
         $sku = test()->selection->product->sku;
         $replace = [$sku => $dearer->product->sku];
 
@@ -2438,6 +2665,7 @@ describe('the COD fee in an exchange estimate', function () {
         expect($cod['customer_pays']['amount'])->toBe('880.00')
             ->and($cod['cod_fee']['amount'])->toBe('22.00')
             ->and($cod['cod_fee_percent'])->toBe('2.50')
+            ->and($cod['platform_fee'])->toBeNull()
             ->and($cod['estimated_total']['amount'])->toBe(Money::fromDecimal($cod['return_charge']['amount'], Currency::BDT)->plus(Money::fromDecimal('22.00', Currency::BDT))->toDecimal());
 
         $online = app(CaseEstimate::class)->for($order, ReturnCaseType::Exchange, [$sku => 2], $replace, ExchangeDeliveryBearer::Customer, ExchangePaymentMethod::Online);
@@ -2486,7 +2714,9 @@ describe('the estimate of a cheaper replacement', function () {
         expect($estimate['exchange']['price_refund']['amount'])->toBe('1200.00')
             ->and($estimate['exchange']['refund_due']['amount'])->toBe('1120.00')
             ->and($estimate['customer_pays']['amount'])->toBe('0.00')
-            ->and($estimate['estimated_total']['amount'])->toBe($estimate['return_charge']['amount']);
+            // 1% of the ৳1,200 comes back to the Partner: the ৳40 return charge less ৳12.
+            ->and($estimate['platform_fee']['amount'])->toBe('-12.00')
+            ->and($estimate['estimated_total']['amount'])->toBe('28.00');
     });
 });
 

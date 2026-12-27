@@ -77,7 +77,8 @@ it('shows view-only screen state without edit abilities for a viewer without the
 /*
  * The COD fee (owner's decision of 2026-12-14): the delivery success fee is
  * Banij's cash-on-delivery fee. One rate, set here, taken from the Partner's
- * profit on a COD sale and charged to the vendor at delivery.
+ * profit on a COD sale and charged to the vendor at delivery. Since the Platform
+ * fee (D140) it is only for orders placed before that, and says so.
  */
 /**
  * @param  array<string, mixed>  $overrides
@@ -97,11 +98,11 @@ function deliverySettingsPayload(array $overrides = []): array
     ];
 }
 
-it('calls the delivery success fee the COD fee, in English and Bangla', function () {
-    expect(__('delivery_settings.admin.delivery_success_fee_percent', [], 'en'))->toBe('COD fee (%)')
-        ->and(__('delivery_settings.admin.delivery_success_fee_percent', [], 'bn'))->toBe('সিওডি ফি (%)')
-        ->and(__('delivery_settings.admin.delivery_success_fee_percent_help', [], 'en'))->toBe('Banij\'s cash-on-delivery fee. Taken from the Partner\'s profit on the cash the courier collects on a COD sale, and charged to the vendor on their gross payable for the line when delivery is confirmed.')
-        ->and(__('delivery_settings.admin.delivery_success_fee_percent_help', [], 'bn'))->toStartWith('বণিজের ক্যাশ-অন-ডেলিভারি ফি।');
+it('says it is the COD fee of older orders, and where the Platform fee is, in English and Bangla', function () {
+    expect(__('delivery_settings.admin.delivery_success_fee_percent', [], 'en'))->toBe('COD fee on older orders (%)')
+        ->and(__('delivery_settings.admin.delivery_success_fee_percent', [], 'bn'))->toBe('আগের অর্ডারের সিওডি ফি (%)')
+        ->and(__('delivery_settings.admin.delivery_success_fee_percent_help', [], 'en'))->toBe('Only for orders paid before the Platform fee, and for older vendor payments. The Platform fee is in Settings, under Payments.')
+        ->and(__('delivery_settings.admin.delivery_success_fee_percent_help', [], 'bn'))->toBe('শুধু প্ল্যাটফর্ম ফি চালুর আগে পরিশোধিত অর্ডার ও পুরোনো ভেন্ডর পেমেন্টে প্রযোজ্য। প্ল্যাটফর্ম ফি সেটিংসের পেমেন্ট অংশে।');
 });
 
 it('saves the COD fee from 0 to 100 to the hundredth, audited, and the COD fee rate follows it', function () {

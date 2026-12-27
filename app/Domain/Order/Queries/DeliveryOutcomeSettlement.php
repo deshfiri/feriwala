@@ -22,6 +22,7 @@ use App\Domain\Order\Models\OrderDeliveryStatusChange;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderRedelivery;
 use App\Domain\Order\ReturnChargeRate;
+use App\Domain\PlatformFee\PlatformFeeTerms;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Illuminate\Database\Eloquent\Builder;
@@ -88,6 +89,7 @@ class DeliveryOutcomeSettlement
     public function __construct(
         protected StorefrontProfitCalculator $profits,
         protected ReturnChargeRate $rate,
+        protected PlatformFeeTerms $platformFeeTerms,
     ) {}
 
     /**
@@ -529,8 +531,12 @@ class DeliveryOutcomeSettlement
             $zero,
         );
 
+        // The Platform fee it is under, or on one paid before that the COD charge: never
+        // both (D140), and no line for a fee of nothing.
+        $terms = $this->platformFeeTerms->of($order->isExchange() ? $order->originalOrder : $order);
+        $platformFee = null;
         $productCost = $zero;
-        $codCharge = $zero;
+        $codCharge = $terms === null ? $zero : null;
         $gatewayFee = $zero;
         $otherCharges = $zero;
         $profit = null;
@@ -539,7 +545,8 @@ class DeliveryOutcomeSettlement
         if (($outcome->isDelivered() || $returned !== null) && $order->source === OrderSource::Website) {
             $totals = $this->profits->totals($order, $this->profits->lines($order, $returned), null, $adjustment);
             $productCost = $totals['cost'] ?? $zero;
-            $codCharge = $totals['cod_charge'];
+            $platformFee = $totals['platform_fee']->isPositive() ? $totals['platform_fee'] : null;
+            $codCharge = $terms === null ? $totals['cod_charge'] : null;
             $gatewayFee = $totals['gateway_fee'];
             $otherCharges = $totals['fees'];
             $profit = $totals['profit'];
@@ -553,6 +560,7 @@ class DeliveryOutcomeSettlement
             'product_cost' => $productCost,
             'delivery_charge' => $order->delivery,
             'return_charge' => $payable ? $returnCharge : $zero,
+            'platform_fee' => $platformFee,
             'cod_charge' => $codCharge,
             'gateway_fee' => $gatewayFee,
             'other_charges' => $otherCharges,

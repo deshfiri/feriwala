@@ -158,9 +158,13 @@ type Preview =
               net_selling: Money;
               product_base_price: Money | null;
               delivery_charge: Money;
-              cod_charge?: Money;
+              /** The Platform fee, or before it the COD charge: never both (D140). */
+              platform_fee?: Money | null;
+              platform_fee_percent?: string | null;
+              cod_charge?: Money | null;
               /** The COD fee rate the order is worked out at ("1.00"). */
               cod_charge_percent?: string;
+              gateway_fee?: Money;
               partner_profit: Money | null;
               banij_receivable: Money | null;
               unproven: boolean;
@@ -1703,6 +1707,31 @@ function PreviewSummary({
                                 <MoneyAmount amount={profit.cod_charge} />
                             </Fact>
                         )}
+                        {profit.platform_fee &&
+                            isPositive(profit.platform_fee) && (
+                                <Fact
+                                    label={t(
+                                        'orders.amend.profit.platform_fee',
+                                        {
+                                            percent:
+                                                profit.platform_fee_percent ??
+                                                '',
+                                        },
+                                    )}
+                                    inline
+                                >
+                                    <MoneyAmount amount={profit.platform_fee} />
+                                </Fact>
+                            )}
+                        {profit.gateway_fee &&
+                            isPositive(profit.gateway_fee) && (
+                                <Fact
+                                    label={t('orders.amend.profit.gateway_fee')}
+                                    inline
+                                >
+                                    <MoneyAmount amount={profit.gateway_fee} />
+                                </Fact>
+                            )}
                         {profit.partner_profit && (
                             <Fact
                                 label={

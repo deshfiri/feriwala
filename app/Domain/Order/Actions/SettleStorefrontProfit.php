@@ -15,7 +15,6 @@ use App\Domain\Damage\Models\OrderDamage;
 use App\Domain\Order\Enums\ChargeParty;
 use App\Domain\Order\Enums\CollectionChannel;
 use App\Domain\Order\Enums\DeliveryChargeKind;
-use App\Domain\Order\Enums\DeliveryChargeStatus;
 use App\Domain\Order\Enums\DeliveryOutcome;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderSource;
@@ -36,6 +35,10 @@ use App\Domain\Order\Models\PartnerStorefrontProfitLine;
 use App\Domain\Order\Models\PartnerStorefrontProfitReversal;
 use App\Domain\Order\Models\PartnerStorefrontProfitTopUp;
 use App\Domain\Order\Queries\StorefrontProfitCalculator;
+use App\Domain\PlatformFee\Actions\RecordOrderPlatformFee;
+use App\Domain\PlatformFee\Actions\SettlePlatformFee;
+use App\Domain\PlatformFee\Models\PlatformFeeEntry;
+use App\Domain\PlatformFee\PlatformFeeTerms;
 use App\Domain\Wallet\Actions\OpenWallet;
 use App\Domain\Wallet\Data\PostingContext;
 use App\Domain\Wallet\Enums\BalanceType;
@@ -43,6 +46,7 @@ use App\Domain\Wallet\Enums\LedgerDirection;
 use App\Domain\Wallet\Enums\LedgerTransactionType;
 use App\Domain\Wallet\Exceptions\WalletOperationRefused;
 use App\Domain\Wallet\Models\LedgerEntry;
+use App\Domain\Wallet\Models\WalletTransaction;
 use App\Domain\Wallet\WalletService;
 use App\Models\User;
 use App\Notifications\Orders\StorefrontProfitUpdated;
@@ -76,6 +80,10 @@ use Throwable;
  * compensating debit from withdrawable money, never into a negative balance;
  * what the Wallet cannot carry is recorded as owed and taken by the sweep when it
  * can.
+ *
+ * The order's Platform fee (D140) is recorded as taken at the moment the sale is
+ * settled, which is also when an order paid on delivery gets its rate for good, and
+ * as given back when products of it are ({@see followWithPlatformFee()}).
  */
 class SettleStorefrontProfit
 {
@@ -88,6 +96,9 @@ class SettleStorefrontProfit
         protected LogManager $log,
         protected PostDeliveryCharge $deliveryCharges,
         protected PartnerPayables $payables,
+        protected SettlePlatformFee $platformFees,
+        protected RecordOrderPlatformFee $platformFeeRecords,
+        protected PlatformFeeTerms $platformFeeTerms,
     ) {}
 
     /**
@@ -388,9 +399,7 @@ class SettleStorefrontProfit
                 return null;
             }
 
-            $currency = Currency::from($profit->currency_code);
-            $profitAmount = $profit->profit_amount;
-            $entitled = $profitAmount->minus($profit->legacy_credited_amount);
+            $entitled = $profit->profit_amount->minus($profit->legacy_credited_amount);
             $claimed = $profit->claimedTotal();
             $due = $entitled->minus($profit->creditedTotal()->minus($claimed));
 
@@ -398,49 +407,60 @@ class SettleStorefrontProfit
                 return null;
             }
 
-            $key = 'partner-storefront-profit-top-up:'.$lockedOrder->public_id.':'.($profit->topUps()->count() + 1);
-
-            $transaction = $this->wallet->credit(
-                $this->wallets->handle($profit->businessAccount, $currency),
-                LedgerTransactionType::SalesCredit,
-                $due,
-                new PostingContext(
-                    source: 'partner_storefront_profit',
-                    description: __('storefront_profit.ledger.top_up', ['order' => $lockedOrder->reference]),
-                    idempotencyKey: $key,
-                    reason: $reason,
-                ),
-                BalanceType::Withdrawable,
-            );
-
-            PartnerStorefrontProfitTopUp::create([
-                'partner_storefront_profit_id' => $profit->id,
-                'currency_code' => $profit->currency_code,
-                'amount' => $due,
-                'idempotency_key' => $key,
-                'wallet_transaction_id' => $transaction->id,
-                'reason' => $reason,
-                'created_at' => CarbonImmutable::now(),
-            ]);
-
-            $profit->forceFill(['topped_up_amount' => $profit->topped_up_amount->plus($due)])->save();
-
-            $this->audit->handle(new AuditEntry(
-                action: 'storefront_profit.topped_up',
-                actorType: 'system',
-                auditableType: PartnerStorefrontProfit::class,
-                auditableId: $profit->id,
-                before: ['credited' => $profit->creditedTotal()->minus($due)->toDecimal()],
-                after: ['order' => $lockedOrder->reference, 'amount' => $due->toDecimal(), 'profit' => $profitAmount->toDecimal(), 'credited' => $profit->creditedTotal()->toDecimal()],
-                reason: $reason,
-                accountId: $profit->business_account_id,
-                module: PermissionModule::Order->value,
-            ));
-
-            $this->notifyPartner($profit, StorefrontProfitUpdated::RELEASED, $due);
+            $this->payTopUp($profit, $lockedOrder, $due, $reason);
 
             return $due;
         });
+    }
+
+    /**
+     * Pay more on a profit already credited, as a credit of its own.
+     */
+    protected function payTopUp(PartnerStorefrontProfit $profit, Order $order, Money $due, string $reason): PartnerStorefrontProfitTopUp
+    {
+        $key = 'partner-storefront-profit-top-up:'.$order->public_id.':'.($profit->topUps()->count() + 1);
+
+        $transaction = $this->wallet->credit(
+            $this->wallets->handle($profit->businessAccount, Currency::from($profit->currency_code)),
+            LedgerTransactionType::SalesCredit,
+            $due,
+            new PostingContext(
+                source: 'partner_storefront_profit',
+                description: __('storefront_profit.ledger.top_up', ['order' => $order->reference]),
+                idempotencyKey: $key,
+                reason: $reason,
+            ),
+            BalanceType::Withdrawable,
+        );
+
+        /** @var PartnerStorefrontProfitTopUp $topUp */
+        $topUp = PartnerStorefrontProfitTopUp::create([
+            'partner_storefront_profit_id' => $profit->id,
+            'currency_code' => $profit->currency_code,
+            'amount' => $due,
+            'idempotency_key' => $key,
+            'wallet_transaction_id' => $transaction->id,
+            'reason' => $reason,
+            'created_at' => CarbonImmutable::now(),
+        ]);
+
+        $profit->forceFill(['topped_up_amount' => $profit->topped_up_amount->plus($due)])->save();
+
+        $this->audit->handle(new AuditEntry(
+            action: 'storefront_profit.topped_up',
+            actorType: 'system',
+            auditableType: PartnerStorefrontProfit::class,
+            auditableId: $profit->id,
+            before: ['credited' => $profit->creditedTotal()->minus($due)->toDecimal()],
+            after: ['order' => $order->reference, 'amount' => $due->toDecimal(), 'profit' => $profit->profit_amount?->toDecimal(), 'credited' => $profit->creditedTotal()->toDecimal()],
+            reason: $reason,
+            accountId: $profit->business_account_id,
+            module: PermissionModule::Order->value,
+        ));
+
+        $this->notifyPartner($profit, StorefrontProfitUpdated::RELEASED, $due);
+
+        return $topUp;
     }
 
     /**
@@ -521,12 +541,13 @@ class SettleStorefrontProfit
         $this->readFacts($profit, $order);
 
         $lines = $this->calculator->lines($order);
-        // Not yet credited: the current formula and COD fee. Credited: the ones
-        // it was credited under, so a later recalculation never takes back what
-        // it was not under, and a later change of the fee never rewrites it
-        // ({@see StorefrontProfitCalculator::codChargePercentFor()}).
+        // Not yet credited: the current formula, at the Platform fee in force while
+        // the order awaits payment (D140). Credited: the one it was credited under,
+        // at the rate it was credited at, so a later recalculation never takes back
+        // what it was not under and a later rate never rewrites it
+        // ({@see PlatformFeeTerms}, {@see StorefrontProfitCalculator::codChargePercentFor()}).
         $fixed = $profit->figuresAreFixed();
-        $formula = $fixed ? (int) $profit->formula_version : StorefrontProfitCalculator::CURRENT_FORMULA;
+        $formula = $fixed ? (int) $profit->formula_version : $this->calculator->currentFormula($order);
         $totals = $this->calculator->totals($order, $lines, $formula);
         // While nobody has counted a partial delivery its collection is unknown, and the
         // 24 hours still run from the delivery (D74): a price raised later never counts.
@@ -563,15 +584,17 @@ class SettleStorefrontProfit
             'breakdown' => $this->breakdown($order, $lines, $totals),
         ]);
 
-        // The rate it was worked out at, kept once it is credited or charged.
+        // The COD fee rate it was worked out at, kept once it is credited or
+        // charged. An order under the Platform fee has none.
         if (! $fixed) {
-            $profit->forceFill(['cod_charge_percent' => $totals['cod_charge_percent']]);
+            $profit->forceFill(['cod_charge_percent' => $formula >= StorefrontProfitCalculator::PLATFORM_FEE_FORMULA ? null : $totals['cod_charge_percent']]);
         }
 
         if ($profit->status === StorefrontProfitStatus::Released) {
-            $this->takeBackWhatNoLongerStands($profit, $order);
+            $reversal = $this->takeBackWhatNoLongerStands($profit, $order);
             $profit->save();
             $this->chargeLossCountedLate($profit, $order);
+            $this->followWithPlatformFee($profit, $order, reversal: $reversal);
 
             return $profit;
         }
@@ -579,6 +602,10 @@ class SettleStorefrontProfit
         // Settled for good: cancelled, or credited and all of it taken back since.
         if (! $profit->status->isUnsettled()) {
             $profit->save();
+
+            if ($profit->status === StorefrontProfitStatus::Reversed) {
+                $this->followWithPlatformFee($profit, $order);
+            }
 
             return $profit;
         }
@@ -606,7 +633,9 @@ class SettleStorefrontProfit
 
         $profit->save();
 
-        $this->followWithPayable($profit, $order, $lines);
+        $undone = $this->undone($order, $lines);
+        $this->followWithPayable($profit, $order, $undone);
+        $this->followWithPlatformFee($profit, $order, $undone);
 
         if ($status !== $before) {
             $this->announce($profit, $before);
@@ -622,7 +651,7 @@ class SettleStorefrontProfit
      * of it once each, what Banij keeps and the Partner's profit.
      *
      * @param  list<array{item: OrderItem, basis: string, quantity: int, returned: int, selling: Money, cost: Money|null, profit: Money|null, unproven: string|null, unit_cost: Money|null}>  $lines
-     * @param  array{selling: Money, goods: Money, delivery: Money, tax: Money, fees: Money, collection: Money, cod_charge: Money, cod_charge_percent: string, cod_adjustment: Money, gateway_fee: Money, gateway_fee_percent: string|null, gateway_fee_payer: string|null, customer_gateway_fee: Money, cost: Money|null, prepaid_cost: Money, profit: Money|null, banij_receivable: Money|null, formula: int, payment_method: string}  $totals
+     * @param  array{selling: Money, goods: Money, delivery: Money, tax: Money, fees: Money, collection: Money, platform_fee: Money, platform_fee_percent: string|null, platform_fee_products: Money, cod_charge: Money, cod_charge_percent: string, cod_adjustment: Money, gateway_fee: Money, gateway_fee_percent: string|null, gateway_fee_payer: string|null, customer_gateway_fee: Money, cost: Money|null, prepaid_cost: Money, profit: Money|null, banij_receivable: Money|null, formula: int, payment_method: string}  $totals
      * @return array<string, mixed>
      */
     protected function breakdown(Order $order, array $lines, array $totals): array
@@ -630,18 +659,25 @@ class SettleStorefrontProfit
         $deliveryTax = $order->delivery_tax ?? Money::zero($order->delivery->currency);
 
         return [
-            'formula' => $totals['formula'] >= 2
-                ? 'final_selling_price - calculated_wholesale_price - delivery_charge - tax - banij_fees - cod_charge'
-                : 'final_selling_price - calculated_wholesale_price - delivery_charge - tax - banij_fees',
+            'formula' => match (true) {
+                $totals['formula'] >= StorefrontProfitCalculator::PLATFORM_FEE_FORMULA => 'final_selling_price - calculated_wholesale_price - delivery_charge - tax - banij_fees - platform_fee',
+                $totals['formula'] >= 2 => 'final_selling_price - calculated_wholesale_price - delivery_charge - tax - banij_fees - cod_charge',
+                default => 'final_selling_price - calculated_wholesale_price - delivery_charge - tax - banij_fees',
+            },
             'formula_version' => $totals['formula'],
             'payment_method' => $totals['payment_method'],
             'customer_collection' => $totals['collection']->toDecimal(),
+            // The Platform fee, the order's rate and the products it is on (D140): no
+            // rate on an order paid before it, which has the COD fee.
+            'platform_fee' => $totals['platform_fee']->toDecimal(),
+            'platform_fee_percent' => $totals['platform_fee_percent'],
+            'platform_fee_products' => $totals['platform_fee_products']->toDecimal(),
             'cod_charge' => $totals['cod_charge']->toDecimal(),
             // A reduced collection staff recorded with a reason (D55): the Partner's alone.
             'cod_adjustment' => $totals['cod_adjustment']->toDecimal(),
             // The COD fee rate it is worked out at: kept once credited.
-            'cod_charge_percent' => $totals['formula'] >= 2 && $totals['payment_method'] === 'cod' ? $totals['cod_charge_percent'] : '0',
-            // The payment gateway fee instead, on an order paid online (D54).
+            'cod_charge_percent' => $totals['formula'] >= 2 && $totals['formula'] < StorefrontProfitCalculator::PLATFORM_FEE_FORMULA && $totals['payment_method'] === 'cod' ? $totals['cod_charge_percent'] : '0',
+            // The payment gateway fee, on an order paid online (D54).
             'gateway_fee' => $totals['gateway_fee']->toDecimal(),
             'gateway_fee_percent' => $totals['gateway_fee_percent'],
             'gateway_fee_payer' => $totals['gateway_fee_payer'],
@@ -989,46 +1025,208 @@ class SettleStorefrontProfit
     }
 
     /**
-     * What was charged for a sale below its wholesale price follows the sale when
-     * it is undone: cancelled, or units given back. While a case is still open
-     * nothing moves, and a later wholesale price never does.
+     * Whether all of a sale that was charged for has been undone: cancelled, or
+     * the whole parcel came back and no case says which units, so all of them did.
+     * Null while a case on it is open, when nothing that was charged moves.
      *
      * @param  list<array{item: OrderItem, basis: string, quantity: int, returned: int, selling: Money, cost: Money|null, profit: Money|null, unproven: string|null, unit_cost: Money|null}>  $lines
      */
-    protected function followWithPayable(PartnerStorefrontProfit $profit, Order $order, array $lines): void
+    protected function undone(Order $order, array $lines): ?bool
     {
-        if (PartnerPayable::query()->where('order_id', $order->id)->doesntExist()) {
-            return;
-        }
-
-        $none = Money::zero(Currency::from($profit->currency_code));
-
         if ($order->cancelled_at !== null) {
-            $this->payables->follow($order, $none, __('payables.reasons.cancelled', ['order' => $order->reference]));
-
-            return;
+            return true;
         }
 
         $cameBack = in_array($order->delivery_status, [OrderDeliveryStatus::Returned, OrderDeliveryStatus::Refunded], true);
         $blocker = $this->blocker($order);
 
         if ($blocker !== null && ! ($cameBack && $blocker === 'delivery_reversed')) {
+            return null;
+        }
+
+        return $cameBack && array_sum(array_column($lines, 'returned')) === 0;
+    }
+
+    /**
+     * What was charged for a sale below its wholesale price follows the sale when
+     * it is undone: cancelled, or units given back. While a case is still open
+     * nothing moves, and a later wholesale price never does.
+     */
+    protected function followWithPayable(PartnerStorefrontProfit $profit, Order $order, ?bool $undone): void
+    {
+        if ($undone === null || PartnerPayable::query()->where('order_id', $order->id)->doesntExist()) {
             return;
         }
 
-        $units = array_sum(array_column($lines, 'returned'));
+        $none = Money::zero(Currency::from($profit->currency_code));
 
-        // The whole parcel came back and no case says which units: all of them did.
         $owed = match (true) {
-            $cameBack && $units === 0 => $none,
+            $undone => $none,
             $profit->profit_amount === null => null,
             $profit->profit_amount->isNegative() => $profit->profit_amount->negated(),
             default => $none,
         };
 
         if ($owed !== null) {
-            $this->payables->follow($order, $owed, __('payables.reasons.returned', ['order' => $order->reference]));
+            $this->payables->follow($order, $owed, __($order->cancelled_at !== null ? 'payables.reasons.cancelled' : 'payables.reasons.returned', ['order' => $order->reference]));
         }
+    }
+
+    /**
+     * The order's Platform fee (D140), brought to what the sale comes to now. It is
+     * taken when the sale is settled: its profit credited, the loss it left charged,
+     * or nothing left once the fee was off. The rate it is taken at is then the order's
+     * own. Before that nothing has been taken. After it, products that come back carry
+     * their share of the fee with them.
+     *
+     * An order paid to the Partner's own gateway (D36) is not settled here: its fee
+     * is part of what the Partner owes for it.
+     *
+     * @param  bool|null  $undone  see {@see undone()}
+     */
+    protected function followWithPlatformFee(PartnerStorefrontProfit $profit, Order $order, ?bool $undone = false, ?PartnerStorefrontProfitReversal $reversal = null): void
+    {
+        // Worked out without one: the order was paid before there was a Platform fee.
+        if ($profit->formula_version < StorefrontProfitCalculator::PLATFORM_FEE_FORMULA || $profit->status === StorefrontProfitStatus::ReportedOnly) {
+            return;
+        }
+
+        $credited = in_array($profit->status, [StorefrontProfitStatus::Released, StorefrontProfitStatus::Reversed], true);
+        $payable = PartnerPayable::query()->where('order_id', $order->id)->first();
+        $shortfall = $this->codShortfallCharge($order);
+        $charged = $payable !== null || $shortfall !== null;
+
+        // Nothing moves on a cost nobody can prove, nor while a case is open.
+        if ($credited ? $profit->profit_amount === null : $undone === null) {
+            return;
+        }
+
+        $taken = match (true) {
+            $credited => true,
+            $charged => $undone !== true,
+            default => $profit->status === StorefrontProfitStatus::NoProfit && $profit->status_reason === 'zero_profit',
+        };
+        $figure = fn (string $key): Money => Money::fromDecimal($taken ? (string) ($profit->breakdown[$key] ?? '0') : '0', Currency::from($profit->currency_code));
+        $fee = $taken
+            ? $this->platformFeeRecords->handle($order, $figure('platform_fee_products'))
+            : $this->platformFeeTerms->of($order);
+
+        // Not settled, and never was: nothing was taken at any rate.
+        if ($fee === null || ! $fee->exists) {
+            return;
+        }
+
+        $stands = $figure('platform_fee');
+        $back = $this->platformFees->taken($fee)->minus($stands);
+
+        if ($back->isZero()) {
+            return;
+        }
+
+        $transactionId = $back->isNegative()
+            ? ($shortfall->wallet_transaction_id ?? $profit->wallet_transaction_id)
+            : $reversal?->wallet_transaction_id;
+
+        if ($back->isPositive() && $reversal === null && $payable === null && ($credited || $charged)) {
+            try {
+                $transactionId = $this->payFeeShare($profit, $order, $back, $shortfall, $undone === true);
+            } catch (WalletOperationRefused) {
+                // Not given back, so not recorded as given back: the next look at the order tries again.
+                $this->log->channel('wallet')->warning('A Platform fee share could not be given back yet', ['profit' => $profit->public_id]);
+
+                return;
+            }
+        }
+
+        $this->platformFees->handle(
+            fee: $fee,
+            paymentMethod: (string) ($profit->breakdown['payment_method'] ?? $fee->payment_method),
+            products: $figure('platform_fee_products'),
+            stands: $stands,
+            cause: match (true) {
+                $back->isNegative() => PlatformFeeEntry::SETTLED,
+                $order->cancelled_at !== null => PlatformFeeEntry::CANCELLED,
+                $taken, in_array($order->delivery_status, [OrderDeliveryStatus::Returned, OrderDeliveryStatus::Refunded], true) => PlatformFeeEntry::RETURNED,
+                default => PlatformFeeEntry::REOPENED,
+            },
+            subject: $reversal ?? $payable ?? $shortfall ?? $profit,
+            walletTransactionId: $transactionId,
+        );
+    }
+
+    /**
+     * Pay the fee's share on products that came back, where settling the return
+     * did not carry it by taking back less: a product sold at a loss came back, or
+     * the loss charged for cash the customer was let off stands (D55). Never more
+     * than the Partner is short of what the sale now comes to.
+     *
+     * @return int|null the wallet transaction, or null when nothing was short
+     *
+     * @throws WalletOperationRefused
+     */
+    protected function payFeeShare(PartnerStorefrontProfit $profit, Order $order, Money $share, ?OrderDeliveryCharge $shortfall, bool $undone): ?int
+    {
+        $none = Money::zero($share->currency);
+        $key = 'platform-fee-returned:'.$order->public_id.':';
+        $steps = $order->platformFee?->entries()->count() ?? 0;
+        $keys = [];
+
+        for ($step = 1; $step <= $steps; $step++) {
+            array_push($keys, $key.$step.':'.BalanceType::Withdrawable->value, $key.$step.':'.BalanceType::PlatformCredit->value);
+        }
+
+        // What earlier returns were paid this way already.
+        $before = WalletTransaction::query()->whereIn('idempotency_key', $keys)->get();
+        $paid = $before->reduce(fn (Money $sum, WalletTransaction $paid): Money => $sum->plus($paid->amount), $none);
+
+        $comesTo = $undone ? $none : ($profit->profit_amount?->minus($profit->legacy_credited_amount) ?? $none);
+        $comesTo = $shortfall === null && $comesTo->isNegative() ? $none : $comesTo;
+        $has = $profit->creditedTotal()->minus($profit->claimedTotal())->minus($shortfall->amount ?? $none)->plus($paid);
+        $short = $comesTo->minus($has);
+        $pay = $share->lessThan($short) ? $share : $short;
+
+        if (! $pay->isPositive()) {
+            return null;
+        }
+
+        $reason = __('platform_fee.ledger.returned_reason', ['order' => $order->reference]);
+
+        if ($profit->wallet_transaction_id !== null) {
+            return $this->payTopUp($profit, $order, $pay, $reason)->wallet_transaction_id;
+        }
+
+        // As the kinds of money the loss was charged from; one still owed took none.
+        $charge = $shortfall?->wallet_transaction_id === null ? null : WalletTransaction::query()->find($shortfall->wallet_transaction_id);
+        $withdrawable = $charge === null ? $none : $shortfall->amount
+            ->minus($charge->platform_credit_amount)
+            ->minus($before->reduce(fn (Money $sum, WalletTransaction $paid): Money => $sum->plus($paid->amount)->minus($paid->platform_credit_amount), $none));
+        $asWithdrawable = $pay->lessThan($withdrawable) ? $pay : $withdrawable;
+        $first = null;
+
+        foreach ([[BalanceType::Withdrawable, $asWithdrawable], [BalanceType::PlatformCredit, $pay->minus($asWithdrawable)]] as [$kind, $part]) {
+            if (! $part->isPositive()) {
+                continue;
+            }
+
+            $transaction = $this->wallet->credit(
+                $this->wallets->handle($profit->businessAccount, $pay->currency),
+                LedgerTransactionType::ReturnAdjustment,
+                $part,
+                new PostingContext(
+                    source: 'platform_fee',
+                    description: __('platform_fee.ledger.returned', ['order' => $order->reference]),
+                    idempotencyKey: $key.($steps + 1).':'.$kind->value,
+                    reason: $reason,
+                    direction: LedgerDirection::Credit,
+                    correctsLedgerEntryId: $charge === null ? null : LedgerEntry::query()->where('wallet_transaction_id', $charge->id)->value('id'),
+                ),
+                $kind,
+            );
+
+            $first ??= $transaction->id;
+        }
+
+        return $first;
     }
 
     /**
@@ -1088,12 +1286,15 @@ class SettleStorefrontProfit
     /** Whether this order's COD shortfall has already been charged to the Partner (D55). */
     protected function codShortfallCharged(Order $order): bool
     {
-        return OrderDeliveryCharge::query()
-            ->where('order_id', $order->id)
-            ->where('kind', DeliveryChargeKind::CodShortfall->value)
-            ->where('entry_type', OrderDeliveryCharge::CHARGE)
-            ->where('status', '!=', DeliveryChargeStatus::Reversed->value)
-            ->exists();
+        return $this->codShortfallCharge($order) !== null;
+    }
+
+    protected function codShortfallCharge(Order $order): ?OrderDeliveryCharge
+    {
+        /** @var OrderDeliveryCharge|null $charge */
+        $charge = OrderDeliveryCharge::query()->codShortfall()->where('order_id', $order->id)->first();
+
+        return $charge;
     }
 
     /**
@@ -1116,6 +1317,8 @@ class SettleStorefrontProfit
             accountId: $profit->business_account_id,
             module: PermissionModule::Order->value,
         ));
+
+        $this->followWithPlatformFee($profit, $order);
     }
 
     /**
@@ -1158,7 +1361,8 @@ class SettleStorefrontProfit
             ];
         }
 
-        $fees = Money::fromDecimal((string) ($profit->breakdown['cod_charge'] ?? '0'), $amount->currency)
+        $fees = Money::fromDecimal((string) ($profit->breakdown['platform_fee'] ?? '0'), $amount->currency)
+            ->plus(Money::fromDecimal((string) ($profit->breakdown['cod_charge'] ?? '0'), $amount->currency))
             ->plus(Money::fromDecimal((string) ($profit->breakdown['gateway_fee'] ?? '0'), $amount->currency));
 
         return [
@@ -1212,6 +1416,8 @@ class SettleStorefrontProfit
                 module: PermissionModule::Order->value,
             ));
 
+            $this->followWithPlatformFee($profit, $order);
+
             return;
         }
 
@@ -1251,6 +1457,8 @@ class SettleStorefrontProfit
                 'release_at' => $profit->release_at?->toIso8601String(),
                 'payment_method' => $profit->breakdown['payment_method'] ?? null,
                 'delivery_charge' => $profit->breakdown['delivery_charge'] ?? null,
+                'platform_fee' => $profit->breakdown['platform_fee'] ?? null,
+                'platform_fee_percent' => $profit->breakdown['platform_fee_percent'] ?? null,
                 'cod_charge' => $profit->breakdown['cod_charge'] ?? null,
                 'cod_charge_percent' => $profit->cod_charge_percent,
                 'gateway_fee' => $profit->breakdown['gateway_fee'] ?? null,
@@ -1261,14 +1469,18 @@ class SettleStorefrontProfit
             module: PermissionModule::Order->value,
         ));
 
+        $this->followWithPlatformFee($profit, $order);
+
         $this->notifyPartner($profit, StorefrontProfitUpdated::RELEASED, $amount);
     }
 
     /**
      * After the credit: what the units now kept earn is all that may stay. The
      * rest comes back by a compensating debit, or is owed until it can.
+     *
+     * @return PartnerStorefrontProfitReversal|null what was taken back now, if anything
      */
-    protected function takeBackWhatNoLongerStands(PartnerStorefrontProfit $profit, Order $order): void
+    protected function takeBackWhatNoLongerStands(PartnerStorefrontProfit $profit, Order $order): ?PartnerStorefrontProfitReversal
     {
         $currency = Currency::from($profit->currency_code);
         $entitled = $profit->profit_amount === null
@@ -1279,7 +1491,7 @@ class SettleStorefrontProfit
             // The cost can no longer be proven; nothing is taken on a guess.
             $profit->forceFill(['status_reason' => 'review_required_after_release']);
 
-            return;
+            return null;
         }
 
         if ($entitled->isNegative()) {
@@ -1292,7 +1504,7 @@ class SettleStorefrontProfit
         $due = $profit->creditedTotal()->minus($claimed)->minus($entitled);
 
         if (! $due->isPositive()) {
-            return;
+            return null;
         }
 
         $sequence = $profit->reversals()->count() + 1;
@@ -1302,7 +1514,7 @@ class SettleStorefrontProfit
         // formula's. That is corrected only by the dedicated, dry-run-first
         // `storefront-profit:repair-distributions`, never as a side effect.
         if ($cause === RepairStorefrontProfitDistributions::CAUSE) {
-            return;
+            return null;
         }
 
         /** @var PartnerStorefrontProfitReversal $reversal */
@@ -1317,6 +1529,8 @@ class SettleStorefrontProfit
         ]);
 
         $this->postReversal($profit, $reversal);
+
+        return $reversal;
     }
 
     /**
