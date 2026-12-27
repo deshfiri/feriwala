@@ -1,10 +1,13 @@
 <?php
 
 use App\Domain\Audit\Models\AuditLog;
+use App\Domain\Order\Models\OrderReturn;
+use App\Domain\Order\Models\OrderReturnItem;
 use App\Domain\PlatformFee\Enums\PlatformFeeCategory;
 use App\Domain\PlatformFee\Models\PlatformFee;
 use App\Domain\PlatformFee\Models\PlatformFeeEntry;
 use App\Domain\Supplier\Actions\EvaluateSupplierPayableEligibility;
+use App\Domain\Supplier\Actions\ReverseSupplierPayable;
 use App\Domain\Supplier\Actions\SettleSupplierPayable;
 use App\Domain\Supplier\Data\SupplierPayableBreakdown;
 use App\Domain\Supplier\Enums\PayableStatus;
@@ -304,6 +307,38 @@ describe('when units come off a payable already paid', function () {
             ->and(vendorFeeWallet($this->supplier)->recovery->toDecimal())->toBe('0.00');
     });
 
+    it('gives it back too when a customer returns goods of a payable on the older rule', function () {
+        vendorFeeRate('1.5');
+        $payable = vendorFeeOnOldRule();
+        app(SettleSupplierPayable::class)->handle($payable, $this->staff->id);
+
+        $order = $payable->orderItem->order;
+        $case = OrderReturn::create([
+            'order_id' => $order->id,
+            'business_account_id' => $order->business_account_id,
+            'source' => 'staff',
+            'status' => 'under_inspection',
+            'reason' => 'damaged',
+            'requested_at' => now(),
+            'received_at' => now(),
+        ]);
+        $item = OrderReturnItem::create(['order_return_id' => $case->id, 'order_item_id' => $payable->order_item_id, 'quantity' => 1, 'approved_quantity' => 1]);
+
+        // Received twice: the second time changes nothing.
+        app(ReverseSupplierPayable::class)->handle($item, 1, 'One unit came back damaged.');
+        app(ReverseSupplierPayable::class)->handle($item, 1, 'One unit came back damaged.');
+
+        // The vendor gives up ৳985, exactly what that unit had paid them.
+        expect(vendorFeeStatement($this->supplier))->toBe([
+            'settlement_credit +4000.00', 'platform_fee_debit -60.00',
+            'platform_fee_refund_credit +15.00', 'payable_reversal_debit -1000.00',
+        ])
+            ->and(vendorFeeWallet($this->supplier)->availableForWithdrawal()->toDecimal())->toBe('2955.00')
+            ->and(vendorFeeEntries($payable))->toBe(['collected settled 60.00 on 4000.00', 'refunded returned 15.00 on 1000.00'])
+            ->and($payable->refresh()->status)->toBe(PayableStatus::PartiallyReversed)
+            ->and(vendorFeeBreakdown($payable)->net->toDecimal())->toBe('2955.00');
+    });
+
     it('leaves a vendor who has withdrawn everything owing what they were paid for them, and no more', function () {
         vendorFeeRate('1.5');
         $payable = vendorFeePaid();
@@ -410,9 +445,8 @@ describe('what the database keeps', function () {
     ]);
 });
 
-it('can be taken out and put back, starting over switched off', function () {
+it('can be taken out and put back while no vendor has paid it, starting over switched off', function () {
     vendorFeeRate('1.5');
-    vendorFeePaid();
 
     $migration = require database_path('migrations/2027_03_26_100000_charge_vendors_a_platform_fee.php');
     $migration->down();
@@ -424,8 +458,16 @@ it('can be taken out and put back, starting over switched off', function () {
 
     $rate = DB::table('platform_fee_rates')->where('category', 'vendor')->sole();
 
-    expect([$rate->version, $rate->is_enabled, $rate->percent])->toBe([1, false, '0.00'])
-        ->and(DB::table('platform_fees')->count())->toBe(0)
-        // The money already moved stays as it was.
-        ->and(vendorFeeStatement($this->supplier))->toBe(['settlement_credit +4000.00', 'platform_fee_debit -60.00']);
+    expect([$rate->version, $rate->is_enabled, $rate->percent])->toBe([1, false, '0.00']);
+});
+
+it('cannot be taken out once a vendor has been paid under it', function () {
+    vendorFeeRate('1.5');
+    $payable = vendorFeePaid();
+
+    $migration = require database_path('migrations/2027_03_26_100000_charge_vendors_a_platform_fee.php');
+
+    expect(fn () => $migration->down())->toThrow(RuntimeException::class, 'cannot be taken out by a rollback')
+        ->and(vendorFeeEntries($payable))->toBe(['collected settled 60.00 on 4000.00'])
+        ->and(DB::table('platform_fee_rates')->where('category', 'vendor')->count())->toBe(2);
 });

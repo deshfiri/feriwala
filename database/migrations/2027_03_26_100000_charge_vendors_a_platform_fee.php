@@ -74,20 +74,20 @@ return new class extends Migration
         ]);
     }
 
-    /** Takes every vendor fee record with it, past the guards that keep them. */
+    /**
+     * Only while no vendor has been paid under it. What was taken from them is a record
+     * of money, and a payable without its own would count as paid before there was a fee:
+     * units claimed back off it later would be taken in full, and no fee given back.
+     */
     public function down(): void
     {
+        if (DB::table('platform_fees')->where('category', 'vendor')->exists()) {
+            throw new RuntimeException('Vendors have been paid under a Platform fee; its records cannot be taken out by a rollback.');
+        }
+
         DB::unprepared(<<<'SQL'
-            ALTER TABLE platform_fee_entries DISABLE TRIGGER platform_fee_entries_no_delete;
-            ALTER TABLE platform_fees DISABLE TRIGGER platform_fees_no_delete;
             ALTER TABLE platform_fee_rates DISABLE TRIGGER platform_fee_rates_no_delete;
-
-            DELETE FROM platform_fee_entries WHERE category = 'vendor';
-            DELETE FROM platform_fees WHERE category = 'vendor';
             DELETE FROM platform_fee_rates WHERE category = 'vendor';
-
-            ALTER TABLE platform_fee_entries ENABLE TRIGGER platform_fee_entries_no_delete;
-            ALTER TABLE platform_fees ENABLE TRIGGER platform_fees_no_delete;
             ALTER TABLE platform_fee_rates ENABLE TRIGGER platform_fee_rates_no_delete;
 
             ALTER TABLE platform_fee_rates
