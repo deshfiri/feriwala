@@ -20,6 +20,7 @@ import CustomerHistoryButton from '@/components/customer-history/customer-histor
 import OrderCustomerCard from '@/components/order-customer-card';
 import type { OrderCustomerDetails } from '@/components/order-customer-card';
 import type { ExchangeOrigin } from '@/types/cases';
+import type { PlatformFeeLine } from '@/types/orders';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import { ProductThumb } from '@/components/product-search-select';
@@ -138,6 +139,7 @@ export type AdminOrderDetail = {
         tax: Money | null;
         cod_fee: Money | null;
         extra_charge?: { amount: Money; label: string } | null;
+        platform_fee?: PlatformFeeLine | null;
         total: Money;
     };
     lines: {

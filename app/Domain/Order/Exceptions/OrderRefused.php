@@ -75,6 +75,18 @@ class OrderRefused extends RuntimeException
         return new self(__('orders.refused.already_paid_elsewhere'), 'payment_method');
     }
 
+    /** The Platform fee changed while it waited for payment: closed, to be placed again at the new total (D140). */
+    public static function platformFeeChanged(): self
+    {
+        return new self(__('orders.refused.platform_fee_changed'), 'platform_fee');
+    }
+
+    /** Whether it was {@see platformFeeChanged()}: the order is closed, and what it held is back in the cart. */
+    public function isPlatformFeeChanged(): bool
+    {
+        return $this->field === 'platform_fee';
+    }
+
     public static function nothingToPay(): self
     {
         return new self(__('orders.refused.nothing_to_pay'), 'cart');
@@ -114,6 +126,12 @@ class OrderRefused extends RuntimeException
     public static function paymentInFlight(): self
     {
         return new self(__('orders.refused.payment_in_flight'), 'order');
+    }
+
+    /** The gateway cannot say whether it was paid there, so nothing about the order may change yet. */
+    public static function paymentUnconfirmed(): self
+    {
+        return new self(__('orders.refused.payment_unconfirmed'), 'order');
     }
 
     /** A Partner-owned payment whose receivable snapshot is missing: the gateway is not contacted (D36). */

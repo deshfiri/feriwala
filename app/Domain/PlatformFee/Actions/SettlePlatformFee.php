@@ -5,6 +5,7 @@ namespace App\Domain\PlatformFee\Actions;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\PlatformFee\Data\PlatformFeePart;
 use App\Domain\PlatformFee\Models\PlatformFee;
 use App\Domain\PlatformFee\Models\PlatformFeeEntry;
 use App\Support\Money\Currency;
@@ -22,19 +23,19 @@ use Illuminate\Database\Eloquent\Model;
  * taken, or given back, twice.
  *
  * It records and moves no money: the caller has already paid the partner or the vendor
- * less by it, or more. Call it inside that transaction, holding the lock on the order,
- * the case or the payable the money belongs to.
+ * less by it, or more, or taken it with an order's payment. Call it inside that
+ * transaction. One fee is settled at a time: it is locked here, after everything else.
  */
 class SettlePlatformFee
 {
     public function __construct(protected RecordAuditLog $audit) {}
 
     /**
-     * @param  string|null  $paymentMethod  how the sale is paid, which decides the rate; null for a vendor's
+     * @param  string|null  $paymentMethod  how the sale is paid, which decides the rate; null for a vendor's and a wholesale order's
      * @param  Money  $products  what the fee is worked out on now; below zero for an exchange that costs less
      * @param  Money  $stands  what the fee comes to now; below zero likewise
      * @param  string  $cause  why it changed, for the record
-     * @param  Model|null  $subject  what moved the money: a profit, a payable, an exchange
+     * @param  Model|null  $subject  what moved the money: a profit, a payable, an exchange, a payment, a refund
      * @param  string  $track  {@see PlatformFeeEntry::SALE}, or one exchange of it
      * @param  int|null  $supplierLedgerEntryId  the vendor's own wallet entry, for a vendor's fee
      */
@@ -49,16 +50,10 @@ class SettlePlatformFee
         string $track = PlatformFeeEntry::SALE,
         ?int $supplierLedgerEntryId = null,
     ): ?PlatformFeeEntry {
+        PlatformFee::query()->whereKey($fee->id)->lockForUpdate()->value('id');
+
         $currency = Currency::from($fee->currency_code);
-        $taken = $onProducts = Money::zero($currency);
-        $entries = PlatformFeeEntry::query()->where('platform_fee_id', $fee->id)->where('track', $track)->get();
-
-        foreach ($entries as $entry) {
-            $back = $entry->type === PlatformFeeEntry::REFUNDED;
-            $taken = $taken->plus($entry->signedAmount());
-            $onProducts = $onProducts->plus($back ? $entry->base_amount->negated() : $entry->base_amount);
-        }
-
+        [$taken, $onProducts, $count] = $this->standing($fee, $track);
         $difference = $stands->minus($taken);
 
         if ($difference->isZero()) {
@@ -80,7 +75,7 @@ class SettlePlatformFee
             'subject_id' => $subject?->getKey(),
             'wallet_transaction_id' => $walletTransactionId,
             'supplier_ledger_entry_id' => $supplierLedgerEntryId,
-            'idempotency_key' => implode(':', ['platform-fee', $fee->public_id, $track, $entries->count() + 1]),
+            'idempotency_key' => implode(':', ['platform-fee', $fee->public_id, $track, $count + 1]),
             'created_at' => CarbonImmutable::now(),
         ]);
 
@@ -109,13 +104,51 @@ class SettlePlatformFee
         return $entry;
     }
 
+    /**
+     * Record the part of it a refund has just given back. The refund was asked for with
+     * that part named and may be paid days later, so the part is what is taken off, and
+     * never more than still stands.
+     */
+    public function giveBack(PlatformFeePart $part, string $cause, Model $refund, ?int $walletTransactionId = null): ?PlatformFeeEntry
+    {
+        PlatformFee::query()->whereKey($part->fee->id)->lockForUpdate()->value('id');
+
+        $zero = Money::zero(Currency::from($part->fee->currency_code));
+        [$taken, $onProducts] = $this->standing($part->fee);
+
+        return $this->handle(
+            fee: $part->fee,
+            paymentMethod: $part->fee->payment_method,
+            products: $onProducts->greaterThan($part->products) ? $onProducts->minus($part->products) : $zero,
+            stands: $taken->greaterThan($part->amount) ? $taken->minus($part->amount) : $zero,
+            cause: $cause,
+            subject: $refund,
+            walletTransactionId: $walletTransactionId,
+        );
+    }
+
     /** What has been taken and not given back, for the sale or one exchange of it. */
     public function taken(PlatformFee $fee, string $track = PlatformFeeEntry::SALE): Money
     {
-        return PlatformFeeEntry::query()
-            ->where('platform_fee_id', $fee->id)
-            ->where('track', $track)
-            ->get()
-            ->reduce(fn (Money $sum, PlatformFeeEntry $entry): Money => $sum->plus($entry->signedAmount()), Money::zero(Currency::from($fee->currency_code)));
+        return $this->standing($fee, $track)[0];
+    }
+
+    /**
+     * What has been taken and not given back, the products it is on, and how many entries
+     * say so.
+     *
+     * @return array{0: Money, 1: Money, 2: int}
+     */
+    public function standing(PlatformFee $fee, string $track = PlatformFeeEntry::SALE): array
+    {
+        $taken = $onProducts = Money::zero(Currency::from($fee->currency_code));
+        $entries = PlatformFeeEntry::query()->where('platform_fee_id', $fee->id)->where('track', $track)->get();
+
+        foreach ($entries as $entry) {
+            $taken = $taken->plus($entry->signedAmount());
+            $onProducts = $onProducts->plus($entry->type === PlatformFeeEntry::REFUNDED ? $entry->base_amount->negated() : $entry->base_amount);
+        }
+
+        return [$taken, $onProducts, $entries->count()];
     }
 }

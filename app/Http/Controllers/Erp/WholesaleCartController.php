@@ -15,10 +15,12 @@ use App\Domain\Wholesale\Actions\AcceptCartPrices;
 use App\Domain\Wholesale\Actions\OpenCart;
 use App\Domain\Wholesale\Actions\SetCartLine;
 use App\Domain\Wholesale\Data\CartLineQuote;
+use App\Domain\Wholesale\Data\CartQuote;
 use App\Domain\Wholesale\Exceptions\CartRefused;
 use App\Domain\Wholesale\Models\Cart;
 use App\Domain\Wholesale\Models\CartItem;
 use App\Domain\Wholesale\Queries\PriceCart;
+use App\Domain\Wholesale\Queries\PriceCheckout;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -47,6 +49,7 @@ class WholesaleCartController extends Controller
     public function __construct(
         protected OpenCart $carts,
         protected PriceCart $pricing,
+        protected PriceCheckout $checkout,
         protected SetCartLine $setLine,
         protected ProductEligibility $eligibility,
         protected ProductMediaStore $media,
@@ -56,22 +59,12 @@ class WholesaleCartController extends Controller
     {
         $account = $this->businessAccountFor($request);
         $allowed = $this->eligibility->allowsChannel($account, SalesChannel::Wholesale);
-        $quote = $allowed
-            ? $this->pricing->quote($this->carts->find($this->person($request), $account), $account)
-            : null;
 
         return Inertia::render('wholesale/cart', [
             'facility_allowed' => $allowed,
-            'cart' => $quote === null ? null : [
-                'lines' => array_map(fn (CartLineQuote $line) => $this->line($line), $quote->lines),
-                'subtotal' => $quote->subtotal->jsonSerialize(),
-                'line_count' => count($quote->lines),
-                'has_problems' => $quote->hasProblems(),
-                'has_price_changes' => $quote->hasPriceChanges(),
-                'ready_for_checkout' => $quote->isReadyForCheckout(),
-                // The wholesale minimum rules, each met or not (D116).
-                'requirements' => $quote->requirements?->toArray(),
-            ],
+            'cart' => $allowed
+                ? $this->cart($this->pricing->quote($this->carts->find($this->person($request), $account), $account), $account)
+                : null,
         ]);
     }
 
@@ -205,6 +198,28 @@ class WholesaleCartController extends Controller
         } catch (CartRefused $refused) {
             throw ValidationException::withMessages([$refused->field => $refused->getMessage()]);
         }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function cart(CartQuote $quote, BusinessAccount $account): array
+    {
+        $fee = $this->checkout->feeOnCart($quote, $account);
+
+        return [
+            'lines' => array_map(fn (CartLineQuote $line) => $this->line($line), $quote->lines),
+            'subtotal' => $quote->subtotal->jsonSerialize(),
+            // On the products, before any coupon; delivery and tax come at checkout (D140).
+            'platform_fee' => $fee->shown(),
+            'total_so_far' => $quote->subtotal->plus($fee->amount)->jsonSerialize(),
+            'line_count' => count($quote->lines),
+            'has_problems' => $quote->hasProblems(),
+            'has_price_changes' => $quote->hasPriceChanges(),
+            'ready_for_checkout' => $quote->isReadyForCheckout(),
+            // The wholesale minimum rules, each met or not (D116).
+            'requirements' => $quote->requirements?->toArray(),
+        ];
     }
 
     /**

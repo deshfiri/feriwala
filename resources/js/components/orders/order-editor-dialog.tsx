@@ -49,6 +49,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useConfirm } from '@/hooks/use-confirm';
 import { useTranslation } from '@/hooks/use-translation';
 import { isPositive, type Money } from '@/lib/money';
+import type { PlatformFeeLine } from '@/types/orders';
 import { cn } from '@/lib/utils';
 
 type Fields = Record<string, string | null>;
@@ -56,7 +57,7 @@ type Fields = Record<string, string | null>;
 type Totals = Record<
     'subtotal' | 'discount' | 'delivery' | 'tax' | 'total',
     Money
-> & { extra_charge?: Money };
+> & { extra_charge?: Money; platform_fee?: PlatformFeeLine | null };
 
 /** A request the editor sends: a Wayfinder route, or a URL posted to. */
 export type EditorRequest = UrlMethodPair;
@@ -148,7 +149,7 @@ type Preview =
               | 'total_before'
               | 'difference',
               Money
-          > & { extra_charge?: Money };
+          > & { extra_charge?: Money; platform_fee?: PlatformFeeLine | null };
           /** What a paid wholesale order's change takes or gives back (D71). */
           settlement?: ChangeSettlement;
           payment_consequence?: string;
@@ -1640,6 +1641,14 @@ function PreviewSummary({
                         <MoneyAmount amount={preview.totals.total} />
                     </span>
                 </Fact>
+                {/* Staff have it with the other charges, on the Pricing tab. */}
+                {!staff && preview.totals.platform_fee && (
+                    <Fact label={t('platform_fee.included')} inline>
+                        <MoneyAmount
+                            amount={preview.totals.platform_fee.amount}
+                        />
+                    </Fact>
+                )}
                 <Fact label={t('orders.amend.fields.difference')} inline>
                     <MoneyAmount amount={preview.totals.difference} />
                 </Fact>
@@ -1796,6 +1805,16 @@ function TotalsList({ totals }: { totals: Totals }) {
             {totals.extra_charge && isPositive(totals.extra_charge) && (
                 <Fact label={t('orders.amend.fields.extra_charge')} inline>
                     <MoneyAmount amount={totals.extra_charge} />
+                </Fact>
+            )}
+            {totals.platform_fee && (
+                <Fact
+                    label={t('platform_fee.line', {
+                        percent: totals.platform_fee.percent,
+                    })}
+                    inline
+                >
+                    <MoneyAmount amount={totals.platform_fee.amount} />
                 </Fact>
             )}
             <Fact label={t('orders.amend.fields.total')} inline>

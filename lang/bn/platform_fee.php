@@ -8,8 +8,14 @@ return [
     'categories' => [
         'partner_cod' => 'পার্টনার সেলিং, ক্যাশ অন ডেলিভারি',
         'partner_online' => 'পার্টনার সেলিং, অনলাইনে পরিশোধিত',
+        'wholesale' => 'পাইকারি কেনাকাটা',
         'vendor' => 'ভেন্ডর',
     ],
+
+    // Among an order's charges, on every page and its invoice.
+    'line' => 'প্ল্যাটফর্ম ফি (:percent%)',
+    // In a payment or a refund that is partly the fee.
+    'included' => 'এর মধ্যে প্ল্যাটফর্ম ফি',
 
     // Admin → Settings → Payments.
     'settings' => [

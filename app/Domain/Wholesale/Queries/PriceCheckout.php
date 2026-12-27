@@ -15,10 +15,15 @@ use App\Domain\Billing\FeeRuleResolver;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Order\Enums\WholesaleDestination;
 use App\Domain\Package\Entitlements;
+use App\Domain\PlatformFee\Data\PlatformFeeCharge;
+use App\Domain\PlatformFee\Enums\PlatformFeeCategory;
+use App\Domain\PlatformFee\PlatformFeeRates;
 use App\Domain\Tax\Data\TaxBreakdown;
+use App\Domain\Tax\Data\TaxCharge;
 use App\Domain\Tax\Enums\TaxScope;
 use App\Domain\Tax\TaxEngine;
 use App\Domain\Wholesale\Data\CartLineQuote;
+use App\Domain\Wholesale\Data\CartQuote;
 use App\Domain\Wholesale\Data\CheckoutLineCharge;
 use App\Domain\Wholesale\Data\CheckoutQuote;
 use App\Domain\Wholesale\Models\Cart;
@@ -38,7 +43,9 @@ use Carbon\CarbonImmutable;
  *     qualifying simply stops taking anything off, and says why;
  *   - **delivery** — {@see FeeRuleResolver}, for the account's package;
  *   - **tax** — {@see TaxEngine}, per line on what the line costs after its share
- *     of the discount, and on the delivery charge.
+ *     of the discount, and on the delivery charge;
+ *   - **Platform fee** — {@see PlatformFeeRates}, on the goods after their discount
+ *     and without any tax inside their price, never on delivery (D140).
  *
  * Tax exclusive of the price is added to the total; tax inclusive in it is shown
  * and never added again.
@@ -52,6 +59,7 @@ class PriceCheckout
         protected TaxEngine $tax,
         protected Entitlements $entitlements,
         protected CouponFinder $finder,
+        protected PlatformFeeRates $platformFees,
     ) {}
 
     public function quote(?Cart $cart, BusinessAccount $account, ?CarbonImmutable $at = null): CheckoutQuote
@@ -95,23 +103,18 @@ class PriceCheckout
         $charges = [];
         $lineCharges = [];
         $shares = [];
+        $products = Money::zero($currency);
         foreach ($sold as $index => [$line, $lineTotal]) {
-            $product = $line->item->product;
             // Each line's own share, within its own profit room; none on a line the coupon is not for.
             $share = $accepted ? ($coupon->allocation[$this->lineKey($line)] ?? Money::zero($currency)) : Money::zero($currency);
             $shares[$index] = $share;
             $net = $lineTotal->minus($share);
 
-            $charge = $this->tax->chargeGoods(
-                amount: $net->isNegative() ? Money::zero($currency) : $net,
-                productSku: $product->sku,
-                categorySlugs: $this->categorySlugs($product),
-                account: $account,
-                at: $at,
-            );
+            $charge = $this->taxOn($line, $net->isNegative() ? Money::zero($currency) : $net, $account, $at);
 
             $charges[] = $charge;
             $lineCharges[] = new CheckoutLineCharge($line, $shares[$index], $charge);
+            $products = $products->plus($charge->net);
         }
 
         $deliveryTax = $this->tax->charge(
@@ -125,6 +128,7 @@ class PriceCheckout
         $charges[] = $deliveryTax;
 
         $tax = TaxBreakdown::of($charges, $currency);
+        $platformFee = $this->platformFees->charge($products, PlatformFeeCategory::Wholesale);
 
         return new CheckoutQuote(
             cart: $goods,
@@ -132,7 +136,8 @@ class PriceCheckout
             discount: $discount,
             delivery: $delivery,
             tax: $tax,
-            total: $goods->subtotal->minus($discount)->plus($delivery)->plus($tax->addedTotal()),
+            total: $goods->subtotal->minus($discount)->plus($delivery)->plus($tax->addedTotal())->plus($platformFee->amount),
+            platformFee: $platformFee,
             billingAddress: $cart === null ? null : UserAddress::query()->currentFor($cart->user_id, AddressType::Billing)->first(),
             shippingAddress: $cart === null ? null : UserAddress::query()->currentFor($cart->user_id, AddressType::Shipping)->first(),
             lineCharges: $lineCharges,
@@ -140,6 +145,27 @@ class PriceCheckout
             destination: $destination,
             deliveryDiscount: $deliveryDiscount !== null && $deliveryDiscount->isPositive() ? $deliveryDiscount : null,
         );
+    }
+
+    /**
+     * The Platform fee on a cart as it stands (D140): on every line its subtotal counts, as
+     * the checkout works it out, but before any coupon, which is only taken off there.
+     */
+    public function feeOnCart(CartQuote $cart, BusinessAccount $account, ?CarbonImmutable $at = null): PlatformFeeCharge
+    {
+        $at ??= CarbonImmutable::now();
+        $products = $cart->subtotal;
+
+        // Tax inside a price is not goods. With none in force, the prices are.
+        if ($this->tax->isInAnyPrice($at)) {
+            $products = Money::zero($products->currency);
+
+            foreach ($cart->lines as $line) {
+                $products = $line->lineTotal === null ? $products : $products->plus($this->taxOn($line, $line->lineTotal, $account, $at)->net);
+            }
+        }
+
+        return $this->platformFees->charge($products, PlatformFeeCategory::Wholesale);
     }
 
     /**
@@ -185,6 +211,19 @@ class PriceCheckout
             ), $sold)),
             delivery: $delivery,
             currency: $currency,
+        );
+    }
+
+    protected function taxOn(CartLineQuote $line, Money $amount, BusinessAccount $account, CarbonImmutable $at): TaxCharge
+    {
+        $product = $line->item->product;
+
+        return $this->tax->chargeGoods(
+            amount: $amount,
+            productSku: $product->sku,
+            categorySlugs: $this->categorySlugs($product),
+            account: $account,
+            at: $at,
         );
     }
 

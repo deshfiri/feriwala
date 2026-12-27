@@ -66,6 +66,11 @@ export default function AdminRefund({
                                 className="text-base font-semibold"
                             />
                         </DetailItem>
+                        {refund.platform_fee && (
+                            <DetailItem label={t('platform_fee.included')}>
+                                <MoneyAmount amount={refund.platform_fee} />
+                            </DetailItem>
+                        )}
                         {refund.order && (
                             <DetailItem label={t('refunds.fields.order')}>
                                 <MaybeLink href={refund.order.url}>

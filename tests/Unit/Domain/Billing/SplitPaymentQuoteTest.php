@@ -16,8 +16,8 @@ function splitQuoteTaka(string $amount): Money
 }
 
 /**
- * Two kettles and a fan, a coupon, delivery, and 5% VAT added on the goods:
- * 3,000 + 1,333.33 − 200 + 120 + 206.67 = 4,460.00.
+ * Two kettles and a fan, a coupon, delivery, 5% VAT added on the goods and a 1.5%
+ * Platform fee on them: 3,000 + 1,333.33 − 200 + 120 + 206.67 + 62.00 = 4,522.00.
  */
 function splitQuoteWhole(): WholesalePaymentQuote
 {
@@ -28,6 +28,7 @@ function splitQuoteWhole(): WholesalePaymentQuote
             new QuoteLine(AllocationType::Discount, splitQuoteTaka('200.00'), 'Coupon SAVE'),
             new QuoteLine(AllocationType::DeliveryCharge, splitQuoteTaka('120.00')),
             new QuoteLine(AllocationType::Tax, splitQuoteTaka('206.67')),
+            new QuoteLine(AllocationType::PlatformFee, splitQuoteTaka('62.00'), 'Platform fee (1.5%)'),
         ],
         currency: Currency::BDT,
         tax: TaxBreakdown::of([
@@ -48,11 +49,11 @@ it('shares every line, the discount and the tax per rate, so each part adds up a
     $whole = splitQuoteWhole();
     ['online' => $online, 'wallet' => $wallet] = SplitPaymentQuote::share($whole, splitQuoteTaka('1234.56'));
 
-    expect($whole->total()->toDecimal())->toBe('4460.00')
+    expect($whole->total()->toDecimal())->toBe('4522.00')
         ->and($wallet->total()->toDecimal())->toBe('1234.56')
-        ->and($online->total()->toDecimal())->toBe('3225.44');
+        ->and($online->total()->toDecimal())->toBe('3287.44');
 
-    foreach ([AllocationType::WholesaleGoods, AllocationType::Discount, AllocationType::DeliveryCharge, AllocationType::Tax] as $type) {
+    foreach ([AllocationType::WholesaleGoods, AllocationType::Discount, AllocationType::DeliveryCharge, AllocationType::Tax, AllocationType::PlatformFee] as $type) {
         expect(splitQuoteSum($online->paymentLines(), $type)->plus(splitQuoteSum($wallet->paymentLines(), $type))->toDecimal())
             ->toBe(splitQuoteSum($whole->paymentLines(), $type)->toDecimal());
     }
@@ -68,4 +69,4 @@ it('shares every line, the discount and the tax per rate, so each part adds up a
 
 it('refuses a split where the wallet pays nothing or everything', function (string $fromWallet) {
     SplitPaymentQuote::share(splitQuoteWhole(), splitQuoteTaka($fromWallet));
-})->with(['0.00', '4460.00', '5000.00'])->throws(InvalidArgumentException::class);
+})->with(['0.00', '4522.00', '5000.00'])->throws(InvalidArgumentException::class);

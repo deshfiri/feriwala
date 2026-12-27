@@ -18,6 +18,7 @@ use App\Domain\Order\Exceptions\OrderStockUnconfirmable;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Queries\OrderLineReservation;
+use App\Domain\Order\WholesalePlatformFee;
 use App\Domain\PlatformFee\Actions\RecordOrderPlatformFee;
 use App\Domain\Risk\OrderHolds;
 use App\Domain\Supplier\Actions\HoldSupplierPayable;
@@ -44,7 +45,7 @@ use Throwable;
  *   - the order moves along the transition map to `paid`, recorded with a note
  *     for the buyer — and, for a website order, announced to its storefront;
  *   - the invoice is issued from the payment's own components (P4-11);
- *   - a wholesale order's cart is emptied.
+ *   - a wholesale order's cart is emptied, and its Platform fee recorded as taken (D140).
  *
  * A website order's owner is told a paid order is waiting for them, and the Platform
  * fee it is under is the order's own from then on (D140).
@@ -76,6 +77,7 @@ class ConfirmOrderPayment
         protected SynchronizeOnlineCollectionWithPayment $onlineCollection,
         protected OrderHolds $holds,
         protected RecordOrderPlatformFee $platformFee,
+        protected WholesalePlatformFee $wholesaleFee,
     ) {}
 
     public function handle(Payment $payment): ?Order
@@ -263,6 +265,7 @@ class ConfirmOrderPayment
         }
 
         $this->carts->afterPayment($locked);
+        $this->wholesaleFee->collected($locked, $settled);
 
         // Records the fact only; a Supplier payable needs delivery too before
         // it is eligible for settlement (D25, P13-22).
@@ -333,6 +336,7 @@ class ConfirmOrderPayment
             );
 
             $this->carts->afterPayment($locked);
+            $this->wholesaleFee->collected($locked, $settled);
 
             // The reservation the payable's line relied on is missing or
             // invalid: the payable is frozen with the order, consistent with

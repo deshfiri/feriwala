@@ -8,8 +8,14 @@ return [
     'categories' => [
         'partner_cod' => 'Partner Selling, cash on delivery',
         'partner_online' => 'Partner Selling, paid online',
+        'wholesale' => 'Wholesale buying',
         'vendor' => 'Vendors',
     ],
+
+    // Among an order's charges, on every page and its invoice.
+    'line' => 'Platform fee (:percent%)',
+    // In a payment or a refund that is partly the fee.
+    'included' => 'Includes Platform fee',
 
     // Admin → Settings → Payments.
     'settings' => [

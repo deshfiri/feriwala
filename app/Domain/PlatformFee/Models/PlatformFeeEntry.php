@@ -52,8 +52,11 @@ class PlatformFeeEntry extends Model
     /** The order's own products. An exchange of them is settled beside it. */
     public const SALE = 'sale';
 
-    /** Taken, with the sale's profit or the loss it left, or with what Banij paid a vendor. */
+    /** Taken, with the sale's profit or the loss it left, with what Banij paid a vendor, or with a wholesale order's payment. */
     public const SETTLED = 'settled';
+
+    /** More of it, or less: a paid wholesale order's products, quantities, prices or discount changed. */
+    public const CHANGED = 'changed';
 
     /** Given back: products came back, or were not kept. */
     public const RETURNED = 'returned';

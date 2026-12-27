@@ -39,6 +39,7 @@ class PartnerOrderQuickView
 
         $store = in_array($order->source, [OrderSource::Website, OrderSource::Exchange], true);
         $payment = OrderPaymentState::withProfit($order)?->value;
+        $platformFee = $order->platformFeeLine();
 
         return [
             'id' => $order->public_id,
@@ -82,6 +83,9 @@ class PartnerOrderQuickView
                 ['label' => __('orders.partner_view.subtotal'), 'amount' => $order->subtotal->jsonSerialize(), 'grand' => false],
                 ['label' => __('orders.partner_view.discount'), 'amount' => $order->discount->jsonSerialize(), 'grand' => false],
                 ['label' => __('orders.partner_view.delivery'), 'amount' => $order->delivery->jsonSerialize(), 'grand' => false],
+                ...($platformFee === null ? [] : [
+                    ['label' => __('platform_fee.line', ['percent' => $platformFee['percent']]), 'amount' => $platformFee['amount'], 'grand' => false],
+                ]),
                 ['label' => __('orders.partner_view.total'), 'amount' => $order->total->jsonSerialize(), 'grand' => true],
             ],
             'payment' => $payment === null ? null : [

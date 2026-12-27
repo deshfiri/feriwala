@@ -36,6 +36,8 @@ return [
         'summary' => 'Summary',
         'lines' => 'Products',
         'subtotal' => 'Subtotal',
+        // With the Platform fee; delivery and a coupon come at checkout.
+        'total_so_far' => 'Total so far',
 
         'price_changed' => 'Price changed from :from to :to each',
         'prices_changed_title' => 'Some prices have changed',

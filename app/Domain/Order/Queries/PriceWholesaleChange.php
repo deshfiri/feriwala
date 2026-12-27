@@ -16,6 +16,7 @@ use App\Domain\Order\Enums\RevisionLineChange;
 use App\Domain\Order\Exceptions\OrderRevisionRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
+use App\Domain\Order\WholesalePlatformFee;
 use App\Domain\Supplier\Enums\PayableStatus;
 use App\Domain\Supplier\Models\SupplierPayable;
 use App\Domain\Tax\Data\TaxCharge;
@@ -45,6 +46,9 @@ use Throwable;
  *     nobody pays a new one for what they already have.
  *   - **A price, the discount, the delivery charge and an additional charge are
  *     staff's to set**, never the business's.
+ *   - **The Platform fee follows the products**, at the rate the order was placed at
+ *     ({@see WholesalePlatformFee}): a delivery or an additional charge changed by
+ *     itself leaves it as it is (D140).
  *   - Tax is charged on changed lines at the rules in force when the order was
  *     placed. An additional charge is not taxed.
  */
@@ -56,6 +60,7 @@ class PriceWholesaleChange
         protected TaxEngine $tax,
         protected WholesaleOrderRequirements $requirements,
         protected WholesaleCouponRevaluation $coupons,
+        protected WholesalePlatformFee $platformFee,
     ) {}
 
     /**
@@ -138,6 +143,10 @@ class PriceWholesaleChange
             $taxIncluded = $taxIncluded->plus($line?->includedTax() ?? $item->tax_included ?? $zero);
         }
 
+        // The products after their discount, without the tax inside their price.
+        $products = $subtotal->minus($discount)->minus($taxIncluded->minus($deliveryTaxIncluded));
+        $platformFee = $this->platformFee->on($order, $products);
+
         return new WholesaleChangeQuote(
             // As it stands now: the order itself is about to become what it is changed to.
             before: clone $order,
@@ -149,7 +158,9 @@ class PriceWholesaleChange
             extraChargeLabel: $extraLabel,
             tax: $tax,
             taxIncluded: $taxIncluded,
-            total: $subtotal->minus($discount)->plus($delivery)->plus($tax)->plus($order->cod_fee)->plus($order->payment_fee)->plus($extra),
+            products: $products,
+            platformFee: $platformFee,
+            total: $subtotal->minus($discount)->plus($delivery)->plus($tax)->plus($order->cod_fee)->plus($order->payment_fee)->plus($extra)->plus($platformFee),
             couponDiscount: $couponDiscount,
         );
     }

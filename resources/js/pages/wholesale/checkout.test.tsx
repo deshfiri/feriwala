@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { CheckoutSummary } from '@/types/wholesale';
 
 const put = vi.hoisted(() => vi.fn());
+const page = vi.hoisted(() => ({ errors: {} as Record<string, string> }));
 
 vi.mock('@inertiajs/react', async () => {
     const { createElement } = await import('react');
@@ -40,7 +41,14 @@ vi.mock('@inertiajs/react', async () => {
                 { action, method: 'post' },
                 children({ errors: {}, processing: false }) as never,
             ),
-        usePage: () => ({ props: { translations: {} } }),
+        usePage: () => ({
+            props: {
+                errors: page.errors,
+                translations: {
+                    platform_fee: { line: 'Platform fee (:percent%)' },
+                },
+            },
+        }),
     };
 });
 
@@ -228,6 +236,68 @@ describe('wholesale checkout payment', () => {
                 name: /wholesale\.checkout\.place\.online/,
             }),
         ).toBeInTheDocument();
+    });
+
+    it('lists the Platform fee last before the total, and nothing where there is none (D140)', () => {
+        const { rerender } = render(
+            <WholesaleCheckout
+                checkout={checkout({
+                    delivery: money('120.00'),
+                    tax_added: money('80.00'),
+                    platform_fee: { percent: '3', amount: money('600.00') },
+                    total: money('20800.00'),
+                })}
+            />,
+        );
+        const rows = () =>
+            Array.from(
+                screen
+                    .getByText('wholesale.checkout.subtotal')
+                    .closest('dl')!
+                    .querySelectorAll('dt'),
+            ).map((term) => [
+                term.textContent,
+                term.nextElementSibling?.textContent,
+            ]);
+
+        expect(rows()).toEqual([
+            ['wholesale.checkout.subtotal', '৳20000.00'],
+            ['wholesale.checkout.delivery', '৳120.00'],
+            ['wholesale.checkout.tax', '৳80.00'],
+            ['Platform fee (3%)', '৳600.00'],
+            ['wholesale.checkout.total', '৳20800.00'],
+        ]);
+
+        rerender(
+            <WholesaleCheckout checkout={checkout({ platform_fee: null })} />,
+        );
+
+        expect(rows()).toEqual([
+            ['wholesale.checkout.subtotal', '৳20000.00'],
+            ['wholesale.checkout.delivery', '৳0.00'],
+            ['wholesale.checkout.total', '৳20000.00'],
+        ]);
+    });
+
+    it('says why the buyer is back here when the fee moved on before the order was paid (D140)', () => {
+        page.errors = { platform_fee: 'The Platform fee has changed.' };
+        const { unmount } = render(<WholesaleCheckout checkout={checkout()} />);
+
+        expect(screen.getByRole('alert')).toHaveTextContent(
+            'The Platform fee has changed.',
+        );
+        // The way to order again is right there.
+        expect(
+            screen.getByRole('button', {
+                name: /wholesale\.checkout\.place\.online/,
+            }),
+        ).toBeEnabled();
+        unmount();
+
+        page.errors = {};
+        render(<WholesaleCheckout checkout={checkout()} />);
+
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
     it('asks only for an optional note, and no longer where the goods will be sold', () => {

@@ -137,6 +137,8 @@ class RefundBook
             ...$this->row($refund, $about, $reader),
             'reason' => $refund->reason,
             'component' => $refund->allocation_type->label(),
+            // How much of it is a wholesale order's Platform fee (D140); null when none is.
+            'platform_fee' => $refund->platform_fee_amount?->isPositive() === true ? $refund->platform_fee_amount->jsonSerialize() : null,
             'customer' => $about['customer'],
             'payment' => [
                 'reference' => $payment->reference,

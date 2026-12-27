@@ -9,6 +9,7 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Enums\AllocationType;
 use App\Domain\Billing\Enums\Refundability;
 use App\Domain\Billing\Enums\RefundStatus;
+use App\Domain\PlatformFee\Models\PlatformFee;
 use App\Models\User;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
@@ -48,8 +49,12 @@ use RuntimeException;
  * @property array<array-key, mixed>|null $evidence
  * @property int|null $sent_by who sent it, or recorded that it was given back
  * @property string|null $hand_note how it was given back, when no gateway sent it (D75)
+ * @property int|null $platform_fee_id the wholesale order's Platform fee part of it is, when any is (D140)
+ * @property Money|null $platform_fee_amount how much of it is that fee
+ * @property Money|null $platform_fee_base_amount the products that part was worked out on
  * @property-read Payment $payment
  * @property-read BusinessAccount $businessAccount
+ * @property-read PlatformFee|null $platformFee
  */
 class RefundRequest extends Model
 {
@@ -88,6 +93,8 @@ class RefundRequest extends Model
             'refundability' => Refundability::class,
             'status' => RefundStatus::class,
             'amount' => MoneyCast::class,
+            'platform_fee_amount' => MoneyCast::class,
+            'platform_fee_base_amount' => MoneyCast::class,
             'decided_at' => 'immutable_datetime',
             'submitted_at' => 'immutable_datetime',
             'processed_at' => 'immutable_datetime',
@@ -138,6 +145,14 @@ class RefundRequest extends Model
     public function sentBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'sent_by');
+    }
+
+    /**
+     * @return BelongsTo<PlatformFee, $this>
+     */
+    public function platformFee(): BelongsTo
+    {
+        return $this->belongsTo(PlatformFee::class);
     }
 
     /** The gateway took it and has not said yet whether the money went back. */

@@ -600,6 +600,15 @@ function Summary({ order }: Props) {
                         <MoneyAmount amount={totals.tax} />
                     </Row>
                 )}
+                {totals.platform_fee && (
+                    <Row
+                        label={t('platform_fee.line', {
+                            percent: totals.platform_fee.percent,
+                        })}
+                    >
+                        <MoneyAmount amount={totals.platform_fee.amount} />
+                    </Row>
+                )}
                 <div className="bg-muted/60 -mx-4 -mb-1 flex items-baseline justify-between gap-3 border-t px-4 py-4 sm:-mx-5 sm:px-5">
                     <dt className="font-medium">{t('orders.summary.total')}</dt>
                     <dd>
