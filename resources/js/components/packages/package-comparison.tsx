@@ -39,8 +39,10 @@ export type ComparisonColumn = {
  * button, so the table is read and acted on in one place.
  *
  * Each cell is said in words as well as drawn, a tick, a dash or the figure,
- * so nothing rests on an icon or a colour alone (§33.9). On a phone the table
- * scrolls sideways with the row names held in place.
+ * so nothing rests on an icon or a colour alone (§33.9). On a phone up to
+ * three packages fit the screen, their Choose buttons left to the cards above
+ * (2026-12-27); with more, the table scrolls sideways with the row names held
+ * in place.
  */
 export default function PackageComparison({
     columns,
@@ -63,14 +65,19 @@ export default function PackageComparison({
         <SectionCard title={t('package.compare.title')} contentClassName="p-0">
             <div className="overflow-x-auto">
                 <table
-                    className="w-full min-w-[34rem] border-collapse text-sm"
+                    className={cn(
+                        'w-full min-w-[34rem] border-collapse text-sm',
+                        // Up to three packages fit a phone as they are.
+                        columns.length <= 3 &&
+                            'max-sm:min-w-0 max-sm:table-fixed max-sm:text-xs',
+                    )}
                     data-test="package-comparison"
                 >
                     <thead>
                         <tr className="border-border border-b">
                             <th
                                 scope="col"
-                                className="bg-card sticky left-0 z-10 w-[40%] px-4 py-4 text-left font-medium sm:px-5"
+                                className="bg-card sticky left-0 z-10 w-[40%] px-4 py-4 text-left font-medium max-sm:w-[34%] max-sm:px-3 sm:px-5"
                             >
                                 <span className="sr-only">
                                     {t('package.compare.feature')}
@@ -81,7 +88,7 @@ export default function PackageComparison({
                                     key={index}
                                     scope="col"
                                     className={cn(
-                                        'px-3 py-4 text-center align-top font-normal',
+                                        'px-3 py-4 text-center align-top font-normal max-sm:px-1',
                                         shade(index),
                                     )}
                                 >
@@ -94,12 +101,12 @@ export default function PackageComparison({
                                         {column.name}
                                     </span>
                                     {column.price && (
-                                        <span className="text-foreground mt-1 block text-base font-semibold tabular-nums">
+                                        <span className="text-foreground mt-1 block text-base font-semibold tabular-nums max-sm:text-xs">
                                             {column.price}
                                         </span>
                                     )}
                                     {column.term && (
-                                        <span className="text-muted-foreground block text-xs">
+                                        <span className="text-muted-foreground max-sm:text-2xs block text-xs">
                                             {column.term}
                                         </span>
                                     )}
@@ -130,7 +137,7 @@ export default function PackageComparison({
                                 >
                                     <th
                                         scope="row"
-                                        className="bg-card text-muted-foreground sticky left-0 z-10 px-4 py-2.5 text-left font-normal sm:px-5"
+                                        className="bg-card text-muted-foreground sticky left-0 z-10 px-4 py-2.5 text-left font-normal max-sm:px-3 sm:px-5"
                                     >
                                         {row.label}
                                     </th>
@@ -138,7 +145,7 @@ export default function PackageComparison({
                                         <td
                                             key={index}
                                             className={cn(
-                                                'px-3 py-2.5 text-center',
+                                                'px-3 py-2.5 text-center max-sm:px-1',
                                                 shade(index),
                                             )}
                                         >
@@ -150,7 +157,11 @@ export default function PackageComparison({
                         ))}
                     </tbody>
                     {hasActions && (
-                        <tfoot>
+                        <tfoot
+                            className={cn(
+                                columns.length <= 3 && 'max-sm:hidden',
+                            )}
+                        >
                             <tr>
                                 <td className="bg-card sticky left-0 z-10 px-4 py-4 sm:px-5" />
                                 {columns.map((column, index) => (

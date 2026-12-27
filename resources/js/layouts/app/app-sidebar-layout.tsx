@@ -1,3 +1,11 @@
+import {
+    ClipboardList,
+    House,
+    LayoutGrid,
+    ShoppingBag,
+    Users,
+    Wallet,
+} from 'lucide-react';
 import { AccountBadge } from '@/components/account-badge';
 import { HeaderUserMenu } from '@/components/header/header-account-menu';
 import NotificationMenu from '@/components/notification-menu';
@@ -7,6 +15,16 @@ import { useTranslation } from '@/hooks/use-translation';
 import { useWorkingAccount } from '@/hooks/use-working-account';
 import { AppFrame } from '@/layouts/app/app-frame';
 import { dashboard } from '@/routes';
+import { index as accountDirectory } from '@/routes/admin/accounts';
+import { mine as myProducts } from '@/routes/catalog';
+import { status as onboardingStatus } from '@/routes/onboarding';
+import { index as wholesaleOrders } from '@/routes/wholesale/orders';
+import { dashboard as adminDashboard } from '@/routes/admin';
+import { index as productCatalogue } from '@/routes/admin/catalog/products';
+import { index as adminOrders } from '@/routes/admin/orders';
+import { index as productsIndex } from '@/routes/catalog';
+import { index as businessOrders } from '@/routes/orders';
+import { show as wallet } from '@/routes/wallet';
 import type { AppLayoutProps } from '@/types';
 
 /**
@@ -33,6 +51,53 @@ export default function AppSidebarLayout({
             groups={sidebarGroups}
             footer={sidebarFooter}
             searchGroups={searchGroups}
+            phoneTabs={
+                account
+                    ? [
+                          {
+                              title: t('nav.tab_bar.home'),
+                              icon: House,
+                              pages: [dashboard(), onboardingStatus()],
+                          },
+                          {
+                              title: t('nav.sections.orders'),
+                              icon: ClipboardList,
+                              pages: [businessOrders(), wholesaleOrders()],
+                          },
+                          {
+                              title: t('nav.products'),
+                              icon: ShoppingBag,
+                              pages: [productsIndex(), myProducts()],
+                          },
+                          {
+                              title: t('nav.wallet'),
+                              icon: Wallet,
+                              pages: [wallet()],
+                          },
+                      ]
+                    : [
+                          {
+                              title: t('nav.dashboard'),
+                              icon: LayoutGrid,
+                              pages: [adminDashboard()],
+                          },
+                          {
+                              title: t('nav.sections.orders'),
+                              icon: ClipboardList,
+                              pages: [adminOrders()],
+                          },
+                          {
+                              title: t('nav.products'),
+                              icon: ShoppingBag,
+                              pages: [productCatalogue()],
+                          },
+                          {
+                              title: t('nav.partners'),
+                              icon: Users,
+                              pages: [accountDirectory()],
+                          },
+                      ]
+            }
             accountCard={account ? <AccountBadge /> : null}
             tools={<PartnerHeaderTools />}
             notifications={<NotificationMenu />}
