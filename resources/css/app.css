@@ -351,12 +351,12 @@
 
 /*
  * A thinner bar on a computer (the owner, 2026-12-27: "make the top bar
- * thin"): 48px, six clear above and below its 36px controls. Below `lg` it
- * keeps 56px, for the 40px touch targets.
+ * thin", then "50px"): seven clear above and below its 36px controls. Below
+ * `lg` it keeps 56px, for the 40px touch targets.
  */
 @media (width >= 64rem) {
     :root {
-        --header-height: 3rem;
+        --header-height: 3.125rem;
     }
 }
 

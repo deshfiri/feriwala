@@ -161,6 +161,31 @@ describe('search pages', () => {
         expect(name(/Storefront Orders/)).toContain('font-normal');
     });
 
+    it('hangs the results beneath the field by layout, never by a measured place', () => {
+        render(
+            <GlobalSearch
+                groups={[
+                    {
+                        label: 'Administration',
+                        items: [{ title: 'Content Library', href: '/content' }],
+                    },
+                ]}
+            />,
+        );
+
+        fireEvent.focus(field());
+
+        const panel = document.querySelector<HTMLElement>(
+            '[data-slot="search-results"]',
+        )!;
+
+        // A measured place could go stale and left the panel at the screen's
+        // left edge (2026-12-27).
+        expect(panel.style.left).toBe('');
+        expect(panel.className).toContain('inset-x-0');
+        expect(panel.className).toContain('mx-auto');
+    });
+
     it('leaves the dashboard out', () => {
         render(
             <GlobalSearch

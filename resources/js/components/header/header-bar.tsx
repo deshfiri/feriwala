@@ -59,7 +59,7 @@ export const headerBadge =
  *
  * The corners are drawn from `lg` only, where the rail is; below it the menu
  * slides out over the page and the page runs plain and full width under the
- * bar (mobile redesign, 2026-12-15). The bar is 56px there and 48px from
+ * bar (mobile redesign, 2026-12-15). The bar is 56px there and 50px from
  * `lg` (2026-12-27), and grows by the device's safe area above its controls,
  * so on a phone that runs Banij from its home screen the bar's colour runs up
  * under the status bar and the controls stay clear of it.
