@@ -2,7 +2,7 @@
 /**
  * Moves through Banij the way people do -- menu clicks and links, never a
  * full load -- and reports every page that threw, went white, landed
- * elsewhere, or opened without its skeleton.
+ * elsewhere, opened without its skeleton, or lit another entry of the menu.
  *
  * A page opened directly, or loaded again, draws no skeleton at all: on
  * 2026-12-26 every admin page opened from the menu went white while each one
@@ -55,6 +55,8 @@ async function browser() {
         ],
         { stdio: 'ignore' },
     );
+    // However the run ends, its browsers end with it.
+    process.on('exit', () => chrome.kill('SIGKILL'));
     let address;
     for (let i = 0; i < 80 && !address; i++) {
         address = await fetch(`http://127.0.0.1:${port}/json/version`)
@@ -94,11 +96,18 @@ async function browser() {
         }
     });
     const ask = (method, params = {}, sessionId) =>
-        new Promise((r) => {
-            waiting.set(++last, r);
-            socket.send(
-                JSON.stringify({ id: last, method, params, sessionId }),
+        new Promise((r, stop) => {
+            const id = ++last;
+            // A browser that stalls ends the run, rather than keeping it for ever.
+            const timer = setTimeout(
+                () => stop(new Error(`The browser did not answer ${method}.`)),
+                30_000,
             );
+            waiting.set(id, (answer) => {
+                clearTimeout(timer);
+                r(answer);
+            });
+            socket.send(JSON.stringify({ id, method, params, sessionId }));
         });
     const { targetId } = await ask('Target.createTarget', {
         url: 'about:blank',
@@ -148,19 +157,26 @@ const UNFOLD = `(async () => {
     return [...new Set([...document.querySelectorAll('${MENU} a[href]')].filter((a) => a.origin === location.origin).map((a) => a.pathname))];
 })()`;
 
+/**
+ * The entries that are lit, by the page each opens, in the menu and in a phone's
+ * bottom bar: there a place is lit for every page inside it.
+ */
+const LIT = `['[data-sidebar=sidebar]', '[data-slot=tab-bar]'].map((menu) => [...new Set([...document.querySelectorAll(menu + ' a[aria-current=page]')].filter((a) => a.checkVisibility({ visibilityProperty: true })).map((a) => a.pathname))])`;
+
 /** Clicks the link to a path and notes whether a skeleton showed on the way. */
 const CLICK = (path, where) => `(() => {
     const link = [...document.querySelectorAll('${where} a[href]')].find((a) => a.origin === location.origin && a.pathname === ${JSON.stringify(path)});
     if (!link) return false;
     window.__sawSkeleton = false;
-    const watch = new MutationObserver(() => { if (document.querySelector('[data-skeleton]')) window.__sawSkeleton = true; });
+    window.__lit = undefined;
+    const watch = new MutationObserver(() => { if (document.querySelector('[data-skeleton]')) { window.__sawSkeleton = true; window.__lit ??= ${LIT}; } });
     watch.observe(document.body, { childList: true, subtree: true });
     window.__watch?.disconnect(); window.__watch = watch;
     link.click();
     return true;
 })()`;
 
-const STATE = `JSON.stringify({ at: location.pathname, text: (document.querySelector('main') ?? document.querySelector('#app'))?.innerText.trim().length ?? 0, app: document.querySelector('#app')?.children.length ?? 0, skeleton: window.__sawSkeleton === true })`;
+const STATE = `JSON.stringify({ at: location.pathname, text: (document.querySelector('main') ?? document.querySelector('#app'))?.innerText.trim().length ?? 0, app: document.querySelector('#app')?.children.length ?? 0, skeleton: window.__sawSkeleton === true, waiting: window.__lit ?? null, lit: ${LIT} })`;
 
 async function arrive(page, path) {
     for (let waited = 0; waited < 12000; waited += 200) {
@@ -227,6 +243,15 @@ async function visit(page, path, where) {
         ...(seen.at !== path ? [`landed on ${seen.at}`] : []),
         ...(seen.text === 0 || seen.app === 0 ? ['WHITE / EMPTY PAGE'] : []),
         ...(!seen.skeleton ? ['no skeleton shown'] : []),
+        // One entry at a time: the one pressed, from the press on.
+        ...(where === MENU && seen.waiting?.[0].some((lit) => lit !== path)
+            ? [
+                  `while it loads the menu lights ${seen.waiting[0].join(' and ')}`,
+              ]
+            : []),
+        ...[...(seen.waiting ?? []), ...seen.lit]
+            .filter((lit) => lit.length > 1)
+            .map((lit) => `lit together: ${lit.join(' and ')}`),
         ...page.errors.map((e) => `error: ${e}`),
     ];
 }

@@ -2,7 +2,7 @@
 
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { NavGroup } from '@/types';
+import type { NavGroup, NavItem } from '@/types';
 
 type Listener = (event: { detail: object; defaultPrevented: boolean }) => void;
 
@@ -48,6 +48,8 @@ const groups: NavGroup[] = [
         label: 'Work',
         items: [
             { title: 'Orders', href: '/orders' },
+            // Its own pages are its too, so it says for itself when it is open.
+            { title: 'Wallet', href: '/wallet', isActive: false },
             {
                 title: 'Products',
                 href: '/catalog',
@@ -58,18 +60,27 @@ const groups: NavGroup[] = [
 ];
 const footer = [{ title: 'Settings', href: '/settings/profile' }];
 
-function Entry({ href }: { href: string }) {
+/** As the menus draw an entry: by its own word, or else by the address. */
+function Entry({ href, isActive }: NavItem) {
     const { isCurrentUrl } = useMenuUrl();
 
-    return <a href={href}>{isCurrentUrl(href) ? 'lit' : 'plain'}</a>;
+    return (
+        <a href={href as string}>
+            {(isActive ?? isCurrentUrl(href)) ? 'lit' : 'plain'}
+        </a>
+    );
 }
 
-function Menu() {
+function Menu({ of = groups }: { of?: NavGroup[] }) {
+    const menu = usePressedEntry(of, footer);
+
     return (
-        <PressedEntry value={usePressedEntry(groups, footer)}>
-            {['/orders', '/catalog/browse', '/settings/profile'].map((href) => (
-                <Entry key={href} href={href} />
-            ))}
+        <PressedEntry value={menu.pressed}>
+            {[...menu.groups.flatMap((group) => group.items), ...menu.footer]
+                .flatMap((item) => item.items ?? [item])
+                .map((item) => (
+                    <Entry key={item.title} {...item} />
+                ))}
         </PressedEntry>
     );
 }
@@ -93,6 +104,23 @@ describe("the panel's menu", () => {
 
         say('before', { visit: visit('/settings/profile') });
         expect(lit()).toEqual(['/settings/profile']);
+    });
+
+    it('puts out an entry that says for itself that it is open, and lights one that says it is not', () => {
+        const onWallet = groups.map((group) => ({
+            ...group,
+            items: group.items.map((item) => ({
+                ...item,
+                isActive: item.href === '/wallet',
+            })),
+        }));
+
+        render(<Menu of={onWallet} />);
+        expect(lit()).toEqual(['/wallet']);
+
+        // One entry at a time, whichever way they say it (2026-12-28).
+        say('before', { visit: visit('/orders') });
+        expect(lit()).toEqual(['/orders']);
     });
 
     it('goes back when the page did not open', () => {

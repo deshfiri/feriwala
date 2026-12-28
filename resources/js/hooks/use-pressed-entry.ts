@@ -14,15 +14,28 @@ const pathOf = (item: NavItem) =>
 export const PressedEntry = createContext<string | null>(null);
 
 /**
- * The address of the menu entry whose page is being opened, from the press until
- * it is there; null when none is, or when it is a page no menu names. The entry
- * lights at once, as a website's own menu and the one in Settings do
- * ({@see useOpeningPath}), rather than when its page has arrived.
+ * Entries that go by the address alone. One that says for itself whether it is
+ * open (Wallet, with its top-ups and payables) says so of the page still on the
+ * screen, and stayed lit beside the one pressed.
+ */
+const byAddress = (items: NavItem[]): NavItem[] =>
+    items.map((item) => ({
+        ...item,
+        isActive: undefined,
+        ...(item.items ? { items: byAddress(item.items) } : {}),
+    }));
+
+/**
+ * The panel's menu, lit by the entry whose page is being opened, from the press
+ * until it is there. `pressed` is its address: null when none is, or when it is
+ * a page no menu names. The entry lights at once, as a website's own menu and
+ * the one in Settings do ({@see useOpeningPath}), rather than when its page has
+ * arrived.
  */
 export function usePressedEntry(
     groups: NavGroup[],
     footer: NavItem[],
-): string | null {
+): { pressed: string | null; groups: NavGroup[]; footer: NavItem[] } {
     const opening = useOpeningPath();
     const entries = useMemo(() => {
         const leaves = (items: NavItem[]): string[] =>
@@ -36,7 +49,22 @@ export function usePressedEntry(
         ]);
     }, [groups, footer]);
 
-    return opening !== null && entries.has(opening) ? opening : null;
+    const pressed = opening !== null && entries.has(opening) ? opening : null;
+
+    return useMemo(
+        () =>
+            pressed === null
+                ? { pressed, groups, footer }
+                : {
+                      pressed,
+                      groups: groups.map((group) => ({
+                          ...group,
+                          items: byAddress(group.items),
+                      })),
+                      footer: byAddress(footer),
+                  },
+        [pressed, groups, footer],
+    );
 }
 
 /** {@see useCurrentUrl} for the panel's menus: the entry just pressed counts. */

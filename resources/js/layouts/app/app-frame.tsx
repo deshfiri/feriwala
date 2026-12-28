@@ -75,9 +75,9 @@ export function AppFrame({
 
     const isPhone = useIsPhone();
     const { isCurrentUrl } = useCurrentUrl();
-    const pressed = usePressedEntry(groups, footer);
-    const tabs = tabsFrom(groups, phoneTabs, (href) =>
-        isCurrentUrl(href, pressed ?? undefined),
+    const menu = usePressedEntry(groups, footer);
+    const tabs = tabsFrom(menu.groups, phoneTabs, (href) =>
+        isCurrentUrl(href, menu.pressed ?? undefined),
     );
 
     return (
@@ -98,11 +98,15 @@ export function AppFrame({
                 accountMenu={accountMenu}
             />
             <div className="flex flex-1">
-                <PressedEntry value={pressed}>
+                <PressedEntry value={menu.pressed}>
                     <AppSidebar
                         // A phone's menu is what its bottom bar does not hold.
-                        groups={isPhone ? withoutTabs(groups, tabs) : groups}
-                        footer={footer}
+                        groups={
+                            isPhone
+                                ? withoutTabs(menu.groups, tabs)
+                                : menu.groups
+                        }
+                        footer={menu.footer}
                         home={home}
                         accountCard={accountCard}
                     />
