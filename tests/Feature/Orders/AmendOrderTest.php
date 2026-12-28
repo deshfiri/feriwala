@@ -18,11 +18,14 @@ use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Inventory\StockAllocations;
 use App\Domain\Order\Actions\AmendOrder;
+use App\Domain\Order\Actions\CancelStoreOrder;
 use App\Domain\Order\Actions\ConfirmCodOrder;
 use App\Domain\Order\Actions\ConfirmOrderPayment;
+use App\Domain\Order\Actions\ExpireUnpaidOrders;
 use App\Domain\Order\Actions\HoldOrder;
 use App\Domain\Order\Actions\PlaceWebsiteOrder;
 use App\Domain\Order\Actions\RecordDeliveryOutcome;
+use App\Domain\Order\Actions\ReinstateCancelledOrder;
 use App\Domain\Order\Actions\ReleaseOrderHold;
 use App\Domain\Order\Actions\SendCodConfirmationCode;
 use App\Domain\Order\Actions\SettleStorefrontProfit;
@@ -43,6 +46,8 @@ use App\Domain\Order\Exceptions\OrderRevisionRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderRevision;
+use App\Domain\Order\Queries\CodConfirmationState;
+use App\Domain\Order\Queries\OrderLineReservation;
 use App\Domain\Order\Queries\StorefrontProfitCalculator;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\PlatformFee\Actions\ChangePlatformFeeRates;
@@ -796,5 +801,148 @@ describe('a Conditional account\'s wallet when the order changes (D67)', functio
         amendOrderApply($order, amendOrderRequest($order, [amendOrderLine($order, 5)]));
 
         expect($order->refresh()->items()->sole()->quantity)->toBe(5);
+    });
+});
+
+// Found 2026-12-28: its stock is set aside again under a new reference, and for that it was
+// refused as if it had been paid on the Partner's own gateway.
+describe('an order whose cancellation was taken back', function () {
+    /** Cancelled by staff before anybody paid, and taken back. */
+    function amendOrderTakeBack(Order $order): Order
+    {
+        app(CancelStoreOrder::class)->handle($order->refresh(), test()->staff, 'Cancelled by mistake.');
+        app(ReinstateCancelledOrder::class)->handle($order->refresh(), test()->staff, 'They want it after all.');
+
+        return $order->refresh();
+    }
+
+    /** @return array{available: int, reserved: int, processing: int} */
+    function amendOrderShelf(Product $product): array
+    {
+        return StockItem::query()->where('product_id', $product->id)->sole()->only(['available', 'reserved', 'processing']);
+    }
+
+    it('changes a product like on any other order, letting go the stock set aside again', function (bool $codeNeeded, array $before, array $after) {
+        $this->website->forceFill(['sms_verification_enabled' => $codeNeeded])->save();
+        $order = amendOrderTakeBack(amendOrderPlace(2));
+        $setAsideAgain = OrderLineReservation::current($order->items()->sole());
+        expect(amendOrderShelf($this->product))->toBe($before);
+
+        $revision = amendOrderApply($order, amendOrderRequest($order, [amendOrderLine($order, 3)]));
+
+        expect(amendOrderShelf($this->product))->toBe($after)
+            ->and($order->refresh()->total->toDecimal())->toBe('7800.00')
+            ->and($order->payment->amount->toDecimal())->toBe('7800.00')
+            ->and($order->items()->sole()->stockReservation->quantity)->toBe(3)
+            // The history names the hold that was let go: the one it stood on.
+            ->and($revision->adjustments()->orderBy('id')->first()->subject_id)->toBe($setAsideAgain->id);
+    })->with([
+        'confirmed' => [false, ['available' => 48, 'reserved' => 0, 'processing' => 2], ['available' => 47, 'reserved' => 0, 'processing' => 3]],
+        'waiting for its customer to confirm' => [true, ['available' => 48, 'reserved' => 2, 'processing' => 0], ['available' => 47, 'reserved' => 3, 'processing' => 0]],
+    ]);
+
+    it('takes the change from the Partner\'s own units where the order was filled from them', function () {
+        $own = websiteTestOwnsSelection(WebsiteProduct::query()->where('product_id', $this->product->id)->sole(), 5);
+        $order = amendOrderTakeBack(amendOrderPlace(2));
+
+        amendOrderApply($order, amendOrderRequest($order, [amendOrderLine($order, 3)]));
+
+        expect($own->refresh()->only(['available', 'reserved', 'processing']))->toBe(['available' => 2, 'reserved' => 3, 'processing' => 0])
+            ->and(amendOrderShelf($this->product))->toBe(['available' => 50, 'reserved' => 0, 'processing' => 0]);
+    });
+
+    it('keeps the stock right however often it is changed, cancelled and taken back', function () {
+        $order = amendOrderTakeBack(amendOrderPlace(2));
+        amendOrderApply($order, amendOrderRequest($order, [
+            amendOrderLine($order, 3),
+            ['id' => null, 'sku' => $this->other->sku, 'quantity' => 1, 'unit_price' => null],
+        ]));
+        amendOrderTakeBack($order);
+
+        // One product goes, the other stays as it is.
+        amendOrderApply($order, amendOrderRequest($order, [
+            ['id' => $order->items()->where('sku', $this->other->sku)->sole()->public_id, 'sku' => null, 'quantity' => 1, 'unit_price' => null],
+        ]));
+
+        expect(amendOrderShelf($this->product))->toBe(['available' => 50, 'reserved' => 0, 'processing' => 0])
+            ->and(amendOrderShelf($this->other))->toBe(['available' => 49, 'reserved' => 0, 'processing' => 1])
+            ->and($order->refresh()->total->toDecimal())->toBe('3000.00');
+
+        app(CancelStoreOrder::class)->handle($order, $this->staff, 'Cancelled for good.');
+
+        expect(amendOrderShelf($this->product)['available'])->toBe(50)
+            ->and(amendOrderShelf($this->other))->toBe(['available' => 50, 'reserved' => 0, 'processing' => 0]);
+    });
+
+    it('is changed by staff and by its Partner from their own pages', function (Closure $panel) {
+        $order = amendOrderTakeBack(amendOrderPlace(2));
+        [$user, $preview, $answer, $save] = $panel($order);
+        $payload = ['lines' => [['id' => $order->items()->sole()->public_id, 'quantity' => 3]], 'base_revision' => 0, 'idempotency_key' => 'taken-back-1'];
+
+        $this->actingAs($user)->postJson($preview, $payload)->assertJsonPath($answer, true);
+        $this->post($save, [...$payload, 'reason' => 'The customer asked for one more.'])->assertSessionHasNoErrors();
+
+        expect($order->refresh()->items()->sole()->quantity)->toBe(3);
+    })->with([
+        'staff' => [fn (Order $order) => [test()->staff, route('admin.orders.amendment-preview', $order->public_id), 'ok', route('admin.orders.revisions.amend', $order->public_id)]],
+        'the Partner' => [fn (Order $order) => [test()->account->owner, route('store-orders.lines.preview', $order->public_id), 'data.ok', route('store-orders.lines', $order->public_id)]],
+    ]);
+
+    it('pays its Partner on the products as they were changed', function () {
+        $order = amendOrderTakeBack(amendOrderPlace(2));
+        amendOrderApply($order, amendOrderRequest($order, [amendOrderLine($order, 3)]));
+
+        foreach ([OrderDeliveryStatus::CourierAssigned, OrderDeliveryStatus::Shipped, OrderDeliveryStatus::OutForDelivery, OrderDeliveryStatus::Delivered] as $step) {
+            $order->refresh()->moveDeliveryTo($step, new StatusChange(reason: 'test'), OrderStatusChangeSource::Staff);
+        }
+        $profit = app(SettleStorefrontProfit::class)->confirmCodCollection($this->staff, $order->refresh(), $order->total);
+
+        // Three units at the ৳1,500 wholesale price, less the 1% Platform fee (৳78).
+        expect($profit->cost_amount?->toDecimal())->toBe('4500.00')
+            ->and($profit->profit_amount?->toDecimal())->toBe('3222.00');
+    });
+});
+
+// Found 2026-12-28: a changed product was held as at a new checkout, whatever time its customer
+// had left: 15 minutes where they had an hour to pay, a new day where they had hours to confirm.
+describe('how long a changed product is kept', function () {
+    it('keeps it for as long as its customer has to pay', function (Closure $goesOn) {
+        $order = amendOrderPlace(2, 'online');
+        $goesOn($order);
+
+        amendOrderApply($order, amendOrderRequest($order, [amendOrderLine($order, 3)]));
+        $this->travel(58)->minutes();
+        app(ExpireUnpaidOrders::class)->handle();
+        app(ReleaseExpiredReservations::class)->handle();
+
+        expect($order->refresh()->status)->toBe(OrderStatus::PaymentPending)
+            ->and(amendOrderShelf($this->product))->toBe(['available' => 47, 'reserved' => 3, 'processing' => 0]);
+
+        $payment = $order->payment;
+        $payment->transitionTo(PaymentStatus::Initiated)->save();
+        $payment->transitionTo(PaymentStatus::Paid);
+        $payment->forceFill(['completed_at' => now(), 'gateway_reference' => 'am-'.Str::random(8)])->save();
+        app(ConfirmOrderPayment::class)->handle($payment->refresh());
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Paid)
+            ->and(amendOrderShelf($this->product))->toBe(['available' => 47, 'reserved' => 0, 'processing' => 3]);
+    })->with([
+        'its cancellation taken back' => [fn (Order $order) => amendOrderTakeBack($order)],
+        'let go on after a hold' => [function (Order $order) {
+            app(HoldOrder::class)->handle($order, test()->staff, 'A question about the size.');
+            app(ReleaseOrderHold::class)->handle($order->refresh(), test()->staff);
+        }],
+    ]);
+
+    it('leaves a customer who has to confirm the deadline they had', function () {
+        $this->freezeSecond();
+        $this->website->forceFill(['sms_verification_enabled' => true])->save();
+        $order = amendOrderPlace(2);
+        $deadline = now()->addDay()->toIso8601String();
+
+        $this->travel(10)->hours();
+        amendOrderApply($order, amendOrderRequest($order, [amendOrderLine($order, 3)]));
+
+        expect(app(CodConfirmationState::class)->for($order->refresh())['expires_at'])->toBe($deadline);
     });
 });

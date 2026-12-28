@@ -43,10 +43,10 @@ use App\Domain\Order\Enums\RevisionPaymentConsequence;
 use App\Domain\Order\Exceptions\OrderRevisionRefused;
 use App\Domain\Order\Exceptions\WebsiteOrderRefused;
 use App\Domain\Order\Models\Order;
-use App\Domain\Order\Models\OrderHoldReservation;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderRevision;
 use App\Domain\Order\Models\OrderRevisionAdjustment;
+use App\Domain\Order\Queries\OrderLineReservation;
 use App\Domain\Order\Queries\OrderRevisionEligibility;
 use App\Domain\Order\Queries\PriceWebsiteOrder;
 use App\Domain\Order\Queries\StorefrontProfitCalculator;
@@ -86,7 +86,8 @@ use InvalidArgumentException;
  *   - every changed line is superseded, never edited: its stock is released
  *     through {@see StockReservations}, the new line's stock is held the way
  *     placement holds it (the Partner's own units first, central stock for a
- *     Non-Conditional Partner), and both are recorded as revision lines;
+ *     Non-Conditional Partner) for as long as its customer has to pay, and
+ *     both are recorded as revision lines;
  *   - the money follows: a payment nobody has paid yet is re-recorded at the new
  *     total, a settled payment that is now too much gets a refund request for
  *     exactly the difference; a settled payment never grows here, and a
@@ -476,10 +477,7 @@ class AmendOrder
             throw OrderRevisionRefused::because('gateway_fee', 'lines');
         }
 
-        $payment = $order->payment;
-
-        if ($payment?->isPartnerOwned() === true
-            || OrderHoldReservation::query()->whereIn('order_item_id', $order->items()->select('id'))->exists()) {
+        if ($order->payment?->isPartnerOwned() === true) {
             throw OrderRevisionRefused::because('partner_gateway', 'lines');
         }
 
@@ -609,9 +607,12 @@ class AmendOrder
         // On hold, by the step it stopped at: its customer may still have to confirm or pay.
         $confirmed = ! in_array($order->stepBeforeHold(), self::UNCONFIRMED, true);
         $kind = $order->isCashOnDelivery() ? ReservationKind::CashOnDelivery : ReservationKind::OnlinePayment;
+        // The end of its customer's time to pay or confirm, which is not a new checkout's.
+        $until = $order->payment?->expires_at?->addSeconds(PlaceWebsiteOrder::SETTLEMENT_MARGIN_SECONDS);
 
         foreach ($changed as $entry) {
-            $reservation = $entry['item']?->stockReservation;
+            // Not the one it was placed with, once the order's cancellation was taken back.
+            $reservation = $entry['item'] === null ? null : OrderLineReservation::current($entry['item']);
 
             if ($reservation === null) {
                 continue;
@@ -669,6 +670,8 @@ class AmendOrder
             } elseif ($order->isOnHold()) {
                 // Waits with the order, as the stock it had when it was held ({@see HoldOrder}).
                 $this->reservations->extend($reservation, CarbonImmutable::now()->addYear());
+            } elseif ($until?->isFuture() === true) {
+                $this->reservations->holdUntil($reservation, $until);
             }
 
             $this->adjust($revision, RevisionAdjustmentKind::StockReserved, null, null, $reservation, ['sku' => $line->sku, 'quantity' => $line->quantity]);
