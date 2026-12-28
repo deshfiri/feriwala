@@ -6,8 +6,8 @@ return [
         'learning.video_published' => ['title' => 'নতুন লার্নিং ভিডিও', 'description' => 'লার্নিং সেন্টারে একটি নতুন ভিডিও এসেছে।'],
         'wallet.payable_raised' => [
             'title' => 'একটি বিক্রি হোলসেল দামের কমে হয়েছে',
-            'description' => 'পার্থক্যটি বানিজের পাওনা, আপনার ওয়ালেট থেকে কাটা হবে।',
-            'description_amount' => 'বানিজের পাওনা :amount। ওয়ালেটে টাকা এলে তা কাটা হয়।',
+            'description' => 'পার্থক্যটি বণিজের পাওনা, আপনার ওয়ালেট থেকে কাটা হবে।',
+            'description_amount' => 'বণিজের পাওনা :amount। ওয়ালেটে টাকা এলে তা কাটা হয়।',
         ],
 
         'wallet.payable_partly_recovered' => [
@@ -79,9 +79,9 @@ return [
             'description' => 'পরের অর্ডারগুলোর পাইকারি মূল্য ও ডেলিভারি চার্জ মেটাতে ব্যালান্স যোগ করুন।',
         ],
 
-        'announcement.published' => ['title' => 'বণিক থেকে ঘোষণা'],
-        'notice.published' => ['title' => 'বণিক থেকে গুরুত্বপূর্ণ নোটিশ'],
-        'notification.published' => ['title' => 'বণিক থেকে নোটিফিকেশন'],
+        'announcement.published' => ['title' => 'বণিজ থেকে ঘোষণা'],
+        'notice.published' => ['title' => 'বণিজ থেকে গুরুত্বপূর্ণ নোটিশ'],
+        'notification.published' => ['title' => 'বণিজ থেকে নোটিফিকেশন'],
         'support.ticket.opened' => ['title' => 'নতুন সাপোর্ট টিকিট', 'description' => 'একজন পার্টনার আপনার টিমের জন্য টিকিট খুলেছেন।'],
         'support.ticket.received' => ['title' => 'সাপোর্ট টিকিট পাওয়া গেছে', 'description' => 'আমরা আপনার টিকিট পেয়েছি, এখানেই উত্তর দেব।'],
         'support.ticket.partner_replied' => ['title' => 'পার্টনার উত্তর দিয়েছেন', 'description' => 'একটি সাপোর্ট টিকিটে নতুন উত্তর এসেছে।'],
@@ -509,7 +509,7 @@ return [
         ],
         'courier.staff.status_unknown' => [
             'title' => 'অচেনা কুরিয়ার স্ট্যাটাস',
-            'description' => 'কুরিয়ার এমন স্ট্যাটাস পাঠিয়েছে যা বানিজ চেনে না। কিছু পরিবর্তন করা হয়নি।',
+            'description' => 'কুরিয়ার এমন স্ট্যাটাস পাঠিয়েছে যা বণিজ চেনে না। কিছু পরিবর্তন করা হয়নি।',
         ],
         'courier.staff.label_blocked' => [
             'title' => 'শিপিং লেবেল পর্যালোচনা প্রয়োজন',
