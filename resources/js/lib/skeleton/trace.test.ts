@@ -83,6 +83,27 @@ describe('a skeleton traced from the real screen', () => {
         expect(trace).toContain('data-state=\\"open\\"');
     });
 
+    it('never lets a drop-down as wide as its options outgrow its place', () => {
+        const select = skeletonOf(
+            '<select class="h-9"><option>Uttara warehouse</option></select>',
+        ).querySelector('select');
+
+        expect(select?.style.width).toMatch(/em$/);
+        expect(select?.style.maxWidth).toBe('100%');
+    });
+
+    it('keeps the room of a label a rule writes, never its words', () => {
+        const label = skeletonOf(
+            '<table><tr><td data-label="Restockable quantity">8</td></tr></table>',
+        )
+            .querySelector('td')
+            ?.getAttribute('data-label');
+
+        // Two words still, in blanks that hold their place.
+        expect(label).toMatch(/^\u00a0+ \u00a0+$/);
+        expect(label?.split(' ')[0].length).toBeGreaterThan(5);
+    });
+
     it('cannot be pressed, filled in or followed', () => {
         const skeleton = skeletonOf(
             '<form action="/pay"><a href="/x">Go</a><button type="submit" onclick="pay()">Pay</button><input type="checkbox" checked></form>',

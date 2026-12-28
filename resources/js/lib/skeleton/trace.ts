@@ -184,6 +184,28 @@ function classOf(element: Element): string {
     return (element.getAttribute('class') ?? '').trim();
 }
 
+/**
+ * A label that is written by a rule (`before:content-[attr(data-label)]`, a
+ * column's name over its figure on a phone): as wide as it was, word for word,
+ * in blanks that hold their place. Nothing of what it says is kept.
+ */
+function asBlanks(label: string, element: Element): string {
+    const style = getComputedStyle(element);
+    const blank = measure('\u00a0', style) || 0.28;
+
+    return label
+        .trim()
+        .split(/\s+/)
+        .map((word) =>
+            '\u00a0'.repeat(
+                Math.round(
+                    (measure(word, style) ?? word.length * 0.55) / blank,
+                ),
+            ),
+        )
+        .join(' ');
+}
+
 /** The tag's own attributes a rule may read, and the styles that place it. */
 function attributesOf(element: Element): string {
     let written = '';
@@ -207,7 +229,9 @@ function attributesOf(element: Element): string {
     }
 
     for (const { name, value } of Array.from(element.attributes)) {
-        if (name.startsWith('data-') && !name.startsWith('data-test')) {
+        if (name === 'data-label') {
+            written += ` data-label="${asBlanks(value, element)}"`;
+        } else if (name.startsWith('data-') && !name.startsWith('data-test')) {
             // Its presence may be what a rule asks for; its value is kept only
             // when it is a plain word, never a name or a number of somebody's.
             written += PLAIN_WORD.test(value)
@@ -686,6 +710,11 @@ function elementPiece(
             sizedByOptions(element as HTMLSelectElement, style, box)
         ) {
             placed += `width:${round(box.width / (parseFloat(style.fontSize) || 16))}em;`;
+
+            // On a narrower window it is no wider than its place, as itself is.
+            if (style.maxWidth === 'none') {
+                placed += 'max-width:100%;';
+            }
         }
 
         return sheet.piece(

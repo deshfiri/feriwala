@@ -16,7 +16,7 @@ $app->make(Kernel::class)->bootstrap();
 
 $routes = [];
 
-foreach (Route::getRoutes() as $route) {
+foreach (Route::getRoutes()->getRoutes() as $route) {
     if (in_array('GET', $route->methods(), true)) {
         $routes[] = [
             'uri' => $route->uri(),

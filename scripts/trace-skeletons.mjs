@@ -19,7 +19,8 @@
  *
  * A screen with an open part (`/admin/orders/:order`) is reached through the
  * list above it (`/admin/orders`), which is opened on the way but not redone.
- * Name another way in with VIA=/route,… . A section file is redone only when
+ * Name another way in with VIA=/route,…, or the address itself, which no list
+ * leads to, with AT=/admin/orders/01…,… . A section file is redone only when
  * named, as `section:<file name>`, along with a screen that shows it.
  *
  * To see which shipped skeletons no longer match their screens, without
@@ -31,8 +32,9 @@
  * A screen that now only leads to another, as a website's own address does to
  * its Banij Link, keeps the trace it had until it is named: DROP=/route,….
  *
- * Several screens are opened at once (TABS, 6 as a rule); a slow computer, or a
- * server that answers one at a time, may want fewer.
+ * The panels are walked side by side, each with several screens open at once
+ * (TABS, 4 as a rule); a slow computer, or a server that answers one at a time,
+ * may want fewer.
  *
  * The onboarding steps are only shown to an account still being set up, each
  * at its own stage: trace them after the whole partner panel, with ONLY and the
@@ -73,12 +75,16 @@ const CHROME =
 const OUT = fileURLToPath(
     new URL('../resources/js/skeletons/', import.meta.url),
 );
+/** The cookie file of each panel to trace. */
+const files = Object.fromEntries(
+    signIns.map((signIn) => signIn.split(/=(.*)/s).slice(0, 2)),
+);
 const listed = (name) => (process.env[name] ?? '').split(',').filter(Boolean);
 /** The screens and sections to redo, or nothing for all of them. */
 const ONLY = listed('ONLY');
 /** Screens to let go of. */
 const DROP = listed('DROP');
-const TABS = Math.max(1, Number(process.env.TABS ?? 6));
+const TABS = Math.max(1, Number(process.env.TABS ?? 4));
 const ONLY_SCREENS = ONLY.filter((name) => !name.startsWith('section:'));
 const ONLY_SECTIONS = ONLY.filter((name) => name.startsWith('section:'));
 /** Only compare what ships with the screens as they are now. */
@@ -112,9 +118,9 @@ const DRAWN_TWICE = new Set(['admin-charts', 'partner-charts', 'new-order']);
  * What opens the windows and side panels that fetch something of their own, or
  * shows a section in its second look, so that they are traced too: a kind of
  * screen, and what to press on it in turn -- the words on a button, or a
- * selector; `type:…` writes in the field pressed last. Tried on the first few screens of that kind, for not every order has
- * a line to allocate. A page shown in another look is put back last, as it is
- * the last look that ships.
+ * selector; `type:…` writes in the field pressed last. Tried on the first few
+ * screens of that kind, for not every order has a line to allocate. A page
+ * shown in another look is put back last, as it is the last look that ships.
  */
 /** A period compared, through the dashboards' picker, and back to all time. */
 const PERIOD_PRESSES = [
@@ -137,9 +143,9 @@ const OPENED = {
         [
             '/orders/storefront',
             [
-                'a[aria-haspopup=dialog]',
+                '[aria-haspopup=dialog][href]',
                 '[data-test=customer-lookup]',
-                'type:01',
+                'type:an',
                 '[data-test=product-search]',
             ],
         ],
@@ -177,7 +183,11 @@ const routes = screenRoutes(
     JSON.parse(
         execFileSync(
             'php',
-            [fileURLToPath(new URL('./lib/screen-routes.php', import.meta.url))],
+            [
+                fileURLToPath(
+                    new URL('./lib/screen-routes.php', import.meta.url),
+                ),
+            ],
             { encoding: 'utf8', maxBuffer: 1 << 26 },
         ),
     ),
@@ -368,10 +378,8 @@ async function settled(page, quiet = 1600) {
 
     for (let waited = 0; waited < 14000 && still < quiet; waited += 200) {
         const now = await page.run(
-            `document.readyState + document.querySelectorAll('*').length + (document.querySelector('[data-skeleton]') ? waited : '')`.replace(
-                'waited',
-                String(waited),
-            ),
+            // Blank while its code is on the way, a page only looks quiet.
+            `document.readyState + document.querySelectorAll('*').length + (document.querySelector('[data-skeleton], #app:empty') ? ${waited} : '')`,
         );
         still = now === before ? still + 200 : 0;
         before = now;
@@ -388,6 +396,7 @@ async function walk(panel, cookie, [width, height], known = []) {
     // Every address with nothing to fill in, as a menu that is shut leads
     // nowhere; the others are found by the links on these.
     const queue = [
+        ...listed('AT').filter(owns),
         ...start,
         ...known,
         ...routes.filter(
@@ -457,8 +466,14 @@ async function walk(panel, cookie, [width, height], known = []) {
 
     const open = async (page, path) => {
         const route = routeOf(path);
+        const { errorText, isDownload } =
+            (await page.say('Page.navigate', { url: base + path })) ?? {};
 
-        await page.say('Page.navigate', { url: base + path });
+        // A file to download opens nothing: the last page is still there.
+        if (errorText || isDownload) {
+            return;
+        }
+
         await sleep(400);
         await settled(page);
 
@@ -520,7 +535,16 @@ async function walk(panel, cookie, [width, height], known = []) {
                     continue;
                 }
 
-                opened = await page.run(press(what));
+                // A busy computer may still be drawing what is to be pressed.
+                for (let tries = 0; tries < 15; tries++) {
+                    opened = await page.run(press(what));
+
+                    if (opened) {
+                        break;
+                    }
+
+                    await sleep(200);
+                }
 
                 if (!opened) {
                     break;
@@ -571,7 +595,7 @@ async function walk(panel, cookie, [width, height], known = []) {
         const remembered = (await tabs[0].run(REMEMBERED)) ?? {};
         console.log(`${panel} at ${width}: opened ${seen.size} addresses`);
 
-        return { remembered, addresses, leads };
+        return { remembered, addresses, leads, seen };
     } finally {
         chrome.close();
     }
@@ -593,10 +617,6 @@ async function walkSurely(...walking) {
         }
     }
 }
-
-const files = Object.fromEntries(
-    signIns.map((signIn) => signIn.split(/=(.*)/s).slice(0, 2)),
-);
 
 /** What is written at the end, once every file has been checked. */
 const writes = [];
@@ -630,23 +650,79 @@ const compare = (where, shipped, fresh) => {
     }
 };
 
+const fileOf = (panel) => `${OUT}panels/${panel}.json`;
+const shippedPanel = (panel) =>
+    existsSync(fileOf(panel))
+        ? readPanel(readFileSync(fileOf(panel), 'utf8'))
+        : { routes: [], heads: [], screens: {}, leads: {} };
+
+/**
+ * Banij names what it remembers after the addresses that ship with it. Where some
+ * came or went since, they are written first: a build that does not know them
+ * would file two screens under one name.
+ */
+const renamed = CHECK
+    ? []
+    : Object.keys(PANELS).filter((panel) => {
+          const own = routes.filter(PANELS[panel].owns);
+          const before = shippedPanel(panel);
+
+          if (
+              !files[panel] ||
+              (own.length === before.routes.length &&
+                  own.every((route) => before.routes.includes(route)))
+          ) {
+              return false;
+          }
+
+          const { panel: built } = buildPanel({
+              before,
+              fresh: {},
+              routes: own,
+              redo: () => false,
+          });
+          writeFileSync(fileOf(panel), writePanel(built));
+
+          return true;
+      });
+
+if (renamed.length > 0) {
+    console.error(
+        `The addresses of ${renamed.join(', ')} changed and are written down. Build Banij (npm run build), then run this again.`,
+    );
+    process.exit(1);
+}
+
+/** Every panel is walked at once; what they found is written in one order. */
+const walked = Object.fromEntries(
+    await Promise.all(
+        Object.keys(PANELS)
+            .filter((panel) => files[panel])
+            .map(async (panel) => {
+                const cookie = readFileSync(files[panel], 'utf8').trim();
+                const table = await walkSurely(panel, cookie, SIZES.table);
+                // The phone's walk needs the addresses that one found.
+                const cards = await walkSurely(
+                    panel,
+                    cookie,
+                    SIZES.cards,
+                    Object.keys(table.addresses),
+                );
+
+                return [panel, { table, cards }];
+            }),
+    ),
+);
+
 for (const [panel, { owns }] of Object.entries(PANELS)) {
-    if (!files[panel]) {
+    if (!walked[panel]) {
         continue;
     }
 
-    const cookie = readFileSync(files[panel], 'utf8').trim();
-    // The phone's walk needs the addresses this one finds.
-    const table = await walkSurely(panel, cookie, SIZES.table);
-    const cards = await walkSurely(
-        panel,
-        cookie,
-        SIZES.cards,
-        Object.keys(table.addresses),
-    );
-    const at = (walked) =>
+    const { table, cards } = walked[panel];
+    const at = (walk) =>
         Object.fromEntries(
-            Object.entries(walked.remembered).flatMap(([key, trace]) => {
+            Object.entries(walk.remembered).flatMap(([key, trace]) => {
                 if (key.startsWith('section:')) {
                     return [[key, trace]];
                 }
@@ -657,7 +733,7 @@ for (const [panel, { owns }] of Object.entries(PANELS)) {
                 }
 
                 // Banij files a screen under its kind: `/catalog/:id`.
-                const path = Object.keys(walked.addresses).find(
+                const path = Object.keys(walk.addresses).find(
                     (address) =>
                         address === key ||
                         (routeOf(address) ?? '').replace(/:\w+/g, ':id') ===
@@ -674,9 +750,7 @@ for (const [panel, { owns }] of Object.entries(PANELS)) {
                             .join('/') === key,
                 );
 
-                return path
-                    ? [[walked.addresses[path], trace]]
-                    : [[key, trace]];
+                return path ? [[walk.addresses[path], trace]] : [[key, trace]];
             }),
         );
     const [wide, narrow] = [at(table), at(cards)];
@@ -733,10 +807,7 @@ for (const [panel, { owns }] of Object.entries(PANELS)) {
         };
     }
 
-    const file = `${OUT}panels/${panel}.json`;
-    const before = existsSync(file)
-        ? readPanel(readFileSync(file, 'utf8'))
-        : { routes: [], heads: [], screens: {}, leads: {} };
+    const before = shippedPanel(panel);
 
     if (CHECK) {
         for (const [key, screen] of Object.entries(fresh)) {
@@ -769,12 +840,26 @@ for (const [panel, { owns }] of Object.entries(PANELS)) {
         continue;
     }
 
+    // An address that goes back to wherever one was (an export with nothing
+    // to export) leads somewhere else each time, so both walks must agree.
+    const leads = Object.fromEntries(
+        Object.entries(table.leads).filter(
+            ([from, to]) => cards.leads[from] === to,
+        ),
+    );
     const { panel: built, report } = buildPanel({
-        before,
+        before: {
+            ...before,
+            leads: Object.fromEntries(
+                Object.entries(before.leads).filter(
+                    ([from]) => !table.seen.has(from),
+                ),
+            ),
+        },
         fresh,
         routes: routes.filter(owns),
         redo: wanted,
-        leads: table.leads,
+        leads,
         drop: DROP,
     });
 
@@ -784,7 +869,7 @@ for (const [panel, { owns }] of Object.entries(PANELS)) {
         ),
     );
     writes.push([
-        file,
+        fileOf(panel),
         writePanel(built),
         `${panel}: ${Object.keys(built.screens).length} screens (${report.redone.length} redone, ${report.added.length} new, ${report.kept.length} kept, ${report.dropped.length} dropped)`,
     ]);
@@ -793,6 +878,7 @@ for (const [panel, { owns }] of Object.entries(PANELS)) {
         redone: report.redone,
         new: report.added,
         dropped: report.dropped,
+        'not an address of Banij': report.strange,
     })) {
         if (keys.length > 0 && keys.length <= 40) {
             console.log(`  ${label}: ${keys.join(' ')}`);

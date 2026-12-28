@@ -41,7 +41,8 @@
      * words are the line's own; half a circle at each end, and a band between that
      * runs a pixel into both.
      */
-    & .sk-t {
+    & .sk-t,
+    & [data-label]::before {
         --sk-half: 0.33em;
         font-style: normal;
         -webkit-box-decoration-break: clone;
@@ -74,11 +75,17 @@
         height: 0;
     }
 
+    /* A label written by a rule, over its figure on a phone: blanks as wide. */
+    & [data-label]::before {
+        width: fit-content;
+    }
+
     /* A solid piece: a button, a field, a badge, a picture. */
     & .sk-b {
         border-color: transparent !important;
         box-shadow: none !important;
-        background-color: var(--sk);
+        /* Last word: in the dark a button's own colour would win. */
+        background-color: var(--sk) !important;
         background-image: none !important;
         outline: none !important;
 
@@ -96,7 +103,7 @@
 
     /* A chart keeps its place and its kind, never its figures: rings, a trend. */
     & .sk-b[data-chart='rings'] {
-        background-color: transparent;
+        background-color: transparent !important;
         background-image: repeating-radial-gradient(
             closest-side,
             var(--sk) 0 9%,

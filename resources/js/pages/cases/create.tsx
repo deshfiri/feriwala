@@ -1,6 +1,6 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { AlertTriangle } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import EvidenceDraftUploader from '@/components/cases/evidence-draft-uploader';
 import ChoiceGroup from '@/components/forms/choice-group';
 import FormField from '@/components/forms/form-field';
@@ -18,6 +18,7 @@ import ProductSearchSelect, {
 import type { ProductOption } from '@/components/product-search-select';
 import SectionCard from '@/components/section-card';
 import { Button } from '@/components/ui/button';
+import Bar from '@/components/skeleton/bar';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import { isNegative, isZero } from '@/lib/money';
@@ -102,6 +103,8 @@ export default function CreateCase({
     const [estimate, setEstimate] = useState<EstimatePreview>(initialEstimate);
     const [estimating, setEstimating] = useState(false);
     const [estimateError, setEstimateError] = useState<string | null>(null);
+    /** What the estimate on the screen is of. The page brings the first one. */
+    const estimated = useRef<string | null>(null);
     // One key per form opened: a double submit is the same request, once.
     const [key] = useState(() => uuid());
 
@@ -121,6 +124,21 @@ export default function CreateCase({
     // The server works the estimate out again whenever the request changes.
     useEffect(() => {
         if (!can_request) {
+            return;
+        }
+
+        const asked = JSON.stringify([
+            type,
+            chosenKey,
+            swapsKey,
+            bearer,
+            payment,
+        ]);
+        estimated.current ??= asked;
+
+        if (estimated.current === asked) {
+            setEstimateError(null);
+
             return;
         }
 
@@ -165,6 +183,7 @@ export default function CreateCase({
 
                 if (response.ok) {
                     setEstimate((await response.json()) as EstimatePreview);
+                    estimated.current = asked;
                 } else {
                     const body = (await response.json().catch(() => ({}))) as {
                         message?: string;
@@ -957,7 +976,7 @@ export default function CreateCase({
                                             {t('cases.create.charges_total')}
                                         </span>
                                         {estimating ? (
-                                            <Spinner className="size-4" />
+                                            <Bar words={[4]} />
                                         ) : (
                                             <MoneyAmount
                                                 amount={

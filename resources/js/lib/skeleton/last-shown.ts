@@ -13,7 +13,11 @@ import type { ReactNode } from 'react';
  */
 let shown: { page: string; sections: Map<string, ReactNode> } | null = null;
 
-export function keepShown(page: string, section: string, look: ReactNode): void {
+export function keepShown(
+    page: string,
+    section: string,
+    look: ReactNode,
+): void {
     if (shown?.page !== page) {
         shown = { page, sections: new Map() };
     }

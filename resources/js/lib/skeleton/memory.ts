@@ -356,7 +356,8 @@ function shippedAt(pathname: string): [Shipped | undefined, string] {
 function shippedFor(pathname: string): Trace | null {
     const [shipped, route] = shippedAt(pathname);
     const screen =
-        shipped?.screens[route] ?? shipped?.screens[shipped.leads?.[route] ?? ''];
+        shipped?.screens[route] ??
+        shipped?.screens[shipped.leads?.[route] ?? ''];
     const pieces =
         widthStep() < TABLES_FROM
             ? (screen?.cards ?? screen?.table)
@@ -426,10 +427,7 @@ export function rememberLead(asked: URL, opened: URL): void {
 
 async function leadOf(pattern: string): Promise<string | null> {
     if (!leads.has(pattern)) {
-        leads.set(
-            pattern,
-            (await read<string>(leadKey(pattern))) ?? pattern,
-        );
+        leads.set(pattern, (await read<string>(leadKey(pattern))) ?? pattern);
     }
 
     const lead = leads.get(pattern);

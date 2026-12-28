@@ -35,11 +35,11 @@ import {
     SidebarMenuSubItem,
     useSidebar,
 } from '@/components/ui/sidebar';
-import {
-    useCurrentUrl,
-    type IsCurrentOrParentUrlFn,
-    type IsCurrentUrlFn,
+import type {
+    IsCurrentOrParentUrlFn,
+    IsCurrentUrlFn,
 } from '@/hooks/use-current-url';
+import { useMenuUrl } from '@/hooks/use-pressed-entry';
 import { useTranslation } from '@/hooks/use-translation';
 import { titleCase } from '@/lib/title-case';
 import { cn } from '@/lib/utils';
@@ -676,7 +676,7 @@ export const railWidth =
  * and a bare label would advertise a section they cannot reach.
  */
 export function NavMain({ groups }: { groups: NavGroup[] }) {
-    const { isCurrentUrl, isCurrentOrParentUrl } = useCurrentUrl();
+    const { isCurrentUrl, isCurrentOrParentUrl } = useMenuUrl();
     const [left] = useState<SectionMemory>(() => new Map());
 
     return (

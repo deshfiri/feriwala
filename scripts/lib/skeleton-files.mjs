@@ -363,11 +363,24 @@ export function buildPanel({
         return (trim ? pieces.map(trimmed) : pieces).map(move);
     };
 
-    const report = { redone: [], added: [], kept: [], dropped: [] };
+    const report = {
+        redone: [],
+        added: [],
+        kept: [],
+        dropped: [],
+        /** Traced under an address Banij does not have: never written. */
+        strange: [],
+    };
     const chosen = {};
 
     for (const [key, screen] of Object.entries(fresh)) {
         if (!redo(key) || drop.includes(key)) {
+            continue;
+        }
+
+        if (!routes.includes(key)) {
+            report.strange.push(key);
+
             continue;
         }
 

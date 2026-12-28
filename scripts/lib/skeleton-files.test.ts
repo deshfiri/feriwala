@@ -59,6 +59,7 @@ describe('buildPanel', () => {
             added: [],
             kept: ['/a', '/c'],
             dropped: [],
+            strange: [],
         });
         expect(guardPanel(before, panel, report)).toEqual([]);
         expect(expanded(panel.heads, panel.screens['/a'].table)).toBe(
@@ -132,6 +133,18 @@ describe('the prints and leads of a panel', () => {
         expect(
             panelProblems({ ...build(), leads: { '/go': '/nowhere' } }),
         ).toEqual(['/go: leads to /nowhere, which has no skeleton']);
+    });
+
+    it('never writes a screen at an address Banij does not have', () => {
+        const { panel, report } = buildPanel({
+            before,
+            fresh: { '/b/:id': freshB },
+            routes: ['/a', '/b', '/c'],
+            redo: () => true,
+        });
+
+        expect(panel.screens['/b/:id']).toBeUndefined();
+        expect(report.strange).toEqual(['/b/:id']);
     });
 
     it('lets go of a screen named to be dropped', () => {

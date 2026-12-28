@@ -14,6 +14,7 @@ import TabBar, {
 } from '@/components/tab-bar';
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import { useIsPhone } from '@/hooks/use-mobile';
+import { PressedEntry, usePressedEntry } from '@/hooks/use-pressed-entry';
 import { useRealtimeUpdates } from '@/hooks/use-realtime-updates';
 import type { BreadcrumbItem, NavGroup, NavItem } from '@/types';
 
@@ -74,7 +75,10 @@ export function AppFrame({
 
     const isPhone = useIsPhone();
     const { isCurrentUrl } = useCurrentUrl();
-    const tabs = tabsFrom(groups, phoneTabs, isCurrentUrl);
+    const pressed = usePressedEntry(groups, footer);
+    const tabs = tabsFrom(groups, phoneTabs, (href) =>
+        isCurrentUrl(href, pressed ?? undefined),
+    );
 
     return (
         <AppShell variant="sidebar" className="flex-col">
@@ -94,13 +98,15 @@ export function AppFrame({
                 accountMenu={accountMenu}
             />
             <div className="flex flex-1">
-                <AppSidebar
-                    // A phone's menu is what its bottom bar does not hold.
-                    groups={isPhone ? withoutTabs(groups, tabs) : groups}
-                    footer={footer}
-                    home={home}
-                    accountCard={accountCard}
-                />
+                <PressedEntry value={pressed}>
+                    <AppSidebar
+                        // A phone's menu is what its bottom bar does not hold.
+                        groups={isPhone ? withoutTabs(groups, tabs) : groups}
+                        footer={footer}
+                        home={home}
+                        accountCard={accountCard}
+                    />
+                </PressedEntry>
                 <AppContent
                     id={mainId}
                     variant="sidebar"

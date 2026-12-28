@@ -11,14 +11,20 @@ vi.mock('@inertiajs/react', async () => {
         Link: ({
             href,
             children,
+            prefetch,
             ...rest
         }: {
             href: string | { url: string };
+            prefetch?: boolean;
             children?: unknown;
         }) =>
             createElement(
                 'a',
-                { href: typeof href === 'string' ? href : href.url, ...rest },
+                {
+                    href: typeof href === 'string' ? href : href.url,
+                    'data-ahead': prefetch,
+                    ...rest,
+                },
                 children as never,
             ),
         router: { visit: vi.fn() },
@@ -70,6 +76,12 @@ describe('the menu around a website’s pages', () => {
             '/admin/websites/01WEBSITE/status-and-history',
         );
         expect(links.every((href) => href?.startsWith('/admin/'))).toBe(true);
+        // Each is sent for as the pointer rests on it, as the sidebar's are.
+        expect(
+            screen
+                .getAllByRole('navigation')[0]
+                .querySelectorAll('a:not([data-ahead="true"])'),
+        ).toHaveLength(0);
         expect(
             screen.getByText('website.menu.visit_admin'),
         ).toBeInTheDocument();

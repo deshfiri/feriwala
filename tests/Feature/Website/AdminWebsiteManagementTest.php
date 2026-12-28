@@ -137,6 +137,19 @@ describe('how a website\'s store is connected', function () {
                 ->where('websites.data.0.connection.status', 'action_required')
                 ->where('filters.connection', 'action_required'));
 
+        // Each row leads straight to the part that opens first for whoever looks.
+        $this->actingAs($this->admin)
+            ->get(route('admin.websites.index', ['connection' => 'action_required']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('websites.data.0.url', route('admin.websites.integration.show', $failing->public_id)));
+
+        $viewer = User::factory()->staff()->create();
+        $viewer->givePermissionTo('website.view');
+        $this->actingAs($viewer)
+            ->get(route('admin.websites.index', ['connection' => 'action_required']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('websites.data.0.url', route('admin.websites.section', [$failing->public_id, 'status-and-history'])));
+
         // Anything else asked for is ignored, never put into a query.
         $this->actingAs($this->admin)
             ->get(route('admin.websites.index', ['connection' => "x') OR 1=1 --"]))

@@ -4104,3 +4104,17 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **Closing** asks first when something was entered, a click beside it does not close it, and it does not close while the order is being placed.
 - **The address stays** (`/store-orders/create`): a bookmark, a refresh or "open in a new tab" finds the same form as a page.
 - **Restricted (D137)**, the popup shows the locked state and the server refuses its data.
+
+## D143 — Every screen loads in its own outline, and what is on the screen stays while it is brought up to date (2026-12-28) — **keeps "no skeleton is drawn by hand"**
+
+**Asked for by the Project Owner on 2026-12-28:** a complete audit of the skeletons in the Admin, Partner and Vendor panels, "fix every inconsistent, inaccurate, slow, or missing loading state", never with a delay added for show.
+
+- **Each screen has its own outline.** The parts of a website (Logo and Colours, Social Media, Checkout and the rest) shared one outline, so most opened in the shape of another; now each has its own. So has each tab of a page. Pages that had none have one: coupons, payables, wallet top-ups, returns and damages being reported, KYC of an account or a Vendor, and Vendor support.
+- **A searched or filtered list never becomes the outline of the full one,** and an outline a browser remembers is dropped as soon as the page has a new design.
+- **An outline comes after 0.1 seconds** of waiting instead of 0.15, and beside a menu that stays, after 0.2 instead of 0.4. A page that is quicker than that opens with no outline at all.
+- **From outline to page without a flash.** The page is there whole and its outline dissolves off it in 0.16 seconds. Before, the page came up from faint after the outline had gone.
+- **Figures stay while they are brought up to date.** A dashboard asked for another period, or refreshed, keeps its figures, a shade lighter, until the new ones come. They are never shown to another person or on another page.
+- **The New order window, download statistics and the two searches in a New order** wait in their own outlines. The searches no longer say "nothing found" before they have looked.
+- **The menu answers the press.** The entry pressed in the main menu, or in a phone's bottom bar, lights at once, as it already did in Settings and in a website's own menu.
+- **A support conversation** opens in an outline at its newest message, where the page opens too.
+- **Less motion, or a phone saving power,** gets the same outlines with no movement.

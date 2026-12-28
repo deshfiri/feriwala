@@ -88,7 +88,6 @@ return [
         'add_line' => 'Add a product',
         'remove_line' => 'Remove this product',
         'no_products' => 'No matching products on this storefront.',
-        'searching' => 'Searching…',
         'change' => 'Change',
         'change_product' => 'Choose a different product',
         'note' => 'Note for the order (optional)',

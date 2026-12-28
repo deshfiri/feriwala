@@ -129,7 +129,9 @@ describe('a section whose data comes late', () => {
         rerender(sales('Sales this month'));
 
         expect(screen.getByText('Sales this month')).toBeInTheDocument();
-        expect(container.firstElementChild).not.toHaveAttribute('style');
+        expect(container.firstElementChild?.getAttribute('style') ?? '').toBe(
+            '',
+        );
         expect(
             container.querySelector('[data-skeleton].skeleton-leaving'),
         ).not.toBeNull();

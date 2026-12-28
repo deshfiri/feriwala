@@ -163,6 +163,27 @@ describe('asking for a return or an exchange', () => {
         expect(submit()).toBeEnabled();
     });
 
+    it('asks for another estimate only once the request is another one', async () => {
+        render(<CreateCase {...base} />);
+        const settle = () => new Promise((done) => setTimeout(done, 400));
+
+        // The page brought the estimate of a request with nothing in it yet.
+        await settle();
+        expect(fetchMock).not.toHaveBeenCalled();
+
+        fireEvent.click(
+            screen.getByRole('button', { name: 'common.increase' }),
+        );
+        await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+        expect(
+            within(
+                screen.getByRole('complementary', {
+                    name: 'cases.create.estimate',
+                }),
+            ).queryByRole('status'),
+        ).toBeNull();
+    });
+
     it('asks for the reason and an explicit confirmation, and sends one key for a double submit', () => {
         render(<CreateCase {...base} />);
 

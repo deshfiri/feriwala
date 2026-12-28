@@ -135,65 +135,59 @@ function Figures({ items, ...totals }: Statistics) {
 
     return (
         <>
-                    <dl className="grid grid-cols-2 border-b text-sm">
-                        {(['downloads', 'partners'] as const).map((figure) => (
-                            <div key={figure} className="p-4">
-                                <dt className="text-muted-foreground text-xs">
-                                    {t(`content_library.admin.stat_${figure}`)}
-                                </dt>
-                                <dd className="text-lg font-semibold tabular-nums">
-                                    {totals[figure]}
-                                </dd>
-                            </div>
+            <dl className="grid grid-cols-2 border-b text-sm">
+                {(['downloads', 'partners'] as const).map((figure) => (
+                    <div key={figure} className="p-4">
+                        <dt className="text-muted-foreground text-xs">
+                            {t(`content_library.admin.stat_${figure}`)}
+                        </dt>
+                        <dd className="text-lg font-semibold tabular-nums">
+                            {totals[figure]}
+                        </dd>
+                    </div>
+                ))}
+            </dl>
+            {items.length === 0 ? (
+                <p className="text-muted-foreground p-6 text-center text-sm">
+                    {t('content_library.admin.no_downloads')}
+                </p>
+            ) : (
+                <table className="w-full text-sm">
+                    <thead className="text-muted-foreground text-left text-xs">
+                        <tr className="border-b">
+                            <th className="px-4 py-2 font-medium">
+                                {t('content_library.columns.name')}
+                            </th>
+                            <th className="px-2 py-2 text-right font-medium">
+                                {t('content_library.admin.stat_downloads')}
+                            </th>
+                            <th className="px-2 py-2 text-right font-medium">
+                                {t('content_library.admin.stat_viewers')}
+                            </th>
+                            <th className="px-4 py-2 text-right font-medium max-sm:hidden">
+                                {t('content_library.admin.stat_last')}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody className="divide-y tabular-nums">
+                        {items.map((item) => (
+                            <tr key={item.id}>
+                                <td className="px-4 py-2">{item.name}</td>
+                                <td className="px-2 py-2 text-right">
+                                    {item.downloads}
+                                </td>
+                                <td className="px-2 py-2 text-right">
+                                    {item.viewers}
+                                </td>
+                                <td className="text-muted-foreground px-4 py-2 text-right max-sm:hidden">
+                                    {item.last_at &&
+                                        dateLabel(item.last_at, locale)}
+                                </td>
+                            </tr>
                         ))}
-                    </dl>
-                    {items.length === 0 ? (
-                        <p className="text-muted-foreground p-6 text-center text-sm">
-                            {t('content_library.admin.no_downloads')}
-                        </p>
-                    ) : (
-                        <table className="w-full text-sm">
-                            <thead className="text-muted-foreground text-left text-xs">
-                                <tr className="border-b">
-                                    <th className="px-4 py-2 font-medium">
-                                        {t('content_library.columns.name')}
-                                    </th>
-                                    <th className="px-2 py-2 text-right font-medium">
-                                        {t(
-                                            'content_library.admin.stat_downloads',
-                                        )}
-                                    </th>
-                                    <th className="px-2 py-2 text-right font-medium">
-                                        {t(
-                                            'content_library.admin.stat_viewers',
-                                        )}
-                                    </th>
-                                    <th className="px-4 py-2 text-right font-medium max-sm:hidden">
-                                        {t('content_library.admin.stat_last')}
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y tabular-nums">
-                                {items.map((item) => (
-                                    <tr key={item.id}>
-                                        <td className="px-4 py-2">
-                                            {item.name}
-                                        </td>
-                                        <td className="px-2 py-2 text-right">
-                                            {item.downloads}
-                                        </td>
-                                        <td className="px-2 py-2 text-right">
-                                            {item.viewers}
-                                        </td>
-                                        <td className="text-muted-foreground px-4 py-2 text-right max-sm:hidden">
-                                            {item.last_at &&
-                                                dateLabel(item.last_at, locale)}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    )}
+                    </tbody>
+                </table>
+            )}
         </>
     );
 }

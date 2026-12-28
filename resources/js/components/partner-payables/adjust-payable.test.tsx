@@ -116,6 +116,25 @@ describe('adjusting a payable', () => {
         expect(submitPreview).toHaveBeenCalled();
     });
 
+    it('shows where the figures will stand while they are worked out', async () => {
+        submitPreview.mockReturnValue(new Promise(() => {}));
+        render(<AdjustPayable payable={payable} />);
+        fireEvent.click(screen.getByText('payables.adjust.button'));
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(500);
+        });
+
+        expect(
+            screen.getByText('payables.adjust.breakdown_wait'),
+        ).toHaveAttribute('role', 'status');
+        expect(
+            screen.getByText('payables.adjust.outstanding_after'),
+        ).toBeTruthy();
+        expect(byTest('adjust-payable-submit').hasAttribute('disabled')).toBe(
+            true,
+        );
+    });
+
     it('says why the server will not do it', async () => {
         submitPreview.mockResolvedValue({
             valid: false,
