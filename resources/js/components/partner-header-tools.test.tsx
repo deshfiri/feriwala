@@ -51,7 +51,7 @@ vi.mock('@/components/ui/tooltip', async () => {
 });
 
 const { default: PartnerHeaderTools } = await import('./partner-header-tools');
-const { BALANCE_LEAVE_MS, BALANCE_REVEAL_MS, BALANCE_SKELETON_MS } =
+const { BALANCE_LEAVE_MS, BALANCE_REVEAL_MS } =
     await import('./wallet/balance-pill');
 
 const money = { amount: '800.00', currency: 'BDT', formatted: '৳800.00' };
@@ -146,7 +146,15 @@ describe('the balance pill', () => {
         expect(fetch).not.toHaveBeenCalled();
     });
 
-    it('holds the skeleton a moment, so it never just flickers past', async () => {
+    it('waits in a skeleton, and shows the balance the moment it is answered', async () => {
+        const answered = vi.mocked(fetch).getMockImplementation()!;
+        let answer = () => {};
+        vi.mocked(fetch).mockImplementationOnce(
+            (...asked) =>
+                new Promise((resolve) => {
+                    answer = () => resolve(answered(...asked));
+                }),
+        );
         renderTools(account());
 
         await act(async () => {
@@ -154,16 +162,13 @@ describe('the balance pill', () => {
                 screen.getByRole('button', { name: 'Check balance' }),
             );
         });
-
-        // Answered at once, yet still loading to the eye.
         expect(screen.queryByText('৳800.00')).toBeNull();
         expect(screen.getByText('Loading…')).toBeInTheDocument();
 
-        await act(async () => {
-            vi.advanceTimersByTime(BALANCE_SKELETON_MS);
-        });
-
+        // No clock is moved: nothing is held back for show.
+        await act(async () => answer());
         expect(screen.getByText('৳800.00')).toBeInTheDocument();
+        expect(screen.queryByText('Loading…')).toBeNull();
     });
 
     it('reveals the balance, then hides it again by itself', async () => {
@@ -173,10 +178,6 @@ describe('the balance pill', () => {
             fireEvent.click(
                 screen.getByRole('button', { name: 'Check balance' }),
             );
-        });
-        // The skeleton has its moment before the amount.
-        await act(async () => {
-            vi.advanceTimersByTime(BALANCE_SKELETON_MS);
         });
 
         expect(screen.getByText('৳800.00')).toBeInTheDocument();
@@ -203,10 +204,6 @@ describe('the balance pill', () => {
                 screen.getByRole('button', { name: 'Check balance' }),
             );
         });
-        // The skeleton has its moment before the amount.
-        await act(async () => {
-            vi.advanceTimersByTime(BALANCE_SKELETON_MS);
-        });
         await act(async () => {
             fireEvent.click(
                 screen.getByRole('button', { name: /Hide balance/ }),
@@ -222,10 +219,6 @@ describe('the balance pill', () => {
             fireEvent.click(
                 screen.getByRole('button', { name: 'Check balance' }),
             );
-        });
-        // The skeleton has its moment before the amount.
-        await act(async () => {
-            vi.advanceTimersByTime(BALANCE_SKELETON_MS);
         });
         await act(async () => {
             fireEvent.keyDown(window, { key: 'Escape' });
@@ -244,10 +237,6 @@ describe('the balance pill', () => {
             fireEvent.click(
                 screen.getByRole('button', { name: 'Check balance' }),
             );
-        });
-        // The skeleton has its moment before the amount.
-        await act(async () => {
-            vi.advanceTimersByTime(BALANCE_SKELETON_MS);
         });
 
         fireEvent.pointerDown(
@@ -272,10 +261,6 @@ describe('the balance pill', () => {
             fireEvent.click(
                 screen.getByRole('button', { name: 'Check balance' }),
             );
-        });
-        // The skeleton has its moment before the amount.
-        await act(async () => {
-            vi.advanceTimersByTime(BALANCE_SKELETON_MS);
         });
 
         const open = document.querySelector('[data-test="balance-open"]')!;
@@ -304,10 +289,6 @@ describe('the balance pill', () => {
                 screen.getByRole('button', { name: 'Check balance' }),
             );
         });
-        // The skeleton has its moment before the amount.
-        await act(async () => {
-            vi.advanceTimersByTime(BALANCE_SKELETON_MS);
-        });
 
         const open = document.querySelector('[data-test="balance-open"]')!;
 
@@ -335,10 +316,6 @@ describe('the balance pill', () => {
             fireEvent.click(
                 screen.getByRole('button', { name: 'Check balance' }),
             );
-        });
-        // The skeleton has its moment before the amount.
-        await act(async () => {
-            vi.advanceTimersByTime(BALANCE_SKELETON_MS);
         });
 
         expect(screen.getByText('Could not load')).toBeInTheDocument();

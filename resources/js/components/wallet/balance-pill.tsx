@@ -23,12 +23,6 @@ export const BALANCE_REVEAL_MS = 8000;
 export const BALANCE_LEAVE_MS = 350;
 
 /**
- * The least time the skeleton shows. The balance usually answers at once, and a
- * skeleton gone in a blink reads as a flicker, not as loading.
- */
-export const BALANCE_SKELETON_MS = 600;
-
-/**
  * The wallet balance behind a press, as Bangladesh's mobile wallets show it: a
  * pill that says "Check balance", and in its place the amount with the way to
  * the wallet beside it (owner's reference, 2026-12-18). The same pill in the
@@ -50,8 +44,9 @@ export const BALANCE_SKELETON_MS = 600;
  * as it closes (2026-12-24). Only its pace changed: each step
  * fades in unhurried and settles, and it fades out again, as `motion.css`
  * eases; the skeleton is gone before the amount comes, so nothing shows
- * through. The skeleton stays long enough to be read as loading. Nothing moves
- * for someone whose device asks for less motion.
+ * through. The amount comes the moment it is answered: the skeleton is never
+ * held for show (owner, 2026-12-28). Nothing moves for someone whose device
+ * asks for less motion.
  */
 export default function BalancePill({
     url,
@@ -169,17 +164,6 @@ export default function BalancePill({
 
     const reveal = async () => {
         const question = (asked.current += 1);
-        const started = Date.now();
-        // Whatever the answer, the skeleton has had its moment before it goes.
-        const settle = async () => {
-            const left = BALANCE_SKELETON_MS - (Date.now() - started);
-
-            if (left > 0) {
-                await new Promise((resolve) =>
-                    window.setTimeout(resolve, left),
-                );
-            }
-        };
 
         stopLeaving();
         setLeaving(false);
@@ -200,7 +184,6 @@ export default function BalancePill({
             }
 
             const { usable } = (await response.json()) as { usable: Money };
-            await settle();
 
             if (question !== asked.current) {
                 return;
@@ -209,8 +192,6 @@ export default function BalancePill({
             setBalance(usable);
             setState('shown');
         } catch {
-            await settle();
-
             if (question !== asked.current) {
                 return;
             }
