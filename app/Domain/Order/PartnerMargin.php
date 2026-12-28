@@ -15,6 +15,7 @@ use App\Domain\PlatformFee\PlatformFeeRates;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Queries\ResolveWebsitePriceRule;
 use App\Support\Money\Money;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use RoundingMode;
 
@@ -48,10 +49,12 @@ class PartnerMargin
 
     /**
      * Whether the discount on this quote stays within the Partner's profit.
+     *
+     * @param  Collection<int, StockReservation>|null  $held  what the order holds already when it is being changed: its own units come back to it
      */
-    public function covers(Website $website, WebsiteOrderQuote $quote, string $paymentMethod): bool
+    public function covers(Website $website, WebsiteOrderQuote $quote, string $paymentMethod, ?Collection $held = null): bool
     {
-        foreach ($this->leftOver($website, $quote, $paymentMethod, $this->discounted($quote)) as $left) {
+        foreach ($this->leftOver($website, $quote, $paymentMethod, $this->discounted($quote), $held) as $left) {
             if ($left->isNegative()) {
                 return false;
             }
@@ -127,13 +130,14 @@ class PartnerMargin
      * What each discounted product, and the order, have left above their floor.
      *
      * @param  list<int>  $discounted  the positions of the lines the discount is on
+     * @param  Collection<int, StockReservation>|null  $held
      * @return array<string, Money>
      */
-    protected function leftOver(Website $website, WebsiteOrderQuote $quote, string $paymentMethod, array $discounted): array
+    protected function leftOver(Website $website, WebsiteOrderQuote $quote, string $paymentMethod, array $discounted, ?Collection $held = null): array
     {
         $account = $website->businessAccount;
         $package = $this->entitlements->activePackage($account)?->package;
-        $minimumHeld = $account->isNonConditional() ? null : $this->fromCentral($account, $quote->lines);
+        $minimumHeld = $account->isNonConditional() ? null : $this->fromCentral($account, $quote->lines, $held);
         $left = [];
         $order = Money::zero($quote->currency);
 
@@ -195,15 +199,19 @@ class PartnerMargin
      * units of, as placement decides it.
      *
      * @param  array<int, WebsiteOrderLine>  $lines
+     * @param  Collection<int, StockReservation>|null  $held  units an order being changed already holds
      * @return array<int, bool> by line position
      */
-    protected function fromCentral(BusinessAccount $account, array $lines): array
+    protected function fromCentral(BusinessAccount $account, array $lines, ?Collection $held = null): array
     {
         $owned = DB::table('partner_stock_items')
             ->where('business_account_id', $account->id)
             ->whereIn('product_id', array_values(array_unique(array_map(fn (WebsiteOrderLine $line) => $line->product->id, $lines))))
-            ->get(['product_id', 'product_variant_id', 'available'])
-            ->mapWithKeys(fn (object $row) => [$row->product_id.':'.$row->product_variant_id => (int) $row->available]);
+            ->get(['id', 'product_id', 'product_variant_id', 'available'])
+            ->mapWithKeys(fn (object $row) => [
+                $row->product_id.':'.$row->product_variant_id => (int) $row->available
+                    + (int) $held?->where('partner_stock_item_id', $row->id)->sum('quantity'),
+            ]);
 
         return array_map(
             fn (WebsiteOrderLine $line) => (int) $owned->get($line->product->id.':'.$line->variant?->id, 0) < $line->quantity,

@@ -278,7 +278,7 @@ class AmendOrder
 
         if ($byAccount && $plan !== null) {
             $this->assertAccountPricesWithinRules($request, $plan);
-            $this->assertAccountDiscountWithinMargin($request, $plan);
+            $this->assertAccountDiscountWithinMargin($locked, $request, $plan);
         }
 
         if ($plan !== null) {
@@ -950,10 +950,18 @@ class AmendOrder
      *
      * @throws OrderRevisionRefused
      */
-    protected function assertAccountDiscountWithinMargin(OrderAmendment $request, array $plan): void
+    protected function assertAccountDiscountWithinMargin(Order $order, OrderAmendment $request, array $plan): void
     {
+        if (! $plan['quote']->discount->isPositive()) {
+            return;
+        }
+
+        $held = $order->items()->with('stockReservation')->whereNull('superseded_by_revision_id')->get()
+            ->map(fn (OrderItem $item) => OrderLineReservation::current($item))
+            ->filter(fn (?StockReservation $reservation) => $reservation?->isPartnerSourced() === true && $reservation->status === StockReservationStatus::Active);
+
         // The business changes the goods on cash-on-delivery orders only.
-        if ($plan['quote']->discount->isPositive() && ! $this->margin->covers($plan['website'], $plan['quote'], 'cod')) {
+        if (! $this->margin->covers($plan['website'], $plan['quote'], 'cod', $held)) {
             throw OrderRevisionRefused::because('account_discount_above_margin', $request->discount !== null ? 'discount' : 'lines');
         }
     }

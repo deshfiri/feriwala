@@ -20,7 +20,8 @@ use Carbon\CarbonImmutable;
  *   - Selected there but not published: the price the Partner gave it, while
  *     Banij's pricing rules still allow it.
  *   - Anything else in the catalogue: Banij's suggested selling price, or the
- *     minimum where none is suggested, and never less than the wholesale price.
+ *     minimum where none is suggested, and never less than what leaves the
+ *     wholesale price once the tax inside it is taken out ({@see WholesaleFloor}).
  *
  * Reading a price never selects or publishes the product anywhere.
  */
@@ -29,6 +30,7 @@ class ManualOrderPrice
     public function __construct(
         protected ResolveWebsitePriceRule $priceRules,
         protected WholesalePriceResolver $wholesalePrices,
+        protected WholesaleFloor $floor,
     ) {}
 
     public function for(Product $product, ?ProductVariant $variant, ?WebsiteProduct $selection, ?Package $package, ?CarbonImmutable $at = null): Money
@@ -41,18 +43,18 @@ class ManualOrderPrice
 
         $terms = $this->priceRules->for($product, $package, $at);
         // One unit's: the most a quantity can cost, as tiers only lower it.
-        $wholesale = $this->wholesalePrices->calculatedUnitPrice($product, $variant, 1);
+        $least = $this->floor->leastPrice($product, $this->wholesalePrices->calculatedUnitPrice($product, $variant, 1), $at);
 
-        if ($own !== null && $own->currency === $wholesale->currency && $terms->refusalFor($own) === null && ! $own->lessThan($wholesale)) {
+        if ($own !== null && $own->currency === $least->currency && $terms->refusalFor($own) === null && ! $own->lessThan($least)) {
             return $own;
         }
 
         foreach ([$terms->suggested, $terms->minimum] as $price) {
             if ($price?->isPositive() === true) {
-                return $price->currency === $wholesale->currency && $price->lessThan($wholesale) ? $wholesale : $price;
+                return $price->currency === $least->currency && $price->lessThan($least) ? $least : $price;
             }
         }
 
-        return $wholesale;
+        return $least;
     }
 }

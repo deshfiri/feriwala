@@ -25,6 +25,18 @@ return [
     'link' => [
         'invalid' => 'This payment link is not valid. Please go back to the shop and try again.',
     ],
+    'result' => [
+        'paid_title' => 'Payment received',
+        'paid' => 'Thank you. :business has your payment for order :order.',
+        'checking_title' => 'Checking your payment',
+        'checking' => 'This can take a minute. This page updates by itself.',
+        'unpaid_title' => 'Payment not completed',
+        'unpaid' => 'Open your payment link again to pay for order :order, or contact :business.',
+        'closed_title' => 'This order can no longer be paid',
+        'closed' => 'Contact :business about order :order.',
+        'expired_title' => 'This payment link has expired',
+        'expired' => 'Ask :business for a new link for order :order.',
+    ],
     'website' => [
         'title' => 'Online payment',
         'description' => 'Whether customers of this shop can pay online. Cash on delivery is not affected.',

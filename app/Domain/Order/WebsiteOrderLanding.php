@@ -4,6 +4,7 @@ namespace App\Domain\Order;
 
 use App\Domain\Order\Models\Order;
 use App\Domain\Website\WebsiteAddresses;
+use Illuminate\Support\Facades\URL;
 
 /**
  * Where a website order's customer is sent back to after Banij handled their
@@ -23,6 +24,12 @@ class WebsiteOrderLanding
 
         if ($order === null || $website === null) {
             return url('/');
+        }
+
+        // Sold under the business's own name (D144): there is no shop to go back
+        // to, so Banij tells its customer how the payment went.
+        if ($website->is_manual_channel) {
+            return URL::signedRoute('payments.result', ['order' => $order->public_id, 'payment' => $outcome]);
         }
 
         $landing = $order->storefront_return_url;

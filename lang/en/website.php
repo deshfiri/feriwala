@@ -974,7 +974,7 @@ return [
         'already_selected' => 'This website already sells that product.',
         'price_required' => 'Set a selling price before putting it on sale.',
         'publish_limit' => 'Your package allows :limit published product(s). Unpublish one to publish another.',
-        'promotion_below_wholesale' => 'The promotional price cannot be below the wholesale price of :wholesale.',
+        'promotion_below_wholesale' => 'The promotional price must be at least :least to cover the wholesale price.',
         'promotion_not_a_reduction' => 'A promotional price has to be lower than the selling price.',
         'promotion_window_out_of_order' => 'A promotion has to end after it starts.',
         'promotion_window_needs_a_promotion' => 'Set a promotional price before giving it a start or end.',

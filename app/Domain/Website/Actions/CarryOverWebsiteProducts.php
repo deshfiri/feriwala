@@ -6,6 +6,7 @@ use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Catalog\WholesalePriceResolver;
+use App\Domain\Order\WholesaleFloor;
 use App\Domain\Package\Entitlements;
 use App\Domain\Website\Data\WebsitePricingTerms;
 use App\Domain\Website\Enums\WebsiteProductStatus;
@@ -266,7 +267,7 @@ class CarryOverWebsiteProducts
             && $terms->refusalFor($promotion) === null
             && $promotion->lessThan($old->price)
             // No longer a discount the partner can afford: the price alone goes over (D144).
-            && ! $promotion->lessThan(app(WholesalePriceResolver::class)->highestUnitPrice($old->product))
+            && ! $promotion->lessThan(app(WholesaleFloor::class)->leastPrice($old->product, app(WholesalePriceResolver::class)->highestUnitPrice($old->product)))
             && ! ($old->promotion_ends_at?->isPast() ?? false)) {
             $choices['promotional_price'] = $promotion->toDecimal();
             $choices['promotion_starts_at'] = $old->promotion_starts_at?->toIso8601String();

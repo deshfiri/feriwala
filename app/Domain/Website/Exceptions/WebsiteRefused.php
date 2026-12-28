@@ -255,9 +255,9 @@ class WebsiteRefused extends RuntimeException
     }
 
     /** The discount is more than the partner's profit on the product (D144). */
-    public static function promotionBelowWholesale(Money $wholesale): self
+    public static function promotionBelowWholesale(Money $least): self
     {
-        return new self(__('website.refused.promotion_below_wholesale', ['wholesale' => $wholesale->format()]), 'promotional_price');
+        return new self(__('website.refused.promotion_below_wholesale', ['least' => $least->format()]), 'promotional_price');
     }
 
     /** The administrator holds this setting for this product (§15.1). */

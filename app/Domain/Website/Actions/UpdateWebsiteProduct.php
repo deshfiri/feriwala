@@ -5,6 +5,7 @@ namespace App\Domain\Website\Actions;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Catalog\WholesalePriceResolver;
+use App\Domain\Order\WholesaleFloor;
 use App\Domain\Package\Entitlements;
 use App\Domain\Website\Data\WebsitePricingTerms;
 use App\Domain\Website\Enums\WebhookEvent;
@@ -45,6 +46,7 @@ class UpdateWebsiteProduct
         protected RecordAuditLog $audit,
         protected SyncWebsiteProduct $sync,
         protected WholesalePriceResolver $wholesalePrices,
+        protected WholesaleFloor $floor,
     ) {}
 
     /**
@@ -204,7 +206,7 @@ class UpdateWebsiteProduct
     /**
      * A promotion is the partner's own discount, so it comes out of their
      * profit and stops at the wholesale price (D144) — the dearest variation's,
-     * as one price covers them all.
+     * as one price covers them all, with any tax inside the price on top.
      *
      * @throws WebsiteRefused
      */
@@ -214,10 +216,10 @@ class UpdateWebsiteProduct
             return;
         }
 
-        $wholesale = $this->wholesalePrices->highestUnitPrice($selection->product);
+        $least = $this->floor->leastPrice($selection->product, $this->wholesalePrices->highestUnitPrice($selection->product));
 
-        if ($promotion->currency === $wholesale->currency && $promotion->lessThan($wholesale)) {
-            throw WebsiteRefused::promotionBelowWholesale($wholesale);
+        if ($promotion->currency === $least->currency && $promotion->lessThan($least)) {
+            throw WebsiteRefused::promotionBelowWholesale($least);
         }
     }
 

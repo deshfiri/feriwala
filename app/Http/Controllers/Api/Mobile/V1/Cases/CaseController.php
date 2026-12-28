@@ -20,6 +20,7 @@ use App\Domain\Order\Exceptions\ReturnRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderReturn;
 use App\Domain\Order\Queries\ReturnEligibility;
+use App\Domain\Order\Queries\StorefrontProductOptions;
 use App\Domain\Website\Models\Website;
 use App\Http\Controllers\Api\Mobile\V1\Cases\Concerns\PresentsCasesToMobile;
 use App\Http\Controllers\Api\Mobile\V1\MobileController;
@@ -141,6 +142,27 @@ class CaseController extends MobileController
             'evidence_limits' => $this->evidenceLimits($this->uploads->maxBytes(), $this->uploads->maxPerCase()),
             'can_request' => $report['eligible'] && $this->managesStoreOf($actor, $record),
         ]);
+    }
+
+    /**
+     * Search replacement products
+     *
+     * The products an exchange of this order may be replaced with, up to 40
+     * matching `search` by name or BPC. `replacements` of the request form holds
+     * only the first ones. `404` for another account's order.
+     *
+     * @response array{data: list<array{sku: string, label: string, price: array{amount: string, currency: string, formatted: string}, image: string|null, stock: int|null}>}
+     */
+    public function replacementProducts(Request $request, string $order, StorefrontProductOptions $options): JsonResponse
+    {
+        $account = $this->businessAccountFor($request);
+        $record = $this->storeOrderFor($account->id, $order);
+
+        abort_unless($this->managesStoreOf($this->person($request), $record), 403);
+
+        $website = Website::query()->withManualChannel()->findOrFail($record->website_id);
+
+        return new JsonResponse(['data' => $options->forOrder($record, $website, (string) $request->query('search', ''))]);
     }
 
     /**

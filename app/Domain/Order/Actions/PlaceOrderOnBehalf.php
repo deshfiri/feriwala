@@ -120,6 +120,17 @@ class PlaceOrderOnBehalf
             throw WebsiteOrderRefused::invalidMobileNumber();
         }
 
+        // Derived from the key, so the same form submitted twice is one order.
+        $reference = 'PO-'.Str::upper(substr(hash('sha256', $idempotencyKey), 0, 10));
+
+        // Sent again after its answer was lost: the order it placed, whatever
+        // has become of the prices and the stock since (that order holds some).
+        $placed = $website->exists ? $this->orders->existingFor($website, $reference) : null;
+
+        if ($placed !== null && $placed->idempotency_key === WebsiteOrderSubmission::keyFor($website->id, $idempotencyKey)) {
+            return [$placed, false];
+        }
+
         $items = $this->normalised($items);
         $coupon = WebsiteCouponClaim::from($couponCode, $paymentMethod, $mobile);
         $quote = $this->priced($website, $items, $discount, $deliveryLocation, $coupon, $paymentMethod);
@@ -140,8 +151,7 @@ class PlaceOrderOnBehalf
         // The figures come from the ERP's own quote, so the claim the intake
         // checks is the price the Partner was shown a moment ago.
         $submission = new WebsiteOrderSubmission(
-            // Derived from the key, so the same form submitted twice is one order.
-            reference: 'PO-'.Str::upper(substr(hash('sha256', $idempotencyKey), 0, 10)),
+            reference: $reference,
             idempotencyKey: $idempotencyKey,
             customer: new WebsiteCustomerDetails(
                 name: trim($customer['name']),

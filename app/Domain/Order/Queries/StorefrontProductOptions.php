@@ -52,13 +52,13 @@ class StorefrontProductOptions
     }
 
     /**
-     * Up to 40 products the partner is eligible to sell matching `$search`, at
-     * the price a manual order takes them at. What this storefront publishes
+     * Up to 40 products (or `$limit`) the partner is eligible to sell matching
+     * `$search`, at the price a manual order takes them at. What this storefront publishes
      * comes first. Nothing is selected or published by being listed here.
      *
      * @return list<array{sku: string, label: string, price: array<string, mixed>, image: string|null, stock: int|null}>
      */
-    public function searchCatalogue(Website $website, string $search): array
+    public function searchCatalogue(Website $website, string $search, int $limit = self::LIMIT): array
     {
         $search = trim($search);
         $account = $website->businessAccount;
@@ -71,6 +71,7 @@ class StorefrontProductOptions
         $products = $this->eligibility->query($account, SalesChannel::PartnerSelling)
             ->when($search !== '', fn ($query) => $this->search->apply($query, $search))
             ->with([
+                'category.parent',
                 'variants' => fn ($variants) => $variants->where('is_active', true)->with('values'),
                 'media' => fn ($media) => $media->where('type', ProductMedia::TYPE_IMAGE)->orderBy('position'),
             ])
@@ -78,7 +79,7 @@ class StorefrontProductOptions
             ->orderByDesc($published)
             ->orderBy('name')
             ->orderBy('products.id')
-            ->limit(self::LIMIT)
+            ->limit($limit)
             ->get();
 
         /** @var Collection<int, WebsiteProduct> $selections */

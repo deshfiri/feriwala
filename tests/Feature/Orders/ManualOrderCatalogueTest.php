@@ -2,6 +2,7 @@
 
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Enums\FeeType;
+use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Inventory\Enums\StockBucket;
@@ -18,6 +19,9 @@ use App\Domain\Order\Queries\StorefrontProductOptions;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
+use App\Domain\Tax\Enums\TaxMode;
+use App\Domain\Tax\Models\TaxRate;
+use App\Domain\Tax\Models\TaxRule;
 use App\Domain\Website\Actions\UpdateWebsiteProduct;
 use App\Domain\Website\CodTerms;
 use App\Domain\Website\Enums\WebsiteProductStatus;
@@ -33,6 +37,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
+use Laravel\Sanctum\Sanctum;
 
 /*
  * Manual orders (D144): with or without a storefront, from the whole eligible
@@ -237,6 +242,45 @@ describe('without a storefront', function () {
     });
 });
 
+describe('paid online without a storefront', function () {
+    beforeEach(function () {
+        $settings = app(SettingsRepository::class);
+        $settings->define('payment.sslcommerz.mode', 'payment', SettingType::String, 'sandbox');
+        $settings->define('payment.sslcommerz.sandbox.store_id', 'payment', SettingType::String, 'store', isEncrypted: true);
+        $settings->define('payment.sslcommerz.sandbox.store_password', 'payment', SettingType::String, 'pass', isEncrypted: true);
+
+        manualOrderTestPlace('business', [manualOrderTestProduct()->sku => 1], [
+            'payment_method' => 'online',
+            'payment_window_minutes' => 1440,
+            'customer_email' => 'ayesha@example.com',
+            'send_email' => true,
+        ])->assertSessionHasNoErrors();
+        $this->order = manualOrderTestOrders()->sole();
+        auth()->logout();
+    });
+
+    it('tells the customer how the payment went, never sending them to Banij\'s sign-in page', function (PaymentStatus $status, string $title) {
+        $this->order->payment->forceFill(['status' => $status])->saveQuietly();
+
+        $page = $this->post(route('website-orders.payment.return', $this->order->public_id))->assertStatus(303)->headers->get('Location');
+
+        $this->get($page)
+            ->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertSee($title)
+            ->assertSee($this->account->name);
+        $this->get($page, ['Accept-Language' => 'bn'])->assertOk()->assertDontSee($title);
+    })->with([
+        'confirming' => [PaymentStatus::Pending, 'Checking your payment'],
+        'paid' => [PaymentStatus::Paid, 'Payment received'],
+        'not finished' => [PaymentStatus::Initiated, 'Payment not completed'],
+    ]);
+
+    it('opens only from its own signed address', function () {
+        $this->get(route('payments.result', ['order' => $this->order->public_id, 'payment' => 'return']))->assertForbidden();
+    });
+});
+
 describe('the whole catalogue', function () {
     beforeEach(function () {
         $this->website = manualOrderTestStorefront();
@@ -279,6 +323,48 @@ describe('the whole catalogue', function () {
         manualOrderTestQuote($this->website->public_id, [$product->sku => 1])
             ->assertOk()
             ->assertJsonPath('data.lines.0.unit_price.amount', '1500.00');
+    });
+
+    it('counts the tax inside a price as nobody\'s profit, in the price offered and in a promotion', function () {
+        TaxRate::factory()->percent(15)->create();
+        TaxRule::factory()->create(['mode' => TaxMode::Inclusive]);
+        $product = manualOrderTestProduct(['suggested_selling_price' => Money::fromDecimal('1600.00'), 'minimum_selling_price' => null]);
+
+        // 1500 + 15% is the least that leaves the wholesale price.
+        manualOrderTestQuote($this->website->public_id, [$product->sku => 1])
+            ->assertOk()
+            ->assertJsonPath('data.lines.0.unit_price.amount', '1725.00');
+        manualOrderTestPlace($this->website->public_id, [$product->sku => 7])->assertSessionHasNoErrors();
+
+        $listing = manualOrderTestListing($this->website, $product, '2500.00');
+        $promote = fn (string $price) => app(UpdateWebsiteProduct::class)->handle($listing, $this->partner, ['promotional_price' => $price]);
+
+        expect(fn () => $promote('1724.99'))->toThrow(WebsiteRefused::class, '1,725.00')
+            ->and($promote('1725.00')->promotional_price?->toDecimal())->toBe('1725.00');
+    });
+
+    it('offers the mobile app what the storefront publishes first, and the rest by searching', function () {
+        $listed = manualOrderTestProduct(['name' => 'Zari shawl']);
+        manualOrderTestListing($this->website, $listed, '2600.00');
+        manualOrderTestPlace($this->website->public_id, [$listed->sku => 1])->assertSessionHasNoErrors();
+        $order = manualOrderTestOrders()->sole();
+
+        foreach (range(1, 41) as $number) {
+            websiteTestProduct(['name' => 'Cotton saree '.$number]);
+        }
+
+        Sanctum::actingAs($this->partner);
+
+        $this->getJson(route('mobile.v1.cases.create', $order->public_id))
+            ->assertOk()
+            ->assertJsonCount(42, 'replacements')
+            ->assertJsonPath('replacements.0.sku', $listed->sku);
+        $this->getJson(route('mobile.v1.cases.replacement-products', ['order' => $order->public_id, 'search' => 'saree 41']))
+            ->assertOk()
+            ->assertJsonPath('data.0.label', 'Cotton saree 41');
+
+        Sanctum::actingAs(manualOrderTestAccount()->owner);
+        $this->getJson(route('mobile.v1.cases.replacement-products', $order->public_id))->assertNotFound();
     });
 
     it('leaves out what the business may not sell', function (array $attributes) {
@@ -453,4 +539,28 @@ describe('a price under the wholesale price', function () {
 
         expect(manualOrderTestOrders()->sole()->items()->sole()->unit_price->toDecimal())->toBe('1400.00');
     });
+
+    it('answers the same order sent again, though it now holds the units it was judged by', function () {
+        websiteTestOwns($this->account, $this->product, 5);
+        $token = ['token' => (string) Str::uuid()];
+
+        manualOrderTestPlace($this->website->public_id, [$this->product->sku => 5], $token)->assertSessionHasNoErrors();
+        manualOrderTestPlace($this->website->public_id, [$this->product->sku => 5], $token)
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('store-orders.show', manualOrderTestOrders()->sole()->public_id));
+    });
+});
+
+it('lets an order filled from the Partner\'s own units be edited by the rule it was placed under', function () {
+    $website = manualOrderTestStorefront();
+    $product = manualOrderTestProduct();
+    websiteTestOwns($this->account, $product, 5);
+
+    // ৳1900 each after the discount: under Banij's minimum of ৳2000, which is not held on the Partner's own units.
+    manualOrderTestPlace($website->public_id, [$product->sku => 5], ['discount' => '3000.00'])->assertSessionHasNoErrors();
+    $order = manualOrderTestOrders()->sole();
+
+    manualOrderTestEdit($order, ['lines' => [['id' => $order->items()->sole()->public_id, 'quantity' => 4]]])->assertSessionHasNoErrors();
+
+    expect($order->refresh()->revision_number)->toBe(1);
 });

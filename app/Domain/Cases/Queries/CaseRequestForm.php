@@ -19,6 +19,9 @@ use App\Support\Money\Currency;
  */
 class CaseRequestForm
 {
+    /** How many products are offered before anything is searched for. */
+    private const int CHOICES = 100;
+
     public function __construct(
         protected StorefrontProductOptions $products,
     ) {}
@@ -44,7 +47,8 @@ class CaseRequestForm
 
     /**
      * The products a store sells, for choosing a replacement that is not the
-     * same one; for an order the partner took by hand, those they may sell (D144).
+     * same one; for an order the partner took by hand, those they may sell (D144),
+     * what the store publishes first.
      *
      * @return list<array{sku: string, label: string}>
      */
@@ -53,7 +57,7 @@ class CaseRequestForm
         if ($order->placed_manually) {
             return array_map(
                 fn (array $option) => ['sku' => $option['sku'], 'label' => $option['label']],
-                $this->products->searchCatalogue($website, ''),
+                $this->products->searchCatalogue($website, '', self::CHOICES),
             );
         }
 
@@ -62,7 +66,7 @@ class CaseRequestForm
             ->where('status', WebsiteProductStatus::Published->value)
             ->whereHas('product')
             ->with('product:id,name,sku')
-            ->limit(100)
+            ->limit(self::CHOICES)
             ->get()
             ->map(fn (WebsiteProduct $selection) => ['sku' => $selection->product->sku, 'label' => $selection->product->name])
             ->sortBy('label')

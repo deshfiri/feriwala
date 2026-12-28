@@ -14,6 +14,7 @@ use App\Http\Controllers\InterfaceLinesController;
 use App\Http\Controllers\LegacyVendorPathController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\Payment\PaymentLinkController;
+use App\Http\Controllers\Payment\PaymentResultController;
 use App\Http\Controllers\ShortLinkController;
 use App\Http\Controllers\Tracking\GoogleAdsOfflineConversionsController;
 use App\Http\Controllers\Webhook\CourierWebhookController;
@@ -396,6 +397,13 @@ Route::withoutMiddleware('web')
     ->get('pay/{token}', PaymentLinkController::class)
     ->where('token', '[A-Za-z0-9_-]{32,64}')
     ->name('payments.link');
+
+// How it went, for the customer of an order with no shop to send them back to
+// (D144): signed, so only the customer who paid is sent here.
+Route::withoutMiddleware('web')
+    ->middleware(['signed', 'throttle:payment-links'])
+    ->get('pay/order/{order}', PaymentResultController::class)
+    ->name('payments.result');
 
 require __DIR__.'/settings.php';
 
