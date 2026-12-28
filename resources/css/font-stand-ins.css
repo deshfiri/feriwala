@@ -1,0 +1,172 @@
+/*
+ * What a first visit's text is drawn in until Poppins and Li Ador Noirrit arrive
+ * (D142): Arial on Apple and Windows, Roboto on Android, and for Bangla the face
+ * the device has. Each is made the size of the one it stands in for, so a line
+ * keeps its height and nearly its length, and the page its place when they
+ * change; only a line that just fits may break elsewhere. `--font-sans`
+ * (app.css) names them after Banij's own two.
+ *
+ * The sizes come from 2,400 of the interface's own lines per language, measured
+ * with each device's font against ours. Digits, and the signs inside an amount,
+ * have one of their own: in Poppins they are narrower than its letters.
+ *
+ * Only characters Poppins and Li Ador Noirrit have themselves: whatever they
+ * lack (an arrow, another alphabet) is drawn as it always was.
+ */
+@font-face {
+    font-family: 'Arial as Poppins';
+    src: local('Arial'), local('ArialMT');
+    font-weight: 400 500;
+    font-display: swap;
+    size-adjust: 113%;
+    ascent-override: 92.9%;
+    descent-override: 31%;
+    unicode-range:
+        U+0020-002A, U+003B-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02BC,
+        U+02C6, U+02DA, U+02DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2022,
+        U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215;
+}
+
+@font-face {
+    font-family: 'Arial as Poppins';
+    src: local('Arial'), local('ArialMT');
+    font-weight: 400 500;
+    font-display: swap;
+    size-adjust: 102%;
+    ascent-override: 102.9%;
+    descent-override: 34.3%;
+    unicode-range: U+002B-003A;
+}
+
+@font-face {
+    font-family: 'Arial as Poppins';
+    src: local('Arial Bold'), local('Arial-BoldMT');
+    font-weight: 600 700;
+    font-display: swap;
+    size-adjust: 106.5%;
+    ascent-override: 98.6%;
+    descent-override: 32.9%;
+    unicode-range:
+        U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02BC, U+02C6, U+02DA,
+        U+02DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026,
+        U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215;
+}
+
+@font-face {
+    font-family: 'Roboto as Poppins';
+    src: local('Roboto'), local('Roboto-Regular');
+    font-weight: 400 500;
+    font-display: swap;
+    size-adjust: 113%;
+    ascent-override: 92.9%;
+    descent-override: 31%;
+    unicode-range:
+        U+0020-002A, U+003B-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02BC,
+        U+02C6, U+02DA, U+02DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2022,
+        U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215;
+}
+
+@font-face {
+    font-family: 'Roboto as Poppins';
+    src: local('Roboto'), local('Roboto-Regular');
+    font-weight: 400 500;
+    font-display: swap;
+    size-adjust: 102.5%;
+    ascent-override: 102.4%;
+    descent-override: 34.1%;
+    unicode-range: U+002B-003A;
+}
+
+@font-face {
+    font-family: 'Roboto as Poppins';
+    src: local('Roboto Bold'), local('Roboto-Bold');
+    font-weight: 600 700;
+    font-display: swap;
+    size-adjust: 113.5%;
+    ascent-override: 92.5%;
+    descent-override: 30.8%;
+    unicode-range:
+        U+0020-002A, U+003B-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02BC,
+        U+02C6, U+02DA, U+02DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2022,
+        U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215;
+}
+
+@font-face {
+    font-family: 'Roboto as Poppins';
+    src: local('Roboto Bold'), local('Roboto-Bold');
+    font-weight: 600 700;
+    font-display: swap;
+    size-adjust: 103%;
+    ascent-override: 101.9%;
+    descent-override: 34%;
+    unicode-range: U+002B-003A;
+}
+
+@font-face {
+    font-family: 'Noto as Li Ador';
+    src: local('Noto Sans Bengali'), local('NotoSansBengali-Regular');
+    font-weight: 400 500;
+    font-display: swap;
+    size-adjust: 88%;
+    ascent-override: 110.2%;
+    descent-override: 39.8%;
+    unicode-range: U+0964-0965, U+0980-09FF, U+200C-200D, U+25CC;
+}
+
+@font-face {
+    font-family: 'Noto as Li Ador';
+    src:
+        local('Noto Sans Bengali SemiBold'), local('NotoSansBengali-SemiBold'),
+        local('Noto Sans Bengali Bold'), local('NotoSansBengali-Bold');
+    font-weight: 600 700;
+    font-display: swap;
+    size-adjust: 87.5%;
+    ascent-override: 110.9%;
+    descent-override: 40%;
+    unicode-range: U+0964-0965, U+0980-09FF, U+200C-200D, U+25CC;
+}
+
+@font-face {
+    font-family: 'Kohinoor as Li Ador';
+    src: local('Kohinoor Bangla'), local('KohinoorBangla-Regular');
+    font-weight: 400 500;
+    font-display: swap;
+    size-adjust: 91%;
+    ascent-override: 106.6%;
+    descent-override: 38.5%;
+    unicode-range: U+0964-0965, U+0980-09FF, U+200C-200D, U+25CC;
+}
+
+@font-face {
+    font-family: 'Kohinoor as Li Ador';
+    src: local('Kohinoor Bangla Semibold'), local('KohinoorBangla-Semibold');
+    font-weight: 600 700;
+    font-display: swap;
+    size-adjust: 89%;
+    ascent-override: 109%;
+    descent-override: 39.3%;
+    unicode-range: U+0964-0965, U+0980-09FF, U+200C-200D, U+25CC;
+}
+
+/*
+ * Firefox leaves a stand-in alone while the font before it is on its way, unless
+ * the stand-in is already loaded. Two hidden letters load it; no other browser
+ * needs this.
+ */
+@supports (-moz-appearance: none) {
+    html::before,
+    html::after {
+        position: absolute;
+        visibility: hidden;
+        font:
+            400 0/0 'Arial as Poppins',
+            'Roboto as Poppins',
+            'Noto as Li Ador',
+            'Kohinoor as Li Ador';
+        content: 'a0\0995';
+    }
+
+    html::after {
+        font-weight: 600;
+    }
+}

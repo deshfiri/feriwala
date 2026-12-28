@@ -5,7 +5,6 @@ import babel from '@rolldown/plugin-babel';
 import tailwindcss from '@tailwindcss/vite';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
-import { bunny } from 'laravel-vite-plugin/fonts';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 
 const appEntry = fileURLToPath(
@@ -73,20 +72,6 @@ export default defineConfig(({ isSsrBuild }) => ({
         laravel({
             input: ['resources/css/app.css', 'resources/js/app.tsx'],
             refresh: true,
-            fonts: [
-                bunny('Poppins', {
-                    weights: [400, 500, 600, 700],
-                }),
-                // `--font-bangla` (app.css) named this face, but nothing
-                // ever bundled it -- it only ever rendered on a visitor
-                // whose OS happened to already have a font of this exact
-                // name installed. Self-hosted the same way Poppins is, so
-                // Bangla text renders correctly everywhere, not by
-                // accident of the visitor's platform (D6).
-                bunny('Noto Sans Bengali', {
-                    weights: [400, 500, 600],
-                }),
-            ],
         }),
         inertia(),
         react(),
