@@ -73,6 +73,8 @@ return [
     ],
 
     'table' => [
+        'more_filters' => 'আরও ফিল্টার',
+        'filters_active' => ':countটি চালু',
         'search_placeholder' => 'খুঁজুন…',
         'columns' => 'কলাম',
         'rows_selected' => ':count টি নির্বাচিত',

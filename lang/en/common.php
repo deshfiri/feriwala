@@ -73,6 +73,8 @@ return [
     ],
 
     'table' => [
+        'more_filters' => 'More filters',
+        'filters_active' => ':count active',
         'search_placeholder' => 'Search…',
         'columns' => 'Columns',
         'rows_selected' => ':count selected',

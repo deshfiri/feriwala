@@ -227,10 +227,7 @@ class OrderController extends Controller
             // Store orders and wholesale orders, each its own section of the list.
             'section_counts' => $index->sectionCounts($filters),
             // One tab per stage (D50): the steps in order, then the exceptions.
-            'tabs' => array_map(fn (AdminOrderTab $tab) => [
-                'value' => $tab->value,
-                'kind' => $tab->stage() === null ? 'all' : ($tab->stage()->isStep() ? 'step' : 'exception'),
-            ], AdminOrderTab::cases()),
+            'tabs' => AdminOrderTab::board(),
             // Only the statuses the open tab's orders have now, with how many (owner 2026-12-26).
             'statuses' => $index->statusOptions($filters),
             // Only the sources some order came from (owner 2026-12-26).

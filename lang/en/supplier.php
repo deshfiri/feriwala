@@ -1054,7 +1054,7 @@ return [
             'expiring_documents' => 'Expiring documents',
         ],
         'all_suppliers' => 'All vendors',
-        'drafts' => 'Drafts (:count)',
+        'drafts' => 'Drafts',
         'no_drafts' => 'No drafts',
         'no_drafts_help' => 'A registration saved as a draft appears here to finish later.',
         'untitled_draft' => 'Untitled draft',

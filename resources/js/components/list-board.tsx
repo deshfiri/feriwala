@@ -1,0 +1,282 @@
+import { Link } from '@inertiajs/react';
+import type { ComponentProps, ReactNode } from 'react';
+import { useTranslation } from '@/hooks/use-translation';
+import { cn } from '@/lib/utils';
+
+export type BoardItem = {
+    key: string;
+    label: string;
+    /** How many the choice holds; left out where there is nothing to count. */
+    count?: number;
+    active: boolean;
+    /** Some of them stand out: "3 waiting for you". `label` says it in words. */
+    badge?: { count: number; label: string };
+    /** A page of its own, or a choice made on this one. */
+    href?: string;
+    prefetch?: boolean;
+    onSelect?: () => void;
+    test?: string;
+};
+
+/** `tabs` narrow a list, `nav` are pages of their own, `toggles` a choice inside a form row. */
+type BoardKind = 'tabs' | 'nav' | 'toggles';
+
+/**
+ * Which part of a list is shown, in one card above it (owner, 2026-12-29):
+ * the sections of a list on a line of their own ({@see BoardSections}), and a
+ * thin tile for each status with how many it holds ({@see BoardTiles}). The
+ * same board on every panel, for staff, partners and vendors alike: no icons,
+ * nothing that scrolls sideways, and the open choice in the brand colour.
+ */
+export default function ListBoard({
+    className,
+    ...props
+}: ComponentProps<'div'>) {
+    return (
+        <div
+            className={cn(
+                'bg-card @container overflow-hidden rounded-xl border shadow-sm',
+                className,
+            )}
+            {...props}
+        />
+    );
+}
+
+/**
+ * How many, exact up to 9,999 and short from there ("12K", "1.23M"), so the
+ * board keeps its shape however many there are. The exact number shows on
+ * hover and is what a screen reader says.
+ */
+export function BoardCount({ value }: { value: number }) {
+    const { locale } = useTranslation();
+    const exact = value.toLocaleString(locale);
+
+    if (value < 10_000) {
+        return exact;
+    }
+
+    return (
+        <span title={exact}>
+            <span aria-hidden="true">
+                {value.toLocaleString(locale, {
+                    notation: 'compact',
+                    maximumSignificantDigits: value < 100_000 ? 2 : 3,
+                })}
+            </span>
+            <span className="sr-only">{exact}</span>
+        </span>
+    );
+}
+
+/**
+ * The sections of a list along the top of the board, the open one underlined.
+ * On a phone they share its width, each count under its name.
+ */
+export function BoardSections({
+    items,
+    label,
+    kind = 'tabs',
+    ...props
+}: {
+    items: BoardItem[];
+    label: string;
+    kind?: BoardKind;
+    /** Kept as it is while the next page of the same frame opens. */
+    'data-stays'?: string;
+}) {
+    return (
+        <BoardRow
+            kind={kind}
+            label={label}
+            className="grid auto-cols-fr grid-flow-col not-last:border-b not-last:*:-mb-px @min-[44rem]:flex @min-[44rem]:pl-2"
+            {...props}
+        >
+            {items.map((item) => (
+                <BoardChoice
+                    key={item.key}
+                    item={item}
+                    kind={kind}
+                    className={cn(
+                        'focus-visible:ring-ring/50 flex h-13 flex-col items-center justify-center border-b-2 px-1 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset @min-[44rem]:flex-row @min-[44rem]:gap-2 @min-[44rem]:px-4',
+                        item.active
+                            ? 'border-brand text-brand'
+                            : 'text-muted-foreground hover:text-foreground border-transparent',
+                    )}
+                >
+                    {item.label}
+                    {item.count !== undefined && (
+                        <span className="text-xs font-normal tabular-nums">
+                            <BoardCount value={item.count} />
+                        </span>
+                    )}
+                </BoardChoice>
+            ))}
+        </BoardRow>
+    );
+}
+
+/**
+ * One thin tile for each status: two to a row on a phone (the first takes the
+ * whole row when they are an odd number), four on a tablet, and one row from
+ * there.
+ */
+export function BoardTiles({
+    items,
+    label,
+    kind = 'tabs',
+    className,
+    ...props
+}: {
+    items: BoardItem[];
+    label: string;
+    kind?: BoardKind;
+    className?: string;
+    'data-test'?: string;
+}) {
+    return (
+        <BoardRow
+            kind={kind}
+            label={label}
+            className={cn(
+                'grid grid-cols-2 gap-1 p-1.5 sm:grid-cols-4 @min-[44rem]:gap-1.5 @min-[44rem]:p-2 @min-[62rem]:flex @min-[62rem]:flex-wrap max-sm:[&>:first-child:nth-last-child(odd)]:col-span-2',
+                className,
+            )}
+            {...props}
+        >
+            {items.map((item) => (
+                <BoardTile
+                    key={item.key}
+                    item={item}
+                    kind={kind}
+                    className="text-[13px] @min-[44rem]:px-2.5 @min-[62rem]:flex-auto"
+                />
+            ))}
+        </BoardRow>
+    );
+}
+
+/** One thin tile: the name, and how many at its end. */
+export function BoardTile({
+    item,
+    kind = 'tabs',
+    className,
+}: {
+    item: BoardItem;
+    kind?: BoardKind;
+    className?: string;
+}) {
+    return (
+        <BoardChoice
+            item={item}
+            kind={kind}
+            className={cn(
+                'focus-visible:ring-ring flex h-8 min-w-0 items-center justify-between gap-1.5 rounded-md border px-2 font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none',
+                item.active
+                    ? 'border-brand bg-brand text-brand-foreground'
+                    : 'text-muted-foreground hover:border-brand-border hover:bg-brand-subtle',
+                className,
+            )}
+        >
+            <span className="min-w-0 truncate" title={item.label}>
+                {item.label}
+            </span>
+            {item.count !== undefined && (
+                <span
+                    className={cn(
+                        'shrink-0 font-semibold tabular-nums',
+                        !item.active && item.count > 0 && 'text-foreground',
+                    )}
+                >
+                    <BoardCount value={item.count} />
+                    {item.badge && (
+                        <>
+                            <span className="sr-only"> {item.badge.label}</span>
+                            <span
+                                aria-hidden="true"
+                                title={item.badge.label}
+                                className="bg-warning text-warning-foreground ml-1.5 rounded-full px-1.5 py-px text-xs"
+                            >
+                                <BoardCount value={item.badge.count} />
+                            </span>
+                        </>
+                    )}
+                </span>
+            )}
+        </BoardChoice>
+    );
+}
+
+function BoardRow({
+    kind,
+    label,
+    children,
+    ...props
+}: {
+    kind: BoardKind;
+    label: string;
+    children: ReactNode;
+    className?: string;
+}) {
+    if (kind === 'nav') {
+        return (
+            <nav aria-label={label} {...props}>
+                {children}
+            </nav>
+        );
+    }
+
+    return (
+        <div
+            role={kind === 'tabs' ? 'tablist' : 'group'}
+            aria-label={label}
+            {...props}
+        >
+            {children}
+        </div>
+    );
+}
+
+function BoardChoice({
+    item,
+    kind,
+    className,
+    children,
+}: {
+    item: BoardItem;
+    kind: BoardKind;
+    className: string;
+    children: ReactNode;
+}) {
+    const shared = {
+        className,
+        'data-test': item.test,
+        ...(kind === 'tabs' && {
+            role: 'tab',
+            'aria-selected': item.active,
+        }),
+        ...(kind === 'nav' && {
+            'aria-current': item.active ? ('page' as const) : undefined,
+        }),
+        ...(kind === 'toggles' && { 'aria-pressed': item.active }),
+    };
+
+    if (item.href !== undefined) {
+        return (
+            <Link
+                href={item.href}
+                preserveScroll
+                {...(item.prefetch && { prefetch: true, cacheFor: '5s' })}
+                {...shared}
+            >
+                {children}
+            </Link>
+        );
+    }
+
+    return (
+        <button type="button" onClick={item.onSelect} {...shared}>
+            {children}
+        </button>
+    );
+}

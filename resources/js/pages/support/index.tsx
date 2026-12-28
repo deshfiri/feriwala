@@ -1,6 +1,8 @@
 import { Head, Link } from '@inertiajs/react';
 import { LifeBuoy, Plus } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
+import MoreFilters from '@/components/data-table/more-filters';
+import { TOOLBAR_SELECT } from '@/components/data-table/toolbar-select';
 import DateField from '@/components/forms/date-field';
 import NativeSelect from '@/components/forms/native-select';
 import PageContainer from '@/components/page-container';
@@ -77,7 +79,7 @@ export default function SupportIndex({
             onChange={(event) =>
                 setFilter(key, event.target.value || undefined)
             }
-            className="w-auto min-w-36"
+            className={TOOLBAR_SELECT}
             data-test={`support-filter-${key}`}
         >
             <option value="">{all}</option>
@@ -223,6 +225,7 @@ export default function SupportIndex({
                             filters.to,
                         ].filter(Boolean).length
                     }
+                    inlineFilters
                     filters={
                         <>
                             <NativeSelect
@@ -235,7 +238,7 @@ export default function SupportIndex({
                                         event.target.value || undefined,
                                     )
                                 }
-                                className="sm:w-48"
+                                className={TOOLBAR_SELECT}
                             >
                                 <option value="">
                                     {t('support.all_statuses')}
@@ -264,25 +267,7 @@ export default function SupportIndex({
                                 categories,
                                 t('support.all_categories'),
                             )}
-                            {(['from', 'to'] as const).map((key) => (
-                                <label
-                                    key={key}
-                                    className="grid gap-1.5 text-sm md:flex md:items-center md:gap-1"
-                                >
-                                    <span className="text-muted-foreground">
-                                        {t(`support.${key}`)}
-                                    </span>
-                                    <DateField
-                                        className="w-full md:w-40"
-                                        value={filters[key] ?? ''}
-                                        onChange={(value) =>
-                                            setFilter(key, value || undefined)
-                                        }
-                                        data-test={`support-filter-${key}`}
-                                    />
-                                </label>
-                            ))}
-                            <label className="flex items-center gap-2 text-sm">
+                            <label className="flex items-center gap-2 text-sm whitespace-nowrap">
                                 <input
                                     type="checkbox"
                                     checked={filters.unread ?? false}
@@ -299,6 +284,34 @@ export default function SupportIndex({
                                 />
                                 {t('support.unread_only')}
                             </label>
+                            <MoreFilters
+                                active={
+                                    [filters.from, filters.to].filter(Boolean)
+                                        .length
+                                }
+                            >
+                                {(['from', 'to'] as const).map((key) => (
+                                    <label
+                                        key={key}
+                                        className="grid gap-1.5 text-sm md:flex md:items-center md:gap-1"
+                                    >
+                                        <span className="text-muted-foreground">
+                                            {t(`support.${key}`)}
+                                        </span>
+                                        <DateField
+                                            className="w-full md:w-40"
+                                            value={filters[key] ?? ''}
+                                            onChange={(value) =>
+                                                setFilter(
+                                                    key,
+                                                    value || undefined,
+                                                )
+                                            }
+                                            data-test={`support-filter-${key}`}
+                                        />
+                                    </label>
+                                ))}
+                            </MoreFilters>
                         </>
                     }
                     renderCard={(row) => (

@@ -8,7 +8,6 @@ import {
     type BillingFigures,
     type DocumentFilters,
 } from '@/components/finance-documents';
-import NativeSelect from '@/components/forms/native-select';
 import MoneyAmount from '@/components/money-amount';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
@@ -35,6 +34,8 @@ export type ReceiptRow = {
 type Props = {
     receipts: Paginator<ReceiptRow>;
     filters: DocumentFilters;
+    /** How many each state holds under the other filters. */
+    counts: Record<string, number>;
     figures: BillingFigures;
 };
 
@@ -46,9 +47,16 @@ type Props = {
  * pays; a receipt exists only because money arrived, which is why nothing
  * unsettled appears here at all.
  */
-export default function Receipts({ receipts, filters, figures }: Props) {
+export default function Receipts({
+    receipts,
+    filters,
+    counts,
+    figures,
+}: Props) {
     const { t, locale } = useTranslation();
-    const { setFilter } = useTableQuery({ only: ['receipts', 'filters'] });
+    const { setFilter } = useTableQuery({
+        only: ['receipts', 'filters', 'counts'],
+    });
     const date = (value: string) => new Date(value).toLocaleDateString(locale);
     const filtered = Object.values(filters).some(Boolean);
 
@@ -136,41 +144,29 @@ export default function Receipts({ receipts, filters, figures }: Props) {
         <>
             <Head title={t('package.receipts.title')} />
 
-            <FinanceDocumentsFrame current="receipts" figures={figures}>
+            <FinanceDocumentsFrame
+                current="receipts"
+                figures={figures}
+                states={[
+                    { value: 'refunded', label: t('package.receipts.refunds') },
+                ]}
+                counts={counts}
+                status={filters.status}
+                onStatus={(status) => setFilter('status', status)}
+            >
                 <DataTable
                     columns={columns}
                     paginator={receipts}
                     rowKey={(receipt) => receipt.id}
                     caption={t('package.receipts.title')}
                     searchPlaceholder={t('package.documents.search_receipts')}
-                    onlyReload={['receipts', 'filters']}
+                    onlyReload={['receipts', 'filters', 'counts']}
                     activeFilters={
-                        [filters.status, filters.from, filters.to].filter(
-                            Boolean,
-                        ).length
+                        [filters.from, filters.to].filter(Boolean).length
                     }
+                    inlineFilters
                     filters={
                         <>
-                            <NativeSelect
-                                size="sm"
-                                aria-label={t('package.invoices.status')}
-                                value={filters.status ?? ''}
-                                onChange={(event) =>
-                                    setFilter(
-                                        'status',
-                                        event.target.value || undefined,
-                                    )
-                                }
-                                className="w-auto min-w-36"
-                                data-test="receipt-status-filter"
-                            >
-                                <option value="">
-                                    {t('package.documents.all')}
-                                </option>
-                                <option value="refunded">
-                                    {t('package.receipts.refunds')}
-                                </option>
-                            </NativeSelect>
                             <DocumentDateRange
                                 filters={filters}
                                 setFilter={setFilter}

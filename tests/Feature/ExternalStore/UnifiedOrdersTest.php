@@ -3,6 +3,7 @@
 use App\Domain\Account\Enums\AccountRole;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\ExternalStore\Enums\ExternalStoreStatus;
+use App\Domain\Order\Enums\AdminOrderTab;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Models\Order;
@@ -176,6 +177,32 @@ describe('the list', function () {
             ->assertInertia(fn (Assert $page) => $page
                 ->where('orders.data', fn ($rows) => collect($rows)->pluck('id')->contains($wholesale->public_id)
                     && collect($rows)->every(fn ($row) => $row['stage'] === $wholesale->stage->value)));
+    });
+
+    it('counts the orders at each stage under the other filters, for the same tiles the admin list has', function () {
+        unifiedOrdersWebsiteOrder($this->account);
+        $wholesale = Order::factory()->create(['business_account_id' => $this->account->id]);
+        // A stage's word, and a status only the store's own platform uses.
+        externalStoreRecordOrder($this->store, ['status' => 'cancelled']);
+        externalStoreRecordOrder($this->store, ['id' => 2, 'order_number' => 'SECOND-77', 'status' => 'draft']);
+        Order::factory()->create();
+
+        $expected = Order::query()->where('business_account_id', $this->account->id)->get()->countBy(fn (Order $order) => $order->stage->value);
+
+        $this->actingAs($this->owner)
+            ->get(route('orders.index', ['status' => 'cancelled']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('orders.data', 1)
+                ->where('tabs', AdminOrderTab::board())
+                // The tile chosen narrows the list, never the other tiles' counts.
+                ->where('counts.all', 4)
+                ->where('counts.cancelled', 1 + ($expected['cancelled'] ?? 0))
+                ->where('counts.'.$wholesale->refresh()->stage->value, $expected[$wholesale->stage->value])
+                ->missing('counts.draft'));
+
+        $this->actingAs($this->owner)
+            ->get(route('orders.wholesale'))
+            ->assertInertia(fn (Assert $page) => $page->where('counts.all', 1)->where('counts.cancelled', 0));
     });
 
     it('shows no other business\'s orders, of any kind', function () {

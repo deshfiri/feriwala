@@ -1,18 +1,18 @@
 import { Head, Link } from '@inertiajs/react';
 import { PackageSearch, Undo2 } from 'lucide-react';
-import { useRef } from 'react';
+import ListBoard, { BoardTiles } from '@/components/list-board';
 import DataTable from '@/components/data-table/data-table';
+import MoreFilters from '@/components/data-table/more-filters';
+import { TOOLBAR_SELECT } from '@/components/data-table/toolbar-select';
 import DateField from '@/components/forms/date-field';
 import NativeSelect from '@/components/forms/native-select';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import { useKeepInView } from '@/components/section-tabs';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
-import { cn } from '@/lib/utils';
 import { index as casesIndex } from '@/routes/admin/cases';
 import { show as showCourierReturn } from '@/routes/admin/cases/courier-returns';
 import { show as showDamage } from '@/routes/admin/cases/damages';
@@ -106,10 +106,6 @@ export default function AdminCases({
         filters.from,
         filters.to,
     ].filter(Boolean).length;
-    const tabsRef = useRef<HTMLDivElement>(null);
-
-    useKeepInView(tabsRef, `[data-tab-key="${activeType ?? 'all'}"]`);
-
     const visibleTabs = TABS.filter(
         (tab) => tab.key === 'all' || options.kinds.includes(tab.key),
     );
@@ -227,60 +223,32 @@ export default function AdminCases({
     ];
 
     const tabs = (
-        <div
-            ref={tabsRef}
-            role="tablist"
-            aria-label={t('cases.tabs.label')}
-            className="max-sm:edge-fade-x -mx-4 flex snap-x scroll-px-4 gap-1 overflow-x-auto border-b px-4 max-lg:scrollbar-none sm:mx-0 sm:scroll-px-0 sm:px-0"
-        >
-            {visibleTabs.map((tab) => {
-                const selected = (activeType ?? 'all') === tab.key;
-                const count = counts[tab.key];
+        <ListBoard>
+            <BoardTiles
+                label={t('cases.tabs.label')}
+                items={visibleTabs.map((tab) => {
+                    const count = counts[tab.key];
 
-                return (
-                    <button
-                        key={tab.key}
-                        type="button"
-                        role="tab"
-                        aria-selected={selected}
-                        data-tab-key={tab.key}
-                        onClick={() => setFilter('type', tab.type)}
-                        className={cn(
-                            'focus-visible:ring-ring -mb-px flex shrink-0 snap-start items-center gap-2 border-b-2 px-3 py-2 text-sm whitespace-nowrap focus-visible:ring-2 focus-visible:outline-none',
-                            selected
-                                ? 'border-primary text-foreground font-medium'
-                                : 'text-muted-foreground hover:text-foreground border-transparent',
-                        )}
-                    >
-                        {t(`cases.tabs.${tab.key}`)}
-                        {count && (
-                            <span className="bg-muted rounded-full px-1.5 text-xs tabular-nums">
-                                {count.total}
-                                {count.actionable > 0 && (
-                                    <span className="sr-only">
-                                        {' '}
-                                        {t('cases.tabs.waiting', {
-                                            count: String(count.actionable),
-                                        })}
-                                    </span>
-                                )}
-                            </span>
-                        )}
-                        {count && count.actionable > 0 && (
-                            <span
-                                aria-hidden="true"
-                                title={t('cases.tabs.waiting', {
-                                    count: String(count.actionable),
-                                })}
-                                className="bg-warning text-warning-foreground rounded-full px-1.5 text-xs tabular-nums"
-                            >
-                                {count.actionable}
-                            </span>
-                        )}
-                    </button>
-                );
-            })}
-        </div>
+                    return {
+                        key: tab.key,
+                        label: t(`cases.tabs.${tab.key}`),
+                        count: count?.total,
+                        active: (activeType ?? 'all') === tab.key,
+                        badge:
+                            count && count.actionable > 0
+                                ? {
+                                      count: count.actionable,
+                                      label: t('cases.tabs.waiting', {
+                                          count: String(count.actionable),
+                                      }),
+                                  }
+                                : undefined,
+                        onSelect: () => setFilter('type', tab.type),
+                        test: `case-tab-${tab.key}`,
+                    };
+                })}
+            />
+        </ListBoard>
     );
 
     // Kinds share stage names ("Waiting to receive", "Received"). Across every
@@ -326,7 +294,7 @@ export default function AdminCases({
     );
 
     const filterBar = (
-        <div className="flex flex-wrap items-center gap-2">
+        <>
             {waitingButton}
             <NativeSelect
                 size="sm"
@@ -335,7 +303,7 @@ export default function AdminCases({
                 onChange={(event) =>
                     setFilter('status', event.target.value || undefined)
                 }
-                className="sm:w-44"
+                className={TOOLBAR_SELECT}
             >
                 <option value="">{t('cases.filters.all_statuses')}</option>
                 {statusOptions.map((option) => (
@@ -355,7 +323,7 @@ export default function AdminCases({
                 onChange={(event) =>
                     setFilter('partner', event.target.value || undefined)
                 }
-                className="sm:w-44"
+                className={TOOLBAR_SELECT}
             >
                 <option value="">{t('cases.filters.all_partners')}</option>
                 {options.partners.map((partner) => (
@@ -372,7 +340,7 @@ export default function AdminCases({
                 onChange={(event) =>
                     setFilter('store', event.target.value || undefined)
                 }
-                className="sm:w-40"
+                className={TOOLBAR_SELECT}
             >
                 <option value="">{t('cases.filters.all_stores')}</option>
                 {options.stores.map((store) => (
@@ -382,46 +350,63 @@ export default function AdminCases({
                 ))}
             </NativeSelect>
 
-            <NativeSelect
-                size="sm"
-                aria-label={t('cases.filters.responsibility')}
-                value={filters.responsibility ?? ''}
-                onChange={(event) =>
-                    setFilter('responsibility', event.target.value || undefined)
+            <MoreFilters
+                active={
+                    [filters.responsibility, filters.from, filters.to].filter(
+                        Boolean,
+                    ).length
                 }
-                className="sm:w-40"
             >
-                <option value="">
-                    {t('cases.filters.any_responsibility')}
-                </option>
-                <option value="partner">{t('cases.parties.partner')}</option>
-                <option value="banij">{t('cases.parties.banij')}</option>
-            </NativeSelect>
+                <NativeSelect
+                    size="sm"
+                    aria-label={t('cases.filters.responsibility')}
+                    value={filters.responsibility ?? ''}
+                    onChange={(event) =>
+                        setFilter(
+                            'responsibility',
+                            event.target.value || undefined,
+                        )
+                    }
+                    className="sm:w-48"
+                >
+                    <option value="">
+                        {t('cases.filters.any_responsibility')}
+                    </option>
+                    <option value="partner">
+                        {t('cases.parties.partner')}
+                    </option>
+                    <option value="banij">{t('cases.parties.banij')}</option>
+                </NativeSelect>
 
-            {/* In the phone's filter sheet the label sits above its field. */}
-            <label className="grid gap-1.5 text-xs md:flex md:items-center">
-                <span className="text-muted-foreground">
-                    {t('cases.filters.from')}
-                </span>
-                <DateField
-                    value={filters.from ?? ''}
-                    onChange={(value) => setFilter('from', value || undefined)}
-                    size="sm"
-                    className="w-full md:w-40"
-                />
-            </label>
-            <label className="grid gap-1.5 text-xs md:flex md:items-center">
-                <span className="text-muted-foreground">
-                    {t('cases.filters.to')}
-                </span>
-                <DateField
-                    value={filters.to ?? ''}
-                    onChange={(value) => setFilter('to', value || undefined)}
-                    size="sm"
-                    className="w-full md:w-40"
-                />
-            </label>
-        </div>
+                {/* In the phone's filter sheet the label sits above its field. */}
+                <label className="grid gap-1.5 text-xs md:flex md:items-center">
+                    <span className="text-muted-foreground">
+                        {t('cases.filters.from')}
+                    </span>
+                    <DateField
+                        value={filters.from ?? ''}
+                        onChange={(value) =>
+                            setFilter('from', value || undefined)
+                        }
+                        size="sm"
+                        className="w-full md:w-40"
+                    />
+                </label>
+                <label className="grid gap-1.5 text-xs md:flex md:items-center">
+                    <span className="text-muted-foreground">
+                        {t('cases.filters.to')}
+                    </span>
+                    <DateField
+                        value={filters.to ?? ''}
+                        onChange={(value) =>
+                            setFilter('to', value || undefined)
+                        }
+                        size="sm"
+                        className="w-full md:w-40"
+                    />
+                </label>
+            </MoreFilters>
+        </>
     );
 
     return (
@@ -448,6 +433,7 @@ export default function AdminCases({
                         'counts',
                         'waiting_to_receive',
                     ]}
+                    inlineFilters
                     filters={filterBar}
                     activeFilters={activeFilters}
                     renderCard={(row) => (

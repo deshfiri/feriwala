@@ -8,7 +8,6 @@ import {
     type BillingFigures,
     type DocumentFilters,
 } from '@/components/finance-documents';
-import NativeSelect from '@/components/forms/native-select';
 import MoneyAmount from '@/components/money-amount';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
@@ -38,6 +37,8 @@ export type InvoiceRow = {
 type Props = {
     invoices: Paginator<InvoiceRow>;
     filters: DocumentFilters;
+    /** How many each state holds under the other filters. */
+    counts: Record<string, number>;
     figures: BillingFigures;
 };
 
@@ -49,9 +50,16 @@ type Props = {
  * the pill carries its own label. Whether an invoice has been paid comes from
  * its payment on the server, so the list cannot disagree with the money.
  */
-export default function Invoices({ invoices, filters, figures }: Props) {
+export default function Invoices({
+    invoices,
+    filters,
+    counts,
+    figures,
+}: Props) {
     const { t, locale } = useTranslation();
-    const { setFilter } = useTableQuery({ only: ['invoices', 'filters'] });
+    const { setFilter } = useTableQuery({
+        only: ['invoices', 'filters', 'counts'],
+    });
     const date = (value: string) => new Date(value).toLocaleDateString(locale);
     const filtered = Object.values(filters).some(Boolean);
 
@@ -129,44 +137,30 @@ export default function Invoices({ invoices, filters, figures }: Props) {
         <>
             <Head title={t('package.invoices.title')} />
 
-            <FinanceDocumentsFrame current="invoices" figures={figures}>
+            <FinanceDocumentsFrame
+                current="invoices"
+                figures={figures}
+                states={[
+                    { value: 'paid', label: t('package.invoices.paid') },
+                    { value: 'unpaid', label: t('package.invoices.unpaid') },
+                ]}
+                counts={counts}
+                status={filters.status}
+                onStatus={(status) => setFilter('status', status)}
+            >
                 <DataTable
                     columns={columns}
                     paginator={invoices}
                     rowKey={(invoice) => invoice.id}
                     caption={t('package.invoices.title')}
                     searchPlaceholder={t('package.documents.search_invoices')}
-                    onlyReload={['invoices', 'filters']}
+                    onlyReload={['invoices', 'filters', 'counts']}
                     activeFilters={
-                        [filters.status, filters.from, filters.to].filter(
-                            Boolean,
-                        ).length
+                        [filters.from, filters.to].filter(Boolean).length
                     }
+                    inlineFilters
                     filters={
                         <>
-                            <NativeSelect
-                                size="sm"
-                                aria-label={t('package.invoices.status')}
-                                value={filters.status ?? ''}
-                                onChange={(event) =>
-                                    setFilter(
-                                        'status',
-                                        event.target.value || undefined,
-                                    )
-                                }
-                                className="w-auto min-w-36"
-                                data-test="invoice-status-filter"
-                            >
-                                <option value="">
-                                    {t('package.documents.all')}
-                                </option>
-                                <option value="paid">
-                                    {t('package.invoices.paid')}
-                                </option>
-                                <option value="unpaid">
-                                    {t('package.invoices.unpaid')}
-                                </option>
-                            </NativeSelect>
                             <DocumentDateRange
                                 filters={filters}
                                 setFilter={setFilter}

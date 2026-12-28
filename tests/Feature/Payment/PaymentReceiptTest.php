@@ -264,6 +264,7 @@ describe('an account sees only its own', function () {
             ->get(route('subscription.receipts.index', ['status' => 'refunded']))
             ->assertInertia(fn (Assert $page) => $page
                 ->has('receipts.data', 1)
+                ->where('counts', ['all' => 2, 'refunded' => 1])
                 ->where('receipts.data.0.id', $refunded->public_id));
 
         $this->actingAs($this->account->owner)

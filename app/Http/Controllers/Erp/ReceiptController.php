@@ -51,17 +51,21 @@ class ReceiptController extends Controller
 
         $filters = DocumentFilters::from($request, ['refunded']);
 
-        $payments = Payment::query()
+        $documents = Payment::query()
             ->where('business_account_id', $account->id)
             // A receipt's number is its payment's reference with RCP- before it.
             ->when($filters['search'], fn ($query, string $term) => Search::in($query, $term, [Search::code("'RCP-' || payments.reference")]))
-            ->when($filters['status'] === 'refunded', fn ($query) => $query->whereIn('status', [PaymentStatus::Refunded, PaymentStatus::PartiallyRefunded]))
             ->when($filters['from'], fn ($query, string $day) => $query->whereDate('completed_at', '>=', $day))
             ->when($filters['to'], fn ($query, string $day) => $query->whereDate('completed_at', '<=', $day))
 
             // Money that actually arrived, which is the only thing a receipt
             // can be issued for.
-            ->whereNotNull('completed_at')
+            ->whereNotNull('completed_at');
+
+        $refunded = fn () => (clone $documents)->whereIn('status', [PaymentStatus::Refunded, PaymentStatus::PartiallyRefunded]);
+        $counts = ['all' => (clone $documents)->count(), 'refunded' => $refunded()->count()];
+
+        $payments = ($filters['status'] === 'refunded' ? $refunded() : clone $documents)
             ->with('allocations')
             ->orderByDesc('completed_at')
             // A stable tie-break: several payments can complete in the same
@@ -85,6 +89,8 @@ class ReceiptController extends Controller
                 'total' => $payments->total(),
             ],
             'filters' => $filters,
+            // How many each tile would show under the other filters.
+            'counts' => $counts,
             'figures' => app(BillingFigures::class)->forAccount($account),
         ]);
     }

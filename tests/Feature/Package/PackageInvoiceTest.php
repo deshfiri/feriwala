@@ -184,6 +184,8 @@ describe('the account\'s own invoices', function () {
             ->assertInertia(fn (Assert $page) => $page
                 ->has('invoices.data', 1)
                 ->where('invoices.data.0.number', $paid->number)
+                // Each tile's count, whichever one is chosen.
+                ->where('counts', ['all' => 2, 'paid' => 1, 'unpaid' => 1])
                 ->where('filters', ['search' => null, 'status' => 'paid', 'from' => null, 'to' => null]));
 
         $this->actingAs($this->account->owner)
