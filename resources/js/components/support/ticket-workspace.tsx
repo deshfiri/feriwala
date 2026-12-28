@@ -214,6 +214,8 @@ export default function TicketWorkspace({
                 >
                     <div
                         ref={scroller}
+                        // Its skeleton starts there too ({@see Traced}).
+                        data-opens-at-end=""
                         className="px-4 py-4 sm:px-5 sm:py-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain"
                         data-test="ticket-messages"
                     >

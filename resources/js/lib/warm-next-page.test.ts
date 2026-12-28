@@ -2,14 +2,20 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { answered, prefetch, resolveComponent } = vi.hoisted(() => ({
+const { answered, asked, prefetch, resolveComponent } = vi.hoisted(() => ({
     answered: [] as ((answer: unknown) => unknown)[],
+    asked: [] as ((request: unknown) => unknown)[],
     prefetch: vi.fn(),
     resolveComponent: vi.fn().mockResolvedValue({}),
 }));
 
 vi.mock('@inertiajs/react', () => ({
     http: {
+        onRequest: (handler: (request: unknown) => unknown) => {
+            asked.push(handler);
+
+            return () => asked.splice(asked.indexOf(handler), 1);
+        },
         onResponse: (handler: (answer: unknown) => unknown) => {
             answered.push(handler);
 
@@ -20,6 +26,10 @@ vi.mock('@inertiajs/react', () => ({
         prefetch,
         resolveComponent,
     },
+}));
+
+vi.mock('@/lib/skeleton/memory', () => ({
+    pageAt: (path: string) => (path === '/wallet' ? 'wallet/index' : null),
 }));
 
 const { componentOf, startWarmingNextPages } =
@@ -62,6 +72,51 @@ describe('the next page, made ready before it is asked for', () => {
 
         expect(answered[0]?.(answer)).toBe(answer);
         expect(resolveComponent).toHaveBeenCalledWith('wallet/index');
+    });
+
+    it('fetches the code of a page together with its data', () => {
+        const ask = (url: string, more: Record<string, unknown> = {}) => {
+            const request = {
+                method: 'get',
+                url,
+                ...more,
+                headers: {
+                    'X-Inertia': true,
+                    ...(more.headers as object | undefined),
+                },
+            };
+
+            expect(asked[0]?.(request)).toBe(request);
+        };
+
+        ask('/wallet?period=today');
+        expect(resolveComponent).toHaveBeenCalledExactlyOnceWith(
+            'wallet/index',
+        );
+
+        // A page it does not know, one that is sent, a part of a page, and
+        // what is no page: as before, once the answer says which it is.
+        ask('/somewhere');
+        ask('/wallet', { method: 'post' });
+        ask('/wallet', {
+            headers: { 'X-Inertia-Partial-Component': 'wallet/index' },
+        });
+        ask('/wallet', { headers: { 'X-Inertia': undefined } });
+        ask('https://example.com/wallet');
+        expect(resolveComponent).toHaveBeenCalledTimes(1);
+    });
+
+    it('says nothing when that code could not be fetched', async () => {
+        resolveComponent.mockRejectedValueOnce(new Error('gone'));
+        asked[0]?.({
+            method: 'get',
+            url: '/wallet',
+            headers: { 'X-Inertia': true },
+        });
+
+        // A rejection nobody handles would fail this run by itself.
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(resolveComponent).toHaveBeenCalledTimes(1);
     });
 
     it('reads only answers that are pages of Banij', () => {

@@ -19,10 +19,12 @@ const STORE = 'traces';
  * much that a remembered trace would draw the wrong page until it is visited
  * again: the old ones are dropped. 2: the dashboards were laid out anew
  * (2026-12-18). 3: onboarding was laid out anew, with the progress bar on every
- * step, and every panel traced again (2026-12-23).
+ * step, and every panel traced again (2026-12-23). 4: a trace is kept with the
+ * print of the shipped one ({@see Kept}), which from now on drops an old one by
+ * itself (2026-12-28).
  */
-const VERSION = 3;
-const KEPT_AT_HAND = 80;
+const VERSION = 4;
+const KEPT_AT_HAND = 120;
 
 const WIDTHS = [640, 768, 1024, 1280, 1536];
 
@@ -79,11 +81,40 @@ export function patternOf(pathname: string): string {
         .join('/');
 }
 
-const atHand = new Map<string, Trace>();
+/**
+ * What in an address chooses the look a page opens in: a tab, a module. Two of
+ * them are two screens to the eye, so each is remembered for itself.
+ */
+const LOOKS = ['tab', 'module', 'view'];
+const LOOK = /^[a-z][a-z_-]{0,40}$/;
 
-function keepAtHand(key: string, trace: Trace): void {
+/** The screen at an address: its kind, and the look it opens in where it says. */
+export function screenOf(url: URL): string {
+    const looks = LOOKS.flatMap((name) => {
+        const value = url.searchParams.get(name);
+
+        return value !== null && LOOK.test(value) ? [`${name}=${value}`] : [];
+    });
+
+    return `${patternOf(url.pathname)}${looks.length > 0 ? `?${looks.join('&')}` : ''}`;
+}
+
+/** Whether an address narrows its page down: a search, a filter, a later page. */
+const narrowed = (url: URL) =>
+    Array.from(url.searchParams.keys()).some((name) => !LOOKS.includes(name));
+
+/**
+ * A trace as it is kept. `print` is that of the trace shipped for the same
+ * screen at the time: once Banij ships another one, the screen was drawn anew,
+ * and what is remembered of it is of the old one.
+ */
+type Kept = { trace: Trace; print?: string };
+
+const atHand = new Map<string, Kept>();
+
+function keepAtHand(key: string, kept: Kept): void {
     atHand.delete(key);
-    atHand.set(key, trace);
+    atHand.set(key, kept);
 
     if (atHand.size > KEPT_AT_HAND) {
         atHand.delete(atHand.keys().next().value as string);
@@ -124,7 +155,7 @@ function database(): Promise<IDBDatabase | null> {
     return opened;
 }
 
-async function read(key: string): Promise<Trace | null> {
+async function read<Value>(key: string): Promise<Value | null> {
     const store = await database();
 
     if (store === null) {
@@ -139,7 +170,7 @@ async function read(key: string): Promise<Trace | null> {
                 .get(key);
 
             request.onsuccess = () =>
-                resolve((request.result as Trace | undefined) ?? null);
+                resolve((request.result as Value | undefined) ?? null);
             request.onerror = () => resolve(null);
         } catch {
             resolve(null);
@@ -147,7 +178,7 @@ async function read(key: string): Promise<Trace | null> {
     });
 }
 
-async function write(key: string, trace: Trace): Promise<void> {
+async function write(key: string, value: Kept | string): Promise<void> {
     const store = await database();
 
     try {
@@ -162,7 +193,7 @@ async function write(key: string, trace: Trace): Promise<void> {
         const quiet = (event: Event) => event.preventDefault();
         transaction.onerror = quiet;
         transaction.onabort = quiet;
-        transaction.objectStore(STORE).put(trace, key).onerror = quiet;
+        transaction.objectStore(STORE).put(value, key).onerror = quiet;
     } catch {
         // Full or refused: it is remembered for this visit only.
     }
@@ -180,24 +211,48 @@ export const sectionKey = (name: string) => `section:${name}`;
 
 const keyOf = (name: string, step: number) => `${step}|${name}`;
 
-/** Remember how `name` -- a screen's address, or a section -- looks at this width. */
-export function remember(name: string, trace: Trace, lasting = true): void {
+/** Remember how `name` -- a screen, or a section -- looks at this width. */
+export function remember(name: string, trace: Trace, print?: string): void {
     const key = keyOf(name, widthStep());
+    const kept = { trace, print };
 
-    keepAtHand(key, trace);
-
-    if (lasting) {
-        void write(key, trace);
-    }
+    keepAtHand(key, kept);
+    void write(key, kept);
 }
 
-/** What is known of `name` without waiting. */
-export function recall(name: string): Trace | null {
-    for (const step of steps(widthStep())) {
-        const trace = atHand.get(keyOf(name, step));
+/** Whether what is kept is of the screen as Banij ships it now, as far as is known. */
+const current = ({ print }: Kept, now?: string) =>
+    print === undefined || now === undefined || print === now;
 
-        if (trace) {
-            return trace;
+/** What is known of `name` without waiting. */
+export function recall(name: string, print?: string): Trace | null {
+    for (const step of steps(widthStep())) {
+        const kept = atHand.get(keyOf(name, step));
+
+        if (kept && current(kept, print)) {
+            return kept.trace;
+        }
+    }
+
+    return null;
+}
+
+/** What is known of `name`, looked up where it is not at hand. */
+async function lookUp(name: string, print?: string): Promise<Trace | null> {
+    const known = recall(name, print);
+
+    if (known) {
+        return known;
+    }
+
+    for (const step of steps(widthStep())) {
+        const key = keyOf(name, step);
+        const kept = await read<Kept>(key);
+
+        if (kept && current(kept, print)) {
+            keepAtHand(key, kept);
+
+            return kept.trace;
         }
     }
 
@@ -216,6 +271,12 @@ type Shipped = {
         string,
         { cards?: Trace['pieces']; table?: Trace['pieces'] }
     >;
+    /** A few letters that change when a screen's trace does, by route. */
+    prints?: Record<string, string>;
+    /** Addresses that only lead to another: `/settings` to `/settings/profile`. */
+    leads?: Record<string, string>;
+    /** The page each address opens (`admin/orders/index`), by route. */
+    pages?: Record<string, string>;
 };
 
 /** As the files hold it: much of a trace repeats, so it is kept a tenth its size. */
@@ -255,8 +316,23 @@ export function panelOf(pathname: string): string {
         : 'partner';
 }
 
-/** Fetch the traces shipped for a panel, once. */
-export async function fetchShipped(panel: string): Promise<void> {
+const fetching = new Map<string, Promise<void>>();
+
+/** Fetch the traces shipped for a panel, once, however many ask for them. */
+export function fetchShipped(panel: string): Promise<void> {
+    const under = fetching.get(panel);
+
+    if (under) {
+        return under;
+    }
+
+    const now = bringShipped(panel).finally(() => fetching.delete(panel));
+    fetching.set(panel, now);
+
+    return now;
+}
+
+async function bringShipped(panel: string): Promise<void> {
     const load = panels[panel];
 
     if (arrived.has(panel) || load === undefined) {
@@ -274,9 +350,16 @@ export async function fetchShipped(panel: string): Promise<void> {
     }
 }
 
+/** The shipped file a screen's address is in, and its route there. */
+function shippedAt(pathname: string): [Shipped | undefined, string] {
+    return [arrived.get(panelOf(pathname)), routeOf(pathname) ?? pathname];
+}
+
 function shippedFor(pathname: string): Trace | null {
-    const shipped = arrived.get(panelOf(pathname));
-    const screen = shipped?.screens[routeOf(pathname) ?? pathname];
+    const [shipped, route] = shippedAt(pathname);
+    const screen =
+        shipped?.screens[route] ??
+        shipped?.screens[shipped.leads?.[route] ?? ''];
     const pieces =
         widthStep() < TABLES_FROM
             ? (screen?.cards ?? screen?.table)
@@ -285,25 +368,119 @@ function shippedFor(pathname: string): Trace | null {
     return shipped && pieces ? { heads: shipped.heads, pieces } : null;
 }
 
+/** The page the address opens, where the shipped file knows it. */
+export function pageAt(pathname: string): string | null {
+    const [shipped, route] = shippedAt(pathname);
+
+    return (
+        shipped?.pages?.[route] ??
+        shipped?.pages?.[shipped.leads?.[route] ?? ''] ??
+        null
+    );
+}
+
+function printFor(pathname: string): string | undefined {
+    const [shipped, route] = shippedAt(pathname);
+
+    return (
+        shipped?.prints?.[route] ??
+        shipped?.prints?.[shipped.leads?.[route] ?? '']
+    );
+}
+
+/**
+ * Remember the screen at `url` as it looks now: this very page for a while, and
+ * its kind for the next one like it.
+ *
+ * A list searched, filtered or turned to a later page is not how its kind looks
+ * -- often it is empty, or down to one row -- so it stands for its kind only
+ * until the list itself has been seen.
+ */
+export async function rememberScreen(url: URL, trace: Trace): Promise<void> {
+    keepAtHand(keyOf(url.pathname + url.search, widthStep()), { trace });
+
+    // The routes come with it, and they tell a name in an address from a page.
+    await fetchShipped(panelOf(url.pathname));
+
+    const name = screenOf(url);
+    const print = printFor(url.pathname);
+
+    if (narrowed(url) && (await lookUp(name, print)) !== null) {
+        return;
+    }
+
+    remember(name, trace, print);
+}
+
+const leadKey = (pattern: string) => `lead|${pattern}`;
+const leads = new Map<string, string>();
+
+/**
+ * An address may only lead to another: `/admin/websites/:id` opens the Banij
+ * Link. Its skeleton is then that of the page it leads to, so where the last one
+ * of its kind led is remembered too.
+ */
+export function rememberLead(asked: URL, opened: URL): void {
+    const [from, to] = [patternOf(asked.pathname), screenOf(opened)];
+
+    if (to.split('?')[0] === from) {
+        if (leads.has(from)) {
+            leads.set(from, from);
+            void write(leadKey(from), from);
+        }
+
+        return;
+    }
+
+    if (leads.get(from) !== to) {
+        leads.set(from, to);
+        void write(leadKey(from), to);
+    }
+}
+
+async function leadOf(pattern: string): Promise<string | null> {
+    if (!leads.has(pattern)) {
+        leads.set(pattern, (await read<string>(leadKey(pattern))) ?? pattern);
+    }
+
+    const lead = leads.get(pattern);
+
+    return lead === undefined || lead === pattern ? null : lead;
+}
+
+/**
+ * What a screen may be kept as -- where its address leads, itself in its look,
+ * itself in any -- and the print it must have.
+ */
+function namesOf(url: URL, lead: string | null): [Set<string>, string?] {
+    return [
+        new Set([
+            ...(lead === null ? [] : [lead]),
+            screenOf(url),
+            patternOf(url.pathname),
+        ]),
+        lead === null ? printFor(url.pathname) : undefined,
+    ];
+}
+
 /**
  * The trace for the screen at `url`: that very page as it was a moment ago, or
  * the last one of its kind this browser showed, or the one shipped for it.
  * Null when nothing is known -- and then nothing is drawn, rather than a guess.
  */
 export async function traceFor(url: URL): Promise<Trace | null> {
-    const pattern = patternOf(url.pathname);
-    const known = recall(url.pathname + url.search) ?? recall(pattern);
+    const asIs = recall(url.pathname + url.search);
 
-    if (known) {
-        return known;
+    if (asIs) {
+        return asIs;
     }
 
-    for (const step of steps(widthStep())) {
-        const trace = await read(keyOf(pattern, step));
+    const [names, print] = namesOf(url, await leadOf(patternOf(url.pathname)));
+
+    for (const name of names) {
+        const trace = await lookUp(name, print);
 
         if (trace) {
-            keepAtHand(keyOf(pattern, step), trace);
-
             return trace;
         }
     }
@@ -311,6 +488,30 @@ export async function traceFor(url: URL): Promise<Trace | null> {
     // Already here as a rule; not yet when somebody is quick, or goes from one
     // panel's pages to a page all of them share.
     await fetchShipped(panelOf(url.pathname));
+
+    return shippedFor(url.pathname);
+}
+
+/**
+ * The same this instant, from what is at hand. The browser's own storage may be
+ * busy for longer than the page takes, on a slow device above all, and then no
+ * skeleton was drawn at all (2026-12-28).
+ */
+export function traceAtHand(url: URL): Trace | null {
+    const pattern = patternOf(url.pathname);
+    const lead = leads.get(pattern);
+    const [names, print] = namesOf(
+        url,
+        lead === undefined || lead === pattern ? null : lead,
+    );
+
+    for (const name of [url.pathname + url.search, ...names]) {
+        const trace = recall(name, print);
+
+        if (trace) {
+            return trace;
+        }
+    }
 
     return shippedFor(url.pathname);
 }
@@ -344,7 +545,7 @@ export async function bringSectionsToHand(): Promise<void> {
                 const key = cursor.key as string;
 
                 if (!atHand.has(key)) {
-                    keepAtHand(key, cursor.value as Trace);
+                    keepAtHand(key, cursor.value as Kept);
                 }
 
                 cursor.continue();
@@ -359,5 +560,6 @@ export async function bringSectionsToHand(): Promise<void> {
 export function forgetAll(): void {
     atHand.clear();
     arrived.clear();
+    leads.clear();
     routes = [];
 }

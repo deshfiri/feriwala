@@ -104,6 +104,64 @@ describe('the product search', () => {
     });
 });
 
+describe('the product search while it waits', () => {
+    const search = (term: string) => `/products?search=${term}`;
+    const open = () =>
+        render(
+            <ProductSearchSelect
+                value=""
+                selectedLabel={null}
+                onSelect={vi.fn()}
+                onClear={vi.fn()}
+                searchUrl={search}
+                ariaLabel="Product"
+            />,
+        );
+    const box = () => document.querySelector('[role="combobox"]')!;
+
+    it('stands in the outline of its rows from the moment it opens', async () => {
+        open();
+        fireEvent.focus(box());
+
+        expect(document.querySelector('[data-skeleton]')).not.toBeNull();
+        expect(document.querySelector('img')).toBeNull();
+        expect(document.body.textContent).not.toContain('no_results');
+
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(250);
+        });
+        expect(document.querySelector('[data-skeleton]')).toBeNull();
+        expect(document.querySelectorAll('[role="option"]')).toHaveLength(2);
+    });
+
+    it('takes no answer to letters that have changed since', async () => {
+        const answers: Record<string, (rows: ProductOption[]) => void> = {};
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(
+                (url: string) =>
+                    new Promise((resolve) => {
+                        answers[url] = (data) =>
+                            resolve({ json: async () => ({ data }) });
+                    }),
+            ),
+        );
+        open();
+        await openResults();
+        fireEvent.change(box(), { target: { value: 'cap' } });
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(250);
+        });
+
+        await act(async () => answers[search('cap')]([cap]));
+        await act(async () => answers[search('')]([shirt, cap]));
+
+        const options = document.querySelectorAll('[role="option"]');
+        expect(options).toHaveLength(1);
+        expect(options[0].textContent).toContain('Cap');
+    });
+});
+
 describe('a product photo', () => {
     it('shows the no-photo mark when the photo cannot be fetched', () => {
         const { container } = render(

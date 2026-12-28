@@ -99,6 +99,11 @@ class WebsiteController extends Controller
             // The whole paginator, so the table has its range and page size.
             'websites' => $websites->through(fn (Website $website) => [
                 ...$this->overview->summary($website),
+                // Straight to the part it opens on ({@see show}), not by way of
+                // an address that only leads there.
+                'url' => $request->user()?->can('administer', $website)
+                    ? route('admin.websites.integration.show', $website->public_id)
+                    : route('admin.websites.section', ['website' => $website->public_id, 'section' => 'status-and-history']),
                 'connection' => $connections->of($website),
                 'last_heard_at' => $website->lastHeardFrom()?->toIso8601String(),
             ]),

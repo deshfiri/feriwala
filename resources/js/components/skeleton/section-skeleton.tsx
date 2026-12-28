@@ -20,6 +20,29 @@ export type Shape = { table: Trace; cards?: Trace };
 
 const never = () => () => {};
 
+const prints = new WeakMap<Shape, string>();
+
+/**
+ * A few letters that change when the shipped shape does: what this browser
+ * remembers of a section is of the old one from then on, and is let go.
+ */
+function printOf(shape: Shape): string {
+    let print = prints.get(shape);
+
+    if (print === undefined) {
+        let sum = 5381;
+
+        for (const letter of JSON.stringify(shape)) {
+            sum = (Math.imul(sum, 33) ^ letter.charCodeAt(0)) >>> 0;
+        }
+
+        print = sum.toString(36);
+        prints.set(shape, print);
+    }
+
+    return print;
+}
+
 /** The skeleton of part of a page: as last shown here, or as shipped. */
 export function SectionSkeleton({
     name,
@@ -40,7 +63,9 @@ export function SectionSkeleton({
         () => true,
     );
     const [fromServer] = useState(painted);
-    const remembered = fromServer ? null : recall(sectionKey(name));
+    const remembered = fromServer
+        ? null
+        : recall(sectionKey(name), printOf(shape));
 
     if (remembered || !shape.cards) {
         return (
@@ -76,6 +101,7 @@ export function useRememberSection(
     section: RefObject<HTMLElement | null>,
     name: string,
     content: unknown,
+    shape: Shape,
 ): void {
     useEffect(() => {
         if (!content) {
@@ -89,10 +115,10 @@ export function useRememberSection(
                 return;
             }
 
-            remember(sectionKey(name), traceOf(element));
+            remember(sectionKey(name), traceOf(element), printOf(shape));
             keepHeight(name, element.getBoundingClientRect().height);
         }, 500);
 
         return () => clearTimeout(timer);
-    }, [section, name, content]);
+    }, [section, name, content, shape]);
 }

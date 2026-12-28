@@ -5,10 +5,18 @@ import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const page = vi.hoisted(() => ({ props: {} as Record<string, unknown> }));
+const page = vi.hoisted(() => ({
+    component: 'dashboard',
+    url: '/dashboard',
+    props: {} as Record<string, unknown>,
+}));
 
 vi.mock('@inertiajs/react', () => ({
-    usePage: () => ({ props: { translations: {}, ...page.props } }),
+    usePage: () => ({
+        component: page.component,
+        url: page.url,
+        props: { translations: {}, ...page.props },
+    }),
     Deferred: ({
         data,
         fallback,
@@ -22,6 +30,7 @@ vi.mock('@inertiajs/react', () => ({
 
 const { default: LateSection } = await import('./late-section');
 const { default: FetchedSection } = await import('./fetched-section');
+const { keepShown } = await import('@/lib/skeleton/last-shown');
 const { forgetAll, recall, remember, sectionKey } =
     await import('@/lib/skeleton/memory');
 
@@ -31,11 +40,12 @@ const shape = {
         pieces: [[0, '2 3'] as [number, string]],
     },
 };
-const section = (
+const sales = (figure: string) => (
     <LateSection name="sales" shape={shape} data="charts">
-        <div className="chart">Sales this month</div>
+        <div className="chart">{figure}</div>
     </LateSection>
 );
+const section = sales('Sales this month');
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 describe('a section whose data comes late', () => {
@@ -43,7 +53,10 @@ describe('a section whose data comes late', () => {
         vi.useFakeTimers();
         forgetAll();
         localStorage.clear();
+        page.component = 'dashboard';
+        page.url = '/dashboard';
         page.props = {};
+        keepShown('nowhere', 'nothing', null);
     });
 
     afterEach(() => vi.useRealTimers());
@@ -71,6 +84,8 @@ describe('a section whose data comes late', () => {
         ).toEqual({ 3: { sales: 0 } });
 
         cleanup();
+        // Come back to later, from another page.
+        keepShown('orders', 'nothing', null);
         page.props = {};
         const again = render(section).container;
 
@@ -105,6 +120,91 @@ describe('a section whose data comes late', () => {
         expect(root.querySelector('.remembered')).toBeNull();
         act(() => app.unmount());
         root.remove();
+    });
+
+    it('is there whole under its skeleton, which then comes off', async () => {
+        const { container, rerender } = render(section);
+
+        page.props = { charts: {} };
+        rerender(sales('Sales this month'));
+
+        expect(screen.getByText('Sales this month')).toBeInTheDocument();
+        expect(container.firstElementChild?.getAttribute('style') ?? '').toBe(
+            '',
+        );
+        expect(
+            container.querySelector('[data-skeleton].skeleton-leaving'),
+        ).not.toBeNull();
+        await wait(200);
+        expect(container.querySelector('[data-skeleton]')).toBeNull();
+    });
+
+    it('keeps the figures on the screen while the page sends for them again', async () => {
+        page.props = { charts: {} };
+        const { container, rerender } = render(section);
+        const box = () => container.firstElementChild;
+
+        // Another period, or the page's own menu entry: they are on their way.
+        page.url = '/dashboard?period=last_30_days';
+        page.props = {};
+        rerender(sales('nothing yet'));
+
+        expect(screen.getByText('Sales this month')).toBeInTheDocument();
+        expect(container.querySelector('[data-skeleton]')).toBeNull();
+        expect(box()).toHaveAttribute('aria-busy', 'true');
+        expect(box()).toHaveAttribute('data-refreshing');
+
+        page.props = { charts: {} };
+        rerender(sales('Sales of 30 days'));
+
+        expect(screen.getByText('Sales of 30 days')).toBeInTheDocument();
+        expect(container.querySelector('[data-skeleton]')).toBeNull();
+        expect(box()).not.toHaveAttribute('aria-busy');
+        expect(box()).not.toHaveAttribute('data-refreshing');
+    });
+
+    it.each([
+        ['another page', { url: '/admin/dashboard' }, {}],
+        [
+            'another person on the same page',
+            {},
+            { realtimeChannel: 'person.2' },
+        ],
+    ])('never shows them on %s', (_, where, props) => {
+        page.props = { charts: {}, realtimeChannel: 'person.1' };
+        render(section);
+        cleanup();
+
+        Object.assign(page, where);
+        page.props = { realtimeChannel: 'person.1', ...props };
+        const { container } = render(sales('nothing yet'));
+
+        expect(screen.queryByText('Sales this month')).toBeNull();
+        expect(container.querySelector('.shipped')).not.toBeNull();
+    });
+
+    it('lets go of a remembered look once another shape ships for it', async () => {
+        page.props = { charts: {} };
+        render(section);
+        await wait(600);
+        cleanup();
+        keepShown('orders', 'nothing', null);
+
+        page.props = {};
+        const { container } = render(
+            <LateSection
+                name="sales"
+                shape={{
+                    table: { ...shape.table, heads: ['div class="anew"'] },
+                }}
+                data="charts"
+            >
+                <div />
+            </LateSection>,
+        );
+
+        expect(container.querySelector('.anew')).not.toBeNull();
+        expect(container.querySelector('.chart')).toBeNull();
     });
 
     it('does the same for what a window fetches after it opens', () => {

@@ -25,12 +25,24 @@ export default function Traced({
     const root = useRef<HTMLElement>(null);
     const markup = useMemo(() => ({ __html: markupOf(trace) }), [trace]);
 
-    // Before it is painted, a row that was scrolled sideways is so again.
+    // Before it is painted: a row that was scrolled sideways is so again.
     useScrolledBack(() => {
         root.current
             ?.querySelectorAll<HTMLElement>('[data-scrolled]')
             .forEach((row) => {
                 row.scrollLeft = Number(row.dataset.scrolled);
+            });
+
+        // A conversation opens at its newest message: in its own panel on a
+        // computer, with the whole page on a phone.
+        root.current
+            ?.querySelectorAll<HTMLElement>('[data-opens-at-end]')
+            .forEach((part) => {
+                const scrolls =
+                    getComputedStyle(part).overflowY === 'auto'
+                        ? part
+                        : root.current!;
+                scrolls.scrollTop = scrolls.scrollHeight;
             });
     }, [markup]);
 

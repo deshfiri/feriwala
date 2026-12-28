@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { RowsFailed } from '@/components/content-library/collection-parts';
+import FetchedSection from '@/components/skeleton/fetched-section';
+import type { Shape } from '@/components/skeleton/section-skeleton';
 import {
     Sheet,
     SheetContent,
@@ -8,10 +10,10 @@ import {
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/sheet';
-import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import { askServer, dateLabel } from '@/lib/content-library';
 import { statistics } from '@/routes/admin/content-library/products';
+import statisticsShape from '@/skeletons/content-statistics.json';
 import type { AdminContentProduct } from '@/types/content-library';
 
 type Subject = Pick<AdminContentProduct, 'id' | 'name'>;
@@ -102,7 +104,7 @@ export default function DownloadStatistics({
     product: Subject | null;
     onClose: () => void;
 }) {
-    const { t, locale } = useTranslation();
+    const { t } = useTranslation();
     const { answer, failed, ask } = useAsked<Statistics>(
         product === null ? null : statistics.url(product.id),
     );
@@ -113,80 +115,79 @@ export default function DownloadStatistics({
             product={product}
             onClose={onClose}
         >
-            {answer === null ? (
-                failed ? (
-                    <RowsFailed onRetry={() => void ask()} />
-                ) : (
-                    <p role="status" className="flex justify-center p-8">
-                        <Spinner />
-                        <span className="sr-only">
-                            {t('common.states.loading')}
-                        </span>
-                    </p>
-                )
+            {answer === null && failed ? (
+                <RowsFailed onRetry={() => void ask()} />
             ) : (
-                <>
-                    <dl className="grid grid-cols-2 border-b text-sm">
-                        {(['downloads', 'partners'] as const).map((figure) => (
-                            <div key={figure} className="p-4">
-                                <dt className="text-muted-foreground text-xs">
-                                    {t(`content_library.admin.stat_${figure}`)}
-                                </dt>
-                                <dd className="text-lg font-semibold tabular-nums">
-                                    {answer[figure]}
-                                </dd>
-                            </div>
-                        ))}
-                    </dl>
-                    {answer.items.length === 0 ? (
-                        <p className="text-muted-foreground p-6 text-center text-sm">
-                            {t('content_library.admin.no_downloads')}
-                        </p>
-                    ) : (
-                        <table className="w-full text-sm">
-                            <thead className="text-muted-foreground text-left text-xs">
-                                <tr className="border-b">
-                                    <th className="px-4 py-2 font-medium">
-                                        {t('content_library.columns.name')}
-                                    </th>
-                                    <th className="px-2 py-2 text-right font-medium">
-                                        {t(
-                                            'content_library.admin.stat_downloads',
-                                        )}
-                                    </th>
-                                    <th className="px-2 py-2 text-right font-medium">
-                                        {t(
-                                            'content_library.admin.stat_viewers',
-                                        )}
-                                    </th>
-                                    <th className="px-4 py-2 text-right font-medium max-sm:hidden">
-                                        {t('content_library.admin.stat_last')}
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y tabular-nums">
-                                {answer.items.map((item) => (
-                                    <tr key={item.id}>
-                                        <td className="px-4 py-2">
-                                            {item.name}
-                                        </td>
-                                        <td className="px-2 py-2 text-right">
-                                            {item.downloads}
-                                        </td>
-                                        <td className="px-2 py-2 text-right">
-                                            {item.viewers}
-                                        </td>
-                                        <td className="text-muted-foreground px-4 py-2 text-right max-sm:hidden">
-                                            {item.last_at &&
-                                                dateLabel(item.last_at, locale)}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    )}
-                </>
+                <FetchedSection
+                    name="content-statistics"
+                    shape={statisticsShape as Shape}
+                    content={answer}
+                >
+                    {answer && <Figures {...answer} />}
+                </FetchedSection>
             )}
         </Panel>
+    );
+}
+
+function Figures({ items, ...totals }: Statistics) {
+    const { t, locale } = useTranslation();
+
+    return (
+        <>
+            <dl className="grid grid-cols-2 border-b text-sm">
+                {(['downloads', 'partners'] as const).map((figure) => (
+                    <div key={figure} className="p-4">
+                        <dt className="text-muted-foreground text-xs">
+                            {t(`content_library.admin.stat_${figure}`)}
+                        </dt>
+                        <dd className="text-lg font-semibold tabular-nums">
+                            {totals[figure]}
+                        </dd>
+                    </div>
+                ))}
+            </dl>
+            {items.length === 0 ? (
+                <p className="text-muted-foreground p-6 text-center text-sm">
+                    {t('content_library.admin.no_downloads')}
+                </p>
+            ) : (
+                <table className="w-full text-sm">
+                    <thead className="text-muted-foreground text-left text-xs">
+                        <tr className="border-b">
+                            <th className="px-4 py-2 font-medium">
+                                {t('content_library.columns.name')}
+                            </th>
+                            <th className="px-2 py-2 text-right font-medium">
+                                {t('content_library.admin.stat_downloads')}
+                            </th>
+                            <th className="px-2 py-2 text-right font-medium">
+                                {t('content_library.admin.stat_viewers')}
+                            </th>
+                            <th className="px-4 py-2 text-right font-medium max-sm:hidden">
+                                {t('content_library.admin.stat_last')}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody className="divide-y tabular-nums">
+                        {items.map((item) => (
+                            <tr key={item.id}>
+                                <td className="px-4 py-2">{item.name}</td>
+                                <td className="px-2 py-2 text-right">
+                                    {item.downloads}
+                                </td>
+                                <td className="px-2 py-2 text-right">
+                                    {item.viewers}
+                                </td>
+                                <td className="text-muted-foreground px-4 py-2 text-right max-sm:hidden">
+                                    {item.last_at &&
+                                        dateLabel(item.last_at, locale)}
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            )}
+        </>
     );
 }

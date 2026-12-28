@@ -5,10 +5,14 @@ import {
     fetchShipped,
     forgetAll,
     knowRoutes,
+    pageAt,
     panelOf,
     patternOf,
     recall,
     remember,
+    rememberLead,
+    rememberScreen,
+    screenOf,
     shipWith,
     traceFor,
     widthStep,
@@ -83,11 +87,173 @@ describe('remembering what screens look like', () => {
         remember('/orders/:id', trace('kind'));
         expect((await traceFor(url('/orders/42')))?.heads).toEqual(['kind']);
 
-        remember('/orders/42?tab=money', trace('page'), false);
+        await rememberScreen(url('/orders/42?tab=money'), trace('page'));
         expect((await traceFor(url('/orders/42?tab=money')))?.heads).toEqual([
             'page',
         ]);
         expect((await traceFor(url('/orders/43')))?.heads).toEqual(['kind']);
+    });
+
+    it('keeps the tabs of one page apart, and falls back on the page itself', async () => {
+        expect(screenOf(url('/admin/orders/42?tab=money&page=2'))).toBe(
+            '/admin/orders/:id?tab=money',
+        );
+        // A search, an id, a date: no look of its own, and nothing of anybody's.
+        expect(screenOf(url('/orders?search=Rahim&view=01J8Z3K4M5'))).toBe(
+            '/orders',
+        );
+
+        await rememberScreen(url('/orders/42'), trace('first tab'));
+        await rememberScreen(url('/orders/42?tab=money'), trace('money'));
+
+        const drawn = async (path: string) =>
+            (await traceFor(url(path)))?.heads[0];
+
+        expect(await drawn('/orders/43')).toBe('first tab');
+        expect(await drawn('/orders/43?tab=money')).toBe('money');
+        expect(await drawn('/orders/43?tab=notes')).toBe('first tab');
+    });
+
+    it('never lets a searched list stand for the list itself', async () => {
+        // The only one known so far: better than nothing.
+        await rememberScreen(url('/customers?search=x'), trace('empty'));
+        expect((await traceFor(url('/customers')))?.heads).toEqual(['empty']);
+
+        await rememberScreen(url('/customers'), trace('full'));
+        await rememberScreen(url('/customers?search=x'), trace('empty'));
+        expect((await traceFor(url('/customers')))?.heads).toEqual(['full']);
+        expect((await traceFor(url('/customers?search=x')))?.heads).toEqual([
+            'empty',
+        ]);
+    });
+
+    it('draws the page an address leads to, for as long as it leads there', async () => {
+        const site = url('/admin/websites/7');
+
+        await rememberScreen(
+            url('/admin/websites/7/integration'),
+            trace('banij link'),
+        );
+        expect(await traceFor(url('/admin/websites/8'))).toBeNull();
+
+        rememberLead(site, url('/admin/websites/7/integration'));
+        expect((await traceFor(url('/admin/websites/8')))?.heads).toEqual([
+            'banij link',
+        ]);
+
+        // Now it opens a page of its own.
+        rememberLead(site, site);
+        await rememberScreen(site, trace('own'));
+        expect((await traceFor(url('/admin/websites/8')))?.heads).toEqual([
+            'own',
+        ]);
+    });
+
+    it('draws the parts of a website each as itself, and what a shipped address leads to', async () => {
+        shipWith({
+            partner: async () => ({
+                default: {
+                    routes: [
+                        '/websites/:website',
+                        '/websites/:website/settings/design',
+                        '/websites/:website/settings/social',
+                    ],
+                    heads: ['design', 'social'],
+                    screens: {
+                        '/websites/:website/settings/design': { table: [[0]] },
+                        '/websites/:website/settings/social': { table: [[1]] },
+                    },
+                    leads: {
+                        '/websites/:website':
+                            '/websites/:website/settings/design',
+                    },
+                },
+            }),
+        });
+
+        const drawn = async (path: string) =>
+            (await traceFor(url(path)))?.pieces;
+
+        expect(await drawn('/websites/7/settings/design')).toEqual([[0]]);
+        expect(await drawn('/websites/7/settings/social')).toEqual([[1]]);
+        expect(await drawn('/websites/7')).toEqual([[0]]);
+
+        await rememberScreen(
+            url('/websites/7/settings/design'),
+            trace('seen design'),
+        );
+        expect(await drawn('/websites/9/settings/social')).toEqual([[1]]);
+    });
+
+    it('knows which page an address opens, itself or by where it leads', async () => {
+        shipWith({
+            partner: async () => ({
+                default: {
+                    routes: [
+                        '/orders/:order',
+                        '/settings',
+                        '/settings/profile',
+                    ],
+                    heads: [],
+                    screens: {},
+                    leads: { '/settings': '/settings/profile' },
+                    pages: {
+                        '/orders/:order': 'orders/show',
+                        '/settings/profile': 'settings/profile',
+                    },
+                },
+            }),
+        });
+
+        // Not here yet: nothing is known, and nothing is guessed.
+        expect(pageAt('/orders/42')).toBeNull();
+        await fetchShipped('partner');
+        expect(pageAt('/orders/42')).toBe('orders/show');
+        expect(pageAt('/settings')).toBe('settings/profile');
+        expect(pageAt('/customers')).toBeNull();
+    });
+
+    it('lets go of what it remembers of a screen that was drawn anew', async () => {
+        const ship = (print: string) =>
+            shipWith({
+                vendor: async () => ({
+                    default: {
+                        routes: ['/vendor/stock'],
+                        heads: [`shipped ${print}`],
+                        screens: { '/vendor/stock': { table: [[0]] } },
+                        prints: { '/vendor/stock': print },
+                    },
+                }),
+            });
+        const stock = url('/vendor/stock');
+
+        ship('old');
+        await rememberScreen(stock, trace('as it was'));
+        expect((await traceFor(url('/vendor/stock?page=2')))?.heads).toEqual([
+            'as it was',
+        ]);
+
+        // A trace kept with another print is of the old design.
+        remember('/vendor/stock', trace('as it was'), 'older still');
+        expect((await traceFor(url('/vendor/stock?page=2')))?.heads).toEqual([
+            'shipped old',
+        ]);
+    });
+
+    it('fetches a panel once, however many ask for it at the same time', async () => {
+        let asked = 0;
+
+        shipWith({
+            admin: async () => {
+                asked++;
+
+                return { default: { routes: [], heads: [], screens: {} } };
+            },
+        });
+        await Promise.all([fetchShipped('admin'), fetchShipped('admin')]);
+        await fetchShipped('admin');
+
+        expect(asked).toBe(1);
     });
 
     it('unpacks the files as they ship', async () => {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { startReloadingOnMissingCode } from '@/lib/reload-once';
+import { fetchedAhead, startReloadingOnMissingCode } from '@/lib/reload-once';
 
 /** A browser that keeps what listens to it, and counts how often it reloads. */
 function browser() {
@@ -39,6 +39,20 @@ describe('a page whose code is gone since the last deploy', () => {
 
         // Still gone after loading again: the error is shown, not another reload.
         expect(codeIsGone().defaultPrevented).toBe(false);
+        expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not reload for code fetched ahead: whatever is typed here stays', () => {
+        const { codeIsGone, reload } = browser();
+        startReloadingOnMissingCode();
+
+        fetchedAhead.begins('orders/index');
+        expect(codeIsGone().defaultPrevented).toBe(false);
+        expect(reload).not.toHaveBeenCalled();
+
+        // Its answer is in, so the page is being opened: now it matters.
+        fetchedAhead.ends('orders/index');
+        codeIsGone();
         expect(reload).toHaveBeenCalledTimes(1);
     });
 

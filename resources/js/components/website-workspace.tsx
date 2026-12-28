@@ -157,6 +157,7 @@ export default function WebsiteWorkspace({
                     <li key={place}>
                         <Link
                             href={href}
+                            prefetch
                             aria-current={place === lit ? 'page' : undefined}
                             // Drawn as the main sidebar draws its lines: the
                             // page open now in the solid brand fill.
@@ -195,7 +196,7 @@ export default function WebsiteWorkspace({
                     className="bg-card flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border p-4"
                 >
                     {website.logo_url ? (
-                        <span className="grid h-11 max-w-28 shrink-0 place-items-center overflow-hidden rounded-lg border bg-white p-1.5">
+                        <span className="grid h-11 max-w-28 min-w-11 shrink-0 place-items-center overflow-hidden rounded-lg border bg-white p-1.5">
                             <img
                                 src={website.logo_url}
                                 alt=""
@@ -269,7 +270,7 @@ export default function WebsiteWorkspace({
                         data-stays-for={website.id}
                     >
                         {website.logo_url ? (
-                            <span className="grid h-9 max-w-24 shrink-0 place-items-center overflow-hidden rounded-md border bg-white px-1.5">
+                            <span className="grid h-9 max-w-24 min-w-9 shrink-0 place-items-center overflow-hidden rounded-md border bg-white px-1.5">
                                 <img
                                     src={website.logo_url}
                                     alt=""

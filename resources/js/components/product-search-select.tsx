@@ -2,12 +2,15 @@ import { Package, Search, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import MoneyAmount from '@/components/money-amount';
+import FetchedSection from '@/components/skeleton/fetched-section';
+import type { Shape } from '@/components/skeleton/section-skeleton';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import { cn } from '@/lib/utils';
+import matchesShape from '@/skeletons/product-matches.json';
 
 export type ProductOption = {
     sku: string;
@@ -80,28 +83,41 @@ export default function ProductSearchSelect({
             return;
         }
 
-        const timer = window.setTimeout(async () => {
-            setLoading(true);
+        // From the first letter on, not from when the server is asked: until
+        // then the list said there were no matches.
+        setLoading(true);
 
+        const search = new AbortController();
+        const timer = window.setTimeout(async () => {
             try {
                 const response = await fetch(searchUrl(term), {
                     headers: { Accept: 'application/json' },
                     credentials: 'same-origin',
+                    signal: search.signal,
                 });
                 const body = (await response.json()) as {
                     data: ProductOption[];
                 };
 
-                setResults(body.data);
-                setActive(0);
+                if (!search.signal.aborted) {
+                    setResults(body.data);
+                    setActive(0);
+                }
             } catch {
-                setResults([]);
+                if (!search.signal.aborted) {
+                    setResults([]);
+                }
             } finally {
-                setLoading(false);
+                if (!search.signal.aborted) {
+                    setLoading(false);
+                }
             }
         }, 200);
 
-        return () => window.clearTimeout(timer);
+        return () => {
+            window.clearTimeout(timer);
+            search.abort();
+        };
     }, [open, term, disabled, searchUrl]);
 
     useEffect(() => {
@@ -234,10 +250,17 @@ export default function ProductSearchSelect({
                 }}
                 onFocus={() => setOpen(true)}
                 onKeyDown={onKeyDown}
+                data-test="product-search"
             />
 
             {open && !disabled && (
-                <ul
+                <FetchedSection
+                    as="ul"
+                    name="product-matches"
+                    shape={matchesShape as Shape}
+                    // The last matches stay until the next ones are here.
+                    content={loading && results.length === 0 ? null : results}
+                    remember={results.length > 0}
                     id={listId}
                     role="listbox"
                     className={cn(
@@ -247,9 +270,7 @@ export default function ProductSearchSelect({
                 >
                     {results.length === 0 ? (
                         <li className="text-muted-foreground px-3 py-3 text-sm">
-                            {loading
-                                ? t('store_orders.create.searching')
-                                : t('store_orders.create.no_products')}
+                            {t('store_orders.create.no_products')}
                         </li>
                     ) : (
                         results.map((option, index) => (
@@ -309,7 +330,7 @@ export default function ProductSearchSelect({
                             </li>
                         ))
                     )}
-                </ul>
+                </FetchedSection>
             )}
         </div>
     );

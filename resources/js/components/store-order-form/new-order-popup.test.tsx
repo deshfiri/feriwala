@@ -137,6 +137,36 @@ describe('New order popup', () => {
         ]);
     });
 
+    it('stands in its own outline until the form is there', async () => {
+        let send = () => {};
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(
+                () =>
+                    new Promise((resolve) => {
+                        send = () => resolve(answer());
+                    }),
+            ),
+        );
+        render(orderPage());
+        fireEvent.click(screen.getByRole('link', { name: 'New order' }));
+
+        const dialog = await screen.findByRole('dialog');
+        expect(dialog.querySelector('[data-skeleton]')).not.toBeNull();
+        expect(
+            screen.queryByLabelText('store_orders.create.customer_name'),
+        ).toBeNull();
+
+        await act(async () => send());
+        await waitFor(() =>
+            expect(dialog.querySelector('form')).toBeInTheDocument(),
+        );
+        // Whole under the outline, which then comes off it.
+        await waitFor(() =>
+            expect(dialog.querySelector('[data-skeleton]')).toBeNull(),
+        );
+    });
+
     it('leaves a click for a new tab, and one with no popup around it, to the browser', () => {
         render(orderPage());
         const link = screen.getByRole('link', { name: 'New order' });

@@ -10,6 +10,7 @@
  * piece named an element the file did not have, and every admin page opened
  * from the menu went white. Building and checking it here is what stops that.
  */
+import { createHash } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
 
 /**
@@ -44,6 +45,65 @@ export function trimmed(piece) {
             })
             .map(trimmed),
     ];
+}
+
+/** A part that may only be one of a few words: `design|home|details`. */
+const WORDS_ONLY = /^\(?([a-z][a-z0-9_-]*(?:\|[a-z][a-z0-9_-]*)+)\)?$/;
+
+/** More words than this are a list of things, not the parts of a screen. */
+const MOST_WORDS = 16;
+
+/**
+ * The addresses skeletons are kept by, from Banij's routes
+ * (scripts/lib/screen-routes.php): `/admin/orders/:order`.
+ *
+ * Where an open part may only be one of a few words, each word is a screen of
+ * its own: a website's `settings/design` and `settings/social` look nothing
+ * alike. Kept as one `settings/:section`, every one of them was drawn as the
+ * last one seen (2026-12-28).
+ */
+export function screenRoutes(routes) {
+    const written = routes
+        // `/admin/{path}` only sends old bookmarks on. Kept, it would claim every
+        // page added since the last run as its own.
+        .filter(({ name }) => !name?.startsWith('legacy.'))
+        .flatMap(({ uri, wheres = {} }) =>
+            `/${uri}`
+                .replace(/^\/\/$/, '/')
+                .split('/')
+                .reduce(
+                    (addresses, part) => {
+                        const open = /^\{(\w+)(?::\w+)?\??\}$/.exec(part)?.[1];
+                        const words =
+                            open &&
+                            WORDS_ONLY.exec(wheres[open] ?? '')?.[1].split('|');
+                        const parts =
+                            words && words.length <= MOST_WORDS
+                                ? words
+                                : [open ? `:${open}` : part];
+
+                        return addresses.flatMap((address) =>
+                            parts.map((each) => [...address, each]),
+                        );
+                    },
+                    [[]],
+                )
+                .map((parts) => parts.join('/') || '/'),
+        )
+        .filter((uri) => !/^\/(api|_|storage|up$|horizon|docs)/.test(uri));
+
+    return [...new Set(written)];
+}
+
+/** A few letters that change when what a screen's skeleton draws does. */
+export function printOf(heads, screen) {
+    const hash = createHash('sha1');
+
+    for (const kind of ['table', 'cards']) {
+        hash.update(screen[kind] ? expanded(heads, screen[kind]) : '-');
+    }
+
+    return hash.digest('base64url').slice(0, 7);
 }
 
 /** A panel file's contents, from its text. */
@@ -106,7 +166,7 @@ export function panelProblems(panel) {
         return ['the file holds no panel'];
     }
 
-    const { routes, heads, screens } = panel;
+    const { routes, heads, screens, prints = {}, leads = {} } = panel;
     const problems = [];
 
     if (!Array.isArray(routes)) {
@@ -132,8 +192,18 @@ export function panelProblems(panel) {
         );
     }
 
+    for (const [from, to] of Object.entries(leads)) {
+        if (!screens[to]) {
+            problems.push(`${from}: leads to ${to}, which has no skeleton`);
+        }
+    }
+
     for (const key of keys) {
         const screen = screens[key];
+
+        if (typeof prints[key] !== 'string') {
+            problems.push(`${key}: no print`);
+        }
 
         if (!screen || !Array.isArray(screen.table)) {
             problems.push(`${key}: no computer trace`);
@@ -259,13 +329,25 @@ export function screenTrace(panel, key, kind = 'table') {
  * - `redo(key)`: whether a fresh trace may replace that screen. A screen not
  *   to be redone keeps exactly the trace it had, even when a fresh one was
  *   taken on the way to another screen.
- * - A screen whose route is gone is dropped; one nobody reached keeps its
- *   trace.
+ * - A screen whose route is gone is dropped, and so is one named in `drop`; one
+ *   nobody reached keeps its trace.
+ * - `leads`: addresses that only led to another one. One with a screen of its
+ *   own is left out: it leads elsewhere now and then only.
+ * - `pages`: which page each address opened, so its code is fetched along with
+ *   its data.
  *
  * Heads are numbered afresh, in the order of the sorted screens, so the same
  * traces always give the same file.
  */
-export function buildPanel({ before, fresh, routes, redo }) {
+export function buildPanel({
+    before,
+    fresh,
+    routes,
+    redo,
+    leads = {},
+    pages = {},
+    drop = [],
+}) {
     const heads = [];
     const known = new Map();
     const number = (head) => {
@@ -284,11 +366,24 @@ export function buildPanel({ before, fresh, routes, redo }) {
         return (trim ? pieces.map(trimmed) : pieces).map(move);
     };
 
-    const report = { redone: [], added: [], kept: [], dropped: [] };
+    const report = {
+        redone: [],
+        added: [],
+        kept: [],
+        dropped: [],
+        /** Traced under an address Banij does not have: never written. */
+        strange: [],
+    };
     const chosen = {};
 
     for (const [key, screen] of Object.entries(fresh)) {
-        if (!redo(key)) {
+        if (!redo(key) || drop.includes(key)) {
+            continue;
+        }
+
+        if (!routes.includes(key)) {
+            report.strange.push(key);
+
             continue;
         }
 
@@ -301,7 +396,7 @@ export function buildPanel({ before, fresh, routes, redo }) {
             continue;
         }
 
-        if (!routes.includes(key)) {
+        if (!routes.includes(key) || drop.includes(key)) {
             report.dropped.push(key);
 
             continue;
@@ -330,7 +425,38 @@ export function buildPanel({ before, fresh, routes, redo }) {
         list.sort((a, b) => a.localeCompare(b));
     }
 
-    return { panel: { routes, heads, screens }, report };
+    const prints = Object.fromEntries(
+        Object.entries(screens).map(([key, screen]) => [
+            key,
+            printOf(heads, screen),
+        ]),
+    );
+    const leading = Object.fromEntries(
+        Object.entries({ ...before.leads, ...leads })
+            .filter(
+                ([from, to]) =>
+                    routes.includes(from) && !screens[from] && screens[to],
+            )
+            .sort(([a], [b]) => a.localeCompare(b)),
+    );
+
+    const opening = Object.fromEntries(
+        Object.entries({ ...before.pages, ...pages })
+            .filter(([route]) => routes.includes(route))
+            .sort(([a], [b]) => a.localeCompare(b)),
+    );
+
+    return {
+        panel: {
+            routes,
+            heads,
+            screens,
+            prints,
+            leads: leading,
+            pages: opening,
+        },
+        report,
+    };
 }
 
 /**

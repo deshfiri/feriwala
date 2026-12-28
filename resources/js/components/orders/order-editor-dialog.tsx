@@ -1270,8 +1270,16 @@ export default function OrderEditorDialog({
                                 aria-live="polite"
                                 className="bg-muted/40 min-w-0 space-y-4 border-t p-4 text-sm sm:p-6 lg:overflow-y-auto lg:border-t-0 lg:border-l"
                             >
-                                <h3 className="font-medium">
+                                {/* Beside the title, so the figures never move for it. */}
+                                <h3 className="flex items-center gap-2 font-medium">
                                     {t('orders.amend.preview.title')}
+                                    {dirty && previewing && (
+                                        <Spinner
+                                            aria-label={t(
+                                                'orders.amend.preview.calculating',
+                                            )}
+                                        />
+                                    )}
                                 </h3>
                                 {!dirty && (
                                     <p className="text-muted-foreground">
@@ -1301,12 +1309,6 @@ export default function OrderEditorDialog({
                                             </li>
                                         ))}
                                     </ul>
-                                )}
-                                {dirty && previewing && (
-                                    <p className="text-muted-foreground flex items-center gap-2">
-                                        <Spinner />{' '}
-                                        {t('orders.amend.preview.calculating')}
-                                    </p>
                                 )}
                                 {refusal && (
                                     <p className="text-danger" role="alert">

@@ -4,8 +4,7 @@ import {
     bringSectionsToHand,
     fetchShipped,
     panelOf,
-    patternOf,
-    remember,
+    rememberScreen,
 } from '@/lib/skeleton/memory';
 import { traceOf } from '@/lib/skeleton/trace';
 
@@ -50,7 +49,7 @@ export function useTraceScreens(content: RefObject<HTMLElement | null>): void {
                 !root ||
                 document.hidden ||
                 root.hasAttribute('inert') ||
-                root.querySelector('[data-skeleton]') ||
+                root.querySelector('[data-skeleton], [data-refreshing]') ||
                 root.getElementsByTagName('*').length > MOST_ELEMENTS
             ) {
                 return;
@@ -62,10 +61,7 @@ export function useTraceScreens(content: RefObject<HTMLElement | null>): void {
                 return;
             }
 
-            const { pathname, search } = window.location;
-
-            remember(patternOf(pathname), trace);
-            remember(pathname + search, trace, false);
+            void rememberScreen(new URL(window.location.href), trace);
             done = window.location.href;
         };
 
