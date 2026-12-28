@@ -4,6 +4,7 @@ namespace App\Domain\Order\Queries;
 
 use App\Domain\Order\Enums\OrderPaymentState;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderDeliveryOutcome;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Settings\PrintBrand;
 use App\Support\Barcode\Code128;
@@ -85,6 +86,10 @@ class OrderInvoiceDocument
             // What the courier collects at the door: the whole total for unpaid cash on delivery.
             'collect' => $cashOnDelivery && $payment !== OrderPaymentState::Paid ? $order->total->format() : null,
             'payment' => $payment?->value,
+            // Partly delivered: the invoice lists the whole order, so it says what of it was paid (D74).
+            'paid_in_part' => $cashOnDelivery && $payment === OrderPaymentState::Paid && OrderDeliveryOutcome::keptAndCounted($order)
+                ? OrderDeliveryOutcome::currentFor($order)?->collected_cod_amount?->format()
+                : null,
             'payment_method' => $cashOnDelivery ? 'cod' : ($order->payment === null ? null : 'online'),
             // Delivered by a courier: its logo, tracking and consignment ids on the invoice.
             'courier' => $shipment === null ? null : [

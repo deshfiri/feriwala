@@ -5,6 +5,7 @@ namespace App\Domain\Order\Enums;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderDeliveryOutcome;
 
 /**
  * Where an order's payment stands, in the words its account needs (§10.2).
@@ -41,7 +42,8 @@ enum OrderPaymentState: string
     /**
      * Where this order's payment stands, counting a delivered cash-on-delivery
      * order as paid: the courier collected the cash at the door, so "awaiting
-     * payment" would be wrong even though no gateway ever settled a payment.
+     * payment" would be wrong even though no gateway ever settled a payment. So is a
+     * partly delivered one, once staff recorded that the customer kept some of it (D74).
      */
     public static function forOrder(Order $order): ?self
     {
@@ -124,12 +126,24 @@ enum OrderPaymentState: string
      */
     public static function sql(string $order = 'o', string $payment = 'p'): string
     {
+        // OrderDeliveryOutcome::keptAndCounted(), kept equal by its test.
+        $keptAndCounted = <<<SQL
+            {$order}.delivery_status = 'partially_delivered' AND EXISTS (
+                SELECT 1 FROM order_delivery_outcomes counted
+                CROSS JOIN LATERAL jsonb_each_text(CASE WHEN jsonb_typeof(counted.kept_quantities) = 'object' THEN counted.kept_quantities END) AS kept(line, units)
+                WHERE counted.order_id = {$order}.id
+                    AND counted.outcome = 'partially_delivered'
+                    AND CAST(kept.units AS integer) > 0
+                    AND counted.revision = (SELECT MAX(latest.revision) FROM order_delivery_outcomes latest WHERE latest.order_id = {$order}.id)
+            )
+        SQL;
+
         return <<<SQL
             CASE
                 WHEN {$payment}.status IN ('draft', 'initiated', 'pending')
                     AND {$payment}.gateway IS NULL
                     AND {$order}.source = 'website'
-                    AND ({$order}.delivery_status = 'delivered' OR {$order}.status IN ('delivered', 'completed'))
+                    AND ({$order}.delivery_status = 'delivered' OR {$order}.status IN ('delivered', 'completed') OR ({$keptAndCounted}))
                 THEN 'paid'
             ELSE CASE {$payment}.status
                 WHEN 'draft' THEN 'awaiting'
@@ -148,6 +162,7 @@ enum OrderPaymentState: string
     protected static function deliveredToCustomer(Order $order): bool
     {
         return $order->delivery_status === OrderDeliveryStatus::Delivered
-            || in_array($order->status, [OrderStatus::Delivered, OrderStatus::Completed], true);
+            || in_array($order->status, [OrderStatus::Delivered, OrderStatus::Completed], true)
+            || OrderDeliveryOutcome::keptAndCounted($order);
     }
 }
