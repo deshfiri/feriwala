@@ -42,6 +42,10 @@ Staff may restrict single features of a business or vendor without suspending it
 
 Vendors have the same support ticket endpoints as partners, under `/supplier/support/tickets` (list, `create` form, open, show, `replies`, `close`, `reopen`, `rating`, `attachments/{id}`), open to any signed-in vendor, approved or not. A vendor's own messages have `from: vendor`; a ticket may point at a catalogue product only (`related_kind=product`, `related_id` its BPC). Notifications about a ticket carry `ticket` (its id).
 
+## Vendor orders that end (D131)
+
+When Banij no longer needs the goods, it cancels the vendor's order. `GET /supplier/fulfilment/{id}` tells that apart from an order the vendor turned down itself: both have `status: cancelled` with the reason in `cancelled_reason`, and `was_declined` is `true` only when the vendor turned it down. Show "Declined" or "Cancelled" by it. A step sent after Banij cancelled the order is refused with a message to show as it is; load the order again then.
+
 ## Vendor Platform fee (D140)
 
 What Banij pays a vendor for goods may carry a Platform fee. It is already off `net_amount` everywhere. `GET /supplier/payables`, `/supplier/payables/{id}`, `/supplier/fulfilment/{id}` and `payable` in `/supplier/allocations` carry `platform_fee`: `{ percent, base, amount }`, or `null` when there is none. Then show no line for it. A payable also carries `settled_amount` and `outstanding_amount`: what is paid and what is still to come. Until Banij pays, the fee follows the rate in force, so it can change; say it is set on payment. `payable_totals` in `/supplier/wallet` adds `platform_fees`, and its other figures are after the fee.

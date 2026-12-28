@@ -1,7 +1,6 @@
 <?php
 
 use App\Domain\Audit\Models\AuditLog;
-use App\Domain\Catalog\Models\Product;
 use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\Models\Warehouse;
@@ -14,8 +13,6 @@ use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\WholesaleDestination;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderHoldReservation;
-use App\Domain\Order\Models\OrderItem;
-use App\Domain\Order\Models\OrderItemAllocation;
 use App\Domain\Order\Queries\OrderLineReservation;
 use App\Domain\Supplier\Actions\EvaluateSupplierPayableEligibility;
 use App\Domain\Supplier\Actions\HoldSupplierPayable;
@@ -25,7 +22,6 @@ use App\Domain\Supplier\Enums\PayableChangeSource;
 use App\Domain\Supplier\Enums\PayableStatus;
 use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
 use App\Domain\Supplier\Models\SupplierLedgerEntry;
-use App\Domain\Supplier\Models\SupplierOffer;
 use App\Domain\Supplier\Models\SupplierPayable;
 use App\Domain\Supplier\Models\SupplierPurchaseInvoice;
 use App\Notifications\Supplier\SupplierPayableSettled;
@@ -48,35 +44,6 @@ beforeEach(fn () => heldVendorWorld());
 function heldVendorLetGo(Order $order): TestResponse
 {
     return test()->actingAs(test()->staff)->post(route('admin.orders.hold.release', $order->public_id), ['reason' => 'The stock was found on the shelf.']);
-}
-
-function heldVendorLine(Product $product): OrderItem
-{
-    return wholesaleFeeOrder()->items()->where('product_id', $product->id)->sole();
-}
-
-/** Staff give a line of the order another source, for all of it unless said. */
-function heldVendorPick(Product $product, SupplierOffer|Warehouse $source, ?int $quantity = null): OrderItemAllocation
-{
-    return app(AllocateOrderLineSource::class)->handle(
-        heldVendorLine($product),
-        $source instanceof Warehouse ? AllocationSourceType::Warehouse : AllocationSourceType::SupplierOffer,
-        $source->public_id, test()->staff, 'It has them ready.', quantity: $quantity,
-    );
-}
-
-/** @return array<string, int> what Banij's own warehouse holds of a product, the figures that are not zero */
-function heldVendorShelf(Product $product, ?Warehouse $warehouse = null): array
-{
-    $stock = StockItem::query()->where('product_id', $product->id)->where('warehouse_id', ($warehouse ?? test()->warehouse)->id)->sole();
-
-    return array_filter($stock->buckets());
-}
-
-/** @return array<string, int> what the vendor holds of its scarves, the figures that are not zero */
-function heldVendorStock(?SupplierOffer $offer = null): array
-{
-    return array_filter(($offer ?? test()->offer)->stock->refresh()->buckets());
 }
 
 describe('the vendor\'s payment', function () {
@@ -282,6 +249,9 @@ describe('the vendor\'s line', function () {
     it('goes on with the warehouse staff picked when the vendor has too few left', function () {
         $order = heldVendorPaid();
         $this->offer->stock->update(['quantity' => 3]);
+        // The vendor's order first, or both would supply the line.
+        vendorPayStaffPost(SupplierFulfilmentCommitment::query()->sole(), $this->staff, 'admin.orders.lines.fulfilment-commitments.advance', ['action' => 'cancel', 'reason' => 'It has too few left.'])
+            ->assertSessionHasNoErrors();
         $picked = heldVendorPick($this->scarf, $this->warehouse);
 
         heldVendorLetGo($order)->assertSessionHasNoErrors();

@@ -134,8 +134,8 @@ class ReconcileGatewayPayments
                  * it was cancelled — and not asked about since. A customer can
                  * finish paying at the very deadline, and a gateway whose
                  * notification never arrives (EPS's is unconfirmed) would leave
-                 * that money unseen. Asked once; a success goes to
-                 * reconciliation, never back to paid.
+                 * that money unseen. Asked once; a success never pays for what
+                 * is over, and settlement puts the money where it belongs (D146).
                  */
                 ->orWhere(fn ($closed) => $closed
                     ->whereIn('status', [PaymentStatus::Cancelled, PaymentStatus::Failed])

@@ -33,6 +33,9 @@ use LogicException;
  * "source allocation pending" so staff can give it to another vendor. Before
  * D131 a vendor's decline only cancelled the commitment and left the
  * allocation and its payable live.
+ *
+ * The vendor is told when staff cancel it (2026-12-29). The line of an order that has ended
+ * needs no other source, and goes back to nobody.
  */
 class ReleaseSupplierCommitment
 {
@@ -73,6 +76,11 @@ class ReleaseSupplierCommitment
                 ? $this->advance->fail($locked, $actor, $reason, $source)
                 : $this->advance->cancel($locked, $actor, $reason, $source);
 
+            // It did not end this itself, so it hears of it.
+            if (! $failed && $source === SupplierStatusChangeSource::Staff) {
+                WithdrawSupplierCommitment::tell($locked);
+            }
+
             // A stock order Banij placed for its own warehouse: give the held
             // units back and cancel its payable; there is no order (D131).
             if ($locked->isStockOrder()) {
@@ -93,6 +101,7 @@ class ReleaseSupplierCommitment
             }
 
             $order = $item->order;
+            $needed = $locked->isNeeded();
 
             $reservation = $allocation !== null
                 ? $allocation->reservation
@@ -119,7 +128,7 @@ class ReleaseSupplierCommitment
                 ])->save();
             }
 
-            if ($order->canTransitionTo(OrderFulfillmentStatus::SourceAllocationPending, 'fulfillment_status')) {
+            if ($needed && $order->canTransitionTo(OrderFulfillmentStatus::SourceAllocationPending, 'fulfillment_status')) {
                 $this->advanceFulfilment->handle(
                     $order,
                     OrderFulfillmentStatus::SourceAllocationPending,

@@ -628,6 +628,16 @@ class Order extends Model
     }
 
     /**
+     * Whether its money arrived after it was cancelled, and so bought nothing (D146). Not
+     * one held once it was paid and cancelled later: that one had been paid in time.
+     */
+    public function paidTooLate(): bool
+    {
+        return $this->cancelled_at !== null
+            && $this->payment?->completed_at?->greaterThanOrEqualTo($this->cancelled_at) === true;
+    }
+
+    /**
      * The step it is at, or was at when a hold stopped it: Confirmed for one held
      * without its step, by fraud protection or before steps were remembered (D50).
      */

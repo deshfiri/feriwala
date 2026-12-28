@@ -130,6 +130,22 @@ function pickedSourceVendor(Order $order, ?OrderItemAllocation $replacing = null
     );
 }
 
+/** The order is packed and handed over, and its courier found nobody to take it: the parcel is on its way back. */
+function pickedSourceComingBack(Order $order): void
+{
+    $shipment = shipmentLabelManual($order, cod: null);
+
+    foreach (['start_processing', 'mark_packed', 'dispatch'] as $step) {
+        test()->actingAs(test()->staff)->post(route('admin.orders.steps.advance', [$order->public_id, $step]))->assertSessionHasNoErrors();
+    }
+
+    foreach ([OrderCourierStatus::PickupRequested, OrderCourierStatus::PickedUp, OrderCourierStatus::InTransit, OrderCourierStatus::FailedDelivery] as $status) {
+        if ($shipment->refresh()->canTransitionTo($status)) {
+            app(RecordManualCourierStatusUpdate::class)->handle($shipment, $status, test()->staff, 'Nobody was there to take it.');
+        }
+    }
+}
+
 describe('before the order is paid', function () {
     it('moves the line\'s one hold to the warehouse picked, where payment then sells it', function () {
         $order = wholesaleOpsOrder($this->account, $this->tejgaon, 2);
@@ -443,7 +459,7 @@ describe('a line nothing is held for', function () {
     it('adds nothing for a line a Vendor took over while its parcel was on the way back', function () {
         $order = wholesaleOpsPayOnline(pickedSourceUnheld());
         $first = pickedSource($order, $this->mirpur->warehouse);
-        app(RecordManualCourierStatusUpdate::class)->handle(shipmentLabelManual($order, cod: null), OrderCourierStatus::Cancelled, $this->staff, 'The courier lost the booking.');
+        pickedSourceComingBack($order);
         $return = CourierReturn::query()->sole();
         pickedSourceVendor($order->refresh(), $first, override: true);
         expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 10]);
@@ -452,7 +468,7 @@ describe('a line nothing is held for', function () {
             ->post(route('admin.cases.courier-returns.receipt', $return->public_id), ['lines' => [['id' => $return->items()->sole()->public_id, 'restock' => 1, 'damaged' => 1]]])
             ->assertSessionHasNoErrors();
 
-        // The order goes on, so its parcel is received and not closed as cancelled.
+        // The order can be sent again, so its parcel is received and not closed as cancelled.
         expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 10])
             ->and($return->refresh()->status)->toBe(CourierReturnStatus::Received)
             ->and($return->items()->sole()->only(['restocked_quantity', 'damaged_quantity']))->toBe(['restocked_quantity' => 0, 'damaged_quantity' => 0]);
@@ -476,17 +492,7 @@ describe('a line nothing is held for', function () {
     it('counts a part held for a paid line back in when its parcel returns, and out again when it is sent again', function () {
         $order = wholesaleOpsPayOnline(pickedSourceUnheld(4));
         pickedSource($order, $this->mirpur->warehouse, quantity: 3);
-        $shipment = shipmentLabelManual($order, cod: null);
-
-        foreach (['start_processing', 'mark_packed', 'dispatch'] as $step) {
-            $this->actingAs($this->staff)->post(route('admin.orders.steps.advance', [$order->public_id, $step]))->assertSessionHasNoErrors();
-        }
-
-        foreach ([OrderCourierStatus::PickupRequested, OrderCourierStatus::PickedUp, OrderCourierStatus::InTransit, OrderCourierStatus::FailedDelivery] as $status) {
-            if ($shipment->refresh()->canTransitionTo($status)) {
-                app(RecordManualCourierStatusUpdate::class)->handle($shipment, $status, $this->staff, 'Nobody was there to take it.');
-            }
-        }
+        pickedSourceComingBack($order);
 
         // Only the part held for it is expected back: the rest was never counted out.
         $return = CourierReturn::query()->where('order_id', $order->id)->sole();
@@ -672,15 +678,21 @@ describe('a line nothing is held for', function () {
         expect(pickedSourceShelf($this->mirpur))->not->toHaveKey('processing');
     });
 
-    it('is not held again for an order that has ended', function () {
+    // A parcel the courier cancelled can never be booked again, so its order cannot go on either.
+    it('is not held again for an order that has ended, and no source is taken for it', function (bool $byCourier) {
         $order = wholesaleOpsPayOnline(wholesaleOpsOrder($this->account, $this->tejgaon, 2));
-        $this->actingAs($this->staff)->post(route('admin.orders.cancellation.store', $order->public_id), ['reason' => 'The business changed its mind.'])->assertSessionHasNoErrors();
 
-        pickedSource($order->refresh(), $this->mirpur->warehouse);
+        if ($byCourier) {
+            app(RecordManualCourierStatusUpdate::class)->handle(shipmentLabelManual($order, cod: null), OrderCourierStatus::Cancelled, $this->staff, 'The courier lost the booking.');
+        } else {
+            $this->actingAs($this->staff)->post(route('admin.orders.cancellation.store', $order->public_id), ['reason' => 'The business changed its mind.'])->assertSessionHasNoErrors();
+        }
 
-        expect(pickedSourceShelf($this->mirpur))->not->toHaveKey('processing')
+        expect(fn () => pickedSource($order->refresh(), $this->mirpur->warehouse))->toThrow(AllocationRefused::class, 'This order has ended')
+            ->and(fn () => pickedSourceVendor($order->refresh(), override: true))->toThrow(AllocationRefused::class, 'This order has ended')
+            ->and(pickedSourceShelf($this->mirpur))->toBe(['available' => 10])
             ->and(OrderHoldReservation::query()->count())->toBe(0);
-    });
+    })->with(['staff cancelled it' => false, 'the courier cancelled its parcel' => true]);
 });
 
 it('sends a parcel from where the line is held, when its picked source fell through', function () {

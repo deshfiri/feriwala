@@ -56,6 +56,8 @@ type Props = {
         failure_reason: string | null;
         reconciliation_reason: string | null;
         reconciliation_required_at: string | null;
+        /** What has to be done about money that came too late, or where it went. */
+        reconciliation_note: string | null;
     };
     logs: LogEntry[];
 };
@@ -63,10 +65,9 @@ type Props = {
 /**
  * One payment, and everything that was said about it (§42, §26.4).
  *
- * The reconciliation panel comes first when there is one. It is the only state
- * on this screen where money is sitting unresolved, and it says plainly what was
- * and was not done — nothing activated, nothing refunded — so the next person
- * knows what they are picking up.
+ * The panel about money that came too late comes first when there is one. While that
+ * money still waits it says who has to do what, and afterwards where it went, so the
+ * next person knows what they are picking up.
  *
  * The trail below was redacted twice: once on the way into the database, where
  * a secret's value is destroyed but its field name survives so an investigator
@@ -114,12 +115,16 @@ export default function AdminPaymentShow({ payment, logs, manual }: Props) {
                     }
                 />
 
-                {payment.needs_reconciliation && (
+                {payment.reconciliation_required_at !== null && (
                     <SectionCard
-                        title={t('payments.reconciliation.title')}
-                        description={t('payments.reconciliation.help')}
+                        title={t(
+                            payment.needs_reconciliation
+                                ? 'payments.reconciliation.title'
+                                : 'payments.reconciliation.late_title',
+                        )}
+                        description={payment.reconciliation_note ?? undefined}
                     >
-                        <p className="text-sm">
+                        <p className="text-sm break-words whitespace-pre-line">
                             {payment.reconciliation_reason}
                         </p>
                         <p className="text-muted-foreground mt-2 text-xs">

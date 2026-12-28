@@ -79,6 +79,10 @@ decimal strings in Taka, for example `"500.00"`.
   `failed` or `cancelled` call.
 - **Result:** `return` answers with `outcome`, which is one of `paid`, `held`, `reconciling`,
   `checking` or `failed`. `failed` and `cancelled` change nothing by themselves.
+- **Paid too late (D146, 2026-12-29):** money that arrives after the order was cancelled goes to
+  the business's wallet by itself. `outcome` is `failed`, and `message` says that the money is in
+  the wallet, so always show `message` as it is. The order is then `refunded`, with
+  `paid_too_late: true`.
 - **Gateway down:** `503 gateway_unavailable`.
 
 ### Part from the wallet, the rest online (D138)

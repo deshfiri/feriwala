@@ -23,12 +23,12 @@ use Throwable;
  *   1. **Paid, but still waiting** — a settlement that recorded the money and
  *      stopped before the order. Confirmed now: stock committed and paid, or held
  *      for review.
- *   2. **Payment closed** — failed, cancelled, or already handed to
- *      reconciliation. Cancelled, and its stock given back.
+ *   2. **Payment closed** — failed, cancelled, or paid after it had closed.
+ *      Cancelled, and its stock given back.
  *   3. **Window closed** — an open payment past its deadline, including one the
  *      gateway reported as pending: the stock cannot stay off sale for money that
  *      may never come. Cancelled, and its stock given back; money that arrives
- *      later is reconciled, never applied to the cancelled order. Never one staff
+ *      later goes back, never to the cancelled order (D146). Never one staff
  *      have on hold: its buyer gets new time when it goes on (2026-12-27).
  *
  * And one kind of exchange: **paid online, but still waiting** — what a customer

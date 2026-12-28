@@ -25,8 +25,8 @@ use Throwable;
  * order was never touched, so there is nothing to undo on it: its payment is
  * closed and what was set aside in the wallet is spendable again.
  *
- * Money the gateway confirms after that goes to reconciliation, as any late
- * payment does, and never to a change nobody is waiting for.
+ * Money the gateway confirms after that goes to the business's wallet (D146), and
+ * never to a change nobody is waiting for.
  */
 class CloseWholesaleChange
 {

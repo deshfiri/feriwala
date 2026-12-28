@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Supplier;
 use App\Domain\Supplier\Actions\AdvanceSupplierFulfilmentCommitment;
 use App\Domain\Supplier\Actions\HandOverSupplierGoods;
 use App\Domain\Supplier\Actions\ReleaseSupplierCommitment;
+use App\Domain\Supplier\Actions\WithdrawSupplierCommitment;
 use App\Domain\Supplier\Enums\FulfilmentCommitmentStatus;
 use App\Domain\Supplier\Enums\SupplierStatusChangeSource;
 use App\Domain\Supplier\Enums\SupplyMode;
@@ -104,7 +105,9 @@ class FulfilmentController extends Controller
                 'confirm_handover' => $this->handover->byVendor($model),
                 default => throw new InvalidArgumentException("Unknown fulfilment commitment action [{$validated['action']}]."),
             };
-        } catch (InvalidArgumentException|IllegalStateTransition $exception) {
+        } catch (IllegalStateTransition) {
+            throw ValidationException::withMessages(['action' => __('supplier.fulfilment.moved_on')]);
+        } catch (InvalidArgumentException $exception) {
             throw ValidationException::withMessages(['action' => $exception->getMessage()]);
         }
 
@@ -210,7 +213,9 @@ class FulfilmentController extends Controller
                 && $offer->lead_time_days === null,
             'expected_ready_at' => $commitment->expected_ready_at?->toIso8601String(),
             'failed_reason' => $commitment->failed_reason,
-            'cancelled_reason' => $commitment->cancelled_reason,
+            'cancelled_reason' => WithdrawSupplierCommitment::inWords($commitment->cancelled_reason),
+            // The vendor turned it down itself, or Banij cancelled it.
+            'was_declined' => $detailed && $commitment->wasDeclined(),
             'available_actions' => array_values(array_filter(array_map(
                 fn (FulfilmentCommitmentStatus $to) => $actionsByTransition[$to->value] ?? null,
                 $commitment->status->transitionsTo(),
@@ -220,7 +225,7 @@ class FulfilmentController extends Controller
                 'new_status' => $change->new_status->label(),
                 'changed_by' => $change->source->label(),
                 'changed_at' => $change->changed_at->toIso8601String(),
-                'reason' => $change->reason,
+                'reason' => WithdrawSupplierCommitment::inWords($change->reason),
             ])->all() : null,
         ];
     }

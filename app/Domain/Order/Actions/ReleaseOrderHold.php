@@ -68,7 +68,7 @@ class ReleaseOrderHold
         return $this->database->transaction(function () use ($order, $actor, $note): Order {
             // Its vendor orders before itself, as whatever moves one of them locks them: a
             // vendor turning one down at this moment is waited for, not run into.
-            SupplierFulfilmentCommitment::query()->ofOrder($order)->orderBy('id')->lockForUpdate()->get('id');
+            SupplierFulfilmentCommitment::lockOfOrder($order);
 
             /** @var Order $locked */
             $locked = Order::query()->lockForUpdate()->findOrFail($order->id);

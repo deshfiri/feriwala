@@ -13,6 +13,7 @@ use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Models\FeeRule;
 use App\Domain\Billing\Models\Invoice;
 use App\Domain\Billing\Models\Payment;
+use App\Domain\Billing\Models\RefundRequest;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Inventory\Enums\PartnerStockMovementType;
 use App\Domain\Inventory\Enums\StockBucket;
@@ -799,7 +800,8 @@ describe('what a settled payment does (P5-23, P6-15)', function () {
             ->and($order->payment->invoice()->exists())->toBeFalse();
     });
 
-    it('sends a payment that lands after the window to reconciliation, not to the order', function () {
+    // Late money waited for a person until D146: now a refund for its customer opens by itself.
+    it('opens a refund for a payment that lands after the window, and never pays the order', function () {
         websiteOrderSubmit()->assertCreated();
         $order = websiteTestOrders()->sole();
 
@@ -809,9 +811,12 @@ describe('what a settled payment does (P5-23, P6-15)', function () {
 
         $order->refresh();
 
-        expect($order->status)->toBe(OrderStatus::Cancelled)
-            ->and($order->payment->refresh()->status)->toBe(PaymentStatus::ReconciliationRequired)
-            ->and($order->payment->reconciliation_reason)->not->toBeNull();
+        expect($order->status)->toBe(OrderStatus::RefundPending)
+            ->and($order->paid_at)->toBeNull()
+            ->and($order->payment->refresh()->status)->toBe(PaymentStatus::Paid)
+            ->and($order->payment->reconciliation_reason)->not->toBeNull()
+            ->and($order->payment->invoice()->exists())->toBeFalse()
+            ->and(RefundRequest::query()->where('payment_id', $order->payment_id)->sole()->amount->toDecimal())->toBe($order->payment->amount->toDecimal());
     });
 });
 

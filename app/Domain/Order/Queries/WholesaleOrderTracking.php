@@ -105,6 +105,8 @@ class WholesaleOrderTracking
             // Held by staff: once its time to pay is over, new time comes when it goes on (2026-12-27).
             'on_hold' => $order->isOnHold(),
             'cancelled_at' => $order->cancelled_at?->toIso8601String(),
+            // Its money arrived once it was cancelled, and went back (D146).
+            'paid_too_late' => $order->paidTooLate(),
             'placed_by' => $order->placedBy?->name,
             'account_type' => $order->account_type->value,
             'lines' => $order->items->map(fn (OrderItem $item) => [

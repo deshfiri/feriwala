@@ -10,6 +10,7 @@ use App\Concerns\RecordsStatusHistory;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\PlatformFee\Models\PlatformFee;
+use App\Domain\Supplier\Enums\FulfilmentCommitmentStatus;
 use App\Domain\Supplier\Enums\PayableEarningRule;
 use App\Domain\Supplier\Enums\PayableReversalKind;
 use App\Domain\Supplier\Enums\PayableStatus;
@@ -17,6 +18,7 @@ use App\Domain\Supplier\Queries\SupplierPayableBreakdowns;
 use App\Support\Money\Money;
 use App\Support\References\ReferencePrefix;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -206,6 +208,31 @@ class SupplierPayable extends Model
     public function isPaidOnApproval(): bool
     {
         return $this->earning_rule === PayableEarningRule::GoodsApproval;
+    }
+
+    /**
+     * The vendor order it pays for ({@see SupplierFulfilmentCommitment::findPayable()} the
+     * other way round): its own for a stock order, its staff allocation's, or the line's from
+     * checkout -- the one that stands, where the line had more than one.
+     *
+     * @return Builder<SupplierFulfilmentCommitment>
+     */
+    public function vendorOrder(): Builder
+    {
+        $query = SupplierFulfilmentCommitment::query();
+
+        if ($this->supplier_fulfilment_commitment_id !== null) {
+            return $query->whereKey($this->supplier_fulfilment_commitment_id);
+        }
+
+        if ($this->order_item_allocation_id !== null) {
+            return $query->where('order_item_allocation_id', $this->order_item_allocation_id);
+        }
+
+        return $query->where('order_item_id', $this->order_item_id)
+            ->whereNull('order_item_allocation_id')
+            ->whereNotIn('status', [FulfilmentCommitmentStatus::Failed->value, FulfilmentCommitmentStatus::Cancelled->value])
+            ->latest('id');
     }
 
     /**
