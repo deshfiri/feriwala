@@ -56,7 +56,7 @@ class OrderDeliveryPanel
             'awaits_count' => $uncounted,
             'earns_profit' => $order->source === OrderSource::Website,
             'paid_profit' => $withControls && $uncounted ? $this->paidBeforeCount->for($order)?->jsonSerialize() : null,
-            'delivery_status' => ['value' => $order->delivery_status->value, 'label' => $order->delivery_status->label()],
+            'delivery_status' => ['value' => $order->delivery_status->value, 'label' => $order->shownDeliveryStatus()->label()],
             'payment_method' => $online ? 'online' : 'cod',
             'original_cod' => ($online ? $order->total->minus($order->total) : $order->total)->jsonSerialize(),
             'original_delivery' => ($uncounted && ! $online ? $this->settlement->deliveryToCollect($order) : $order->delivery)->jsonSerialize(),
@@ -76,7 +76,8 @@ class OrderDeliveryPanel
                 'id' => $outcome->public_id,
                 'revision' => $outcome->revision,
                 'outcome' => $outcome->outcome->value,
-                'outcome_label' => $outcome->outcome->label(),
+                // Called by what the customer kept of it, as the order itself reads (D74).
+                'outcome_label' => $outcome->shownAs($order)->label(),
                 'source' => $outcome->source,
                 'original_cod' => $outcome->original_cod_amount->jsonSerialize(),
                 'collected_cod' => $outcome->collected_cod_amount?->jsonSerialize(),

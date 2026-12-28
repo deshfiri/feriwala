@@ -84,7 +84,7 @@ class OrderInvoiceDocument
                 'amount' => $platformFee['amount']['formatted'],
             ],
             // What the courier collects at the door: the whole total for unpaid cash on
-            // delivery, nothing once the customer kept none of it (D74).
+            // delivery, nothing once the goods did not stay with the customer (D55, D74).
             'collect' => $cashOnDelivery && ! in_array($payment, [OrderPaymentState::Paid, OrderPaymentState::NothingToPay], true) ? $order->total->format() : null,
             'payment' => $payment?->value,
             // Partly delivered: the invoice lists the whole order, so it says what of it was paid (D74).

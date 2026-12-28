@@ -93,7 +93,7 @@ class OrderSteps
     protected function exception(Order $order): ?string
     {
         return match (true) {
-            $order->delivery_status === OrderDeliveryStatus::FailedDelivery => 'delivery_failed',
+            $order->shownDeliveryStatus() === OrderDeliveryStatus::FailedDelivery => 'delivery_failed',
             in_array($order->delivery_status, [OrderDeliveryStatus::ReturnRequested, OrderDeliveryStatus::Returned], true) => 'return',
             $order->fulfillment_status === OrderFulfillmentStatus::OnHold || $order->delivery_status === OrderDeliveryStatus::OnHold => 'on_hold',
             default => null,

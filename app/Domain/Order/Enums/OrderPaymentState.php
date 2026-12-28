@@ -20,7 +20,7 @@ enum OrderPaymentState: string
     case Awaiting = 'awaiting';
     case Confirming = 'confirming';
     case Paid = 'paid';
-    /** Cash on delivery, sent out and brought back whole: nothing was sold, so nothing is owed (D74). */
+    /** Cash on delivery, and the goods did not stay with the customer: nothing was sold, so nothing is owed (D55, D74). */
     case NothingToPay = 'nothing_to_pay';
     case Failed = 'failed';
     case Cancelled = 'cancelled';
@@ -45,8 +45,11 @@ enum OrderPaymentState: string
      * Where this order's payment stands, counting a delivered cash-on-delivery
      * order as paid: the courier collected the cash at the door, so "awaiting
      * payment" would be wrong even though no gateway ever settled a payment. So is a
-     * partly delivered one, once staff recorded that the customer kept some of it; when
-     * they recorded that the customer kept nothing, there is nothing to pay (D74).
+     * partly delivered one, once staff recorded that the customer kept some of it (D74).
+     *
+     * There is nothing to pay when the customer kept nothing of it (D74), and when the
+     * delivery failed or the parcel came back whole (D55). Sent again (D56), the order
+     * is on its way once more and awaits its payment as before.
      */
     public static function forOrder(Order $order): ?self
     {
@@ -59,7 +62,7 @@ enum OrderPaymentState: string
         $kept = OrderDeliveryOutcome::unitsKept($order);
 
         return match (true) {
-            $kept === 0 => self::NothingToPay,
+            $kept === 0, self::cameBack($order) => self::NothingToPay,
             $kept !== null, self::deliveredToCustomer($order) => self::Paid,
             default => $state,
         };
@@ -148,12 +151,21 @@ enum OrderPaymentState: string
             ) END
         SQL;
 
+        // self::cameBack(), kept equal by its test.
+        $cameBack = <<<SQL
+            {$order}.delivery_status IN ('failed_delivery', 'returned', 'refunded')
+            OR ({$order}.delivery_status = 'return_requested' AND NOT EXISTS (
+                SELECT 1 FROM order_delivery_status_history reached
+                WHERE reached.order_id = {$order}.id AND reached.new_status IN ('delivered', 'partially_delivered')
+            ))
+        SQL;
+
         return <<<SQL
             CASE
                 WHEN {$payment}.status IN ('draft', 'initiated', 'pending')
                     AND {$payment}.gateway IS NULL
                     AND {$order}.source = 'website'
-                    AND ({$unitsKept}) = 0
+                    AND (({$unitsKept}) = 0 OR {$cameBack})
                 THEN 'nothing_to_pay'
                 WHEN {$payment}.status IN ('draft', 'initiated', 'pending')
                     AND {$payment}.gateway IS NULL
@@ -172,6 +184,23 @@ enum OrderPaymentState: string
                 WHEN 'partially_refunded' THEN 'refunded'
             END END
         SQL;
+    }
+
+    /**
+     * Whether the goods are not with the customer after going out: the delivery failed,
+     * the parcel came back, or it is on its way back without ever having reached them.
+     * One the customer received and asks to send back was paid for at the door, so it
+     * counts only once it is back.
+     */
+    protected static function cameBack(Order $order): bool
+    {
+        return match ($order->delivery_status) {
+            OrderDeliveryStatus::FailedDelivery, OrderDeliveryStatus::Returned, OrderDeliveryStatus::Refunded => true,
+            OrderDeliveryStatus::ReturnRequested => $order->deliveryStatusHistory()
+                ->whereIn('new_status', [OrderDeliveryStatus::Delivered->value, OrderDeliveryStatus::PartiallyDelivered->value])
+                ->doesntExist(),
+            default => false,
+        };
     }
 
     protected static function deliveredToCustomer(Order $order): bool
