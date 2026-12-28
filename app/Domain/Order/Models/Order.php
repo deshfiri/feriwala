@@ -225,18 +225,25 @@ class Order extends Model
             }
         });
 
-        // A replacement reaching the customer completes the exchange on the order it replaces.
         static::saved(function (Order $order): void {
-            if ($order->source !== OrderSource::Exchange || ! $order->wasChanged('stage')) {
-                return;
-            }
-
-            $case = OrderReturn::query()->where('exchange_order_id', $order->id)->first(['id', 'order_id']);
-
-            if ($case !== null) {
-                static::query()->find($case->order_id)?->refreshStage();
+            if ($order->wasChanged('stage')) {
+                $order->refreshReplacedOrder();
             }
         });
+    }
+
+    /** A replacement reaching the customer completes the exchange on the order it replaces. */
+    protected function refreshReplacedOrder(): void
+    {
+        if ($this->source !== OrderSource::Exchange) {
+            return;
+        }
+
+        $case = OrderReturn::query()->where('exchange_order_id', $this->id)->first(['id', 'order_id']);
+
+        if ($case !== null) {
+            static::query()->find($case->order_id)?->refreshStage();
+        }
     }
 
     /**
@@ -268,9 +275,22 @@ class Order extends Model
             $this->stage = $stage;
             $this->stage_changed_at = $now;
             $this->syncOriginalAttributes(['stage', 'stage_changed_at']);
+            $this->refreshReplacedOrder();
         }
 
         return $stage;
+    }
+
+    /**
+     * The delivery status as screens name it: a partial delivery of which the customer
+     * kept nothing is a failed delivery, and one they kept whole is delivered (D74). The
+     * order's own status stays, so what may be done next does not change.
+     */
+    public function shownDeliveryStatus(): OrderDeliveryStatus
+    {
+        $count = OrderDeliveryOutcome::countFor($this);
+
+        return $count === null ? $this->delivery_status : $count->shownAs($this->loadMissing('items'))->deliveryStatus();
     }
 
     /**

@@ -65,7 +65,7 @@ class WebsiteOrderDetailResource extends JsonResource
             /** The fulfilment, delivery and courier tracks, each as a label and a tone. */
             'tracks' => [
                 'fulfillment' => ['label' => $this->fulfillment_status->label(), 'tone' => $this->fulfillment_status->tone()],
-                'delivery' => ['label' => $this->delivery_status->label(), 'tone' => $this->delivery_status->tone()],
+                'delivery' => ['label' => $this->shownDeliveryStatus()->label(), 'tone' => $this->shownDeliveryStatus()->tone()],
                 'courier' => ['label' => $this->courier_status->label(), 'tone' => $this->courier_status->tone()],
             ],
             /** Each parcel: who carries it, its tracking number and what the courier has reported. */

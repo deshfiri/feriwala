@@ -68,6 +68,17 @@ class OrderDeliveryOutcome extends Model
 
     protected $guarded = [];
 
+    protected static function booted(): void
+    {
+        // What the customer kept decides what a partly delivered order reads as (D74),
+        // and the order's own save does not see a count.
+        static::created(function (OrderDeliveryOutcome $outcome): void {
+            if ($outcome->delivery_status_after === OrderDeliveryStatus::PartiallyDelivered) {
+                Order::query()->find($outcome->order_id)?->refreshStage();
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [
@@ -141,6 +152,22 @@ class OrderDeliveryOutcome extends Model
     }
 
     /**
+     * The outcome as screens name it (D74): a partial delivery is called by what the
+     * customer kept of it. Nothing is a failed delivery, everything is delivered, and
+     * only some of it is partly delivered.
+     */
+    public function shownAs(Order $order): DeliveryOutcome
+    {
+        return match (true) {
+            $this->nothingKept() => DeliveryOutcome::FailedDelivery,
+            $this->outcome === DeliveryOutcome::PartiallyDelivered
+                && is_array($this->kept_quantities)
+                && $this->returnedQuantities($order) === [] => DeliveryOutcome::Delivered,
+            default => $this->outcome,
+        };
+    }
+
+    /**
      * Whether this is a partial delivery's count first saved after the profit was
      * credited (D74): the credit was for the whole order, and what it says now
      * decides. A count made in time and only confirmed again since, as when its
@@ -194,15 +221,21 @@ class OrderDeliveryOutcome extends Model
      */
     public static function unitsKept(Order $order): ?int
     {
+        $count = self::countFor($order);
+
+        return $count === null ? null : (int) array_sum((array) $count->kept_quantities);
+    }
+
+    /** The outcome that says what the customer kept of a partly delivered order, once staff recorded it (D74). */
+    public static function countFor(Order $order): ?self
+    {
         if ($order->delivery_status !== OrderDeliveryStatus::PartiallyDelivered) {
             return null;
         }
 
         $outcome = self::currentFor($order);
 
-        return $outcome?->outcome === DeliveryOutcome::PartiallyDelivered && is_array($outcome->kept_quantities)
-            ? (int) array_sum($outcome->kept_quantities)
-            : null;
+        return $outcome?->outcome === DeliveryOutcome::PartiallyDelivered && is_array($outcome->kept_quantities) ? $outcome : null;
     }
 
     /** The order's current outcome: its latest revision, if staff recorded one. */

@@ -2595,6 +2595,24 @@ describe('the workflow spec, checked', function () {
             ->and($order->refresh()->stage)->toBe(OrderStage::Exchanged);
     });
 
+    it('completes the exchange when the courier called its replacement partly delivered and the customer kept all of it (D74)', function () {
+        websiteTestWallet($this->account, '0.00');
+        $replacement = exPartlyKept($case = exDearerCase(), credited: false);
+        $order = $case->order()->firstOrFail();
+        exAdvance($case->refresh(), ReturnStatus::InspectionApproved);
+        app(StartReturnSettlement::class)->handle($this->finance, $case->refresh());
+        expect($case->refresh()->status)->toBe(ReturnStatus::Completed)
+            ->and($order->refresh()->stage)->toBe(OrderStage::ExchangeRequested);
+
+        app(RecordDeliveryOutcome::class)->handle($this->manager, $replacement->refresh(), new DeliveryOutcomeSubmission(
+            outcome: DeliveryOutcome::PartiallyDelivered,
+            keptQuantities: [$replacement->items()->sole()->public_id => 2],
+        ));
+
+        expect($replacement->refresh()->stage)->toBe(OrderStage::Delivered)
+            ->and($order->refresh()->stage)->toBe(OrderStage::Exchanged);
+    });
+
     it('lists the order\'s cases on the admin order page, and lets staff open one there as Banij\'s', function () {
         $order = exDeliveredOrder();
         $existing = exAsk($order);

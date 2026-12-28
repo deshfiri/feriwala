@@ -142,7 +142,13 @@ enum OrderStage: string
         }
 
         if ($delivery === OrderDeliveryStatus::PartiallyDelivered || $courier === OrderCourierStatus::PartiallyDelivered) {
-            return self::PartiallyDelivered;
+            // Called by what the customer kept, once staff recorded it, whatever the courier
+            // called it (D74): nothing is a failed delivery, and everything is delivered.
+            return match ($order->shownDeliveryStatus()) {
+                OrderDeliveryStatus::FailedDelivery => self::DeliveryFailed,
+                OrderDeliveryStatus::Delivered => self::Delivered,
+                default => self::PartiallyDelivered,
+            };
         }
 
         if (in_array($status, [OrderStatus::Delivered, OrderStatus::Completed, OrderStatus::ReturnRequested, OrderStatus::ReturnApproved, OrderStatus::Returning], true)
