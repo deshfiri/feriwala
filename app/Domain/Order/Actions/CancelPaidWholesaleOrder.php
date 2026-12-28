@@ -137,10 +137,20 @@ class CancelPaidWholesaleOrder
     public static function cancellableByStaff(Order $order): bool
     {
         return $order->source === OrderSource::ErpWholesale
-            && $order->canTransitionTo(OrderStatus::RefundPending)
+            && self::mayBeRefunded($order)
             && ! OrderRevisionEligibility::everHandedOver($order)
             && $order->payment !== null
             && self::wasPaid($order->payment);
+    }
+
+    /**
+     * Whether where it stands lets it be cancelled and refunded. One already cancelled is
+     * not cancelled again: its money only goes back when it arrives late, and by itself
+     * ({@see ReturnLateOrderMoney}).
+     */
+    protected static function mayBeRefunded(Order $order): bool
+    {
+        return $order->status !== OrderStatus::Cancelled && $order->canTransitionTo(OrderStatus::RefundPending);
     }
 
     /** Its payment was completed, whatever has gone back of it since. */
@@ -354,7 +364,7 @@ class CancelPaidWholesaleOrder
             return;
         }
 
-        if (! $order->canTransitionTo(OrderStatus::RefundPending) || OrderRevisionEligibility::everHandedOver($order)) {
+        if (! self::mayBeRefunded($order) || OrderRevisionEligibility::everHandedOver($order)) {
             throw new OrderRefused(__('orders.wholesale_cancel.already_left'), 'order');
         }
 

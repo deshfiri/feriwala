@@ -8,6 +8,7 @@ use App\Domain\Backup\Models\DatabaseBackup;
 use App\Domain\Billing\Actions\ExpireUnpaidPayments;
 use App\Domain\Billing\Actions\ReconcileGatewayPayments;
 use App\Domain\Billing\Actions\ReleaseStrandedCouponHolds;
+use App\Domain\Billing\Actions\SettleLatePayments;
 use App\Domain\Billing\Actions\SettleRefund;
 use App\Domain\Billing\Models\PaymentLinkToken;
 use App\Domain\Catalog\Search\ProductSearchIndex;
@@ -372,6 +373,20 @@ Schedule::call(fn () => app(ExpireUnpaidOrders::class)->handle())
     ->onOneServer()
     ->withoutOverlapping()
     ->description('Confirm or cancel wholesale orders waiting for payment (§14, §19.1)');
+
+/*
+ * Money that arrived after its order, change or top-up was over (D146).
+ *
+ * Settlement puts it where it belongs as it arrives: back to who paid it, or into the
+ * wallet. This comes back to whatever stopped then. Every five minutes, as somebody's
+ * money is waiting; a pass with nothing to do is one read of a small index.
+ */
+Schedule::call(fn () => app(SettleLatePayments::class)->handle())
+    ->name('late-money-sweep')
+    ->everyFiveMinutes()
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Put money that came too late where it belongs (D146)');
 
 /*
  * Changes to paid wholesale orders that wait for money (D71).

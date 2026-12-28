@@ -292,6 +292,7 @@ return [
         'cancelled' => 'Your order was cancelled.',
         'cancelled_refund' => 'Your order was cancelled. Your payment will be refunded.',
         'refunded' => 'Your payment was refunded.',
+        'late_payment' => 'Your payment arrived after the order was cancelled. It will be refunded.',
     ],
     'axes' => collect([
         ...array_map(fn ($c) => $c->value, OrderFulfillmentStatus::cases()),

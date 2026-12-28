@@ -245,6 +245,12 @@ return [
             'description_amount' => 'Your payment of :amount arrived, but the change could no longer be made. The money is in your wallet and your order is as it was.',
         ],
 
+        'orders.late_payment_returned' => [
+            'title' => 'Your payment is in your wallet',
+            'description' => 'Your payment arrived after the order was cancelled, so the money is in your wallet.',
+            'description_amount' => 'Your payment of :amount arrived after the order was cancelled, so the money is in your wallet.',
+        ],
+
         'orders.website_order_paid' => [
             'title' => 'A website order has been paid',
             'description' => 'A customer paid for an order on your website. Open the order to see where it stands.',

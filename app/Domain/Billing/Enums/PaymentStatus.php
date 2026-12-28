@@ -30,7 +30,10 @@ enum PaymentStatus: string implements TransitionableState
      * A checkout expires, and the gateway confirms the payment afterwards. Both
      * facts are true and neither may be discarded: the money is real, and the
      * purchase is not being revived on the strength of a late callback. This is
-     * the state that says so out loud, and it waits for a person.
+     * the state that says so out loud.
+     *
+     * Money for an order, a change to one or a top-up is put where it belongs at
+     * once (D146). Anything else waits for a person.
      */
     case ReconciliationRequired = 'reconciliation_required';
 
@@ -63,8 +66,9 @@ enum PaymentStatus: string implements TransitionableState
              */
             self::Failed, self::Cancelled => [self::ReconciliationRequired],
 
-            // Waits for a person. A refund is the way out, and the refund module
-            // is not built yet.
+            // Never by itself: money that is put where it belongs, or a person who
+            // marks it paid, leaves through a way of its own
+            // ({@see Payment::transitionToPaidLate()}, {@see Payment::transitionToPaidManually()}).
             self::ReconciliationRequired => [],
 
             self::PartiallyRefunded => [self::Refunded],

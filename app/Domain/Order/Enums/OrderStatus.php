@@ -131,10 +131,12 @@ enum OrderStatus: string implements TransitionableState
 
             // Staff may take back the cancellation of an order nobody paid for:
             // it goes back to the step it was cancelled at, never past dispatch.
+            // Or its payment arrives after all, and goes back (D146).
             self::Cancelled => [
                 self::New, self::PendingConfirmation, self::CustomerVerificationPending, self::Confirmed,
                 self::PaymentPending, self::Processing, self::StockReserved, self::ReadyForFulfillment,
                 self::Picking, self::Packing, self::ReadyForPickup, self::CourierAssigned, self::OnHold,
+                self::RefundPending,
             ],
             self::Refunded => [],
 

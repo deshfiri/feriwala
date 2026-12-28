@@ -258,17 +258,19 @@ describe('paying all of it online', function () {
         'a courier was booked' => [fn () => testLabelledParcel($this->order), 'courier'],
     ]);
 
-    it('is let go when nobody pays in time, and late money goes to a person, not the order', function () {
+    // Late money waited for a person until D146: now it goes to the business's wallet by itself.
+    it('is let go when nobody pays in time, and late money goes to the wallet, not the order', function () {
         $before = wholesalePayState();
         wholesalePayAsk('online');
         $this->travel(31)->minutes();
 
         expect(app(CloseWholesaleChange::class)->expire())->toBe(1);
         wholesalePayConfirm();
+        wholesalePayConfirm();
 
         expect(wholesalePayChange()->status)->toBe(WholesaleChangeStatus::Expired)
-            ->and(wholesalePayChange()->payment->status)->toBe(PaymentStatus::ReconciliationRequired)
-            ->and(wholesalePayState())->toBe($before);
+            ->and(wholesalePayChange()->payment->status)->toBe(PaymentStatus::Refunded)
+            ->and(wholesalePayState())->toBe([...$before, 'wallet' => '3500.00', 'spendable' => '3500.00']);
     });
 
     it('never counts money that arrived for a change not made yet as the order\'s', function () {
@@ -427,10 +429,10 @@ describe('around it', function () {
         app(CancelPaidWholesaleOrder::class)->handle($this->order->refresh(), $this->account->owner, 'We no longer need any of it.');
         wholesalePayConfirm();
 
-        // ৳1,000 that was there and ৳5,100 for the order; the late ৳1,500 waits for a person.
-        expect(wholesalePayWallet()->usableBalance()->toDecimal())->toBe('6100.00')
+        // ৳1,000 that was there, ৳5,100 for the order, and the late ৳1,500 (D146).
+        expect(wholesalePayWallet()->usableBalance()->toDecimal())->toBe('7600.00')
             ->and(wholesalePayChange()->status)->toBe(WholesaleChangeStatus::Cancelled)
-            ->and(wholesalePayChange()->payment->status)->toBe(PaymentStatus::ReconciliationRequired);
+            ->and(wholesalePayChange()->payment->status)->toBe(PaymentStatus::Refunded);
     });
 
     it('waits for a payment the gateway is still confirming before the order is cancelled', function () {

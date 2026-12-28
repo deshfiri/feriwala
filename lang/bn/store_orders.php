@@ -291,6 +291,7 @@ return [
         'cancelled' => 'আপনার অর্ডার বাতিল হয়েছে।',
         'cancelled_refund' => 'আপনার অর্ডার বাতিল হয়েছে। আপনার পেমেন্ট ফেরত দেওয়া হবে।',
         'refunded' => 'আপনার পেমেন্ট ফেরত দেওয়া হয়েছে।',
+        'late_payment' => 'অর্ডারটি বাতিল হওয়ার পরে আপনার পেমেন্ট এসেছে। টাকা ফেরত দেওয়া হবে।',
     ],
     'axes' => collect([
         ...array_map(fn ($c) => $c->value, OrderFulfillmentStatus::cases()),

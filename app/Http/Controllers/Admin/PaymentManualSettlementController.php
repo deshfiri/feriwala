@@ -60,11 +60,14 @@ class PaymentManualSettlementController extends Controller
             return back()->withErrors(['confirm' => $refused->getMessage()]);
         }
 
-        return back()->with('success', __(
-            $settlement->basis === ManualSettlement::ALREADY_SETTLED
-                ? 'payments.manual.already'
-                : 'payments.manual.done',
-            ['reference' => $settlement->payment->reference],
-        ));
+        $said = match (true) {
+            $settlement->basis === ManualSettlement::ALREADY_SETTLED => 'already',
+            default => $settlement->wentBack ?? 'done',
+        };
+
+        return back()->with(
+            $said === ManualSettlement::RETURN_WAITING ? 'warning' : 'success',
+            __('payments.manual.'.$said, ['reference' => $settlement->payment->reference]),
+        );
     }
 }

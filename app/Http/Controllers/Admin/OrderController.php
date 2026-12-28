@@ -643,7 +643,8 @@ class OrderController extends Controller
                     'gateway_mode' => $payment->gateway_mode,
                     'expires_at' => $payment->expires_at?->toIso8601String(),
                     'completed_at' => $payment->completed_at?->toIso8601String(),
-                    'reconciliation_reason' => $payment->reconciliation_reason,
+                    // Only while it waits for a person: once settled, there is nothing to review.
+                    'reconciliation_reason' => $payment->needsReconciliation() ? $payment->reconciliation_reason : null,
                     // Part paid from the wallet beside the online payment (D138).
                     'wallet_part' => $payment->walletPart === null ? null : [
                         'reference' => $payment->walletPart->reference,

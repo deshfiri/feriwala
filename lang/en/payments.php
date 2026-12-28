@@ -46,12 +46,28 @@ return [
     'reconciliation' => [
         'title' => 'Needs reconciliation',
         'flagged' => 'Flagged :date',
-        'help' => 'The gateway confirmed this payment after the checkout had closed. The account was not activated and the invoice was not changed. Refund or reconcile it with the provider, then record what was done.',
+        'late_title' => 'Arrived after it was closed',
+        // What becomes of money that came too late, by what it was for (D146).
+        'help' => [
+            'waiting' => 'Banij puts this money where it belongs by itself, within a few minutes.',
+            'held' => 'The order is on hold. Mark this payment as paid below, and the order can go on with it. If the order is cancelled instead, the money goes back.',
+            'order' => 'The order was cancelled before this money arrived. Mark it as paid below, and the money goes back: to the business\'s wallet for a wholesale order, or to the customer as a refund for a storefront order.',
+            'change' => 'The change was let go before this money arrived. Mark it as paid below, and the money goes to the business\'s wallet.',
+            'wallet' => 'The top-up had closed before this money arrived. Mark it as paid below to add it to the wallet.',
+            'exchange' => 'The time to pay for the exchange was over when this money arrived. Mark it as paid below to count it for the exchange.',
+            'package' => 'The checkout had closed before this money arrived, so nothing was activated. Mark it as paid below to go ahead with what it was for.',
+            'partner' => 'This was paid on the Partner\'s own gateway after the order was cancelled, so the Partner refunds the customer.',
+            'other' => 'The checkout had closed before this money arrived, and nothing was done with it.',
+        ],
+        // Where it went after that.
+        'in_wallet' => 'The money is in the business\'s wallet.',
+        'refund_open' => 'A refund for the customer is waiting under Refunds.',
+        'refunded' => 'The customer was refunded.',
     ],
 
     'manual' => [
         'title' => 'Mark as paid',
-        'help' => 'Use this when the customer paid at the gateway but the payment still reads failed, cancelled or stuck here. The gateway is asked to confirm the transaction first. Everything the payment unlocks then happens exactly as if the gateway had confirmed it, and your name and reason are recorded.',
+        'help' => 'Use this when the customer paid at the gateway but the payment still reads failed, cancelled or stuck here. The gateway is asked to confirm the transaction first. Everything the payment unlocks then happens exactly as if the gateway had confirmed it, and your name and reason are recorded. Money for an order that was cancelled goes back instead.',
         'reference' => 'Gateway transaction ID',
         'reference_hint' => 'The provider\'s own transaction or validation ID, from the gateway dashboard or the customer\'s receipt.',
         'reason' => 'Why you are marking it paid',
@@ -60,6 +76,9 @@ return [
         'submit' => 'Mark as paid',
         'done' => 'Payment :reference has been marked as paid.',
         'already' => 'Payment :reference was already paid. Nothing was changed.',
+        'returned' => 'Payment :reference is in the business\'s wallet, as its order was cancelled.',
+        'refund_opened' => 'The order was cancelled, so a refund of payment :reference is waiting under Refunds.',
+        'return_waiting' => 'The order was cancelled, so payment :reference goes back. That could not be done just now; Banij tries again every few minutes.',
     ],
 
     'log' => [
