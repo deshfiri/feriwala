@@ -1,15 +1,21 @@
 <?php
 
+use App\Domain\Access\Enums\PlatformRole;
+use App\Domain\Storage\ManagedStorage;
 use App\Domain\Supplier\Actions\ManageSupplierListingMedia;
 use App\Domain\Supplier\Enums\ListingStatus;
 use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Supplier\Models\SupplierListingMedia;
 use App\Domain\Supplier\SupplierListingMediaStore;
+use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Database\QueryException;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use League\Flysystem\UnableToCheckFileExistence;
+use League\Flysystem\UnableToRetrieveMetadata;
 
 /*
  * Real image upload for a Supplier product entry (Supplier Bulk Product
@@ -35,6 +41,18 @@ function supplierListingMediaAssertRefused(Closure $callback): void
     } catch (QueryException $exception) {
         expect($exception)->toBeInstanceOf(QueryException::class);
     }
+}
+
+/** A picture on a vendor's own listing, with its file in place. */
+function supplierListingMediaPicture(Supplier $supplier): SupplierListingMedia
+{
+    return app(ManageSupplierListingMedia::class)->add(
+        $supplier,
+        $supplier->listings()->create(['product_name' => 'A product']),
+        UploadedFile::fake()->image('front.png'),
+        SupplierListingMedia::ROLE_PRIMARY,
+        'Front',
+    );
 }
 
 it('stores a primary image under the listing, in position order', function () {
@@ -196,4 +214,39 @@ it('removes an image and closes the position gap, deleting the file', function (
     expect(SupplierListingMedia::query()->find($a->id))->toBeNull()
         ->and($b->fresh()->position)->toBe(1)
         ->and(Storage::disk(SupplierListingMediaStore::DISK)->exists($path))->toBeFalse();
+});
+
+it('shows a picture to its own vendor only, and to staff', function () {
+    $this->seed(RolesAndPermissionsSeeder::class);
+    $supplier = Supplier::factory()->create();
+    $picture = supplierListingMediaPicture($supplier);
+
+    $this->actingAs($supplier, 'supplier')->get(route('supplier.listings.media.download', $picture->public_id))
+        ->assertOk()->assertHeader('Content-Type', 'image/png');
+    $this->actingAs(Supplier::factory()->create(), 'supplier')->get(route('supplier.listings.media.download', $picture->public_id))
+        ->assertNotFound();
+    $this->actingAs(testPlatformStaff(PlatformRole::SuperAdmin))->get(route('admin.supplier-listing-lots.picture', $picture->public_id))
+        ->assertOk()->assertHeader('Content-Type', 'image/png')->assertHeader('X-Content-Type-Options', 'nosniff');
+});
+
+it('answers "not found" for a picture whose file is gone, not with an error', function () {
+    $this->seed(RolesAndPermissionsSeeder::class);
+    $supplier = Supplier::factory()->create();
+    $picture = supplierListingMediaPicture($supplier);
+    Storage::disk(SupplierListingMediaStore::DISK)->delete($picture->path);
+
+    $this->actingAs($supplier, 'supplier')->get(route('supplier.listings.media.download', $picture->public_id))->assertNotFound();
+    $this->actingAs(testPlatformStaff(PlatformRole::SuperAdmin))->get(route('admin.supplier-listing-lots.picture', $picture->public_id))->assertNotFound();
+});
+
+it('does not call a picture gone when the storage cannot be reached', function () {
+    $supplier = Supplier::factory()->create();
+    $picture = supplierListingMediaPicture($supplier);
+
+    $unreachable = Mockery::mock(FilesystemAdapter::class);
+    $unreachable->shouldReceive('response')->andThrow(UnableToRetrieveMetadata::fileSize($picture->path, 'timed out'));
+    $unreachable->shouldReceive('exists', 'fileExists')->andThrow(UnableToCheckFileExistence::forLocation($picture->path));
+    $this->partialMock(ManagedStorage::class)->shouldReceive('resolveNamedDisk')->andReturn($unreachable);
+
+    $this->actingAs($supplier, 'supplier')->get(route('supplier.listings.media.download', $picture->public_id))->assertServerError();
 });

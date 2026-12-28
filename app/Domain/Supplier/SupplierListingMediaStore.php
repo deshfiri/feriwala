@@ -6,9 +6,13 @@ use App\Domain\Catalog\ProductMediaStore;
 use App\Domain\Storage\ManagedStorage;
 use App\Domain\Storage\UploadLimit;
 use App\Domain\Supplier\Actions\ManageSupplierListingMedia;
+use App\Domain\Supplier\Models\SupplierListingMedia;
 use App\Domain\Supplier\Models\SupplierProductListing;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
+use League\Flysystem\UnableToRetrieveMetadata;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Supplier listing images, on the private `supplier-media` disk (Supplier
@@ -102,6 +106,33 @@ class SupplierListingMediaStore
             'width' => $width,
             'height' => $height,
         ];
+    }
+
+    /**
+     * Send a picture from the disk its row records. Who may see it is the
+     * caller's to check, before asking.
+     *
+     * A picture whose file is gone is "not found". The disk fails in the same way
+     * when it cannot be reached, and that stays an error: the picture may be there.
+     *
+     * @param  array<string, string>  $headers
+     */
+    public function respond(SupplierListingMedia $media, array $headers = []): StreamedResponse
+    {
+        $disk = $this->storage->resolveNamedDisk($media->disk);
+
+        try {
+            return $disk->response($media->path, null, ['Content-Type' => $media->mime_type, ...$headers]);
+        } catch (UnableToRetrieveMetadata $exception) {
+            // Asked only now, so a picture that is there costs no extra question.
+            if ($disk->exists($media->path)) {
+                throw $exception;
+            }
+
+            Log::warning('A vendor listing picture has no file.', ['media' => $media->public_id, 'disk' => $media->disk]);
+
+            abort(404);
+        }
     }
 
     /**
