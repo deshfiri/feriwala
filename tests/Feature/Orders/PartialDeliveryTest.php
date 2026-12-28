@@ -46,6 +46,7 @@ use App\Domain\Order\Enums\DeliveryOutcome;
 use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderPaymentState;
+use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\ProductAcceptance;
@@ -63,6 +64,7 @@ use App\Domain\Order\Models\PartnerStorefrontProfit;
 use App\Domain\Order\PartnerPayableRule;
 use App\Domain\Order\Queries\OrderInvoiceDocument;
 use App\Domain\Order\Queries\StorefrontProfitSummary;
+use App\Domain\Order\Queries\WebsiteOrderPayload;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Risk\OrderHolds;
 use App\Domain\Settings\Enums\SettingType;
@@ -649,6 +651,53 @@ describe('a partial delivery nobody has counted', function () {
             ->and($invoice['paid_in_part'])->toBeNull();
     });
 
+    it('reads as a failed delivery on both panels and to the customer once staff record that they paid the delivery charge only', function () {
+        websiteTestWallet($this->account, '500.00');
+        $order = partialShippedOrder();
+        partialCourierSays($order);
+        expect($order->refresh()->stage)->toBe(OrderStage::PartiallyDelivered);
+
+        partialCount($order, 0, ['deliveryChargeCollected' => $order->delivery]);
+
+        // The words change; the order's own delivery status, which decides what may be done next, does not.
+        expect($order->refresh()->stage)->toBe(OrderStage::DeliveryFailed)
+            ->and($order->delivery_status)->toBe(OrderDeliveryStatus::PartiallyDelivered)
+            ->and($order->shownDeliveryStatus())->toBe(OrderDeliveryStatus::FailedDelivery);
+
+        // The Partner: their list, its status filter, and the order's page.
+        $this->actingAs($this->account->owner)->get(route('orders.index', ['status' => 'delivery_failed']))
+            ->assertInertia(fn (Assert $page) => $page->where('orders.data', fn ($rows) => collect($rows)->pluck('status_label')->all() === ['Delivery failed']));
+        $this->actingAs($this->account->owner)->get(route('store-orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('order.progress.label', 'Delivery failed')
+                ->where('order.delivery', 'failed_delivery')
+                ->where('timeline.exception', 'delivery_failed'));
+
+        // Staff: the tab it sits under, and the order's page.
+        foreach (['delivery_failed' => true, 'partially_delivered' => false] as $tab => $listed) {
+            $this->actingAs($this->staff)->get(route('admin.orders.index', ['tab' => $tab]))
+                ->assertInertia(fn (Assert $page) => $page->where('orders.data', fn ($rows) => collect($rows)->contains('reference', $order->reference) === $listed));
+        }
+        $this->actingAs($this->staff)->get(route('admin.orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page->where('order.lifecycle.delivery.status_label', 'Failed delivery'));
+
+        // The customer, on their store's tracking page.
+        expect(app(WebsiteOrderPayload::class)->for($order))->toMatchArray(['stage' => 'delivery_failed', 'stage_label' => 'Delivery failed']);
+
+        // Nothing is charged for a delivery they paid in full; the return is on whoever staff chose, once it is back.
+        expect(partialCharges($order))->toBe([])->and(partialBalance())->toBe('500.00');
+        $return = CourierReturn::query()->where('order_id', $order->id)->sole();
+        app(ReceiveCourierReturn::class)->handle($this->staff, $return, [$return->items()->sole()->public_id => ['restock' => 2, 'damaged' => 0]]);
+        expect(partialCharges($order))->toBe(['return_charge:partner:60.00'])
+            ->and(partialBalance())->toBe('440.00')
+            ->and($order->refresh()->stage)->toBe(OrderStage::DeliveryFailed);
+
+        // Counted before this was so: worked out again when it goes live.
+        DB::table('orders')->where('id', $order->id)->update(['stage' => 'partially_delivered']);
+        (require database_path('migrations/2027_03_29_100000_read_a_partly_delivered_order_by_what_was_kept.php'))->up();
+        expect($order->refresh()->stage)->toBe(OrderStage::DeliveryFailed);
+    });
+
     it('is paid after all once staff correct a count of nothing, and has no payment due again when that was wrong', function () {
         websiteTestWallet($this->account, '500.00');
         $order = partialShippedOrder();
@@ -660,6 +709,7 @@ describe('a partial delivery nobody has counted', function () {
 
         partialCount($order, 1);
         expect(partialPaymentReadings($order))->toBe(['customer' => 'paid', 'screen' => 'awaiting', 'list' => 'awaiting'])
+            ->and($order->refresh()->stage)->toBe(OrderStage::PartiallyDelivered)
             ->and(partialAfterHold($order)[0])->toBe('released')
             ->and(partialPaymentReadings($order))->toBe(['customer' => 'paid', 'screen' => 'paid', 'list' => 'paid']);
 
@@ -760,8 +810,25 @@ describe('a partial delivery nobody has counted', function () {
             ->and($outcome->return_status)->toBe(ReturnProgress::NotApplicable)
             ->and($outcome->return_charge_amount->toDecimal())->toBe('0.00')
             ->and(partialCharges($order))->toBe([])
-            ->and(CourierReturn::query()->where('order_id', $order->id)->sole()->status)->toBe(CourierReturnStatus::Cancelled)
-            ->and(partialAfterHold($order))->toBe(['released', null, $profit]);
+            ->and(CourierReturn::query()->where('order_id', $order->id)->sole()->status)->toBe(CourierReturnStatus::Cancelled);
+
+        // Nothing came back, so it is delivered, whatever the courier called it and whatever was paid.
+        expect($order->refresh()->stage)->toBe(OrderStage::Delivered)
+            ->and($order->delivery_status)->toBe(OrderDeliveryStatus::PartiallyDelivered)
+            ->and($order->shownDeliveryStatus())->toBe(OrderDeliveryStatus::Delivered)
+            ->and(app(WebsiteOrderPayload::class)->for($order))->toMatchArray(['stage' => 'delivered', 'stage_label' => 'Delivered']);
+        $this->actingAs($this->account->owner)->get(route('orders.index', ['status' => 'delivered']))
+            ->assertInertia(fn (Assert $page) => $page->where('orders.data', fn ($rows) => collect($rows)->pluck('status_label')->all() === ['Delivered']));
+        $this->actingAs($this->account->owner)->get(route('store-orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('order.progress.label', 'Delivered')
+                ->where('order.delivery', 'delivered')
+                ->where('timeline.exception', null));
+        $this->actingAs($this->staff)->get(route('admin.orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page->where('order.lifecycle.delivery.status_label', 'Delivered'));
+
+        expect(partialAfterHold($order))->toBe(['released', null, $profit])
+            ->and(partialPaymentReadings($order))->toBe(['customer' => 'paid', 'screen' => 'paid', 'list' => 'paid']);
     })->with([
         'in full' => [null, null, '1074.00'],
         // ৳2,000 − ৳1,500 − ৳120 − 1% of the ৳1,880 the products came to.

@@ -2662,6 +2662,12 @@ unchanged:
       pending.
 - **Failed delivery with nothing paid.** The outstanding cost is the original delivery charge plus,
   once the return is confirmed, the return charge. Example: ৳120 + ৳60 = ৳180.
+- **Its payment reads "No payment due"** (Project Owner, 2026-12-28: "use the same label for full
+  returns and failed deliveries"), the words D74 gives an order the customer kept nothing of. A cash
+  on delivery order reads it when its delivery failed, when its parcel came back whole, and while it
+  is coming back without having reached the customer. Its invoice asks for nothing. Sent again (D56),
+  it awaits its payment as before. One the customer received and only asked to send back was paid for
+  at the door, so its words do not change until it is back. No money moves.
 - **Who bears a charge.** Staff choose one of Partner, Banij, Customer, Courier or Shared. **There is
   no default**: a charge is never assigned by accident.
     - **Partner:** debited from the wallet. If the wallet cannot cover it, the charge is outstanding
@@ -3238,7 +3244,9 @@ Files were kept on R2 already (D66), but each one travelled through the server t
     - **some items:** as D65 and D67 say;
     - **nothing:** no sale and no profit. On cash on delivery staff enter what was paid for the delivery, and whoever they choose bears the rest (D55). Paid online, the goods are refunded and the delivery charge stays paid;
     - **everything**, in full or for less money with a reason: nothing comes back, so there is no return charge.
-- **The order stays partly delivered**, whatever the count. The 24 hours still run from the delivery, so a profit recorded later than that is paid at once, and a wholesale price raised after them never makes the Partner owe (D72).
+- **Kept nothing reads "Delivery failed"** (Project Owner, 2026-12-28: "only delivery charge is paid … it will show the delivery failed because customer only paid the delivery charge"). Staff, the Partner and the customer's tracking page all read it, with its tab and filter, and a customer's delivery record counts it as not taken. The return charge is on whoever staff chose, as before. Orders counted before this were worked out again when it went live.
+- **Kept everything reads "Delivered"**, also when less was paid for it (Project Owner, 2026-12-28: "if any product is like delivered but paid less, then it will go to the delivery"). So only an order the customer kept some items of reads "Partially delivered". What was not paid is settled as before: a profit is credited, and a loss is taken from the wallet or owed until it can be. A replacement kept whole completes its exchange.
+- **Underneath, the order stays partly delivered**, whatever the count: that status decides what may be done next, so it is not sent again (D56). The 24 hours still run from the delivery, so a profit recorded later than that is paid at once, and a wholesale price raised after them never makes the Partner owe (D72).
 - **The parcel may come back first.** Units already received back cannot be counted as kept, and the return charge is then due at once.
 - **Paid before anybody counted.** Nothing is taken back by itself. When staff record what was kept, what the Partner was paid beyond it, a profit or an exchange share, is taken back as for a return: from the wallet, or owed until it can be. If less was paid than the kept items cost, that is owed too, as it would have been in time (D65); if what was kept earned more than the whole order did, the rest is paid. The notice says first what was paid. `orders:partial-deliveries` lists these orders and what was paid on them, and writes nothing.
 - **One refund for one count.** Receiving the parcel confirms the same count again and no longer asks for a second refund (D67).
@@ -3934,6 +3942,9 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 **Release 3 (money, first part)**
 
 - **Paid on Banij's approval.** Every payable made from now on is on the `goods_approval` earning rule (`supplier_payables.earning_rule`, locked once written). When Banij approves the collected goods, the vendor earns the agreed rate × the approved units, and the money goes into its wallet as withdrawable money in the same transaction as the check (`PaySupplierForApprovedGoods`), named by the check (`supplier_goods_receipt_id`). Units Banij did not approve are taken off as a `not_approved` reversal; the payable's figures are never edited. Once paid, the vendor order is Completed. A payable on hold is not paid until a person releases it.
+- **A payable on hold goes on with its order (found 2026-12-28).** A purchase whose payment arrives after its stock was let go is put on hold, and what Banij owes its vendors with it. When staff let the order go on, those payables come off hold in the same transaction (`ReleaseSupplierPayableHold`): the customer's payment, and a delivery, are noted on them, and goods Banij approved meanwhile are paid for at once. Until then nothing ever took one off hold, so its vendor was never paid.
+    - **A line checkout gave a vendor stays the vendor's.** It is set aside at the vendor again, under the agreed rate, unless its goods are with Banij already; it was taken from Banij's own stock, or refused where Banij has none. With too few left at the vendor the order goes on only with sources staff picked for the whole line, and otherwise stays on hold. One the vendor turned down is Banij's to fill, as before. A line staff gave to vendors, or to vendors and warehouses together, goes on with those too.
+    - **Those left behind:** `php artisan vendor-payables:on-hold` lists every vendor payment on hold and only reads; with `--apply` those whose order went on are released as above. One whose order is still on hold waits with it, and one whose order was cancelled, returned or not delivered is left to staff.
 - **Payables made before this release** keep `delivery_and_payment`: delivered and paid for, then settled by staff, as before. A customer return still reverses only these.
 - **Customer returns never touch a goods-approval payable.** Goods Banij bought from a vendor come back into Banij's warehouse (the returned, damaged or quarantine bucket), not the vendor's stock, and the vendor keeps its pay.
 - **No Delivery Success Fee** on a goods-approval payable.

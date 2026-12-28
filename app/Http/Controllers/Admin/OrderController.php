@@ -480,13 +480,18 @@ class OrderController extends Controller
                     ),
                     // Delivery and courier cannot start before the goods are
                     // packed: the moves that would are left off, and why said.
-                    'delivery' => $this->lifecycleSummary(
-                        $record->delivery_status,
-                        $record->deliveryStatusHistory,
-                        $canAllocate,
-                        fn (OrderDeliveryStatus $to) => $this->dispatchGate->blocksDelivery($record, $to),
-                        $this->dispatchGate->refusal($record),
-                    ),
+                    'delivery' => [
+                        ...$this->lifecycleSummary(
+                            $record->delivery_status,
+                            $record->deliveryStatusHistory,
+                            $canAllocate,
+                            fn (OrderDeliveryStatus $to) => $this->dispatchGate->blocksDelivery($record, $to),
+                            $this->dispatchGate->refusal($record),
+                        ),
+                        // Named as every screen names it; what may be done next follows its own status.
+                        'status_label' => $record->shownDeliveryStatus()->label(),
+                        'status_tone' => $record->shownDeliveryStatus()->tone(),
+                    ],
                     'courier' => $this->lifecycleSummary(
                         $record->courier_status,
                         $record->courierStatusHistory,
@@ -875,7 +880,7 @@ class OrderController extends Controller
             ],
             'fulfilment' => [
                 'courier' => $record->courier_status->label(),
-                'delivery' => $record->delivery_status->label(),
+                'delivery' => $record->shownDeliveryStatus()->label(),
             ],
             // The picker searches the storefront's products as staff type.
             'products_url' => $editableLines ? route('admin.orders.amendment-products', $record->public_id) : null,
@@ -1775,8 +1780,8 @@ class OrderController extends Controller
      * pending (cash on delivery)" until the parcel is delivered, then "Paid",
      * never "Draft". A cash-on-delivery Storefront order reads "Awaiting
      * payment" until the Partner's profit on it is credited, 24 hours after
-     * delivery; one paid online reads its verified payment. One the customer
-     * kept nothing of has nothing to pay (D74).
+     * delivery; one paid online reads its verified payment. One whose goods
+     * did not stay with the customer has nothing to pay (D55, D74).
      */
     protected function shownPaymentStatus(Order $order): ?string
     {

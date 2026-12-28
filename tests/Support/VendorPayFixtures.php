@@ -4,6 +4,8 @@ use App\Domain\Access\Enums\PermissionAction;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Access\PermissionCatalogue;
+use App\Domain\Catalog\Models\Product;
+use App\Domain\Inventory\StockReservations;
 use App\Domain\Order\Actions\AllocateOrderLineSource;
 use App\Domain\Order\Enums\AllocationSourceType;
 use App\Domain\Order\Models\Order;
@@ -20,11 +22,13 @@ use App\Domain\Supplier\Actions\PaySupplierWithdrawal;
 use App\Domain\Supplier\Actions\RequestSupplierWithdrawal;
 use App\Domain\Supplier\Data\SupplierPostingContext;
 use App\Domain\Supplier\Enums\SupplierLedgerEntryType;
+use App\Domain\Supplier\Enums\SupplierStatus;
 use App\Domain\Supplier\Enums\SupplierWithdrawalStatus;
 use App\Domain\Supplier\Models\DeliverySuccessFee;
 use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
 use App\Domain\Supplier\Models\SupplierLedgerEntry;
+use App\Domain\Supplier\Models\SupplierOffer;
 use App\Domain\Supplier\Models\SupplierPayable;
 use App\Domain\Supplier\Models\SupplierWallet;
 use App\Domain\Supplier\SupplierWalletService;
@@ -225,4 +229,66 @@ function vendorFeeEntries(SupplierPayable $payable): array
         ->map(fn (PlatformFeeEntry $entry): string => "{$entry->type} {$entry->cause} {$entry->amount->toDecimal()} on {$entry->base_amount->toDecimal()}")
         ->values()
         ->all();
+}
+
+/*
+ * A purchase its payment put on hold, because stock set aside for it was gone: ten
+ * panjabis from Banij's own stock and four scarves checkout gave a vendor at ৳200, so
+ * ৳800 to the vendor.
+ */
+
+function heldVendorWorld(): void
+{
+    wholesaleFeeWorld('0');
+    test()->supplier = Supplier::factory()->create(['status' => SupplierStatus::Approved]);
+    test()->offer = heldVendorOffer(test()->supplier, test()->scarf, preferred: true);
+    test()->cart = wholesaleFeeCart([[test()->panjabi, 10], [test()->scarf, 4]]);
+}
+
+function heldVendorOffer(Supplier $supplier, Product $product, bool $preferred = false): SupplierOffer
+{
+    $offer = supplierTestOffer($supplier, $product, supplierRate: '200.00', platformRate: '260.00', preferred: $preferred);
+    supplierTestOfferPriceVersion($offer);
+
+    return $offer;
+}
+
+/** The order is placed, and paid when the stock of these products is no longer held for it, all of it unless said: it is put on hold. */
+function heldVendorPaid(Product ...$lapsed): Order
+{
+    wholesaleFeePlace()->assertSessionHasNoErrors();
+    $order = wholesaleFeeOrder();
+    $products = $lapsed === [] ? $order->items->pluck('product_id')->all() : array_map(fn (Product $product) => $product->id, $lapsed);
+
+    foreach ($order->items()->whereIn('product_id', $products)->get() as $line) {
+        app(StockReservations::class)->release($line->stockReservation, 'Released by hand');
+    }
+
+    wholesaleFeeNotify($order->payment, 'val-'.$order->reference);
+
+    return $order->refresh();
+}
+
+/** The vendor takes its order on as far as handing the goods over, and Banij collects them. */
+function heldVendorCollected(): SupplierFulfilmentCommitment
+{
+    $commitment = SupplierFulfilmentCommitment::query()->sole();
+
+    foreach (['confirm', 'mark_ready', 'confirm_handover'] as $action) {
+        test()->actingAs(test()->supplier, 'supplier')
+            ->post(route('supplier.fulfilment.advance', $commitment->public_id), ['action' => $action])
+            ->assertSessionHasNoErrors();
+    }
+
+    vendorPayStaffPost($commitment, test()->staff, 'admin.orders.lines.fulfilment-commitments.advance', ['action' => 'collect'])->assertSessionHasNoErrors();
+
+    return $commitment->refresh();
+}
+
+/** Banij checks the four scarves it collected. */
+function heldVendorCheck(SupplierFulfilmentCommitment $commitment, int $approved = 4): void
+{
+    vendorPayStaffPost($commitment, test()->staff, 'admin.orders.lines.fulfilment-commitments.check', [
+        'received' => 4, 'approved' => $approved, 'condition' => $approved === 4 ? 'good' : 'mixed',
+    ])->assertSessionHasNoErrors();
 }

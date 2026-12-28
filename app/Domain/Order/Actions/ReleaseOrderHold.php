@@ -17,6 +17,8 @@ use App\Domain\Order\Models\Order;
 use App\Domain\Order\Queries\OrderLineReservation;
 use App\Domain\Risk\Actions\ReviewHeldOrder;
 use App\Domain\Risk\OrderHolds;
+use App\Domain\Supplier\Actions\ReleaseSupplierPayableHold;
+use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
 use App\Models\User;
 use App\Support\StatusHistory\StatusChange;
 use Carbon\CarbonImmutable;
@@ -33,6 +35,9 @@ use Illuminate\Database\DatabaseManager;
  * One still waiting for its customer gives them new time to pay or to confirm
  * ({@see CustomerDeadline}): theirs ran on while it was held, and on it the order was
  * cancelled within the minute (found 2026-12-27).
+ *
+ * What Banij owes the vendors of an order its payment put on hold was held with it, and
+ * goes on with it too ({@see ReleaseSupplierPayableHold}, found 2026-12-28).
  */
 class ReleaseOrderHold
 {
@@ -45,6 +50,7 @@ class ReleaseOrderHold
         protected ResumeHeldPaidOrder $resumePaid,
         protected CustomerDeadline $deadline,
         protected StockReservations $reservations,
+        protected ReleaseSupplierPayableHold $vendorPayments,
     ) {}
 
     /**
@@ -60,6 +66,10 @@ class ReleaseOrderHold
         }
 
         return $this->database->transaction(function () use ($order, $actor, $note): Order {
+            // Its vendor orders before itself, as whatever moves one of them locks them: a
+            // vendor turning one down at this moment is waited for, not run into.
+            SupplierFulfilmentCommitment::query()->ofOrder($order)->orderBy('id')->lockForUpdate()->get('id');
+
             /** @var Order $locked */
             $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
 
@@ -94,6 +104,9 @@ class ReleaseOrderHold
                     $this->fulfilment->handle($locked, $to, $actor, $reason);
                 }
             }
+
+            // Last, once nothing can refuse any more: it may pay a vendor.
+            $this->vendorPayments->handle($locked, $actor);
 
             $this->audit->handle(new AuditEntry(
                 action: 'order.hold_released',

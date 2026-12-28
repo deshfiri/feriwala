@@ -309,7 +309,7 @@ class WebsiteOrderController extends Controller
             // The fulfilment, delivery and courier tracks, as they stand (D29).
             'tracks' => [
                 'fulfillment' => ['label' => $order->fulfillment_status->label(), 'tone' => $order->fulfillment_status->tone()],
-                'delivery' => ['label' => $order->delivery_status->label(), 'tone' => $order->delivery_status->tone()],
+                'delivery' => ['label' => $order->shownDeliveryStatus()->label(), 'tone' => $order->shownDeliveryStatus()->tone()],
                 'courier' => ['label' => $order->courier_status->label(), 'tone' => $order->courier_status->tone()],
             ],
             // Each parcel: who carries it, its tracking number and what the

@@ -24,6 +24,7 @@ use App\Domain\Order\DeliveryAttemptLimit;
 use App\Domain\Order\Enums\ChargeResponsibility;
 use App\Domain\Order\Enums\DeliveryOutcome;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
+use App\Domain\Order\Enums\OrderPaymentState;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\ReturnProgress;
@@ -35,6 +36,7 @@ use App\Domain\Order\Models\OrderDeliveryOutcome;
 use App\Domain\Order\Models\OrderRedelivery;
 use App\Domain\Order\Models\OrderUndeliveredRefund;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
+use App\Domain\Order\Queries\OrderInvoiceDocument;
 use App\Domain\Order\Queries\OrderRevisionEligibility;
 use App\Domain\Order\ReturnChargeRate;
 use App\Domain\Package\Enums\PackageFeature;
@@ -460,6 +462,96 @@ describe('a failed delivery with nothing paid', function () {
             'delivery_shortfall:courier:20.00:recoverable',
             'return_charge:courier:60.00:recoverable',
         ])->and(deliveryOutcomeBalance($this->account))->toBe('400.00');
+    });
+});
+
+/**
+ * Where the payment stands: for the customer, on Banij's own screens, and as a list reads it.
+ *
+ * @return list<string|null>
+ */
+function deliveryOutcomePayment(Order $order): array
+{
+    $order->refresh();
+
+    return [
+        OrderPaymentState::forOrder($order)?->value,
+        OrderPaymentState::withProfit($order)?->value,
+        DB::table('orders as o')->leftJoin('payments as p', 'p.id', '=', 'o.payment_id')->where('o.id', $order->id)
+            ->selectRaw(OrderPaymentState::sqlWithProfit('o', 'p').' as state')->value('state'),
+    ];
+}
+
+/** Moves the order's delivery by hand, one step at a time. */
+function deliveryOutcomeMove(Order $order, OrderDeliveryStatus ...$steps): void
+{
+    foreach ($steps as $step) {
+        app(AdvanceOrderDeliveryStatus::class)->handle($order->refresh(), $step, test()->staff, 'By the test.');
+    }
+}
+
+describe('what the payment of an order that came back reads as (D55, 2026-12-28)', function () {
+    it('has no payment due once the delivery failed, on every screen and on the invoice, whoever pays the charges', function () {
+        $order = deliveryOutcomeShippedOrder();
+        expect(deliveryOutcomePayment($order))->toBe(['awaiting', 'awaiting', 'awaiting']);
+
+        deliveryOutcomeRecord($order, DeliveryOutcome::FailedDelivery, ['responsibility' => ChargeResponsibility::Partner]);
+        expect(deliveryOutcomePayment($order))->toBe(['nothing_to_pay', 'nothing_to_pay', 'nothing_to_pay']);
+
+        foreach (['nothing_to_pay' => true, 'awaiting' => false, 'paid' => false] as $payment => $listed) {
+            $this->actingAs($this->staff)->get(route('admin.orders.index', ['payment' => $payment]))
+                ->assertInertia(fn (Assert $page) => $page->where('orders.data', fn ($rows) => collect($rows)->contains('reference', $order->reference) === $listed));
+        }
+
+        $this->actingAs($this->staff)->get(route('admin.orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page->where('order.payment.status', 'nothing_to_pay'));
+        $this->actingAs($this->account->owner)->get(route('store-orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page->where('order.payment', 'nothing_to_pay'));
+
+        expect(app(OrderInvoiceDocument::class)->for($order))->toMatchArray(['payment' => 'nothing_to_pay', 'collect' => null, 'paid_in_part' => null]);
+    });
+
+    it('awaits its payment again once it is sent again, and is paid when it arrives after all', function () {
+        $order = undeliveredFailedOrder('cod');
+        expect(deliveryOutcomePayment($order))->toBe(['nothing_to_pay', 'nothing_to_pay', 'nothing_to_pay']);
+
+        undeliveredResend($order);
+        expect(deliveryOutcomePayment($order))->toBe(['awaiting', 'awaiting', 'awaiting'])
+            ->and(app(OrderInvoiceDocument::class)->for($order)['collect'])->toBe($order->total->format());
+
+        $order->refresh()->moveDeliveryTo(OrderDeliveryStatus::Shipped, new StatusChange(reason: 'test'), OrderStatusChangeSource::Staff);
+        deliveryOutcomeRecord($order, DeliveryOutcome::Delivered);
+        deliveryOutcomeSweep(now()->addHours(25)->toImmutable());
+        expect(deliveryOutcomePayment($order))->toBe(['paid', 'paid', 'paid']);
+    });
+
+    it('has no payment due while a parcel that never arrived is on its way back, and once it is back', function () {
+        $order = undeliveredFailedOrder('cod');
+
+        foreach ([OrderDeliveryStatus::ReturnRequested, OrderDeliveryStatus::Returned, OrderDeliveryStatus::Refunded] as $step) {
+            deliveryOutcomeMove($order, $step);
+            expect(deliveryOutcomePayment($order))->toBe(['nothing_to_pay', 'nothing_to_pay', 'nothing_to_pay'], $step->value);
+        }
+    });
+
+    it('keeps an order the customer received as paid while they only ask to send it back, and has no payment due once it is back', function () {
+        $order = deliveryOutcomeShippedOrder();
+        foreach ([OrderStatus::Processing, OrderStatus::Packing, OrderStatus::ReadyForPickup, OrderStatus::Shipped] as $step) {
+            $order->refresh()->moveTo($step, new StatusChange(reason: 'test'), OrderStatusChangeSource::Staff);
+        }
+        deliveryOutcomeRecord($order, DeliveryOutcome::Delivered);
+
+        deliveryOutcomeMove($order, OrderDeliveryStatus::ReturnRequested);
+        expect(deliveryOutcomePayment($order))->toBe(['paid', 'awaiting', 'awaiting']);
+
+        deliveryOutcomeMove($order, OrderDeliveryStatus::Returned);
+        expect(deliveryOutcomePayment($order))->toBe(['nothing_to_pay', 'nothing_to_pay', 'nothing_to_pay']);
+    });
+
+    it('leaves an order paid online as paid, whatever happened to its parcel', function () {
+        $order = undeliveredFailedOrder('online');
+
+        expect(deliveryOutcomePayment($order))->toBe(['paid', 'paid', 'paid']);
     });
 });
 

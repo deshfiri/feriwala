@@ -63,7 +63,7 @@ class OrderPaymentReportCommand extends Command
     protected function facts(Order $order): array
     {
         return [
-            'Delivery' => $order->delivery_status->label(),
+            'Delivery' => $order->shownDeliveryStatus()->label(),
             ...($order->delivery_status === OrderDeliveryStatus::PartiallyDelivered ? ['What was kept' => $this->kept($order)] : []),
             'Order total' => $order->total->toDecimal(),
             'Paid by' => $order->payment === null ? '—' : ($order->isCashOnDelivery() ? 'Cash on delivery' : 'Online'),
