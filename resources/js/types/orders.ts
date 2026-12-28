@@ -43,6 +43,7 @@ export type OrderPaymentState =
     | 'awaiting'
     | 'confirming'
     | 'paid'
+    | 'nothing_to_pay'
     | 'failed'
     | 'cancelled'
     | 'reconciliation'

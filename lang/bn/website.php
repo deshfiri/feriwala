@@ -279,6 +279,7 @@ return [
             'awaiting' => 'পেমেন্টের অপেক্ষায়',
             'confirming' => 'নিশ্চিত করা হচ্ছে',
             'paid' => 'পরিশোধিত',
+            'nothing_to_pay' => 'কোনো পেমেন্ট বাকি নেই',
             'failed' => 'সফল হয়নি',
             'cancelled' => 'বাতিল',
             'reconciliation' => 'মিলিয়ে দেখা হচ্ছে',

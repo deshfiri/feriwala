@@ -1778,7 +1778,8 @@ class OrderController extends Controller
      * pending (cash on delivery)" until the parcel is delivered, then "Paid",
      * never "Draft". A cash-on-delivery Storefront order reads "Awaiting
      * payment" until the Partner's profit on it is credited, 24 hours after
-     * delivery; one paid online reads its verified payment.
+     * delivery; one paid online reads its verified payment. One the customer
+     * kept nothing of has nothing to pay (D74).
      */
     protected function shownPaymentStatus(Order $order): ?string
     {
@@ -1790,9 +1791,11 @@ class OrderController extends Controller
             return $order->payment?->status->value;
         }
 
-        return OrderPaymentState::forOrder($order) === OrderPaymentState::Paid
-            ? PaymentStatus::Paid->value
-            : 'cod_pending';
+        return match (OrderPaymentState::forOrder($order)) {
+            OrderPaymentState::Paid => PaymentStatus::Paid->value,
+            OrderPaymentState::NothingToPay => OrderPaymentState::NothingToPay->value,
+            default => 'cod_pending',
+        };
     }
 
     protected function order(string $publicId): Order

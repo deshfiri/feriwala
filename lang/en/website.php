@@ -288,6 +288,7 @@ return [
             'awaiting' => 'Awaiting payment',
             'confirming' => 'Being confirmed',
             'paid' => 'Paid',
+            'nothing_to_pay' => 'No payment due',
             'failed' => 'Did not go through',
             'cancelled' => 'Cancelled',
             'reconciliation' => 'Being reconciled',
