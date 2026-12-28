@@ -30,6 +30,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import { index } from '@/routes/admin/supplier-payables';
 import { show as purchaseInvoice } from '@/routes/admin/supplier-purchase-invoices';
+import { uuid } from '@/lib/uuid';
 
 type Payable = {
     id: string;
@@ -332,7 +333,7 @@ function ClaimBackDialog({
     const form = useForm({
         quantity: '1',
         reason: '',
-        request_key: crypto.randomUUID(),
+        request_key: uuid(),
     });
 
     const submit = (event: FormEvent) => {
@@ -341,7 +342,7 @@ function ClaimBackDialog({
             preserveScroll: true,
             onSuccess: () => {
                 form.reset();
-                form.setData('request_key', crypto.randomUUID());
+                form.setData('request_key', uuid());
                 onOpenChange(false);
             },
         });

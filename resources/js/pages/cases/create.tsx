@@ -33,6 +33,7 @@ import {
     store as storeRoute,
 } from '@/routes/cases';
 import type { EstimatePreview, Eligibility, EvidenceFile } from '@/types/cases';
+import { uuid } from '@/lib/uuid';
 
 type Props = {
     order: { id: string; reference: string; url: string };
@@ -102,7 +103,7 @@ export default function CreateCase({
     const [estimating, setEstimating] = useState(false);
     const [estimateError, setEstimateError] = useState<string | null>(null);
     // One key per form opened: a double submit is the same request, once.
-    const [key] = useState(() => crypto.randomUUID());
+    const [key] = useState(() => uuid());
 
     const chosen = useMemo(
         () =>

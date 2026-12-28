@@ -1648,6 +1648,43 @@ select.border-input:not([data-slot], [multiple]) {
     box-shadow: var(--shadow-xs);
 }
 
+/*
+ * Nor by the arrow, in any browser. Left to itself each browser draws its
+ * own: Chrome a chevron, Firefox another, Safari an up-and-down pair — the
+ * same filter bar looked different in each (2026-12-28). These draw
+ * `NativeSelect`'s chevron instead: 16px, 12px in from the end, in
+ * `--muted-foreground` (an image cannot read the token, so its value).
+ */
+select.border-input:not([data-slot], [multiple], [size]) {
+    appearance: none;
+    padding-inline-end: 2.25rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b6866' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 1rem;
+}
+
+.dark select.border-input:not([data-slot], [multiple], [size]) {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239f9b96' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+/*
+ * A number field looks as Chrome draws it at rest, in every browser. Safari
+ * and Firefox keep their up-and-down buttons showing all the time, over the
+ * end of the field, so a narrow filter read "Any lev" (2026-12-28). Typing
+ * and the arrow keys still step the number.
+ */
+input[type='number'] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+    margin: 0;
+    -webkit-appearance: none;
+}
+
 select.rounded-md:not([data-slot]) {
     border-radius: var(--radius-lg);
 }
