@@ -450,7 +450,7 @@ class EraseAccount
     protected function closeAccounts(array $accountIds, ?User $actor, ErasureRun $run): void
     {
         foreach (BusinessAccount::withTrashed()->whereIn('id', $accountIds)->get() as $account) {
-            foreach (Website::query()->withManualChannel()->where('business_account_id', $account->id)->get() as $website) {
+            foreach (Website::query()->where('business_account_id', $account->id)->get() as $website) {
                 if ($website->status !== WebsiteStatus::Closed && $website->canTransitionTo(WebsiteStatus::Closed)) {
                     $this->moveWebsiteStatus->handle($website, WebsiteStatus::Closed, WebsiteStatusChangeSource::Staff, new StatusChange(actorId: $actor?->id, reason: 'Account erased.'));
                 }
