@@ -353,9 +353,9 @@ export function PackagePaymentCard({
                     </>
                 )}
 
-                {(errors.gateway ?? errors.wallet_part) && (
+                {(errors.coupon ?? errors.gateway ?? errors.wallet_part) && (
                     <p className="text-danger text-sm font-medium">
-                        {errors.gateway ?? errors.wallet_part}
+                        {errors.coupon ?? errors.gateway ?? errors.wallet_part}
                     </p>
                 )}
 

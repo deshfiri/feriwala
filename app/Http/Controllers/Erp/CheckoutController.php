@@ -26,6 +26,7 @@ use App\Domain\Billing\PaymentDeadline;
 use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Package\Models\Package;
 use App\Domain\Package\Models\UserPackage;
+use App\Http\Controllers\Concerns\ChargesNoMoreThanShown;
 use App\Http\Controllers\Controller;
 use App\Integrations\Payment\Data\PaymentIntent;
 use App\Integrations\Payment\Exceptions\GatewayUnavailable;
@@ -51,6 +52,7 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
  */
 class CheckoutController extends Controller
 {
+    use ChargesNoMoreThanShown;
     use ResolvesBusinessAccount;
 
     /**
@@ -175,6 +177,8 @@ class CheckoutController extends Controller
         // render (§36.1).
         $coupon = $this->couponOutcome($request, $account, $package, $quotes);
         $quote = $this->quoteFor($quotes, $package, $account, $coupon);
+
+        $this->assertTotalAsShown($request, $quote->total(), $coupon);
 
         /*
          * Close anything overdue before recording (§9). The idempotency key

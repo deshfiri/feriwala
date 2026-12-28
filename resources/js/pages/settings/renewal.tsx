@@ -180,6 +180,11 @@ export default function Renewal({
                     >
                         {({ processing, errors }) => (
                             <>
+                                <input
+                                    type="hidden"
+                                    name="shown_total"
+                                    value={quote.total.amount}
+                                />
                                 <fieldset className="space-y-2">
                                     <legend className="mb-2 text-sm font-medium">
                                         {t('package.renewal.pay')}
@@ -217,9 +222,9 @@ export default function Renewal({
                                     ))}
                                 </fieldset>
 
-                                {errors.gateway && (
+                                {(errors.coupon ?? errors.gateway) && (
                                     <p className="text-danger text-sm font-medium">
-                                        {errors.gateway}
+                                        {errors.coupon ?? errors.gateway}
                                     </p>
                                 )}
 

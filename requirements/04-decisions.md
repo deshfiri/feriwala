@@ -4148,3 +4148,13 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **A support conversation** opens in an outline at its newest message, where the page opens too.
 - **"Check balance" shows the amount the moment it is answered.** Its skeleton was held for at least 0.6 seconds (D79); the Project Owner had that taken out on 2026-12-28. How the pill opens and fades stays.
 - **Less motion, or a phone saving power,** gets the same outlines with no movement.
+
+## D145 — A coupon is only shown as applied once it has been accepted, and nobody pays more than the total they were shown (2026-12-29)
+
+**Asked for by the Project Owner on 2026-12-29:** a coupon that is not valid must never look applied or be taken, anywhere in Banij, and must say "Please enter a valid coupon." They also asked for District and Area to be easier to choose in a New order.
+
+- **A New order asks before it says "applied".** It used to mark any code as applied as soon as it was typed. A refused code now stays in its box with the reason beside it, and the total does not change. With no product chosen there is nothing to check it against, so it asks for the products first.
+- **One wording for a code that does not exist or is switched off:** "Please enter a valid coupon." A code that has ended, is used up or needs a larger order keeps its own reason.
+- **The wholesale checkout says why.** It refused a bad code but showed nothing.
+- **A package coupon that ends before Pay is pressed stops the payment.** Activation, renewal and upgrade say that the total has changed and take no payment until the new total has been seen. Before, the full price was charged without a word. The mobile app does not send the total it showed, so it does not have this check yet.
+- **Choosing a District opens its Areas.** The list lies over the window instead of being cut off by it, and opens upwards where there is no room below. This is the shared search list, so every form that uses it gets the same.

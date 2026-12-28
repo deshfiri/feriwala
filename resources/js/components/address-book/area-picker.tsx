@@ -57,6 +57,9 @@ const ends = (id: string | null, place: OlderPlace | null | undefined) =>
  * District, then Area: the one way an address is chosen everywhere (D46), both
  * lists searchable by name in either language or an older spelling.
  *
+ * Choosing a district opens its areas at once, and pressing Area before there
+ * is a district opens the districts.
+ *
  * An address saved with the older list opens on its district, and on the area
  * that stands for its upazila when there is one. The lookup URLs are passed in,
  * so it works the same in the partner's and the supplier's panel.
@@ -112,6 +115,9 @@ export default function AreaPicker({
     const [areas, setAreas] = useState<Area[] | null>(null);
     const [district, setDistrict] = useState('');
     const [area, setArea] = useState(initial?.area?.id ?? '');
+    // Counted up to open a list: one tap leads from the district to its areas.
+    const [openDistrict, setOpenDistrict] = useState(0);
+    const [openArea, setOpenArea] = useState(0);
 
     const start = useRef(initial);
     const notify = useRef(onChange);
@@ -207,6 +213,7 @@ export default function AreaPicker({
                     <SearchSelect
                         id={`${idPrefix}-district`}
                         value={district}
+                        openSignal={openDistrict}
                         loading={districts === null}
                         placeholder={
                             compact ? undefined : t('address.select.district')
@@ -223,18 +230,27 @@ export default function AreaPicker({
                                 setAreas(null);
                                 setArea('');
                                 onPick?.('');
+                                setOpenArea((count) => count + 1);
                             }
                         }}
                     />
                 </div>
 
-                <div className="grid min-w-0 content-start gap-2">
+                <div
+                    className="grid min-w-0 content-start gap-2"
+                    onClick={() => {
+                        if (district === '') {
+                            setOpenDistrict((count) => count + 1);
+                        }
+                    }}
+                >
                     <Label htmlFor={`${idPrefix}-area`}>
                         {t('address.fields.area')}
                     </Label>
                     <SearchSelect
                         id={`${idPrefix}-area`}
                         value={area}
+                        openSignal={openArea}
                         disabled={district === ''}
                         loading={areas === null}
                         invalid={error !== undefined}

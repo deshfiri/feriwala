@@ -69,7 +69,7 @@ return [
     'select' => [
         'district' => 'Choose a district',
         'area' => 'Choose an area',
-        'search' => 'Type to search…',
+        'search' => 'Search…',
         'nothing' => 'Nothing found',
         'loading' => 'Loading…',
         'district_first' => 'Choose the district first',
