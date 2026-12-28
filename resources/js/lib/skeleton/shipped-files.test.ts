@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
@@ -124,6 +124,39 @@ describe('shipped skeletons', () => {
             });
 
             expect(blank.map(([where]) => where)).toEqual([]);
+        },
+    );
+});
+
+describe('the pages the addresses open', () => {
+    const panels = filesIn(join(ROOT, 'panels'));
+
+    // Their code is fetched by these names, together with the data.
+    it.each(panels.map((path) => [path.slice(ROOT.length + 1), path]))(
+        '%s names a page that is there for every screen',
+        (_name, path) => {
+            const { gzip } = JSON.parse(readFileSync(path, 'utf8')) as {
+                gzip: string;
+            };
+            const { screens, pages } = JSON.parse(
+                gunzipSync(Buffer.from(gzip, 'base64')).toString(),
+            ) as {
+                screens: Record<string, unknown>;
+                pages: Record<string, string>;
+            };
+
+            expect(Object.keys(screens).filter((at) => !pages[at])).toEqual([]);
+            expect(
+                Object.values(pages).filter(
+                    (page) =>
+                        !existsSync(
+                            join(
+                                process.cwd(),
+                                `resources/js/pages/${page}.tsx`,
+                            ),
+                        ),
+                ),
+            ).toEqual([]);
         },
     );
 });

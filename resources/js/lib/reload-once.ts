@@ -27,6 +27,19 @@ export function reloadOnce(): boolean {
 }
 
 /**
+ * Pages whose code is being fetched before their answer is in. One may never be
+ * opened -- a pointer only passed its link -- and after a deploy its answer says
+ * itself that the page is to be loaded afresh. So a file that is missing then
+ * reloads nothing: whatever is being typed on the page stays.
+ */
+const ahead = new Set<string>();
+
+export const fetchedAhead = {
+    begins: (component: string) => void ahead.add(component),
+    ends: (component: string) => void ahead.delete(component),
+};
+
+/**
  * A page's code that is gone because Banij was deployed since this tab opened:
  * the page is loaded again, once, rather than left white (2026-12-26). The page
  * server runs the same start-up code and has no window: nothing to do there.
@@ -37,7 +50,7 @@ export function startReloadingOnMissingCode(): void {
     }
 
     window.addEventListener('vite:preloadError', (event) => {
-        if (reloadOnce()) {
+        if (ahead.size === 0 && reloadOnce()) {
             event.preventDefault();
         }
     });

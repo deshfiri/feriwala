@@ -5,6 +5,7 @@ import {
     fetchShipped,
     forgetAll,
     knowRoutes,
+    pageAt,
     panelOf,
     patternOf,
     recall,
@@ -182,6 +183,34 @@ describe('remembering what screens look like', () => {
             trace('seen design'),
         );
         expect(await drawn('/websites/9/settings/social')).toEqual([[1]]);
+    });
+
+    it('knows which page an address opens, itself or by where it leads', async () => {
+        shipWith({
+            partner: async () => ({
+                default: {
+                    routes: [
+                        '/orders/:order',
+                        '/settings',
+                        '/settings/profile',
+                    ],
+                    heads: [],
+                    screens: {},
+                    leads: { '/settings': '/settings/profile' },
+                    pages: {
+                        '/orders/:order': 'orders/show',
+                        '/settings/profile': 'settings/profile',
+                    },
+                },
+            }),
+        });
+
+        // Not here yet: nothing is known, and nothing is guessed.
+        expect(pageAt('/orders/42')).toBeNull();
+        await fetchShipped('partner');
+        expect(pageAt('/orders/42')).toBe('orders/show');
+        expect(pageAt('/settings')).toBe('settings/profile');
+        expect(pageAt('/customers')).toBeNull();
     });
 
     it('lets go of what it remembers of a screen that was drawn anew', async () => {

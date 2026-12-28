@@ -414,6 +414,8 @@ async function walk(panel, cookie, [width, height], known = []) {
     ];
     const addresses = {};
     const leads = {};
+    /** The page each route opened: `admin/orders/index`. */
+    const pages = {};
     /** Every address seen of each route. */
     const alike = new Map();
 
@@ -478,14 +480,14 @@ async function walk(panel, cookie, [width, height], known = []) {
         await settled(page);
 
         const here = await page.run(
-            `JSON.stringify([location.pathname, [...new Set([...document.querySelectorAll('a[href]')].filter((a) => a.origin === location.origin && !a.download && !a.target).map((a) => a.pathname))]])`,
+            `JSON.stringify([location.pathname, [...new Set([...document.querySelectorAll('a[href]')].filter((a) => a.origin === location.origin && !a.download && !a.target).map((a) => a.pathname))], JSON.parse(document.querySelector('script[data-page]')?.textContent || '{}').component ?? null])`,
         );
 
         if (!here) {
             return;
         }
 
-        const [at, links] = JSON.parse(here);
+        const [at, links, component] = JSON.parse(here);
 
         // A cookie that has run out signs nobody in: every screen would be
         // the sign-in page, and the run would redo nothing while looking done.
@@ -496,6 +498,10 @@ async function walk(panel, cookie, [width, height], known = []) {
         }
 
         addresses[at] = routeOf(at) ?? at;
+
+        if (component) {
+            pages[addresses[at]] = component;
+        }
 
         if (addresses[at] !== route && owns(at)) {
             leads[route] = addresses[at];
@@ -595,7 +601,7 @@ async function walk(panel, cookie, [width, height], known = []) {
         const remembered = (await tabs[0].run(REMEMBERED)) ?? {};
         console.log(`${panel} at ${width}: opened ${seen.size} addresses`);
 
-        return { remembered, addresses, leads, seen };
+        return { remembered, addresses, leads, pages, seen };
     } finally {
         chrome.close();
     }
@@ -868,6 +874,7 @@ for (const [panel, { owns }] of Object.entries(PANELS)) {
         routes: routes.filter(owns),
         redo: wanted,
         leads,
+        pages: table.pages,
         drop: DROP,
     });
 

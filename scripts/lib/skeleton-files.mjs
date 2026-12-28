@@ -333,6 +333,8 @@ export function screenTrace(panel, key, kind = 'table') {
  *   nobody reached keeps its trace.
  * - `leads`: addresses that only led to another one. One with a screen of its
  *   own is left out: it leads elsewhere now and then only.
+ * - `pages`: which page each address opened, so its code is fetched along with
+ *   its data.
  *
  * Heads are numbered afresh, in the order of the sorted screens, so the same
  * traces always give the same file.
@@ -343,6 +345,7 @@ export function buildPanel({
     routes,
     redo,
     leads = {},
+    pages = {},
     drop = [],
 }) {
     const heads = [];
@@ -437,8 +440,21 @@ export function buildPanel({
             .sort(([a], [b]) => a.localeCompare(b)),
     );
 
+    const opening = Object.fromEntries(
+        Object.entries({ ...before.pages, ...pages })
+            .filter(([route]) => routes.includes(route))
+            .sort(([a], [b]) => a.localeCompare(b)),
+    );
+
     return {
-        panel: { routes, heads, screens, prints, leads: leading },
+        panel: {
+            routes,
+            heads,
+            screens,
+            prints,
+            leads: leading,
+            pages: opening,
+        },
         report,
     };
 }

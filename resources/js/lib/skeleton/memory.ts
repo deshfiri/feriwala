@@ -275,6 +275,8 @@ type Shipped = {
     prints?: Record<string, string>;
     /** Addresses that only lead to another: `/settings` to `/settings/profile`. */
     leads?: Record<string, string>;
+    /** The page each address opens (`admin/orders/index`), by route. */
+    pages?: Record<string, string>;
 };
 
 /** As the files hold it: much of a trace repeats, so it is kept a tenth its size. */
@@ -364,6 +366,17 @@ function shippedFor(pathname: string): Trace | null {
             : screen?.table;
 
     return shipped && pieces ? { heads: shipped.heads, pieces } : null;
+}
+
+/** The page the address opens, where the shipped file knows it. */
+export function pageAt(pathname: string): string | null {
+    const [shipped, route] = shippedAt(pathname);
+
+    return (
+        shipped?.pages?.[route] ??
+        shipped?.pages?.[shipped.leads?.[route] ?? ''] ??
+        null
+    );
 }
 
 function printFor(pathname: string): string | undefined {

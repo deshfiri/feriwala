@@ -1,4 +1,6 @@
 import { http, router } from '@inertiajs/react';
+import { fetchedAhead } from '@/lib/reload-once';
+import { pageAt } from '@/lib/skeleton/memory';
 
 /**
  * Where the links are that lead from page to page: the sidebar (the phone's
@@ -27,6 +29,32 @@ export function componentOf(answer: {
     } catch {
         return null;
     }
+}
+
+/** The page a request is about to open, where its address says so. */
+export function pageAskedFor({
+    method,
+    url,
+    headers = {},
+}: {
+    method: string;
+    url: string;
+    headers?: Record<string, unknown>;
+}): string | null {
+    const { origin, pathname } = new URL(url, window.location.origin);
+
+    // Part of the page that is open, or something that is no page at all.
+    if (
+        method.toLowerCase() !== 'get' ||
+        !headers['X-Inertia'] ||
+        headers['X-Inertia-Partial-Component'] ||
+        origin !== window.location.origin ||
+        pathname === window.location.pathname
+    ) {
+        return null;
+    }
+
+    return pageAt(pathname);
 }
 
 /** A link of Banij's own, to another of its pages, opened in place. */
@@ -59,6 +87,9 @@ function pageLinkOf(target: EventTarget | null): string | null {
  * own "prefetched" event only comes with the click), which for a page opened
  * by a click is what Inertia does next anyway.
  *
+ * Where the address says which page it opens ({@see pageAt}), the code is asked
+ * for together with the data, a whole trip to the server sooner (2026-12-28).
+ *
  * A finger has no hover, so on a phone nothing was fetched before the tap had
  * ended. A touch on a link now starts it, the moment the finger lands.
  */
@@ -68,15 +99,33 @@ export function startWarmingNextPages(): () => void {
         return () => {};
     }
 
+    // The click fetches it again, and says so if it fails.
+    const fetchCode = async (component: string) => {
+        try {
+            await router.resolveComponent(component);
+        } catch {
+            // Nothing to show for it yet.
+        }
+    };
+
+    const stopAsking = http.onRequest((request) => {
+        const component = pageAskedFor(request);
+
+        if (component) {
+            fetchedAhead.begins(component);
+            void fetchCode(component).then(() => fetchedAhead.ends(component));
+        }
+
+        return request;
+    });
+
     const stopListening = http.onResponse((answer) => {
         const component = componentOf(answer);
 
         if (component) {
-            void Promise.resolve(router.resolveComponent(component)).catch(
-                () => {
-                    // The click fetches it again, and says so if it fails.
-                },
-            );
+            // It is there: from now on its code is needed.
+            fetchedAhead.ends(component);
+            void fetchCode(component);
         }
 
         return answer;
@@ -100,6 +149,7 @@ export function startWarmingNextPages(): () => void {
     });
 
     return () => {
+        stopAsking();
         stopListening();
         document.removeEventListener('pointerdown', onPointerDown, {
             capture: true,

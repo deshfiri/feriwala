@@ -135,6 +135,20 @@ describe('the prints and leads of a panel', () => {
         ).toEqual(['/go: leads to /nowhere, which has no skeleton']);
     });
 
+    it('keeps which page each address opens, until the address is gone', () => {
+        const first = build({ pages: { '/a': 'a/index', '/gone': 'gone' } });
+        expect(first.pages).toEqual({ '/a': 'a/index' });
+
+        const { panel } = buildPanel({
+            before: first,
+            fresh: {},
+            routes: ['/a', '/b', '/c'],
+            redo: () => false,
+            pages: { '/b': 'b/index' },
+        });
+        expect(panel.pages).toEqual({ '/a': 'a/index', '/b': 'b/index' });
+    });
+
     it('never writes a screen at an address Banij does not have', () => {
         const { panel, report } = buildPanel({
             before,
