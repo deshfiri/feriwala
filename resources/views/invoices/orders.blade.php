@@ -195,7 +195,7 @@
                     <div class="sinv-card__title">{{ __('orders.invoice.payment') }}</div>
                     <div class="sinv-card__row"><span>{{ __('orders.invoice.method') }}</span><span>{{ $invoice['payment_method'] ? __('orders.admin.payment_methods.'.$invoice['payment_method']) : '—' }}</span></div>
                     @if ($invoice['payment'])
-                        <div class="sinv-card__row"><span>{{ __('orders.invoice.status') }}</span><span>{{ __('orders.payment_states.'.$invoice['payment']) }}</span></div>
+                        <div class="sinv-card__row"><span>{{ __('orders.invoice.status') }}</span><span>{{ __('orders.payment_states.'.$invoice['payment']) }}@if ($invoice['paid_in_part']) · {{ $invoice['paid_in_part'] }}@endif</span></div>
                     @endif
                     @if ($invoice['collect'])
                         <div class="sinv-due collect"><span>{{ __('orders.invoice.amount_due') }}</span><span class="num">{{ $invoice['collect'] }}</span></div>
@@ -332,7 +332,7 @@
                     <div>
                         {{ $invoice['payment_method'] ? __('orders.admin.payment_methods.'.$invoice['payment_method']) : '—' }}
                         @if ($invoice['payment'])
-                            · {{ __('orders.payment_states.'.$invoice['payment']) }}
+                            · {{ __('orders.payment_states.'.$invoice['payment']) }}@if ($invoice['paid_in_part']) · {{ $invoice['paid_in_part'] }}@endif
                         @endif
                     </div>
                     @if ($invoice['courier'])

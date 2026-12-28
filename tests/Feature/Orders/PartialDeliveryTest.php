@@ -45,6 +45,7 @@ use App\Domain\Order\Enums\CourierReturnStatus;
 use App\Domain\Order\Enums\DeliveryOutcome;
 use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
+use App\Domain\Order\Enums\OrderPaymentState;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\ProductAcceptance;
@@ -60,6 +61,7 @@ use App\Domain\Order\Models\OrderRedelivery;
 use App\Domain\Order\Models\PartnerPayable;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
 use App\Domain\Order\PartnerPayableRule;
+use App\Domain\Order\Queries\OrderInvoiceDocument;
 use App\Domain\Order\Queries\StorefrontProfitSummary;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Risk\OrderHolds;
@@ -222,6 +224,23 @@ function partialCharges(Order $order): array
         ->all();
 }
 
+/**
+ * Where the payment stands: for the customer, on Banij's own screens, and as a list reads it.
+ *
+ * @return array{customer: string|null, screen: string|null, list: string|null}
+ */
+function partialPaymentReadings(Order $order): array
+{
+    $order->refresh();
+
+    return [
+        'customer' => OrderPaymentState::forOrder($order)?->value,
+        'screen' => OrderPaymentState::withProfit($order)?->value,
+        'list' => DB::table('orders as o')->leftJoin('payments as p', 'p.id', '=', 'o.payment_id')->where('o.id', $order->id)
+            ->selectRaw(OrderPaymentState::sqlWithProfit('o', 'p').' as state')->value('state'),
+    ];
+}
+
 function partialBalance(): string
 {
     $wallet = Wallet::query()->where('business_account_id', test()->account->id)->first();
@@ -252,6 +271,32 @@ describe('the money on a partial delivery', function () {
 
         expect(partialProfit($order)->status)->toBe(StorefrontProfitStatus::Released)
             ->and(partialBalance())->toBe('477.00');
+    });
+
+    it('reads awaiting payment until the profit on what was kept is credited, then paid on every screen', function () {
+        $order = partialShippedOrder();
+        partialRecord($order);
+
+        // The customer paid the courier; Banij's own screens wait for the Partner's profit.
+        expect(partialPaymentReadings($order))->toBe(['customer' => 'paid', 'screen' => 'awaiting', 'list' => 'awaiting']);
+
+        $this->travelTo(now()->addHours(25));
+        app(ReleaseDueStorefrontProfits::class)->handle(CarbonImmutable::now());
+
+        expect(partialProfit($order)->status)->toBe(StorefrontProfitStatus::Released)
+            ->and(partialPaymentReadings($order))->toBe(['customer' => 'paid', 'screen' => 'paid', 'list' => 'paid']);
+
+        // The order's own page and the staff list say so too.
+        $this->actingAs($this->staff)->get(route('admin.orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page->where('order.payment.status', 'paid'));
+        $this->actingAs($this->staff)->get(route('admin.orders.index', ['payment' => 'paid']))
+            ->assertInertia(fn (Assert $page) => $page->where('orders.data', fn ($rows) => collect($rows)->contains(fn ($row) => $row['reference'] === $order->reference && $row['payment'] === 'paid')));
+
+        // The invoice lists the whole order, so it says how much of it was paid, and asks for nothing more.
+        $invoice = app(OrderInvoiceDocument::class)->for($order->refresh());
+        expect($invoice['payment'])->toBe('paid')
+            ->and($invoice['collect'])->toBeNull()
+            ->and($invoice['paid_in_part'])->toBe(partialTaka('1420.00')->format());
     });
 
     it('charges the Partner the ৳76.80 shortfall when the customer keeps one but pays only ৳800', function () {
@@ -532,6 +577,20 @@ describe('a partial delivery nobody has counted', function () {
             ->and($shown['release_at'])->toBeNull()
             ->and($shown['reason'])->toBe(__('storefront_profit.reasons.kept_not_recorded'))
             ->and(app(CorrectCodCollection::class)->refusal($order))->toBe(__('storefront_profit.cod.refused.kept_not_recorded'));
+    });
+
+    it('never reads paid while nobody has counted, nor when the customer kept nothing', function () {
+        websiteTestWallet($this->account, '500.00');
+        $order = partialShippedOrder();
+        partialCourierSays($order);
+
+        expect(partialAfterHold($order)[0])->toBe('review_required')
+            ->and(partialPaymentReadings($order))->toBe(['customer' => 'awaiting', 'screen' => 'awaiting', 'list' => 'awaiting']);
+
+        partialCount($order, 0, ['deliveryChargeCollected' => partialTaka('100.00')]);
+
+        expect(partialProfit($order)->status)->toBe(StorefrontProfitStatus::NoProfit)
+            ->and(partialPaymentReadings($order))->toBe(['customer' => 'awaiting', 'screen' => 'awaiting', 'list' => 'awaiting']);
     });
 
     it('pays no profit on a partial delivery saved without what was kept', function () {

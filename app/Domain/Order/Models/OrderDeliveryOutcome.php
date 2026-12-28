@@ -177,6 +177,24 @@ class OrderDeliveryOutcome extends Model
         return $outcome === null || $outcome->outcome !== DeliveryOutcome::PartiallyDelivered || $outcome->kept_quantities === null;
     }
 
+    /**
+     * Whether the customer kept part or all of a partly delivered order, and staff
+     * recorded it: what was kept was paid for at the door. The order stays partly
+     * delivered for good (D74), so its delivery status alone never says so.
+     */
+    public static function keptAndCounted(Order $order): bool
+    {
+        if ($order->delivery_status !== OrderDeliveryStatus::PartiallyDelivered) {
+            return false;
+        }
+
+        $outcome = self::currentFor($order);
+
+        return $outcome?->outcome === DeliveryOutcome::PartiallyDelivered
+            && is_array($outcome->kept_quantities)
+            && ! $outcome->nothingKept();
+    }
+
     /** The order's current outcome: its latest revision, if staff recorded one. */
     public static function currentFor(Order $order): ?self
     {
