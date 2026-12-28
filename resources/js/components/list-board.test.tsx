@@ -1,10 +1,30 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+    act,
+    cleanup,
+    fireEvent,
+    render,
+    screen,
+} from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ListBoard, { BoardSections, BoardTiles } from './list-board';
 
+const { finish } = vi.hoisted(() => ({
+    finish: { current: (_visit: Record<string, boolean>) => {} },
+}));
+
 vi.mock('@inertiajs/react', () => ({
+    router: {
+        on: (
+            _name: string,
+            listener: (event: { detail: { visit: object } }) => void,
+        ) => {
+            finish.current = (visit) => listener({ detail: { visit } });
+
+            return () => {};
+        },
+    },
     Link: ({
         children,
         preserveScroll: _scroll,
@@ -52,6 +72,31 @@ describe('the board over a list', () => {
         ).toBe('true');
         fireEvent.click(screen.getByRole('tab', { name: /Open/ }));
         expect(choose).toHaveBeenCalledOnce();
+    });
+
+    it('lights the pressed choice at once, and the page’s own once it is over', () => {
+        render(
+            <BoardTiles
+                label="Status"
+                items={[
+                    { key: 'all', label: 'All', active: true },
+                    { key: 'open', label: 'Open', active: false },
+                ]}
+            />,
+        );
+        const isLit = (name: string) =>
+            screen.getByRole('tab', { name }).getAttribute('aria-selected');
+
+        fireEvent.click(screen.getByRole('tab', { name: 'Open' }));
+        expect([isLit('All'), isLit('Open')]).toEqual(['false', 'true']);
+
+        // The visit it took the place of ends first, and changes nothing.
+        act(() => finish.current({ cancelled: true }));
+        expect(isLit('Open')).toBe('true');
+
+        // The page did not change: it could not be opened.
+        act(() => finish.current({}));
+        expect([isLit('All'), isLit('Open')]).toEqual(['true', 'false']);
     });
 
     it('shortens a count from ten thousand up and still says the exact one', () => {

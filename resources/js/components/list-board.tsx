@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ComponentProps, MouseEvent, ReactNode } from 'react';
+import { useLitChoice } from '@/hooks/use-lit-choice';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 
@@ -91,6 +92,8 @@ export function BoardSections({
     /** Kept as it is while the next page of the same frame opens. */
     'data-stays'?: string;
 }) {
+    const lit = useLitItems(items);
+
     return (
         <BoardRow
             kind={kind}
@@ -98,7 +101,7 @@ export function BoardSections({
             className="grid auto-cols-fr grid-flow-col not-last:border-b not-last:*:-mb-px @min-[44rem]:flex @min-[44rem]:gap-7 @min-[44rem]:px-4"
             {...props}
         >
-            {items.map((item) => (
+            {lit.map((item) => (
                 <BoardChoice
                     key={item.key}
                     item={item}
@@ -107,7 +110,7 @@ export function BoardSections({
                         'focus-visible:ring-ring/50 flex h-9 items-center justify-center gap-1.5 border-b-2 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset @min-[22rem]:text-sm @min-[44rem]:gap-2',
                         item.active
                             ? 'border-brand text-brand'
-                            : 'text-muted-foreground hover:text-foreground border-transparent',
+                            : 'text-muted-foreground hover:text-foreground active:text-foreground border-transparent',
                     )}
                 >
                     {item.label}
@@ -140,6 +143,8 @@ export function BoardTiles({
     className?: string;
     'data-test'?: string;
 }) {
+    const lit = useLitItems(items);
+
     return (
         <BoardRow
             kind={kind}
@@ -150,7 +155,7 @@ export function BoardTiles({
             )}
             {...props}
         >
-            {items.map((item) => (
+            {lit.map((item) => (
                 <BoardTile
                     key={item.key}
                     item={item}
@@ -160,6 +165,21 @@ export function BoardTiles({
             ))}
         </BoardRow>
     );
+}
+
+/** The choices, with the one just pressed lit before its rows are here. */
+function useLitItems(items: BoardItem[]): BoardItem[] {
+    const active = items.find((item) => item.active)?.key ?? '';
+    const [lit, press] = useLitChoice(active);
+
+    return items.map((item) => ({
+        ...item,
+        active: item.key === lit,
+        onSelect: () => {
+            press(item.key);
+            item.onSelect?.();
+        },
+    }));
 }
 
 /** One thin tile: the name, and how many at its end. */
@@ -177,10 +197,10 @@ export function BoardTile({
             item={item}
             kind={kind}
             className={cn(
-                'focus-visible:ring-ring flex h-8 min-w-0 items-center justify-between gap-1.5 rounded-lg border px-2 font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none',
+                'focus-visible:ring-ring flex h-8 min-w-0 items-center justify-between gap-1.5 rounded-lg border px-2 font-medium whitespace-nowrap transition focus-visible:ring-2 focus-visible:outline-none active:translate-y-px',
                 item.active
                     ? 'border-brand bg-brand text-brand-foreground'
-                    : 'text-muted-foreground hover:border-brand-border hover:bg-brand-subtle',
+                    : 'text-muted-foreground hover:border-brand-border hover:bg-brand-subtle active:border-brand-border active:bg-brand-subtle',
                 className,
             )}
         >
@@ -272,6 +292,12 @@ function BoardChoice({
             <Link
                 href={item.href}
                 preserveScroll
+                onClick={(event: MouseEvent) => {
+                    // Opened in a new tab, this list stays where it is.
+                    if (!event.metaKey && !event.ctrlKey && !event.shiftKey) {
+                        item.onSelect?.();
+                    }
+                }}
                 {...(item.prefetch && { prefetch: true, cacheFor: '5s' })}
                 {...shared}
             >

@@ -5,6 +5,7 @@ import ListBoard, {
     BoardTile,
     type BoardItem,
 } from '@/components/list-board';
+import { useLitChoice } from '@/hooks/use-lit-choice';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 
@@ -38,6 +39,7 @@ export default function OrderStageBoard({
     onOpen: (stage: string) => void;
 }) {
     const { t } = useTranslation();
+    const [lit, press] = useLitChoice(active);
     const [choice, setChoice] = useState<{
         stage: string;
         open: boolean;
@@ -58,8 +60,11 @@ export default function OrderStageBoard({
                 key: value,
                 label: t(`orders.admin.tabs.${value}`),
                 count: counts[value] ?? 0,
-                active: active === value,
-                onSelect: () => onOpen(value),
+                active: lit === value,
+                onSelect: () => {
+                    press(value);
+                    onOpen(value);
+                },
                 test: `order-tab-${value}`,
             }}
             // Eight long names to a row: tighter until the card is wide.
@@ -92,7 +97,7 @@ export default function OrderStageBoard({
                     onClick={() =>
                         setChoice({ stage: active, open: !exceptionsOpen })
                     }
-                    className="focus-visible:ring-ring bg-muted flex h-8 w-full items-center gap-1.5 rounded-lg px-1.5 text-[13px] font-medium tracking-tight focus-visible:ring-2 focus-visible:outline-none @min-[44rem]:hidden"
+                    className="focus-visible:ring-ring bg-muted flex h-8 w-full items-center gap-1.5 rounded-lg px-1.5 text-[13px] font-medium tracking-tight transition focus-visible:ring-2 focus-visible:outline-none active:translate-y-px @min-[44rem]:hidden"
                 >
                     {t('orders.admin.tabs.exceptions')}
                     <span className="ml-auto font-semibold tabular-nums">
