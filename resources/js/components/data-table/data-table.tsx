@@ -788,7 +788,11 @@ export default function DataTable<T>({
                             {/* A card shows what it shows; the menu is for the table. */}
                             {!tiled && cardMode !== true && (
                                 <ColumnVisibilityMenu
-                                    className="max-md:hidden"
+                                    className={cn(
+                                        'max-md:hidden',
+                                        // One height with the board over it.
+                                        board && 'h-9',
+                                    )}
                                     columns={columns}
                                     hidden={hidden}
                                     onToggle={toggleColumn}
