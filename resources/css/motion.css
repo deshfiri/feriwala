@@ -303,7 +303,9 @@ body[data-scroll-locked]::before {
  * - a frosted bar is drawn without its blur: it is near solid already;
  * - a section opens and shuts with a fade where it stands, instead of growing,
  *   which has the whole page laid out again for every frame;
- * - the sidebar folds to its rail at once, for the same reason.
+ * - the sidebar folds to its rail at once, for the same reason;
+ * - a page, a late section or a tab's panel is simply there, without its
+ *   rise (`arrive()` in hooks/use-page-arrival.ts reads `data-lite` itself).
  */
 html[data-lite] {
     & [class*='backdrop-blur'] {

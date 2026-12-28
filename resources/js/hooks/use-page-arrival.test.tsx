@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     arrive,
     arriving,
+    forgetHowRisesWent,
     partsThatArrive,
     usePageArrival,
     useSectionArrival,
@@ -21,6 +22,9 @@ const animate = vi.fn();
 let lessMotion = false;
 
 beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    forgetHowRisesWent();
+    document.documentElement.removeAttribute('data-lite');
     lessMotion = false;
     Element.prototype.animate = animate as never;
     window.matchMedia = ((query: string) => ({
@@ -31,6 +35,7 @@ beforeEach(() => {
 
 afterEach(() => {
     animate.mockClear();
+    vi.useRealTimers();
 });
 
 function Page() {
@@ -152,6 +157,112 @@ describe('a page that was opened', () => {
 
         Object.assign(page, { component: 'wallet/index', url: '/wallet' });
         rerender(<Page />);
+
+        expect(animate).not.toHaveBeenCalled();
+    });
+});
+
+describe('a device that cannot draw it smoothly', () => {
+    /** A page opened while every frame is drawn by hand, at the times given. */
+    function openPage() {
+        const pause = vi.fn();
+        const play = vi.fn();
+        const cancel = vi.fn();
+        animate.mockReturnValue({ pause, play, cancel });
+        const frames: FrameRequestCallback[] = [];
+        vi.spyOn(window, 'requestAnimationFrame').mockImplementation(
+            (callback) => frames.push(callback),
+        );
+
+        const view = render(<Page />);
+        const opened = performance.now();
+        Object.assign(page, {
+            component: `page/${Math.random()}`,
+            url: `/p/${Math.random()}`,
+        });
+        view.rerender(<Page />);
+
+        /** Draws the next frame `after` ms from when the page was opened. */
+        const frameAt = (after: number) => frames.shift()?.(opened + after);
+
+        return { pause, play, cancel, frameAt, view };
+    }
+
+    afterEach(() => {
+        animate.mockReset();
+        vi.restoreAllMocks();
+    });
+
+    it('shows a page at once that is not steady soon: it is never held back long', () => {
+        const { play, cancel, frameAt } = openPage();
+
+        // Each frame a twentieth of a second late.
+        frameAt(60);
+        frameAt(130);
+
+        expect(play).not.toHaveBeenCalled();
+        expect(cancel).toHaveBeenCalledTimes(2);
+    });
+
+    it('shows a page at once when the browser draws no frames at all', () => {
+        const { play, cancel } = openPage();
+
+        vi.advanceTimersByTime(200);
+
+        expect(play).not.toHaveBeenCalled();
+        expect(cancel).toHaveBeenCalledTimes(2);
+    });
+
+    it('shows the page at once when a frame stutters on the way up', () => {
+        const { play, cancel, frameAt } = openPage();
+
+        frameAt(10);
+        frameAt(20);
+        expect(play).toHaveBeenCalledTimes(2);
+        expect(cancel).not.toHaveBeenCalled();
+
+        frameAt(36);
+        frameAt(120);
+        expect(cancel).toHaveBeenCalledTimes(2);
+    });
+
+    it('rests after two stutters in a row, then tries once more', () => {
+        const stutterOnce = () => {
+            const { frameAt, view } = openPage();
+            frameAt(60);
+            frameAt(130);
+            view.unmount();
+        };
+
+        stutterOnce();
+        stutterOnce();
+        animate.mockClear();
+
+        for (let rest = 0; rest < 8; rest += 1) {
+            arrive([document.createElement('div')]);
+        }
+        expect(animate).not.toHaveBeenCalled();
+
+        arrive([document.createElement('div')]);
+        expect(animate).toHaveBeenCalledTimes(1);
+    });
+
+    it('lets a page that was left before it rose be seen where it is', () => {
+        const { play, cancel, view } = openPage();
+
+        view.unmount();
+
+        expect(play).not.toHaveBeenCalled();
+        expect(cancel).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not move on a device with the lite look', () => {
+        document.documentElement.setAttribute('data-lite', '');
+
+        const { rerender } = render(<Page />);
+        Object.assign(page, { component: 'wallet/index', url: '/wallet' });
+        rerender(<Page />);
+        arrive([document.createElement('div')]);
 
         expect(animate).not.toHaveBeenCalled();
     });
