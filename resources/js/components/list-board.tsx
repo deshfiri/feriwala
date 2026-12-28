@@ -150,7 +150,7 @@ export function BoardTiles({
             kind={kind}
             label={label}
             className={cn(
-                'grid grid-cols-2 gap-1 px-4 py-3 sm:grid-cols-4 @min-[44rem]:gap-1.5 @min-[62rem]:flex @min-[62rem]:flex-wrap max-sm:[&>:first-child:nth-last-child(odd)]:col-span-2',
+                'grid grid-cols-2 gap-1 px-4 py-3 sm:grid-cols-4 @max-[22rem]:grid-cols-[repeat(2,minmax(0,auto))] @min-[44rem]:gap-1.5 @min-[62rem]:flex @min-[62rem]:flex-wrap max-sm:[&>:first-child:nth-last-child(odd)]:col-span-2',
                 className,
             )}
             {...props}
@@ -160,7 +160,8 @@ export function BoardTiles({
                     key={item.key}
                     item={item}
                     kind={kind}
-                    className="text-[13px] @min-[44rem]:px-2.5 @min-[62rem]:flex-auto"
+                    // Two long names to a row on a phone: tighter there.
+                    className="gap-1 px-1.5 text-[13px] tracking-tight sm:gap-1.5 sm:px-2 sm:tracking-normal @max-[22rem]:text-xs @min-[44rem]:px-2.5 @min-[62rem]:flex-auto"
                 />
             ))}
         </BoardRow>
@@ -221,7 +222,7 @@ export function BoardTile({
                             <span
                                 aria-hidden="true"
                                 title={item.badge.label}
-                                className="bg-warning text-warning-foreground ml-1.5 rounded-full px-1.5 py-px text-xs"
+                                className="bg-warning text-warning-foreground ml-1 rounded-full px-1.5 py-px text-xs sm:ml-1.5"
                             >
                                 <BoardCount value={item.badge.count} />
                             </span>
