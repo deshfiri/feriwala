@@ -436,6 +436,21 @@ async function leadOf(pattern: string): Promise<string | null> {
 }
 
 /**
+ * What a screen may be kept as -- where its address leads, itself in its look,
+ * itself in any -- and the print it must have.
+ */
+function namesOf(url: URL, lead: string | null): [Set<string>, string?] {
+    return [
+        new Set([
+            ...(lead === null ? [] : [lead]),
+            screenOf(url),
+            patternOf(url.pathname),
+        ]),
+        lead === null ? printFor(url.pathname) : undefined,
+    ];
+}
+
+/**
  * The trace for the screen at `url`: that very page as it was a moment ago, or
  * the last one of its kind this browser showed, or the one shipped for it.
  * Null when nothing is known -- and then nothing is drawn, rather than a guess.
@@ -447,15 +462,7 @@ export async function traceFor(url: URL): Promise<Trace | null> {
         return asIs;
     }
 
-    const pattern = patternOf(url.pathname);
-    const lead = await leadOf(pattern);
-    const print = lead === null ? printFor(url.pathname) : undefined;
-    // Where it leads, then itself, then itself whatever its look.
-    const names = new Set([
-        ...(lead === null ? [] : [lead]),
-        screenOf(url),
-        pattern,
-    ]);
+    const [names, print] = namesOf(url, await leadOf(patternOf(url.pathname)));
 
     for (const name of names) {
         const trace = await lookUp(name, print);
@@ -468,6 +475,30 @@ export async function traceFor(url: URL): Promise<Trace | null> {
     // Already here as a rule; not yet when somebody is quick, or goes from one
     // panel's pages to a page all of them share.
     await fetchShipped(panelOf(url.pathname));
+
+    return shippedFor(url.pathname);
+}
+
+/**
+ * The same this instant, from what is at hand. The browser's own storage may be
+ * busy for longer than the page takes, on a slow device above all, and then no
+ * skeleton was drawn at all (2026-12-28).
+ */
+export function traceAtHand(url: URL): Trace | null {
+    const pattern = patternOf(url.pathname);
+    const lead = leads.get(pattern);
+    const [names, print] = namesOf(
+        url,
+        lead === undefined || lead === pattern ? null : lead,
+    );
+
+    for (const name of [url.pathname + url.search, ...names]) {
+        const trace = recall(name, print);
+
+        if (trace) {
+            return trace;
+        }
+    }
 
     return shippedFor(url.pathname);
 }

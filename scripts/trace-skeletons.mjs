@@ -799,11 +799,19 @@ for (const [panel, { owns }] of Object.entries(PANELS)) {
 
         const phone = narrow[key];
 
+        // Seen on a computer only: a list would ship without its cards, so the
+        // screen keeps the outline it has.
+        if (!phone) {
+            console.log(
+                `  not remembered on a phone, left as it was: ${key} (run it again with ONLY=${key})`,
+            );
+
+            continue;
+        }
+
         fresh[key] = {
             table: trace,
-            ...(phone && planOf(phone) !== planOf(trace)
-                ? { cards: phone }
-                : {}),
+            ...(planOf(phone) !== planOf(trace) ? { cards: phone } : {}),
         };
     }
 

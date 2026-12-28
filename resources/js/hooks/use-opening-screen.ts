@@ -1,6 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
 import { useEffect, useState, type RefObject } from 'react';
-import { rememberLead, traceFor } from '@/lib/skeleton/memory';
+import { rememberLead, traceAtHand, traceFor } from '@/lib/skeleton/memory';
 import type { Trace } from '@/lib/skeleton/trace';
 import { keepsSomething } from '@/lib/skeleton/what-stays';
 
@@ -82,6 +82,8 @@ export function useOpeningScreen(
 
             const id = visit.id;
             const known = traceFor(visit.url);
+            let found: Trace | null = null;
+            void known.then((trace) => (found = trace));
             current = id;
             asked = visit.url;
 
@@ -93,7 +95,10 @@ export function useOpeningScreen(
                     return;
                 }
 
-                void known.then((trace) => {
+                // By now it is wanted: what is at hand rather than nothing yet.
+                const now = found ?? traceAtHand(visit.url);
+
+                void (now ? Promise.resolve(now) : known).then((trace) => {
                     if (trace === null || current !== id) {
                         return;
                     }
