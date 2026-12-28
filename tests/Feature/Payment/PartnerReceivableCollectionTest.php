@@ -418,6 +418,28 @@ describe('stock that has to be secured first', function () {
             ->and($order->status)->toBe(OrderStatus::Paid);
     });
 
+    it('still refuses staff a change to its products, as the customer pays the Partner, not Banij', function (Closure $order) {
+        $order = $order();
+
+        $this->actingAs($this->admin)->postJson(route('admin.orders.amendment-preview', $order->public_id), [
+            'lines' => [['id' => $order->items()->sole()->public_id, 'quantity' => 3]],
+            'base_revision' => 0,
+            'idempotency_key' => 'partner-gateway-1',
+        ])->assertJsonPath('ok', false)->assertJsonPath('message', __('orders.revision.refused.partner_gateway'));
+    })->with([
+        'paid' => [function () {
+            partnerCollectFund('0.00', '9000.00');
+
+            return partnerCollectVerified()[0];
+        }],
+        'its cancellation taken back' => [function () {
+            $order = partnerCheckoutPlace();
+            partnerCollectTakenBack($order);
+
+            return $order->refresh();
+        }],
+    ]);
+
     it('holds the replacement stock to the deadline when the Wallet is short as well', function () {
         partnerCollectFund('0.00', '100.00');
 

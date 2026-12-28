@@ -2223,6 +2223,9 @@ and once the first time had run out the order was cancelled again within a minut
 - **What an order holds is the stock set aside for it now**, not the hold that ended with the
   cancellation: for what the Partner's own units cost them, for Banij's share of an order paid on the
   Partner's own gateway (D36), and wherever the stock or the parcel is shown.
+- **Its products and prices can be changed as on any other order** (found 2026-12-28), by staff and by its
+  Partner. Until then every such order was refused as one paid on the Partner's own gateway. One that is
+  stays refused (D36).
 - **The orders missed before this** are listed by `storefront-profit:taken-back` and settled by
   `--apply`, run on the live server through the `storefront-profit-taken-back` workflows. Like any
   profit not paid yet, each is on the wholesale price and the COD fee of the day it is paid; the list
@@ -2459,6 +2462,9 @@ go on, and a wholesale one while still on hold.
   or not, as before.
 - **Changing its products while it is on hold leaves it waiting for its customer.** Before, its stock was taken
   as if they had confirmed or paid, and then they could not.
+- **A changed product is kept for as long as the customer has to pay or confirm** (found 2026-12-28), whoever
+  gave them that time: a hold let go on, a cancellation taken back or the Partner. Before, it was kept as at a
+  new checkout: 15 minutes, and then it could be sold to somebody else while they were still paying.
 - **Its pages say so.** A wholesale order whose first time ran out says it is on hold and that new time to pay
   comes. A cash-on-delivery order nobody confirmed no longer reads "Confirmed by the customer".
 
