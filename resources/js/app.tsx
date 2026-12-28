@@ -27,6 +27,8 @@ import {
 } from '@/lib/direct-upload';
 import { compressFormData } from '@/lib/image-compression';
 import { keepLinesOfResponse, withLinesOf } from '@/lib/interface-lines';
+import { keepPageFonts } from '@/lib/page-fonts';
+import { setPageServerClock } from '@/lib/page-server-clock';
 import { startReloadingOnMissingCode } from '@/lib/reload-once';
 import '@/lib/skeleton/shipped';
 import { syncDocumentLocale } from '@/lib/sync-document-locale';
@@ -35,6 +37,9 @@ import { edit as security } from '@/routes/security';
 import { edit as supplierSecurity } from '@/routes/supplier/security';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+
+// Before anything is drawn: the times on a page are Bangladesh's.
+setPageServerClock();
 
 router.on('success', (event) => syncDocumentLocale(event.detail.page.props));
 
@@ -64,6 +69,9 @@ startWarmingNextPages();
 
 // A page whose code is gone since the last deploy is loaded again, once.
 startReloadingOnMissingCode();
+
+// The fonts come after a first page, and with every page from then on (D142).
+void keepPageFonts();
 
 // A form was taken, so the files it sent to R2 are finished with; or R2 no
 // longer had one of them, so the next try sends them again.

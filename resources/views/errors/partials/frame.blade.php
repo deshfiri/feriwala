@@ -7,8 +7,8 @@
      * card and button styles. Plain grounds, no decoration: these pages should
      * look like any other Banij screen.
      *
-     * Nothing here can fail the page. A missing build, database or font file
-     * only means the default colour or the next font in the list.
+     * Nothing here can fail the page. A missing database or font file only
+     * means the default colour or the next font in the list.
      */
     /*
      * The maintenance page passes `standalone`: it must not wait on a database
@@ -18,13 +18,9 @@
     $standalone ??= false;
 
     try {
-        $viteFonts = (string) app(\Illuminate\Foundation\Vite::class)->fonts();
+        $fontFaces = \App\Support\Media\PageFonts::faces(filesOnly: true);
     } catch (\Throwable) {
-        $viteFonts = '';
-    }
-
-    if ($standalone) {
-        $viteFonts = (string) preg_replace('/<link\b[^>]*>\s*/i', '', $viteFonts);
+        $fontFaces = [];
     }
 
     try {
@@ -42,22 +38,16 @@
     } catch (\Throwable) {
         [$brandHex, $buttonHex, $buttonOn, $buttonLiftedOn] = ['#ca6330', '#ca6330', '#ffffff', '#ffffff'];
     }
-
-    $banglaFaces = collect(['100 500' => 'Regular', '501 650' => 'SemiBold', '651 900' => 'Bold'])
-        ->filter(fn (string $style) => is_file(public_path("fonts/Li Ador Noirrit {$style}.ttf")));
 @endphp
-{!! $viteFonts !!}
-<style>
-    @foreach ($banglaFaces as $weight => $style)
-        @font-face {
-            font-family: 'Li Ador Noirrit';
-            src: url('{{ asset('fonts/'.rawurlencode("Li Ador Noirrit {$style}.ttf")) }}') format('truetype');
-            font-weight: {{ $weight }};
-            font-style: normal;
-            font-display: swap;
-            unicode-range: U+0964-0965, U+0980-09FF, U+200C-200D, U+25CC;
-        }
+@unless ($standalone)
+    @foreach ($fontFaces as $face)
+        @if ($face['family'] === 'Poppins' && $face['everywhere'])
+            <link rel="preload" href="{{ $face['url'] }}" as="font" type="{{ $face['type'] }}" crossorigin>
+        @endif
     @endforeach
+@endunless
+<style>
+    @include('partials.page-fonts', ['faces' => $fontFaces])
 
     :root {
         color-scheme: light;

@@ -20,7 +20,7 @@
             <tr><td>React</td><td>19, with the React Compiler (<code>babel-plugin-react-compiler</code> through <code>@rolldown/plugin-babel</code>).</td></tr>
             <tr><td>Build / tooling</td><td>Vite 8 driven through <strong>vite-plus</strong> (<code>vp</code>): <code>vp dev</code>, <code>vp build</code>, <code>vp check</code>, <code>vp test run</code>. Entry points: <code>resources/css/app.css</code> and <code>resources/js/app.tsx</code>.</td></tr>
             <tr><td>Styling</td><td>Tailwind 4 (<code>@tailwindcss/vite</code>), Radix primitives, <code>class-variance-authority</code>, <code>tailwind-merge</code>, <code>tw-animate-css</code>, <code>lucide-react</code> icons, <code>sonner</code> toasts.</td></tr>
-            <tr><td>Fonts</td><td>Poppins and Noto Sans Bengali, self-hosted through <code>laravel-vite-plugin/fonts</code> (<code>bunny()</code>), so Bangla renders correctly everywhere (D6).</td></tr>
+            <tr><td>Fonts</td><td>Poppins for English and Li Ador Noirrit for Bangla on every page (D132), from <code>public/fonts</code>, declared by <code>App\Support\Media\PageFonts</code>. A device's first page shows before they arrive, in its own faces made the same size (<code>resources/css/font-stand-ins.css</code>). Once a browser holds them (<code>lib/page-fonts.ts</code>, the <code>banij_fonts</code> cookie) its pages ask for them in the head and start in them (D142).</td></tr>
             <tr><td>Realtime</td><td><code>laravel-echo</code> + <code>pusher-js</code> (<code>resources/js/lib/echo.ts</code>).</td></tr>
             <tr><td>Charts</td><td>Plain SVG; <strong>no charting library</strong> (Recharts was removed and must not return without approval).</td></tr>
         </tbody>

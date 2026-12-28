@@ -197,39 +197,16 @@
 
         <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
-        @fonts
-
         {{--
-            Li Ador Noirrit, the Bangla face (Lipighor Font Foundry, EULA at
-            lipighor.com/EULA.html). Written here rather than in app.css so the
-            URLs come from `asset()`: a font url() inside the stylesheet resolves
-            against the Vite dev server, which does not serve `public/`. The
-            files live in `public/fonts`, and a face is only declared when its
-            file exists. `unicode-range` keeps it to Bengali (plus the danda, the
-            joiners conjuncts need and the Taka sign's block), so every Latin
-            letter and digit is Poppins whatever the language (D132). Each face
-            covers a range of weights, so no browser ever fakes a bold or a
-            medium of its own, and the regular one is fetched with the page,
-            before the text is drawn, as the ৳ of every amount needs it.
+            Poppins and Li Ador Noirrit (D132): after the page on a first visit,
+            with it from then on (PageFonts, D142).
         --}}
-        @php($banglaFaces = collect(['100 500' => 'Regular', '501 650' => 'SemiBold', '651 900' => 'Bold'])->filter(fn (string $style) => is_file(public_path("fonts/Li Ador Noirrit {$style}.ttf"))))
-        @if ($banglaFaces->isNotEmpty())
-            @if ($banglaFaces->contains('Regular'))
-                <link rel="preload" href="{{ asset('fonts/'.rawurlencode('Li Ador Noirrit Regular.ttf')) }}" as="font" type="font/ttf" crossorigin>
-            @endif
-            <style>
-                @foreach ($banglaFaces as $weight => $style)
-                    @font-face {
-                        font-family: 'Li Ador Noirrit';
-                        src: url('{{ asset('fonts/'.rawurlencode("Li Ador Noirrit {$style}.ttf")) }}') format('truetype');
-                        font-weight: {{ $weight }};
-                        font-style: normal;
-                        font-display: swap;
-                        unicode-range: U+0964-0965, U+0980-09FF, U+200C-200D, U+25CC;
-                    }
-                @endforeach
-            </style>
-        @endif
+        @foreach (\App\Support\Media\PageFonts::askedForEarly() as $face)
+            <link rel="preload" href="{{ $face['url'] }}" as="font" type="{{ $face['type'] }}" crossorigin>
+        @endforeach
+        <style>
+            @include('partials.page-fonts', ['faces' => \App\Support\Media\PageFonts::faces()])
+        </style>
 
         @include('partials.page-not-loaded')
 

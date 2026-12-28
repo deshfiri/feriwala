@@ -4105,6 +4105,17 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **The address stays** (`/store-orders/create`): a bookmark, a refresh or "open in a new tab" finds the same form as a page.
 - **Restricted (D137)**, the popup shows the locked state and the server refuses its data.
 
+## D142 — A device's first page shows before its fonts, which come a moment later (2026-12-28) — **amends D132's "its regular face is preloaded with the page"**
+
+**Asked for by the Project Owner on 2026-12-28:** "make the fonts load after the page shows next". Shown to them in pictures the same day, that first moment beside the final page, and approved.
+
+- **The fonts stay D132's,** Poppins and Li Ador Noirrit, on every page and in both languages. Only the moment they load has changed.
+- **On a first visit the page does not wait for them.** They were asked for with the page and shared a slow phone's connection with what draws it. Now the page shows first, in a font the device already has, made the same size as ours so the page keeps its shape; ours take over as they arrive. In that moment letters look a little different, and on some pages a line breaks in another place.
+- **From then on a page starts in them.** Once a browser holds them it says so with a cookie (`banij_fonts`, a week, renewed by every page opened), and pages ask for them in their head again: they come from the browser itself. After a week away it is a first visit again.
+- **Less is sent:** Li Ador Noirrit goes out packed, at half its size. Noto Sans Bengali, which only filled in until it came, and a second copy of Poppins are gone. Making a release no longer fetches fonts from another company.
+- **The error pages and the maintenance page** take both from plain files, which the web server sends even when the app cannot.
+- **Measured** on the live sign-in page, a first visit on a slow phone: in English it shows after 6.0 seconds instead of 8.4 and can be used after 14.9 instead of 18.3; in Bangla after 6.0 instead of 8.6, and 21.0 instead of 24.3.
+
 ## D143 — Every screen loads in its own outline, and what is on the screen stays while it is brought up to date (2026-12-28) — **keeps "no skeleton is drawn by hand"**
 
 **Asked for by the Project Owner on 2026-12-28:** a complete audit of the skeletons in the Admin, Partner and Vendor panels, "fix every inconsistent, inaccurate, slow, or missing loading state", never with a delay added for show.
