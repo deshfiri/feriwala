@@ -177,7 +177,7 @@ export function BoardTile({
             item={item}
             kind={kind}
             className={cn(
-                'focus-visible:ring-ring flex h-9 min-w-0 items-center justify-between gap-1.5 rounded-md border px-2 font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none',
+                'focus-visible:ring-ring flex h-9 min-w-0 items-center justify-between gap-1.5 rounded-lg border px-2 font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none',
                 item.active
                     ? 'border-brand bg-brand text-brand-foreground'
                     : 'text-muted-foreground hover:border-brand-border hover:bg-brand-subtle',
