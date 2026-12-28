@@ -7,6 +7,7 @@ use App\Concerns\HasReference;
 use App\Concerns\HasStateMachine;
 use App\Concerns\RecordsStatusHistory;
 use App\Domain\Inventory\Models\Warehouse;
+use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderItemAllocation;
 use App\Domain\Supplier\Enums\FulfilmentCommitmentStatus;
@@ -14,6 +15,7 @@ use App\Models\User;
 use App\Support\Money\Money;
 use App\Support\References\ReferencePrefix;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -102,6 +104,17 @@ class SupplierFulfilmentCommitment extends Model
     public function referencePrefix(): ReferencePrefix
     {
         return ReferencePrefix::SupplierFulfilmentCommitment;
+    }
+
+    /**
+     * The vendor orders behind an order's lines, whoever gave the vendor the line:
+     * checkout or staff.
+     *
+     * @param  Builder<$this>  $query
+     */
+    public function scopeOfOrder(Builder $query, Order $order): void
+    {
+        $query->whereHas('orderItem', fn (Builder $item) => $item->where('order_id', $order->id));
     }
 
     /**
