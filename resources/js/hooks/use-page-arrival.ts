@@ -21,32 +21,149 @@ const ARRIVAL_FRAMES: Keyframe[] = [
     { opacity: 1, transform: 'none' },
 ];
 
-/** The longest a rise waits for the screen to be steady. */
-const STEADY_CAP_MS = 300;
+/**
+ * The longest a part is held faint while its page is drawn (owner, 2026-12-28:
+ * "make everything smooth, stable in every situation", after pages felt slow
+ * on a slow phone). Past this, it is simply shown: a page is never kept from
+ * being read for the sake of its rise. A device that draws on time is steady
+ * well within it.
+ */
+const HOLD_CAP_MS = 120;
+
+/** A frame this long has visibly stuttered: three frames missed. */
+const STUTTER_MS = 50;
+
+/** Two stutters in a row and this many risings are skipped before one is tried again. */
+const REST_AFTER_STUTTERS = 8;
+
+/**
+ * How this device has been drawing the rises. One that stutters twice in a row
+ * shows the next {@link REST_AFTER_STUTTERS} at once, then tries one again: a
+ * device that was only busy for a while (a big page, a download) moves again,
+ * and one that stays slow is never made to wait.
+ */
+const drawing = { stutters: 0, resting: 0 };
+
+/** For the tests: start as a device that has drawn nothing yet. */
+export function forgetHowRisesWent(): void {
+    drawing.stutters = 0;
+    drawing.resting = 0;
+}
+
+function stuttered(): void {
+    drawing.stutters += 1;
+
+    if (drawing.stutters >= 2) {
+        drawing.resting = REST_AFTER_STUTTERS;
+        // One more stutter after the rest, and it rests again.
+        drawing.stutters = 1;
+    }
+}
+
+/**
+ * Whether anything may rise now: never for somebody who asked for less motion,
+ * nor on a device that has the lite look (short of power or data), nor while
+ * this device is resting from stutters.
+ */
+function mayRise(): boolean {
+    if (
+        typeof window === 'undefined' ||
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
+        document.documentElement.hasAttribute('data-lite')
+    ) {
+        return false;
+    }
+
+    if (drawing.resting > 0) {
+        drawing.resting -= 1;
+
+        return false;
+    }
+
+    return true;
+}
 
 /**
  * Calls `go` once the screen is steady: two frames in a row on time, after
  * whatever drawing a new page or panel needed. A rise started while a frame
  * still took a tenth of a second skipped most of its way at once (found
- * 2026-12-25, opening a product's Pricing tab). Never longer than
- * {@link STEADY_CAP_MS}. Returns a way to stop waiting.
+ * 2026-12-25, opening a product's Pricing tab). If it is not steady by
+ * `deadline`, it calls `giveUp` instead, and a timer does so too when the
+ * browser draws no frames at all (a tab in the background). Returns a way to
+ * stop waiting.
  */
-function whenSteady(go: () => void): () => void {
-    const began = performance.now();
-    let last = began;
+function whenSteady(
+    go: () => void,
+    giveUp: () => void,
+    deadline: number,
+): () => void {
+    let last = performance.now();
     let steady = 0;
+    let done = false;
+
+    const end = (how: () => void) => {
+        if (!done) {
+            done = true;
+            cancelAnimationFrame(frame);
+            clearTimeout(timer);
+            how();
+        }
+    };
+
     let frame = requestAnimationFrame(function tick(now) {
         steady = now - last < 25 ? steady + 1 : 0;
         last = now;
 
-        if (steady >= 2 || now - began > STEADY_CAP_MS) {
-            go();
+        if (steady >= 2) {
+            end(go);
+        } else if (now >= deadline) {
+            end(giveUp);
         } else {
             frame = requestAnimationFrame(tick);
         }
     });
 
-    return () => cancelAnimationFrame(frame);
+    const timer = setTimeout(
+        () => end(giveUp),
+        Math.max(0, deadline - performance.now()) + 50,
+    );
+
+    return () => {
+        done = true;
+        cancelAnimationFrame(frame);
+        clearTimeout(timer);
+    };
+}
+
+/** Shows every part at once, where it always was. */
+function showAtOnce(animations: Iterable<Animation>): void {
+    for (const animation of animations) {
+        animation.cancel?.();
+    }
+}
+
+/**
+ * Plays the rises, and watches them: should a frame stutter on the way, every
+ * part is shown at once rather than juddering into place, and the device is
+ * noted as one that stutters. A rise that ran smoothly clears that note.
+ */
+function rise(animations: Animation[]): void {
+    animations.forEach((animation) => animation.play());
+
+    const began = performance.now();
+    let last = began;
+
+    requestAnimationFrame(function watch(now) {
+        if (now - last >= STUTTER_MS) {
+            showAtOnce(animations);
+            stuttered();
+        } else if (now - began <= Number(ARRIVAL.duration)) {
+            last = now;
+            requestAnimationFrame(watch);
+        } else {
+            drawing.stutters = 0;
+        }
+    });
 }
 
 /** On the server nothing arrives: the page is simply there. */
@@ -59,10 +176,7 @@ const useBeforePaint =
  * ready, and it is there from the first frame: never a blank.
  */
 export function arrive(parts: Iterable<Element | null>): void {
-    if (
-        typeof window === 'undefined' ||
-        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    ) {
+    if (!mayRise()) {
         return;
     }
 
@@ -83,7 +197,14 @@ export function arrive(parts: Iterable<Element | null>): void {
     }
 
     if (held.length > 0) {
-        whenSteady(() => held.forEach((animation) => animation.play()));
+        whenSteady(
+            () => rise(held),
+            () => {
+                showAtOnce(held);
+                stuttered();
+            },
+            performance.now() + HOLD_CAP_MS,
+        );
     }
 }
 
@@ -153,8 +274,8 @@ export function usePageArrival(content: RefObject<HTMLElement | null>): void {
     }, [here, content]);
 }
 
-/** How long a page may still be settling before its rise starts anyway. */
-const SETTLING_MS = 150;
+/** How long a page may still be settling and have the parts it puts in again held too. */
+const SETTLING_MS = 100;
 
 /**
  * A page's parts, held faint until the page has settled, then risen together.
@@ -163,17 +284,16 @@ const SETTLING_MS = 150;
  * 2026-12-25: the rise ran on parts already off the screen, and the page
  * snapped in). So the page is watched while it settles: parts put in again
  * are held faint before they are ever drawn, and the rise starts two frames
- * after the last of them, or once {@link SETTLING_MS} have gone by.
+ * after the last of them. Held no longer than {@link HOLD_CAP_MS} in all: a
+ * page that is not steady by then is simply shown.
  */
 function arrivePage(content: HTMLElement): (() => void) | undefined {
-    if (
-        typeof window === 'undefined' ||
-        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    ) {
+    if (!mayRise()) {
         return;
     }
 
     const began = performance.now();
+    const deadline = began + HOLD_CAP_MS;
     const held = new Map<Element, Animation>();
     let stopWaiting = () => {};
 
@@ -192,24 +312,37 @@ function arrivePage(content: HTMLElement): (() => void) | undefined {
         }
     };
 
-    let risen = false;
+    let over = false;
 
-    const rise = () => {
-        // Once only, however it is reached.
-        if (risen) {
+    /** Once only, however it is reached: a part taken out is let go. */
+    const settle = (how: (animations: Animation[]) => void) => {
+        if (over) {
             return;
         }
 
-        risen = true;
+        over = true;
+        stopWaiting();
         watcher.disconnect();
+
+        const shown: Animation[] = [];
+
         held.forEach((animation, part) =>
-            part.isConnected ? animation.play() : animation.cancel(),
+            part.isConnected ? shown.push(animation) : animation.cancel?.(),
         );
+        how(shown);
     };
 
     const riseSoon = () => {
         stopWaiting();
-        stopWaiting = whenSteady(rise);
+        stopWaiting = whenSteady(
+            () => settle(rise),
+            () =>
+                settle((animations) => {
+                    showAtOnce(animations);
+                    stuttered();
+                }),
+            deadline,
+        );
     };
 
     const watcher = new MutationObserver(() => {
@@ -224,8 +357,6 @@ function arrivePage(content: HTMLElement): (() => void) | undefined {
     watcher.observe(content, { childList: true, subtree: true });
     riseSoon();
 
-    return () => {
-        stopWaiting();
-        rise();
-    };
+    // Left before it rose: what is still held is shown where it is.
+    return () => settle(showAtOnce);
 }
