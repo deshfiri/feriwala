@@ -349,7 +349,7 @@ function AllocationCard({ card }: { card: WebsiteAllocationCard }) {
                                 key={place}
                                 asChild
                                 variant="outline"
-                                className="flex-1 max-sm:gap-1.5 max-sm:px-2 sm:flex-none max-[374px]:[&_svg]:hidden"
+                                className="flex-1 max-[374px]:text-[13px] max-sm:gap-1.5 max-sm:px-2 sm:flex-none max-[374px]:[&_svg]:hidden"
                             >
                                 <Link href={href}>
                                     <Icon aria-hidden="true" />
