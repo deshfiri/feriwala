@@ -5,6 +5,7 @@ namespace App\Domain\Kyc\Queries;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Kyc\Batch\KycCompletion;
 use App\Domain\Kyc\Batch\KycEvidenceItem;
+use App\Domain\Kyc\Batch\KycFeedbackPlacement;
 use App\Domain\Kyc\Batch\KycRoundDefinition;
 use App\Domain\Kyc\Batch\PartnerKycRound;
 use App\Domain\Kyc\Enums\KycStatus;
@@ -41,6 +42,7 @@ class ApplicantKycHistory
     public function __construct(
         protected KycCompletion $completion,
         protected KycDocumentStore $store,
+        protected KycFeedbackPlacement $placement,
     ) {}
 
     /**
@@ -56,16 +58,44 @@ class ApplicantKycHistory
             ->orderByDesc('round')
             ->get();
 
-        return $submissions->map(fn (KycSubmission $submission) => $this->round($submission))->all();
+        // Approved since: why an earlier round was sent back is over and is not
+        // shown. Until then the reason stays (Project Owner, 2026-12-28).
+        $approvedRound = (int) $submissions->where('status', KycStatus::Approved)->max('round');
+
+        return $submissions->map(fn (KycSubmission $submission) => $this->round($submission, $submission->round <= $approvedRound))->all();
     }
 
     /**
      * @return array<string, mixed>
      */
-    protected function round(KycSubmission $submission): array
+    protected function round(KycSubmission $submission, bool $approvedSince): array
     {
         $documents = $submission->documents->keyBy('kyc_document_type_id');
         $fields = $submission->fields->keyBy('kyc_document_type_id');
+
+        // Only what was written to them, newest first.
+        $feedback = $submission->reviews
+            ->map(fn (KycReview $review) => [
+                'outcome' => $review->to_status,
+                'feedback' => $review->user_visible_feedback,
+                'at' => $review->created_at->toIso8601String(),
+            ])
+            ->filter(fn (array $entry) => filled($entry['feedback']))
+            ->values()
+            ->all();
+
+        $verifications = $this->verifications($submission, $documents, $fields);
+
+        $placed = $this->placement->place(
+            $submission->kyc_batch_version_id === null ? null : (new PartnerKycRound($submission, $this->store))->definition(),
+            array_map(fn (string $status) => $status === 'sent_back', array_column($verifications, 'status', 'key')),
+            array_column($feedback, 'feedback'),
+        );
+
+        $verifications = array_map(fn (array $one) => [
+            ...$one,
+            'feedback' => $approvedSince || in_array($one['status'], ['verified', 'accepted'], true) ? [] : $placed[$one['key']],
+        ], $verifications);
 
         return [
             'id' => $submission->public_id,
@@ -107,18 +137,11 @@ class ApplicantKycHistory
             // document given and where it stands (Project Owner, 2026-12-18:
             // "identity verification, business verification, not the single
             // verification").
-            'verifications' => $this->verifications($submission, $documents, $fields),
+            // Each carries the reasons written about it, to show on its card.
+            'verifications' => $verifications,
 
-            // Only what was written to them, newest first.
-            'feedback' => $submission->reviews
-                ->map(fn (KycReview $review) => [
-                    'outcome' => $review->to_status,
-                    'feedback' => $review->user_visible_feedback,
-                    'at' => $review->created_at->toIso8601String(),
-                ])
-                ->filter(fn (array $entry) => filled($entry['feedback']))
-                ->values()
-                ->all(),
+            // As written, whole: the mobile app reads this.
+            'feedback' => $feedback,
         ];
     }
 

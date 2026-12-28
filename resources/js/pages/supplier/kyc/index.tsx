@@ -54,10 +54,13 @@ export default function SupplierKyc({
     history,
     requirements,
     batch = null,
+    group_feedback = {},
     verify_again = null,
 }: {
     /** Set for a round on a batch version (D30); null keeps the flat form. */
     batch?: KycBatch | null;
+    /** What staff wrote, by the group each part of it is about. */
+    group_feedback?: Record<string, string[]>;
     supplier_status: string;
     /** Banij asked this active Vendor to verify part of it again (D114). */
     verify_again?: {
@@ -146,21 +149,27 @@ export default function SupplierKyc({
                     </Notice>
                 )}
 
-                {round.decision_note && (
-                    <Notice
-                        tone="warning"
-                        role="alert"
-                        title={t('supplier.kyc.feedback')}
-                    >
-                        <p>{round.decision_note}</p>
-                    </Notice>
-                )}
+                {/* On the grouped form it is inside the verification it is
+                    about, never in the open (Project Owner, 2026-12-28). */}
+                {round.decision_note &&
+                    (round.is_editable
+                        ? !batch
+                        : round.status === 'rejected') && (
+                        <Notice
+                            tone="warning"
+                            role="alert"
+                            title={t('supplier.kyc.feedback')}
+                        >
+                            <p>{round.decision_note}</p>
+                        </Notice>
+                    )}
 
                 {!round.is_editable ? (
                     <KycWithTeam description={t('supplier.kyc.locked')} />
                 ) : batch ? (
                     <BatchKycForm
                         batch={batch}
+                        feedback={group_feedback}
                         endpoints={{
                             file: evidence.file.url(),
                             value: evidence.value.url(),

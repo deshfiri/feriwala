@@ -79,7 +79,30 @@ describe('what the applicant sees', function () {
         $reviewed = collect($rounds)->first();
 
         expect($reviewed['feedback'][0]['feedback'])
-            ->toBe('Your ID photo is too dark to read.');
+            ->toBe('Your ID photo is too dark to read.')
+            // And on the card of the one verification it can be about.
+            ->and($reviewed['verifications'][0]['feedback'])->toBe(['Your ID photo is too dark to read.']);
+
+        // Approved in the end: nothing left to say.
+        $account->kycSubmissions()->update(['status' => KycStatus::Approved]);
+        $approved = app(ApplicantKycHistory::class)->forAccount($account->refresh())[0];
+
+        expect($approved['verifications'][0]['feedback'])->toBe([]);
+    });
+
+    it('keeps the reason while they are being verified, and drops it once a later round is approved', function () {
+        $account = historyTestAccount();
+        $reason = fn () => collect(app(ApplicantKycHistory::class)->forAccount($account->refresh()))->last()['verifications'][0]['feedback'];
+
+        // They are correcting it, then it is with the team: the reason stays.
+        $next = app(OpenKycDraft::class)->handle($account);
+        expect($next->round)->toBe(2)->and($reason())->toBe(['Your ID photo is too dark to read.']);
+
+        $next->forceFill(['status' => KycStatus::UnderReview, 'submitted_at' => now()])->save();
+        expect($reason())->toBe(['Your ID photo is too dark to read.']);
+
+        $next->forceFill(['status' => KycStatus::Approved, 'reviewed_at' => now()])->save();
+        expect($reason())->toBe([]);
     });
 
     it('shows an older round as one identity verification, still needed while its document is missing', function () {

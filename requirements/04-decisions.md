@@ -3634,6 +3634,7 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **The verification as a whole** stays being filled in until every required section has been sent; then it goes for review exactly as before, so onboarding and the account's status read it as they always did. Approving the last required section approves a Partner's verification, which moves on to activation as before; a Vendor is still approved by the Approve decision. Sending a section back once everything has been sent sends the verification back as before, and in the round that follows a section already approved stays approved.
 - **The review list and the dashboard count** include a verification with one section waiting, named by the section ("Identity Verification sent") and counted from when it was sent.
 - **An app from before sections**, sending everything with one Submit, still works: every ready section is sent with it.
+- **Why something was sent back is said inside the verification it is about** (Project Owner, 2026-12-28), for Partners and Vendors: at the top of its section on the form, which opens by itself, and on its own card in Verification history; never above or below them. It stays while the account is still being verified. On the form it goes once the section is sent again; everywhere it goes once the verification is approved.
 
 ## D111 — Expired documents are asked for again; business documents give their details (2026-12-23)
 

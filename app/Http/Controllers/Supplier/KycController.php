@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Supplier;
 
 use App\Domain\Kyc\Actions\SendKycSection;
+use App\Domain\Kyc\Batch\KycFeedbackPlacement;
 use App\Domain\Kyc\Batch\KycRoundPresenter;
 use App\Domain\Kyc\Batch\KycSectionRefused;
 use App\Domain\Kyc\Batch\SupplierKycRound;
@@ -32,14 +33,15 @@ use InvalidArgumentException;
  */
 class KycController extends Controller
 {
-    public function create(Request $request, OpenSupplierKycRound $openRound, KycRoundPresenter $presenter, SupplierKycDocumentStore $store): Response
+    public function create(Request $request, OpenSupplierKycRound $openRound, KycRoundPresenter $presenter, SupplierKycDocumentStore $store, KycFeedbackPlacement $placement): Response
     {
         /** @var Supplier $supplier */
         $supplier = $request->user('supplier');
 
         $round = $openRound->handle($supplier);
         $round->load('documents');
-        $batch = $presenter->present(new SupplierKycRound($round, $store));
+        $kycRound = new SupplierKycRound($round, $store);
+        $batch = $presenter->present($kycRound);
 
         $history = $supplier->kycSubmissions()->with('documents')->get();
         $requirements = $round->requirements()->get();
@@ -50,6 +52,8 @@ class KycController extends Controller
             // The grouped form, for a round on a batch version (D30); null for
             // one that keeps the earlier flat list below.
             'batch' => $batch,
+            // What staff wrote, on the group each part of it is about.
+            'group_feedback' => (object) $placement->forForm($kycRound->definition(), $batch, $round->decision_note),
             'supplier_status' => $supplier->status->value,
             // Banij asked this active Vendor to verify part of it again (D114):
             // what for, shown before the form.

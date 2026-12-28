@@ -25,7 +25,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
-import GroupCard, { StepCard } from './batch-group';
+import GroupCard, { StepCard, wasSentBack } from './batch-group';
 import DocumentViewer from './document-viewer';
 import {
     useEvidenceRequest,
@@ -48,9 +48,12 @@ export default function BatchKycForm({
     batch,
     endpoints,
     identityLead,
+    feedback = {},
 }: {
     batch: KycBatch;
     endpoints: KycBatchEndpoints;
+    /** What the reviewer wrote, by group. */
+    feedback?: Record<string, string[]>;
     /**
      * At the top of the group where the identity document is chosen (the
      * first "any one" group, else the first): the country that issued it.
@@ -103,6 +106,7 @@ export default function BatchKycForm({
                         key={group.key}
                         group={group}
                         endpoints={endpoints}
+                        feedback={feedback[group.key]}
                         editable={editable}
                         position={index + 1}
                         open={!batch.editable || openGroups.has(group.key)}
@@ -162,8 +166,15 @@ function useOneGroupAtATime(groups: KycBatchGroup[]) {
         (groups.find((group) => !done(group)) ?? groups[0])?.key;
     const [openGroups, setOpenGroups] = useState<Set<string>>(() => {
         const first = firstToDo();
+        // Whatever was sent back is open too, so its reason is seen.
+        const sentBack = groups.filter(
+            (group) => !done(group) && wasSentBack(group),
+        );
 
-        return new Set(first ? [first] : []);
+        return new Set([
+            ...(first ? [first] : []),
+            ...sentBack.map((group) => group.key),
+        ]);
     });
     const previous = useRef(
         new Map(groups.map((group) => [group.key, done(group)])),
@@ -234,7 +245,11 @@ function withSelfie(
                 : group.status === 'not_started' && current !== null
                   ? 'in_progress'
                   : group.status,
-        sent_back: Boolean(group.sent_back || selfie.sent_back),
+        sent_back: Boolean(
+            group.sent_back ||
+            selfie.sent_back ||
+            current?.verdict === 'rejected',
+        ),
         kept: Boolean(group.kept && (selfie.kept ?? true)),
     };
 }

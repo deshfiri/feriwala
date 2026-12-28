@@ -56,6 +56,7 @@ export default function KycForm({
     submission,
     requirements,
     feedback,
+    group_feedback = {},
     batch = null,
     issuing_countries = [],
     verify_again = null,
@@ -65,6 +66,8 @@ export default function KycForm({
     submission: Submission;
     requirements: Requirement[];
     feedback: string | null;
+    /** The same, by the group each part of it is about. */
+    group_feedback?: Record<string, string[]>;
     /** Set for a round on a batch version (D30); null keeps the flat form. */
     batch?: KycBatch | null;
     /** Every country, for the document's issuing country (D39). */
@@ -193,20 +196,20 @@ export default function KycForm({
                     </Notice>
                 )}
 
-                {feedback && (
-                    <Notice
-                        tone="warning"
-                        role="alert"
-                        title={t('kyc.submission.feedback_title')}
-                    >
-                        <p className="whitespace-pre-line">{feedback}</p>
-                        {batch?.groups.some((group) => group.sent_back) && (
-                            <p className="mt-1.5 font-medium">
-                                {t('kyc.batch_form.only_sent_back')}
-                            </p>
-                        )}
-                    </Notice>
-                )}
+                {/* On the grouped form it is inside the verification it is
+                    about, never in the open (Project Owner, 2026-12-28). */}
+                {feedback &&
+                    (submission.is_editable
+                        ? !batch
+                        : submission.status === 'rejected') && (
+                        <Notice
+                            tone="warning"
+                            role="alert"
+                            title={t('kyc.submission.feedback_title')}
+                        >
+                            <p className="whitespace-pre-line">{feedback}</p>
+                        </Notice>
+                    )}
 
                 {!submission.is_editable ? (
                     <KycWithTeam
@@ -245,6 +248,7 @@ export default function KycForm({
                 ) : batch ? (
                     <BatchKycForm
                         batch={batch}
+                        feedback={group_feedback}
                         identityLead={issuingCountry}
                         endpoints={{
                             file: evidence.file.url(),

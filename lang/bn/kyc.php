@@ -290,7 +290,7 @@ return [
         'due_with_days' => 'সময়সীমা :date — :count দিন বাকি',
         'overdue' => 'এটির সময়সীমা ছিল :date।',
         'verified_by_team' => 'আমাদের টিম যাচাই করেছে।',
-        'feedback' => 'আমরা যা জানিয়েছি',
+        'reason' => 'কারণ',
         'status' => [
             'verified' => 'যাচাই হয়েছে',
             'accepted' => 'গ্রহণ করা হয়েছে',
@@ -455,7 +455,6 @@ return [
         'sent_back_title' => 'বণিজ আপনার :document ফেরত পাঠিয়েছে',
         'sent_back_help' => 'অনুগ্রহ করে আবার পাঠান।',
         'selfie_sent_back' => 'বণিজ আপনার সেলফি ফেরত পাঠিয়েছে',
-        'only_sent_back' => 'শুধু "ফেরত পাঠানো" চিহ্নিত অংশগুলো বদলাতে হবে। বাকি সব আগের মতোই থাকবে।',
         'status_complete' => 'সম্পূর্ণ',
         'status_not_started' => 'শুরু হয়নি',
         'status_in_progress' => 'চলমান',

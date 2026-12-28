@@ -58,8 +58,8 @@ export default function KycHistory({ rounds }: { rounds: KycHistoryRound[] }) {
 /**
  * One round, as the verifications it holds: a card each for identity and
  * business (Project Owner, 2026-12-18 — "identity verification, business
- * verification, not the single verification"). What was said to the
- * applicant about the round as a whole sits under them.
+ * verification, not the single verification"). Why one was sent back is
+ * inside its own card (2026-12-28).
  */
 function RoundCard({ round }: { round: KycHistoryRound }) {
     const { t } = useTranslation();
@@ -85,22 +85,6 @@ function RoundCard({ round }: { round: KycHistoryRound }) {
                     verification={verification}
                 />
             ))}
-
-            {round.feedback.length > 0 && (
-                <div className="space-y-1 px-1">
-                    <h3 className="text-sm font-medium">
-                        {t('kyc.history.feedback')}
-                    </h3>
-                    {round.feedback.map((entry, index) => (
-                        <p
-                            key={index}
-                            className="text-muted-foreground text-sm"
-                        >
-                            {entry.feedback}
-                        </p>
-                    ))}
-                </div>
-            )}
 
             {round.is_editable && (
                 <Button asChild size="sm" className="w-full sm:w-auto">
@@ -162,34 +146,50 @@ function VerificationCard({
     return (
         <article
             // The surface, padding and heading of every other card (SectionCard).
-            className="bg-card flex items-start justify-between gap-3 rounded-xl border p-4 shadow-sm sm:p-5"
+            className="bg-card rounded-xl border p-4 shadow-sm sm:p-5"
             data-test="kyc-history-verification"
         >
-            <span
-                aria-hidden="true"
-                className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${tile}`}
-                data-test="kyc-verification-icon"
-            >
-                <Icon className="size-5" />
-            </span>
-            <div className="min-w-0 flex-1 space-y-1">
-                <h2 className="text-base leading-6 font-semibold tracking-tight">
-                    {verification.name}
-                    {!verification.is_required && (
-                        <span className="text-muted-foreground font-normal">
-                            {' ('}
-                            {t('kyc.history.optional')}
-                            {')'}
-                        </span>
+            <div className="flex items-start justify-between gap-3">
+                <span
+                    aria-hidden="true"
+                    className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${tile}`}
+                    data-test="kyc-verification-icon"
+                >
+                    <Icon className="size-5" />
+                </span>
+                <div className="min-w-0 flex-1 space-y-1">
+                    <h2 className="text-base leading-6 font-semibold tracking-tight">
+                        {verification.name}
+                        {!verification.is_required && (
+                            <span className="text-muted-foreground font-normal">
+                                {' ('}
+                                {t('kyc.history.optional')}
+                                {')'}
+                            </span>
+                        )}
+                    </h2>
+                    {verification.detail && (
+                        <p className="text-sm">{verification.detail}</p>
                     )}
-                </h2>
-                {verification.detail && (
-                    <p className="text-sm">{verification.detail}</p>
-                )}
-                <Dates round={round} />
+                    <Dates round={round} />
+                </div>
+
+                <StatusPill tone={standing.tone} label={standing.label} />
             </div>
 
-            <StatusPill tone={standing.tone} label={standing.label} />
+            {verification.feedback.length > 0 && (
+                <div
+                    className="mt-4 space-y-1 border-t pt-4 text-sm"
+                    data-test="kyc-history-feedback"
+                >
+                    <h3 className="font-medium">{t('kyc.history.reason')}</h3>
+                    {verification.feedback.map((line) => (
+                        <p key={line} className="break-words">
+                            {line}
+                        </p>
+                    ))}
+                </div>
+            )}
         </article>
     );
 }
