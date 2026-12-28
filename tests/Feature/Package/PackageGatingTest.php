@@ -10,6 +10,7 @@ use App\Support\Money\Money;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
+use Laravel\Sanctum\Sanctum;
 
 /*
  * A package gives what it includes and nothing else (D136): on Banij
@@ -131,4 +132,19 @@ it('shows a wholesale-only package what it bought, and nothing it sold', functio
                 ->where('charts.stages.total', 1)
                 ->has('lists.recent_orders', 1)
                 ->where('lists.recent_orders.0.reference', $bought->reference)));
+});
+
+it('tells the app whether the package has Partner Selling, and keeps the app\'s My Products to those that do', function () {
+    Sanctum::actingAs(packageGatingWholesale()->owner);
+
+    $this->getJson(route('mobile.v1.auth.me'))
+        ->assertOk()
+        ->assertJsonPath('data.business_account.allows_partner_selling', false);
+    $this->getJson(route('mobile.v1.catalog.mine.index'))->assertForbidden();
+
+    Sanctum::actingAs(packageGatingPro()->owner);
+
+    $this->getJson(route('mobile.v1.auth.me'))
+        ->assertJsonPath('data.business_account.allows_partner_selling', true);
+    $this->getJson(route('mobile.v1.catalog.mine.index'))->assertOk();
 });
