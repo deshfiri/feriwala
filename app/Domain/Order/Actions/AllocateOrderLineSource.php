@@ -92,8 +92,9 @@ use Illuminate\Support\Str;
  *
  * ### What it refuses ({@see blocker()}, 2026-12-29)
  *
- * A line whose order has ended: nobody would get the goods. A line that checkout gave to a
- * Vendor who is still to send it, as it would then come from both; staff cancel the
+ * A line whose order has ended: nobody would get the goods. That includes one whose parcel
+ * the courier cancelled, as another can never be booked for it. A line that checkout gave
+ * to a Vendor who is still to send it, as it would then come from both; staff cancel the
  * Vendor's order first. And one whose Vendor's goods are being checked, until they are.
  *
  * ### The line's own hold
