@@ -18,6 +18,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
+import { cn } from '@/lib/utils';
 import { useSupportPaths } from '@/lib/support-paths';
 import { index } from '@/routes/support';
 import type { Column, Paginator } from '@/types';
@@ -79,7 +80,8 @@ export default function SupportIndex({
             onChange={(event) =>
                 setFilter(key, event.target.value || undefined)
             }
-            className={TOOLBAR_SELECT}
+            // "All categories" needs a little more than the others.
+            className={cn(TOOLBAR_SELECT, key === 'category' && 'md:min-w-35')}
             data-test={`support-filter-${key}`}
         >
             <option value="">{all}</option>

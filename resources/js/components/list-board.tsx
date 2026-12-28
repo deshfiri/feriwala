@@ -25,7 +25,7 @@ type BoardKind = 'tabs' | 'nav' | 'toggles';
 /**
  * Which part of a list is shown, at the top of the list's own card (the
  * `board` of a `DataTable`; owner, 2026-12-29):
- * the sections of a list on a line of their own ({@see BoardSections}), and a
+ * the sections of a list in a switch ({@see BoardSections}), and a
  * thin tile for each status with how many it holds ({@see BoardTiles}). The
  * same board on every panel, for staff, partners and vendors alike: no icons,
  * nothing that scrolls sideways, and the open choice in the brand colour.
@@ -77,8 +77,9 @@ export function BoardCount({ value }: { value: number }) {
 }
 
 /**
- * The sections of a list along the top of the board, the open one underlined.
- * On a phone they share its width.
+ * The sections of a list at the top of the board, as one switch: a grey bar in
+ * the card, the open one white on it (owner, 2026-12-29). On a phone it runs
+ * the width of the card.
  */
 export function BoardSections({
     items,
@@ -98,7 +99,7 @@ export function BoardSections({
         <BoardRow
             kind={kind}
             label={label}
-            className="grid auto-cols-fr grid-flow-col not-last:border-b not-last:*:-mb-px @min-[44rem]:flex @min-[44rem]:gap-7 @min-[44rem]:px-4"
+            className="bg-muted mx-4 mt-3 flex h-9 gap-0.5 rounded-lg p-1 last:mb-3 @min-[44rem]:w-fit @min-[44rem]:gap-1"
             {...props}
         >
             {lit.map((item) => (
@@ -107,15 +108,21 @@ export function BoardSections({
                     item={item}
                     kind={kind}
                     className={cn(
-                        'focus-visible:ring-ring/50 flex h-9 items-center justify-center gap-1.5 border-b-2 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset @min-[22rem]:text-sm @min-[44rem]:gap-2',
+                        'focus-visible:ring-ring flex grow items-center justify-center gap-1 rounded-md px-1 text-xs font-medium whitespace-nowrap transition focus-visible:ring-2 focus-visible:outline-none @min-[22rem]:text-[13px] @min-[44rem]:gap-2 @min-[44rem]:px-3 @min-[44rem]:text-sm',
                         item.active
-                            ? 'border-brand text-brand'
-                            : 'text-muted-foreground hover:text-foreground active:text-foreground border-transparent',
+                            ? 'bg-background text-foreground shadow-sm'
+                            : 'text-muted-foreground hover:text-foreground active:text-foreground',
                     )}
                 >
                     {item.label}
                     {item.count !== undefined && (
-                        <span className="text-xs font-normal tabular-nums">
+                        <span
+                            className={cn(
+                                '@min-[22rem]:bg-muted-foreground/10 rounded-full text-xs font-normal tabular-nums @min-[22rem]:px-1 @min-[44rem]:px-1.5',
+                                // No room for three of them on the smallest phones.
+                                item.count >= 10_000 && '@max-[19rem]:hidden',
+                            )}
+                        >
                             <BoardCount value={item.count} />
                         </span>
                     )}
@@ -127,8 +134,8 @@ export function BoardSections({
 
 /**
  * One thin tile for each status: two to a row on a phone (the first takes the
- * whole row when they are an odd number), four on a tablet, and one row from
- * there.
+ * whole row when they are an odd number), and side by side, filling the row,
+ * from a tablet up.
  */
 export function BoardTiles({
     items,
@@ -150,7 +157,7 @@ export function BoardTiles({
             kind={kind}
             label={label}
             className={cn(
-                'grid grid-cols-2 gap-1 px-4 py-3 sm:grid-cols-4 @max-[22rem]:grid-cols-[repeat(2,minmax(0,auto))] @min-[44rem]:gap-1.5 @min-[62rem]:flex @min-[62rem]:flex-wrap max-sm:[&>:first-child:nth-last-child(odd)]:col-span-2',
+                'grid grid-cols-2 gap-1 px-4 py-3 sm:grid-cols-4 @max-[22rem]:grid-cols-[repeat(2,minmax(0,auto))] @min-[44rem]:flex @min-[44rem]:flex-wrap @min-[44rem]:gap-1.5 max-sm:[&>:first-child:nth-last-child(odd)]:col-span-2',
                 className,
             )}
             {...props}
@@ -161,7 +168,7 @@ export function BoardTiles({
                     item={item}
                     kind={kind}
                     // Two long names to a row on a phone: tighter there.
-                    className="gap-1 px-1.5 text-[13px] tracking-tight sm:gap-1.5 sm:px-2 sm:tracking-normal @max-[22rem]:text-xs @min-[44rem]:px-2.5 @min-[62rem]:flex-auto"
+                    className="gap-1 px-1.5 text-[13px] tracking-tight @max-[22rem]:text-xs @min-[44rem]:flex-auto @min-[44rem]:gap-1.5 @min-[44rem]:px-2.5 @min-[44rem]:tracking-normal"
                 />
             ))}
         </BoardRow>
