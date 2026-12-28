@@ -2,6 +2,9 @@
 
 return [
     'sessions' => [
+        'active' => ':count active',
+        'show_all' => 'Show all :count',
+        'show_fewer' => 'Show fewer',
         'title' => 'Where you are signed in',
         'description' => 'Devices that have used this account. Sign out anything you do not recognise, then change your password.',
         'current' => 'This device',
@@ -21,6 +24,15 @@ return [
     ],
 
     'two_factor' => [
+        'how' => 'How it works',
+        'codes' => 'Recovery codes',
+        'on' => 'On',
+        'off' => 'Off',
+        'turn_on' => 'Turn on',
+        'turn_off' => 'Turn off',
+        'turn_off_title' => 'Turn off two-factor authentication?',
+        'turn_off_description' => 'Signing in will no longer ask for a code from your phone.',
+        'row_hint' => 'A code from an authenticator app on your phone, asked at every sign-in.',
         'required_title' => 'Two-factor authentication is required for your role',
         'required_description' => 'Your role can reach money, personal documents or system settings, so it needs a second factor. Set it up below to continue.',
 
@@ -59,6 +71,10 @@ return [
     ],
 
     'passkeys' => [
+        'how' => 'How it works',
+        'count' => ':count added',
+        'none' => 'None',
+        'row_hint' => 'Sign in with your fingerprint, face or screen lock instead of a password.',
         'title' => 'Passkeys',
         'description' => 'Manage your passkeys for passwordless sign-in',
         'empty_title' => 'No passkeys yet',
@@ -82,6 +98,10 @@ return [
     ],
 
     'password' => [
+        'when_changed' => 'When you change it',
+        'signs_out' => 'Every other device is signed out',
+        'row_title' => 'Password',
+        'change' => 'Change password',
         'title' => 'Update password',
         'description' => 'Ensure your account is using a long, random password to stay secure',
         'current' => 'Current password',
