@@ -33,6 +33,7 @@ use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Exceptions\WebsiteOrderRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
+use App\Domain\Order\PartnerMargin;
 use App\Domain\Order\Queries\PriceWebsiteOrder;
 use App\Domain\Order\WebsiteCheckoutRules;
 use App\Domain\Package\Entitlements;
@@ -117,6 +118,7 @@ class PlaceWebsiteOrder
         protected ResolvePayerAddress $payerAddress,
         protected FinishUnfinishedOrder $unfinished,
         protected FeatureRestrictions $restrictions,
+        protected PartnerMargin $margin,
     ) {}
 
     /**
@@ -294,6 +296,8 @@ class PlaceWebsiteOrder
             WebsiteCouponClaim::from($submission->couponCode, $submission->paymentMethod, $submission->customer->mobile, lock: true),
             // Online: the gateway fee's terms frozen on it, and in the total when the customer covers it (D54).
             $submission->paymentMethod,
+            // Taken by the Partner: the whole catalogue, not only what the website publishes (D144).
+            wholeCatalogue: $submission->isManual,
         );
 
         if (! $quote->isDeliveryPriced()) {
@@ -350,6 +354,15 @@ class PlaceWebsiteOrder
 
         if (! $account->isNonConditional()) {
             $this->assertPricedWithinRules($account, $quote, $reservations);
+        }
+
+        // What Banij supplies never sells under its wholesale price on an order
+        // the Partner takes: asked again now that the stock is held, whatever
+        // the form was told while more of it was the Partner's own (D144).
+        $below = $submission->isManual ? $this->margin->lineBelowWholesale($website, $quote, $reservations) : null;
+
+        if ($below !== null) {
+            throw WebsiteOrderRefused::priceBelowWholesale($below->sku, $below->product->name);
         }
 
         // The one difference between the account types: a Conditional account's
@@ -465,6 +478,7 @@ class PlaceWebsiteOrder
             'website_customer_id' => $customer->id,
             'storefront_order_reference' => $submission->reference,
             'storefront_return_url' => $submission->returnUrl,
+            'placed_manually' => $submission->isManual,
             'payment_id' => $payment->id,
             'idempotency_key' => $key,
             'customer' => $submission->customer->toSnapshot($customer->public_id),
@@ -705,7 +719,7 @@ class PlaceWebsiteOrder
                 'line_number' => $position + 1,
                 'product_id' => $line->product->id,
                 'product_variant_id' => $line->variant?->id,
-                'website_product_id' => $line->selection->id,
+                'website_product_id' => $line->selection?->id,
                 'sku' => $line->sku,
                 'product_name' => Str::limit($line->product->name, 157),
                 'variant_label' => $line->variant?->values

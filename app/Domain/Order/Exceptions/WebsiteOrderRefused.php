@@ -21,6 +21,10 @@ class WebsiteOrderRefused extends RuntimeException
 {
     public const INSUFFICIENT_PARTNER_BALANCE = 'insufficient_partner_balance';
 
+    public const DISCOUNT_ABOVE_MARGIN = 'discount_above_margin';
+
+    public const PRICE_BELOW_WHOLESALE = 'price_below_wholesale';
+
     /**
      * @param  array<string, mixed>  $details  sent to the storefront with the error
      * @param  array<string, mixed>  $internal  for the partner and staff only; never sent to a storefront
@@ -123,6 +127,32 @@ class WebsiteOrderRefused extends RuntimeException
     public static function discountTooLarge(): self
     {
         return new self(422, 'discount_too_large', 'The discount must be less than the price of the goods.');
+    }
+
+    /**
+     * A discount the Partner typed that is more than their profit on the order
+     * (D144). How much they could give is for them alone: it says what the goods
+     * cost them, so it never travels in the details.
+     */
+    public static function discountAboveMargin(Money $limit): self
+    {
+        return new self(422, 'discount_too_large', 'The discount is more than the profit on this order.', internal: [
+            'reason' => self::DISCOUNT_ABOVE_MARGIN,
+            'limit' => $limit->jsonSerialize(),
+            'limit_text' => $limit->isPositive() ? $limit->format() : null,
+        ]);
+    }
+
+    /**
+     * A manual order's line Banij supplies, priced under its wholesale price
+     * before any discount (D144). Told to the Partner who set that price.
+     */
+    public static function priceBelowWholesale(string $sku, string $name): self
+    {
+        return new self(422, self::PRICE_BELOW_WHOLESALE, 'That product is priced below its wholesale price.', ['sku' => $sku], [
+            'reason' => self::PRICE_BELOW_WHOLESALE,
+            'product' => $name,
+        ]);
     }
 
     public static function priceOutsideRules(string $sku): self

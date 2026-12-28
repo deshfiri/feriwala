@@ -78,7 +78,7 @@ class PartnerOrderEditor
             return null;
         }
 
-        $order->loadMissing(['items', 'website:id,public_id']);
+        $order->loadMissing('items');
         $images = $this->options->lineImages($order->items);
 
         return [
@@ -110,7 +110,7 @@ class PartnerOrderEditor
             'urls' => [
                 'preview' => route('store-orders.lines.preview', $order->public_id),
                 'save' => route('store-orders.lines', $order->public_id),
-                'products' => route('store-orders.products', ['storefront' => $order->website?->public_id]),
+                'products' => route('store-orders.products', ['order' => $order->public_id]),
             ],
         ];
     }

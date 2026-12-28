@@ -46,6 +46,7 @@ use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderRevision;
 use App\Domain\Order\Models\OrderRevisionAdjustment;
+use App\Domain\Order\PartnerMargin;
 use App\Domain\Order\Queries\OrderLineReservation;
 use App\Domain\Order\Queries\OrderRevisionEligibility;
 use App\Domain\Order\Queries\PriceWebsiteOrder;
@@ -129,6 +130,7 @@ class AmendOrder
         protected GiveBackOrderStock $stock,
         protected AccountTypeRules $accountTypes,
         protected PlatformFeeTerms $platformFeeTerms,
+        protected PartnerMargin $margin,
     ) {}
 
     /**
@@ -182,6 +184,7 @@ class AmendOrder
 
                     if ($byAccount) {
                         $this->assertAccountKeepsProfit($order, $request);
+                        $this->assertAccountSellsAboveWholesale($order, $revision);
                     }
 
                     return $revision;
@@ -221,6 +224,7 @@ class AmendOrder
 
             if ($byAccount) {
                 $this->assertAccountKeepsProfit($order, $request);
+                $this->assertAccountSellsAboveWholesale($order, $revision);
             }
 
             return ['ok' => true, ...$this->summary($revision, Order::query()->findOrFail($order->id))];
@@ -274,6 +278,7 @@ class AmendOrder
 
         if ($byAccount && $plan !== null) {
             $this->assertAccountPricesWithinRules($request, $plan);
+            $this->assertAccountDiscountWithinMargin($request, $plan);
         }
 
         if ($plan !== null) {
@@ -482,7 +487,7 @@ class AmendOrder
         }
 
         /** @var Website $website */
-        $website = Website::query()->with('businessAccount')->findOrFail($order->website_id);
+        $website = Website::query()->withManualChannel()->with('businessAccount')->findOrFail($order->website_id);
         $currency = Currency::from($order->currency_code);
         $items = $order->items()->with(['product.category.parent', 'variant', 'stockReservation'])->orderBy('line_number')->get()->keyBy('public_id');
 
@@ -512,7 +517,8 @@ class AmendOrder
                 // Deleted from the website since, it is still what this line was sold from.
                 $selection = $item->website_product_id === null ? null : WebsiteProduct::withTrashed()->find($item->website_product_id);
 
-                if ($selection === null || $item->product === null) {
+                // Never listed on the website: a product a manual order may hold all the same (D144).
+                if ($item->product === null || ($selection === null && ! $order->placed_manually)) {
                     throw OrderRevisionRefused::because('line_unknown', 'lines');
                 }
 
@@ -551,6 +557,7 @@ class AmendOrder
                 discountWeights: $order->coupon_code === null ? null : array_filter(
                     array_map(fn (array $entry) => $entry['item']?->discount, $wanted),
                 ),
+                wholeCatalogue: $order->placed_manually,
             );
         } catch (WebsiteOrderRefused $refused) {
             throw new OrderRevisionRefused('pricing_refused', __('orders.revision.refused.pricing_refused', ['message' => $refused->getMessage()]), 'lines');
@@ -687,7 +694,7 @@ class AmendOrder
                 'line_number' => $lineNumber,
                 'product_id' => $line->product->id,
                 'product_variant_id' => $line->variant?->id,
-                'website_product_id' => $line->selection->id,
+                'website_product_id' => $line->selection?->id,
                 'sku' => $line->sku,
                 'product_name' => $previous->product_name ?? Str::limit($line->product->name, 157),
                 'variant_label' => $previous !== null ? $previous->variant_label : $line->variant?->values
@@ -771,7 +778,7 @@ class AmendOrder
         if ($payment->status === PaymentStatus::Draft) {
             if ($order->isCashOnDelivery()) {
                 /** @var Website $website */
-                $website = Website::query()->findOrFail($order->website_id);
+                $website = Website::query()->withManualChannel()->findOrFail($order->website_id);
 
                 if (! $this->codTerms->allows($website, $after)) {
                     throw OrderRevisionRefused::because('cod_limit', 'lines');
@@ -933,10 +940,54 @@ class AmendOrder
     }
 
     /**
+     * The discount on the order — given here, given when it was placed, or a
+     * coupon's — stays within the business's profit on it as it would be after
+     * the change (D144): the same rule placing it is held to. Asked on every
+     * change of the goods, not only of the discount, because taking products off
+     * leaves the same discount on fewer of them.
+     *
+     * @param  array{website: Website, quote: WebsiteOrderQuote, entries: list<array{item: OrderItem|null, line: WebsiteOrderLine|null, change: RevisionLineChange|null, sku: string}>}  $plan
+     *
+     * @throws OrderRevisionRefused
+     */
+    protected function assertAccountDiscountWithinMargin(OrderAmendment $request, array $plan): void
+    {
+        // The business changes the goods on cash-on-delivery orders only.
+        if ($plan['quote']->discount->isPositive() && ! $this->margin->covers($plan['website'], $plan['quote'], 'cod')) {
+            throw OrderRevisionRefused::because('account_discount_above_margin', $request->discount !== null ? 'discount' : 'lines');
+        }
+    }
+
+    /**
+     * What Banij supplies never sells under its wholesale price on a line the
+     * business changed or added (D144), whatever the change was: fewer units can
+     * cost more each. Its own stock it prices freely.
+     *
+     * @throws OrderRevisionRefused
+     */
+    protected function assertAccountSellsAboveWholesale(Order $order, OrderRevision $revision): void
+    {
+        $below = OrderItem::query()
+            ->where('order_id', $order->id)
+            ->where('introduced_by_revision_id', $revision->id)
+            ->whereNull('superseded_by_revision_id')
+            ->whereNotNull('product_cost')
+            ->get()
+            ->first(fn (OrderItem $item) => $this->calculator->netSelling($item)->lessThan($item->product_cost ?? Money::zero($item->line_total->currency)));
+
+        if ($below !== null) {
+            throw new OrderRevisionRefused('account_line_below_wholesale', __('orders.revision.refused.account_line_below_wholesale', [
+                'sku' => $below->sku,
+                'wholesale' => $below->calculated_wholesale_unit_price?->format() ?? '',
+            ]), 'lines');
+        }
+    }
+
+    /**
      * A price or discount the business set itself never makes the order lose
      * money: its Storefront profit, worked out on the order as it now stands,
-     * stays at zero or above. Products and quantities alone are not held to
-     * this — they are priced at the storefront's own prices.
+     * stays at zero or above. Products and quantities alone are held to the
+     * wholesale price instead ({@see assertAccountSellsAboveWholesale()}).
      *
      * @throws OrderRevisionRefused
      */

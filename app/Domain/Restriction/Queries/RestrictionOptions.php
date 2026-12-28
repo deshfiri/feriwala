@@ -85,8 +85,9 @@ class RestrictionOptions
             RestrictedFeature::StorefrontAccess,
             RestrictedFeature::ProductPublishing,
             RestrictedFeature::ProductManagement,
-            RestrictedFeature::CouponManagement,
-            RestrictedFeature::ManualOrderCreation => $this->hasWebsite($account),
+            RestrictedFeature::CouponManagement => $this->hasWebsite($account),
+            // A manual order needs no storefront, only Partner Selling (D144).
+            RestrictedFeature::ManualOrderCreation => $partnerSelling || $this->hasWebsite($account),
             RestrictedFeature::TeamManagement => $this->allowsStaff($account),
             RestrictedFeature::OrderModification,
             RestrictedFeature::WalletWithdrawal => true,

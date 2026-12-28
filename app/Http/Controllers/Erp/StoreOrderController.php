@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Erp;
 
-use App\Concerns\ResolvesBusinessAccount;
 use App\Domain\Account\Enums\AccountPermission;
 use App\Domain\Account\Exceptions\ResendTooSoon;
 use App\Domain\Billing\Exceptions\DeliveryChargeRefused;
@@ -46,6 +45,7 @@ use App\Domain\Risk\Queries\CustomerSuccessRates;
 use App\Domain\Risk\RiskSettings;
 use App\Domain\Website\Models\Website;
 use App\Http\Controllers\Concerns\ReadsOrderAmendment;
+use App\Http\Controllers\Concerns\ResolvesOrderStorefront;
 use App\Http\Controllers\Concerns\RevisesOrderDetailsForAccount;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Order\PlaceStoreOrderRequest;
@@ -77,7 +77,7 @@ use Throwable;
 class StoreOrderController extends Controller
 {
     use ReadsOrderAmendment;
-    use ResolvesBusinessAccount;
+    use ResolvesOrderStorefront;
     use RevisesOrderDetailsForAccount;
 
     public function __construct(
@@ -126,7 +126,7 @@ class StoreOrderController extends Controller
             'filters' => $request->only(['storefront', 'step', 'payment', 'from', 'to', 'search']),
             // The stages (D50): the same words every list and the tracking page use.
             'steps' => array_map(fn (OrderStage $stage) => ['value' => $stage->value, 'label' => $stage->label()], [...OrderStage::steps(), ...OrderStage::exceptions()]),
-            'storefronts' => Website::query()->where('business_account_id', $account->id)->orderBy('name')->get(['public_id', 'name'])
+            'storefronts' => Website::query()->withManualChannel()->where('business_account_id', $account->id)->orderBy('name')->get(['public_id', 'name'])
                 ->map(fn (Website $website) => ['value' => $website->public_id, 'label' => $website->name])
                 ->all(),
             // Only the storefronts this person may run can take an order for a customer.
@@ -298,13 +298,24 @@ class StoreOrderController extends Controller
     }
 
     /**
-     * The storefront's products a customer can be sold, for the "new order" form's picker.
+     * The products an order may be given: for the "new order" form any the
+     * partner may sell, whatever the storefront publishes (D144); for Edit
+     * order (`?order=`) what that order may hold.
      */
-    public function products(Request $request): JsonResponse
+    public function products(Request $request, StorefrontProductOptions $options): JsonResponse
     {
-        $website = $this->managedWebsite($request, (string) $request->query('storefront'));
+        $search = (string) $request->query('search', '');
 
-        return new JsonResponse(['data' => app(StorefrontProductOptions::class)->search($website, (string) $request->query('search', ''))]);
+        if ($request->filled('order')) {
+            $record = $this->own($request, (string) $request->query('order'));
+            $this->assertMayManage($request, $record);
+
+            $website = Website::query()->withManualChannel()->with('businessAccount')->findOrFail($record->website_id);
+
+            return new JsonResponse(['data' => $options->forOrder($record, $website, $search)]);
+        }
+
+        return new JsonResponse(['data' => $options->searchCatalogue($this->managedWebsite($request, (string) $request->query('storefront')), $search)]);
     }
 
     /**
@@ -346,7 +357,7 @@ class StoreOrderController extends Controller
                     'discount_too_large' => 'discount',
                     DeliveryChargeRefused::ADDRESS_UNRESOLVED => isset($validated['area_id']) ? 'area_id' : 'district_id',
                     default => 'items',
-                } => $refused->getMessage(),
+                } => $this->marginRefusal($refused) ?? $refused->getMessage(),
             ]);
         }
 
@@ -495,7 +506,7 @@ class StoreOrderController extends Controller
                     'payment_method_unavailable', 'cod_not_available', 'cod_limit_exceeded', 'payer_address_incomplete' => 'payment_method',
                     DeliveryChargeRefused::ADDRESS_UNRESOLVED => $area !== null ? 'area_id' : 'district_id',
                     default => 'items',
-                } => $refused->errorCode === 'price_mismatch' ? __('store_orders.create.total_changed') : $refused->getMessage(),
+                } => $refused->errorCode === 'price_mismatch' ? __('store_orders.create.total_changed') : ($this->marginRefusal($refused) ?? $refused->getMessage()),
             ]);
         }
 
@@ -518,6 +529,21 @@ class StoreOrderController extends Controller
         $line = __($key, ['amount' => $refused->details['minimum']['formatted'] ?? '']);
 
         return is_string($line) && $line !== $key ? $line : (string) __('store_orders.create.coupon_refused.unknown');
+    }
+
+    /**
+     * Why a discount or a price would sell below the wholesale price (D144),
+     * with the most the Partner can give; null when that is not the reason.
+     */
+    protected function marginRefusal(WebsiteOrderRefused $refused): ?string
+    {
+        return match ($refused->internal['reason'] ?? null) {
+            WebsiteOrderRefused::DISCOUNT_ABOVE_MARGIN => ($refused->internal['limit_text'] ?? null) === null
+                ? (string) __('store_orders.create.discount_no_profit')
+                : (string) __('store_orders.create.discount_above_margin', ['amount' => $refused->internal['limit_text']]),
+            WebsiteOrderRefused::PRICE_BELOW_WHOLESALE => (string) __('store_orders.create.price_below_wholesale', ['product' => $refused->internal['product'] ?? '']),
+            default => null,
+        };
     }
 
     /**
@@ -616,7 +642,7 @@ class StoreOrderController extends Controller
     protected function mayRequestCase(Request $request, Order $order): bool
     {
         $user = $request->user();
-        $website = $order->website_id === null ? null : Website::query()->find($order->website_id);
+        $website = $order->website_id === null ? null : Website::query()->withManualChannel()->find($order->website_id);
 
         return $user instanceof User
             && $website !== null
@@ -631,34 +657,12 @@ class StoreOrderController extends Controller
     protected function mayReportDamage(Request $request, Order $order): bool
     {
         $user = $request->user();
-        $website = $order->website_id === null ? null : Website::query()->find($order->website_id);
+        $website = $order->website_id === null ? null : Website::query()->withManualChannel()->find($order->website_id);
 
         return $user instanceof User
             && $website !== null
             && $this->damageEligibility->for($order)['eligible']
             && Gate::forUser($user)->allows('manage', $website);
-    }
-
-    /**
-     * One of this Partner's own storefronts they may run, or a 404 / 403.
-     */
-    protected function managedWebsite(Request $request, string $publicId): Website
-    {
-        $account = $this->businessAccountFor($request);
-
-        /** @var Website|null $website */
-        $website = Website::query()
-            ->where('business_account_id', $account->id)
-            ->where('public_id', $publicId)
-            ->first();
-
-        abort_if($website === null, 404);
-
-        $user = $request->user();
-
-        abort_unless($user instanceof User && Gate::forUser($user)->allows('manage', $website), 403);
-
-        return $website;
     }
 
     /**
@@ -684,7 +688,7 @@ class StoreOrderController extends Controller
     protected function mayManageOrderStore(Request $request, Order $order): bool
     {
         $user = $request->user();
-        $website = $order->website_id === null ? null : Website::query()->find($order->website_id);
+        $website = $order->website_id === null ? null : Website::query()->withManualChannel()->find($order->website_id);
 
         return $user instanceof User && $website !== null && Gate::forUser($user)->allows('manage', $website);
     }

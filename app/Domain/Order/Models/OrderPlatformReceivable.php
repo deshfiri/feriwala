@@ -94,7 +94,7 @@ class OrderPlatformReceivable extends Model
      */
     public function website(): BelongsTo
     {
-        return $this->belongsTo(Website::class);
+        return $this->belongsTo(Website::class)->withoutGlobalScope(Website::WITHOUT_MANUAL_CHANNEL);
     }
 
     /**

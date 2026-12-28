@@ -77,7 +77,7 @@ class CreateExchangeOrder
         ?User $actor = null,
     ): Order {
         /** @var Website $website */
-        $website = Website::query()->findOrFail($source->website_id);
+        $website = Website::query()->withManualChannel()->findOrFail($source->website_id);
 
         $pairs = [];
 
@@ -100,6 +100,7 @@ class CreateExchangeOrder
             'business_account_id' => $source->business_account_id,
             'account_type' => $source->account_type,
             'website_id' => $source->website_id,
+            'placed_manually' => $source->placed_manually,
             'original_order_id' => $root->id,
             'exchange_return_id' => $case->id,
             'idempotency_key' => 'exchange:'.$case->public_id,

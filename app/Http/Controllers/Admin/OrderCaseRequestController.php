@@ -61,9 +61,9 @@ class OrderCaseRequestController extends Controller
 
         abort_unless($this->mayOpen($actor), 403);
 
-        $website = Website::query()->find($record->website_id);
+        $website = Website::query()->withManualChannel()->find($record->website_id);
 
-        return response()->json(['data' => $website === null ? [] : $options->search($website, (string) $request->query('search', ''))]);
+        return response()->json(['data' => $website === null ? [] : $options->forOrder($record, $website, (string) $request->query('search', ''))]);
     }
 
     public function create(Request $request, string $order): Response
@@ -74,7 +74,7 @@ class OrderCaseRequestController extends Controller
         abort_unless($this->mayOpen($actor), 403);
 
         $report = $this->eligibility->for($record);
-        $website = Website::query()->find($record->website_id);
+        $website = Website::query()->withManualChannel()->find($record->website_id);
 
         return Inertia::render('cases/create', [
             'order' => [
@@ -84,7 +84,7 @@ class OrderCaseRequestController extends Controller
             ],
             'eligibility' => $report,
             'reasons' => array_map(fn (ReturnReason $reason) => ['value' => $reason->value, 'label' => $reason->label()], ReturnReason::cases()),
-            'replacements' => $website === null ? [] : $this->form->replacementChoices($website),
+            'replacements' => $website === null ? [] : $this->form->replacementChoices($website, $record),
             'replacement_search' => route('admin.orders.cases.products', $record->public_id),
             // An exchange's choices: how the customer pays, and who pays the delivery.
             'exchange_payments' => array_map(fn (ExchangePaymentMethod $method) => ['value' => $method->value, 'label' => $method->label()], $this->form->paymentMethods($record)),

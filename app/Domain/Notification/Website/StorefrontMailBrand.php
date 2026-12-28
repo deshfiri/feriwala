@@ -67,7 +67,7 @@ class StorefrontMailBrand
      */
     public static function forWebsiteId(?int $websiteId, string $shop): array
     {
-        $website = $websiteId === null ? null : Website::query()->find($websiteId);
+        $website = $websiteId === null ? null : Website::query()->withManualChannel()->find($websiteId);
 
         return $website instanceof Website ? app(self::class)->for($website) : self::plain($shop);
     }

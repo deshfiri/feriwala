@@ -184,7 +184,7 @@ class OrderController extends Controller
                 : [OrderSource::ErpWholesale->value])
             ->firstOrFail();
 
-        $website = $kind === 'website' && $found->website_id !== null ? Website::query()->find($found->website_id) : null;
+        $website = $kind === 'website' && $found->website_id !== null ? Website::query()->withManualChannel()->find($found->website_id) : null;
         $user = $request->user();
 
         return new JsonResponse(['data' => $view->order(

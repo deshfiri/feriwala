@@ -172,7 +172,7 @@ class SendCodConfirmationCode
     protected function tellTheShop(Order $order): void
     {
         /** @var Website|null $website */
-        $website = $order->website_id === null ? null : Website::query()->find($order->website_id);
+        $website = $order->website_id === null ? null : Website::query()->withManualChannel()->find($order->website_id);
 
         if ($website === null) {
             return;

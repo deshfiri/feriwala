@@ -154,7 +154,8 @@ class OrderRevisionController extends Controller
 
     /**
      * The products the Edit order picker may add: what the order's storefront
-     * sells now, at its price now, with its photo and stock — for a wholesale
+     * sells now, at its price now, with its photo and stock — for an order its
+     * partner took by hand, any product they may sell (D144); for a wholesale
      * order, what its business may buy now at its wholesale price (D71).
      */
     public function products(Request $request, string $order, StorefrontProductOptions $options, WholesaleProductOptions $wholesale): JsonResponse
@@ -165,9 +166,9 @@ class OrderRevisionController extends Controller
             return response()->json(['data' => $wholesale->search($record->businessAccount, (string) $request->query('search', ''))]);
         }
 
-        $website = $record->website_id === null ? null : Website::query()->with('businessAccount')->find($record->website_id);
+        $website = $record->website_id === null ? null : Website::query()->withManualChannel()->with('businessAccount')->find($record->website_id);
 
-        return response()->json(['data' => $website === null ? [] : $options->search($website, (string) $request->query('search', ''))]);
+        return response()->json(['data' => $website === null ? [] : $options->forOrder($record, $website, (string) $request->query('search', ''))]);
     }
 
     /**

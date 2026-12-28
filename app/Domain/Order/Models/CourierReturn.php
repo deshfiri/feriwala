@@ -86,7 +86,7 @@ class CourierReturn extends Model
     /** @return BelongsTo<Website, $this> */
     public function website(): BelongsTo
     {
-        return $this->belongsTo(Website::class);
+        return $this->belongsTo(Website::class)->withoutGlobalScope(Website::WITHOUT_MANUAL_CHANNEL);
     }
 
     /** @return BelongsTo<User, $this> */

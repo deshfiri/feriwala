@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers\Erp;
 
-use App\Concerns\ResolvesBusinessAccount;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\UnfinishedOrderStatus;
+use App\Domain\Order\ManualSalesChannel;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\UnfinishedOrder;
@@ -14,6 +14,7 @@ use App\Domain\Order\Queries\OrderAddressPlace;
 use App\Domain\Order\WebsiteCheckoutRules;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteCustomer;
+use App\Http\Controllers\Concerns\ResolvesOrderStorefront;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Localization\InternationalMobile;
@@ -21,7 +22,6 @@ use App\Support\Money\Currency;
 use App\Support\Search\Search;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -37,7 +37,7 @@ use Inertia\Response;
  */
 class NewStoreOrderController extends Controller
 {
-    use ResolvesBusinessAccount;
+    use ResolvesOrderStorefront;
 
     /** Earlier customers offered for one search. */
     public const CUSTOMER_MATCHES = 8;
@@ -46,6 +46,7 @@ class NewStoreOrderController extends Controller
         protected CreatableStorefronts $creatable,
         protected WebsiteCheckoutRules $checkout,
         protected OrderAddressPlace $places,
+        protected ManualSalesChannel $channel,
     ) {}
 
     /**
@@ -67,9 +68,9 @@ class NewStoreOrderController extends Controller
 
         $form = [
             // Each storefront with how its customers may pay, as checkout answers it.
-            'storefronts' => array_map(function (array $option) use ($websites) {
-                /** @var Website $website */
-                $website = $websites[$option['value']];
+            'storefronts' => array_map(function (array $option) use ($websites, $account) {
+                // Without a storefront, the business itself (D144).
+                $website = $websites->get($option['value']) ?? $this->channel->for($account);
                 $currency = Currency::tryFrom($website->currency_code) ?? Currency::BDT;
 
                 return $option + [
@@ -164,10 +165,12 @@ class NewStoreOrderController extends Controller
             ->where('public_id', $publicId)
             ->where('business_account_id', $accountId)
             ->where('source', OrderSource::Website->value)
-            ->with(['items', 'website:id,public_id'])
+            ->with(['items', 'website:id,public_id,is_manual_channel'])
             ->first();
 
-        if ($order === null || ! in_array($order->website?->public_id, $storefronts, true)) {
+        $storefront = $order === null ? null : $this->storefrontOf($order, $storefronts);
+
+        if ($order === null || $storefront === null) {
             return null;
         }
 
@@ -175,7 +178,7 @@ class NewStoreOrderController extends Controller
 
         return [
             'from_reference' => $order->storefront_order_reference ?? $order->reference,
-            'storefront' => $order->website->public_id,
+            'storefront' => $storefront,
             'customer_name' => (string) ($customer['name'] ?? ''),
             'customer_phone' => (string) ($customer['mobile'] ?? ''),
             'customer_email' => (string) ($customer['email'] ?? ''),
@@ -188,6 +191,23 @@ class NewStoreOrderController extends Controller
                 'quantity' => $item->quantity,
             ])->values()->all(),
         ];
+    }
+
+    /**
+     * Which of the storefronts offered now an earlier order goes on again: its
+     * own. One taken under the business's name, before there was a storefront,
+     * goes on the one there is (D144); with several, the first is only where
+     * the form starts, and the person chooses.
+     *
+     * @param  list<string>  $storefronts
+     */
+    protected function storefrontOf(Order $order, array $storefronts): ?string
+    {
+        if ($order->website?->is_manual_channel === true) {
+            return $storefronts[0] ?? null;
+        }
+
+        return in_array($order->website?->public_id, $storefronts, true) ? $order->website->public_id : null;
     }
 
     /**
@@ -244,24 +264,5 @@ class NewStoreOrderController extends Controller
             'line1' => (string) ($address['line1'] ?? ''),
             'postcode' => (string) ($address['postcode'] ?? ''),
         ];
-    }
-
-    protected function managedWebsite(Request $request, string $publicId): Website
-    {
-        $account = $this->businessAccountFor($request);
-
-        /** @var Website|null $website */
-        $website = Website::query()
-            ->where('business_account_id', $account->id)
-            ->where('public_id', $publicId)
-            ->first();
-
-        abort_if($website === null, 404);
-
-        $user = $request->user();
-
-        abort_unless($user instanceof User && Gate::forUser($user)->allows('manage', $website), 403);
-
-        return $website;
     }
 }

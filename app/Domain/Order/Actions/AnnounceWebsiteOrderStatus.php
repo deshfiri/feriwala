@@ -44,7 +44,7 @@ class AnnounceWebsiteOrderStatus
         }
 
         /** @var Website|null $website */
-        $website = Website::query()->find($order->website_id);
+        $website = Website::query()->withManualChannel()->find($order->website_id);
 
         if ($website === null) {
             return;

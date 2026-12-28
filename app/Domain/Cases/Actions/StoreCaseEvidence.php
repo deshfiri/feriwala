@@ -62,7 +62,7 @@ class StoreCaseEvidence
     public function draft(User $actor, Order $order, UploadedFile $file, ?string $note = null): CaseEvidence
     {
         $account = $actor->businessAccount;
-        $website = $order->website_id === null ? null : Website::query()->find($order->website_id);
+        $website = $order->website_id === null ? null : Website::query()->withManualChannel()->find($order->website_id);
 
         if ($account === null || $account->id !== $order->business_account_id
             || $website === null || ! Gate::forUser($actor)->allows('manage', $website)) {

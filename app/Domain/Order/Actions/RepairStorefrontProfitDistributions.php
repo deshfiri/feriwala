@@ -421,7 +421,7 @@ class RepairStorefrontProfitDistributions
         $unresolved = [];
 
         // Whose money it is: the order's own Partner, owner of the order's own Store.
-        $storeOwner = Website::query()->whereKey($order->website_id)->value('business_account_id');
+        $storeOwner = Website::query()->withManualChannel()->whereKey($order->website_id)->value('business_account_id');
 
         if ($order->source !== OrderSource::Website
             || $profit->business_account_id !== $order->business_account_id
@@ -828,7 +828,7 @@ class RepairStorefrontProfitDistributions
 
         return [
             'order' => $order === null ? '-' : $order->reference,
-            'store' => $order === null ? null : Website::query()->whereKey($order->website_id)->value('public_id'),
+            'store' => $order === null ? null : Website::query()->withManualChannel()->whereKey($order->website_id)->value('public_id'),
             'partner' => $profit === null ? null : BusinessAccount::query()->whereKey($profit->business_account_id)->value('public_id'),
             'old_formula' => is_string($formula) ? $formula : 'none_recorded',
             'classification' => $classification,

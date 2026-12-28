@@ -45,7 +45,7 @@ class StoreOrderPaymentLinkController extends Controller
 
         abort_if($record === null, 404);
 
-        $website = $record->website_id === null ? null : Website::query()->find($record->website_id);
+        $website = $record->website_id === null ? null : Website::query()->withManualChannel()->find($record->website_id);
         abort_unless($website !== null && Gate::forUser($actor)->allows('manage', $website), 403);
 
         $validated = $request->validate([

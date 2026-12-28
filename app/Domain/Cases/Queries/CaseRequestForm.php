@@ -5,6 +5,7 @@ namespace App\Domain\Cases\Queries;
 use App\Domain\Order\Enums\ExchangePaymentMethod;
 use App\Domain\Order\Exceptions\WebsiteOrderRefused;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Queries\StorefrontProductOptions;
 use App\Domain\Order\WebsiteCheckoutRules;
 use App\Domain\Website\Enums\WebsiteProductStatus;
 use App\Domain\Website\Models\Website;
@@ -18,6 +19,10 @@ use App\Support\Money\Currency;
  */
 class CaseRequestForm
 {
+    public function __construct(
+        protected StorefrontProductOptions $products,
+    ) {}
+
     /**
      * How an exchange's customer may pay what they owe (D35, amended 2027-01-16):
      * online only while one of Banij's gateways can take the payment, so an
@@ -38,12 +43,20 @@ class CaseRequestForm
     }
 
     /**
-     * The products a store sells, for choosing a replacement that is not the same one.
+     * The products a store sells, for choosing a replacement that is not the
+     * same one; for an order the partner took by hand, those they may sell (D144).
      *
      * @return list<array{sku: string, label: string}>
      */
-    public function replacementChoices(Website $website): array
+    public function replacementChoices(Website $website, Order $order): array
     {
+        if ($order->placed_manually) {
+            return array_map(
+                fn (array $option) => ['sku' => $option['sku'], 'label' => $option['label']],
+                $this->products->searchCatalogue($website, ''),
+            );
+        }
+
         return array_values(WebsiteProduct::query()
             ->where('website_id', $website->id)
             ->where('status', WebsiteProductStatus::Published->value)

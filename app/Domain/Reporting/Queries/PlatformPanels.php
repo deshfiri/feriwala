@@ -77,7 +77,7 @@ class PlatformPanels
      */
     public function websites(DashboardFilters $filters): array
     {
-        $scope = fn () => DB::table('websites')
+        $scope = fn () => DB::table('websites')->where('websites.is_manual_channel', false)
             ->when($filters->accountId !== null, fn (Builder $q) => $q->where('business_account_id', $filters->accountId))
             ->when($filters->websiteId !== null, fn (Builder $q) => $q->where('id', $filters->websiteId));
 

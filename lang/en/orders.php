@@ -1322,6 +1322,8 @@ return [
             'account_delivery_staff_only' => 'The delivery charge follows Banij\'s delivery rates and can\'t be changed here. Contact Banij support if it needs changing.',
             'account_price_outside_rules' => 'The price for :sku is outside Banij\'s limits for this product (lowest :minimum, highest :maximum).',
             'account_discount_below_minimum' => 'This discount takes :sku below its lowest allowed selling price. Give a smaller discount.',
+            'account_discount_above_margin' => 'The discount on this order would be more than your profit on it. Give a smaller discount, or keep more products on the order.',
+            'account_line_below_wholesale' => ':sku would sell below its wholesale price of :wholesale each. Raise its price.',
             'account_price_below_cost' => 'That price or discount would make this order lose money. Keep your profit at zero or above.',
         ],
     ],

@@ -30,7 +30,8 @@ use App\Support\Money\Money;
  *   - **The same product**, in any of its variations, is priced at what the
  *     customer already paid and is wholly covered by the returned goods. It has
  *     no price difference, and so creates no second sale.
- *   - **A different product** must be one the Partner publishes on this website.
+ *   - **A different product** must be one the Partner publishes on this website
+ *     — or, for an order they took by hand, any they are eligible to sell (D144).
  *     It is priced at the website's selling price now, taxed at the rule in force,
  *     and the returned goods — their prorated share of what the customer paid for
  *     the line, to the poisha — are the credit against it.
@@ -64,7 +65,7 @@ class PriceExchange
         $logistics = [];
 
         foreach ($pairs as $pair) {
-            $line = $this->line($website, $pair['item'], $pair['quantity'], $pair['sku'], $currency);
+            $line = $this->line($website, $pair['item'], $pair['quantity'], $pair['sku'], $currency, $source->placed_manually);
 
             $lines[] = $line;
             $subtotal = $subtotal->plus($line->subtotal);
@@ -165,7 +166,7 @@ class PriceExchange
     /**
      * @throws ReturnRefused
      */
-    protected function line(Website $website, OrderItem $item, int $quantity, string $sku, Currency $currency): ExchangeLine
+    protected function line(Website $website, OrderItem $item, int $quantity, string $sku, Currency $currency, bool $wholeCatalogue = false): ExchangeLine
     {
         [$product, $variant] = $this->resolve($sku);
 
@@ -180,7 +181,7 @@ class PriceExchange
         }
 
         try {
-            $priced = $this->pricing->quote($website, [['sku' => $sku, 'quantity' => $quantity]])->lines[0];
+            $priced = $this->pricing->quote($website, [['sku' => $sku, 'quantity' => $quantity]], wholeCatalogue: $wholeCatalogue)->lines[0];
         } catch (WebsiteOrderRefused) {
             throw ReturnRefused::replacementUnavailable($sku);
         }

@@ -7,6 +7,7 @@ use App\Domain\Cases\Actions\AttachDraftEvidence;
 use App\Domain\Cases\Actions\StoreCaseEvidence;
 use App\Domain\Cases\Exceptions\CaseEvidenceRefused;
 use App\Domain\Cases\Queries\CaseEstimate;
+use App\Domain\Cases\Queries\CaseRequestForm;
 use App\Domain\Cases\Queries\EvidencePayload;
 use App\Domain\Cases\Queries\PartnerCasePayload;
 use App\Domain\Order\Actions\CancelOrderReturn;
@@ -19,9 +20,7 @@ use App\Domain\Order\Exceptions\ReturnRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderReturn;
 use App\Domain\Order\Queries\ReturnEligibility;
-use App\Domain\Website\Enums\WebsiteProductStatus;
 use App\Domain\Website\Models\Website;
-use App\Domain\Website\Models\WebsiteProduct;
 use App\Http\Controllers\Api\Mobile\V1\Cases\Concerns\PresentsCasesToMobile;
 use App\Http\Controllers\Api\Mobile\V1\MobileController;
 use App\Support\Search\Search;
@@ -130,13 +129,13 @@ class CaseController extends MobileController
         $actor = $this->person($request);
 
         $report = $this->eligibility->for($record);
-        $website = Website::query()->find($record->website_id);
+        $website = Website::query()->withManualChannel()->find($record->website_id);
 
         return new JsonResponse([
             'order' => ['id' => $record->public_id, 'reference' => $record->reference],
             'eligibility' => $report,
             'reasons' => array_map(fn (ReturnReason $reason) => ['value' => $reason->value, 'label' => $reason->label()], ReturnReason::cases()),
-            'replacements' => $website === null ? [] : $this->replacementChoices($website),
+            'replacements' => $website === null ? [] : app(CaseRequestForm::class)->replacementChoices($website, $record),
             'estimate' => $this->estimates->for($record, ReturnCaseType::Return, []),
             'drafts' => $this->drafts($this->evidence, $actor, $record),
             'evidence_limits' => $this->evidenceLimits($this->uploads->maxBytes(), $this->uploads->maxPerCase()),
@@ -291,26 +290,6 @@ class CaseController extends MobileController
         abort_if($case === null, 404);
 
         return $case;
-    }
-
-    /**
-     * The products a store sells, for choosing a replacement that is not the same one.
-     *
-     * @return list<array{sku: string, label: string}>
-     */
-    protected function replacementChoices(Website $website): array
-    {
-        return array_values(WebsiteProduct::query()
-            ->where('website_id', $website->id)
-            ->where('status', WebsiteProductStatus::Published->value)
-            ->whereHas('product')
-            ->with('product:id,name,sku')
-            ->limit(100)
-            ->get()
-            ->map(fn (WebsiteProduct $selection) => ['sku' => $selection->product->sku, 'label' => $selection->product->name])
-            ->sortBy('label')
-            ->values()
-            ->all());
     }
 
     /**
