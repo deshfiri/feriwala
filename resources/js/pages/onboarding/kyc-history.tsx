@@ -141,7 +141,7 @@ function VerificationCard({
 }) {
     const { t } = useTranslation();
     const standing = useStanding(round, verification);
-    const { icon: Icon, tile } = verificationIcon(verification.key);
+    const { icon: Icon, tile } = verificationIcon(verification.kind);
 
     return (
         <article

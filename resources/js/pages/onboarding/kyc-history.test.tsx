@@ -46,6 +46,7 @@ const round = (overrides: Partial<KycHistoryRound> = {}): KycHistoryRound => ({
         {
             key: 'identity',
             name: 'Identity Verification',
+            kind: 'identity',
             detail: 'National ID',
             is_required: true,
             status: 'verified',
@@ -54,6 +55,7 @@ const round = (overrides: Partial<KycHistoryRound> = {}): KycHistoryRound => ({
         {
             key: 'business',
             name: 'Business Verification',
+            kind: 'business',
             detail: 'Trade Licence · TIN',
             is_required: true,
             status: 'verified',
@@ -96,6 +98,27 @@ describe('the verification history', () => {
         );
     });
 
+    it('gives identity its own icon when the group began under another name', () => {
+        const [first] = round().verifications;
+        const { container } = render(
+            <KycHistory
+                rounds={[
+                    round({
+                        verifications: [
+                            { ...first, key: 'personal_information' },
+                        ],
+                    }),
+                ]}
+            />,
+        );
+
+        expect(
+            container
+                .querySelector('[data-test="kyc-verification-icon"] svg')
+                ?.getAttribute('class'),
+        ).toContain('id-card');
+    });
+
     it('says a verification is with the team while the round is under review', () => {
         const { container } = render(
             <KycHistory
@@ -109,6 +132,7 @@ describe('the verification history', () => {
                             {
                                 key: 'identity',
                                 name: 'Identity Verification',
+                                kind: 'identity',
                                 detail: 'Passport',
                                 is_required: true,
                                 status: 'supplied',

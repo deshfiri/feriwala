@@ -65,6 +65,7 @@ function batch(
         groups: [
             {
                 key: 'identity',
+                kind: 'identity',
                 name: 'Identity document',
                 description: null,
                 rule: 'all',

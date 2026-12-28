@@ -86,7 +86,7 @@ export default function KycForm({
     // it, the selfie with the identity documents.
     const selfieWith = batch?.selfie?.slot.current
         ? (
-              batch.groups.find((group) => group.key.includes('identity')) ??
+              batch.groups.find((group) => group.kind === 'identity') ??
               batch.groups[0]
           )?.key
         : undefined;
@@ -94,6 +94,7 @@ export default function KycForm({
         ? batch.groups.map((group) => ({
               key: group.key,
               name: group.name,
+              kind: group.kind,
               detail: [
                   ...group.options
                       .filter((option) => option.chosen)

@@ -102,9 +102,13 @@ export type KycBatchOption = {
     slots: KycBatchSlot[];
 };
 
+/** What a verification proves: decides its icon. */
+export type KycVerificationKind = 'identity' | 'business' | 'other';
+
 export type KycBatchGroup = {
     key: string;
     name: string;
+    kind: KycVerificationKind;
     description: string | null;
     rule: 'all' | 'any' | 'min';
     /** The applicant chooses between options (any one, or a minimum). */
@@ -357,6 +361,7 @@ export type KycHistoryRound = {
         key: string;
         /** "Identity Verification", or the group's own name. */
         name: string;
+        kind: KycVerificationKind;
         /** The document given for it, e.g. "National ID". */
         detail: string | null;
         is_required: boolean;
