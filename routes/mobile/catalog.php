@@ -31,9 +31,12 @@ Route::middleware('mobile.activated')->group(function () {
     });
 
     // What the account has bought, and putting a bought product on a storefront.
-    Route::get('my-products', [CatalogController::class, 'mine'])->name('catalog.mine.index');
-    Route::put('my-products/{product}/websites/{website}', [MyProductWebsiteController::class, 'update'])
-        ->name('catalog.mine.websites.update');
+    // Only with Partner Selling in the package, as on the web (D136).
+    Route::middleware('entitled:partner_selling_enabled')->group(function () {
+        Route::get('my-products', [CatalogController::class, 'mine'])->name('catalog.mine.index');
+        Route::put('my-products/{product}/websites/{website}', [MyProductWebsiteController::class, 'update'])
+            ->name('catalog.mine.websites.update');
+    });
 
     // Central stock set aside for this account (§19).
     Route::get('allocated-stock', [AllocatedStockController::class, 'index'])->name('catalog.allocated-stock.index');
