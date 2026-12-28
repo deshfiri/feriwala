@@ -9,7 +9,10 @@ import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 
 /** One tile: a stage an order can be at, or `all` of them. */
-export type OrderStageTab = { value: string; kind: 'all' | 'step' | 'exception' };
+export type OrderStageTab = {
+    value: string;
+    kind: 'all' | 'step' | 'exception';
+};
 
 /**
  * Which orders, all in one place above the list: its sections along the top,
