@@ -4142,6 +4142,21 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **The error pages and the maintenance page** take both from plain files, which the web server sends even when the app cannot.
 - **Measured** on the live sign-in page, a first visit on a slow phone: in English it shows after 6.0 seconds instead of 8.4 and can be used after 14.9 instead of 18.3; in Bangla after 6.0 instead of 8.6, and 21.0 instead of 24.3.
 
+## D146 — Money that arrives too late goes back by itself (2026-12-29) — **amends D41, D71, D75 and D138, and the storefront contract's late payment (§6.1.2); uses D34's and D75's way of giving money back**
+
+**Approved by the Project Owner on 2026-12-29** ("continue solve and merge and deploy all"), in answer to a list of five open problems. This was the fourth: a payment the gateway confirmed after its order had closed stayed at "Needs reconciliation", for staff to sort out by hand. Looking closer, they could not: "Mark as paid" left the money with a cancelled order, and no screen gives that money back.
+
+- **What is late is decided as before (§26.4).** A payment that failed, was cancelled or ran out of time never pays for anything afterwards. The order is not brought back: its stock is on sale again.
+- **A wholesale order's money** goes to the business's wallet at once, as withdrawable money, as when a paid order is cancelled (D34). The order goes from Cancelled to Refunded, its page says that the payment came after the order was cancelled and the money is in the wallet, and the business is told by notification and email. Of an order paid in two parts (D138) that is what was paid online: the wallet's own part went back when the order was cancelled.
+- **A shop order's money** opens a refund request for its customer (D75), which staff approve and send like any other. The order waits at Refund pending until they have.
+- **A change to a wholesale order** (D71) that was let go: its late money goes to the wallet. **A late top-up or deposit** is added to the wallet it was for.
+- **Nothing else follows.** No invoice, no Platform fee, no profit, no use of a coupon, and no message that a payment went through.
+- **Never by itself:** a payment for an activation, a package or an exchange, as somebody decides whether that goes ahead; one on a Partner's own gateway, as Banij does not hold the money (D36); and one whose order is on hold, as what staff decide about the hold decides this too.
+- **If it cannot be done at that moment**, the payment stays at "Needs reconciliation" and a check every five minutes finishes it. Whatever is repeated (a second notice from the gateway, a sweep, staff at the same time), the money goes back once.
+- **"Mark as paid"** on a cancelled order's payment gives the money back the same way, and says where it went. It is not offered for a payment on a Partner's own gateway. The payment's page says who has to do what while money waits, and where it went afterwards.
+- **"Undo cancellation"** waits while the order's payment is being confirmed. The order is either taken back and paid, or its money goes back; never both.
+- **Payments from before this** are left as they are, as staff may have dealt with one some other way. `php artisan payments:late` lists them and changes nothing; one is put where it belongs only when it is named, with the owner's word.
+
 ## D143 — Every screen loads in its own outline, and what is on the screen stays while it is brought up to date (2026-12-28) — **keeps "no skeleton is drawn by hand"**
 
 **Asked for by the Project Owner on 2026-12-28:** a complete audit of the skeletons in the Admin, Partner and Vendor panels, "fix every inconsistent, inaccurate, slow, or missing loading state", never with a delay added for show.
@@ -4157,18 +4172,3 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **A support conversation** opens in an outline at its newest message, where the page opens too.
 - **"Check balance" shows the amount the moment it is answered.** Its skeleton was held for at least 0.6 seconds (D79); the Project Owner had that taken out on 2026-12-28. How the pill opens and fades stays.
 - **Less motion, or a phone saving power,** gets the same outlines with no movement.
-
-## D146 — Money that arrives too late goes back by itself (2026-12-29) — **amends D41, D71, D75 and D138, and the storefront contract's late payment (§6.1.2); uses D34's and D75's way of giving money back**
-
-**Approved by the Project Owner on 2026-12-29** ("continue solve and merge and deploy all"), in answer to a list of five open problems. This was the fourth: a payment the gateway confirmed after its order had closed stayed at "Needs reconciliation", for staff to sort out by hand. Looking closer, they could not: "Mark as paid" left the money with a cancelled order, and no screen gives that money back.
-
-- **What is late is decided as before (§26.4).** A payment that failed, was cancelled or ran out of time never pays for anything afterwards. The order is not brought back: its stock is on sale again.
-- **A wholesale order's money** goes to the business's wallet at once, as withdrawable money, as when a paid order is cancelled (D34). The order goes from Cancelled to Refunded, its page says that the payment came after the order was cancelled and the money is in the wallet, and the business is told by notification and email. Of an order paid in two parts (D138) that is what was paid online: the wallet's own part went back when the order was cancelled.
-- **A shop order's money** opens a refund request for its customer (D75), which staff approve and send like any other. The order waits at Refund pending until they have.
-- **A change to a wholesale order** (D71) that was let go: its late money goes to the wallet. **A late top-up or deposit** is added to the wallet it was for.
-- **Nothing else follows.** No invoice, no Platform fee, no profit, no use of a coupon, and no message that a payment went through.
-- **Never by itself:** a payment for an activation, a package or an exchange, as somebody decides whether that goes ahead; one on a Partner's own gateway, as Banij does not hold the money (D36); and one whose order is on hold, as what staff decide about the hold decides this too.
-- **If it cannot be done at that moment**, the payment stays at "Needs reconciliation" and a check every five minutes finishes it. Whatever is repeated (a second notice from the gateway, a sweep, staff at the same time), the money goes back once.
-- **"Mark as paid"** on a cancelled order's payment gives the money back the same way, and says where it went. It is not offered for a payment on a Partner's own gateway. The payment's page says who has to do what while money waits, and where it went afterwards.
-- **"Undo cancellation"** waits while the order's payment is being confirmed. The order is either taken back and paid, or its money goes back; never both.
-- **Payments from before this** are left as they are, as staff may have dealt with one some other way. `php artisan payments:late` lists them and changes nothing; one is put where it belongs only when it is named, with the owner's word.
