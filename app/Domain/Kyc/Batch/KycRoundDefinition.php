@@ -148,6 +148,30 @@ final class KycRoundDefinition
     }
 
     /**
+     * What a group verifies, for the icon beside it. Told as its name is, never
+     * from the key alone: the key keeps the name the group was first given, so
+     * identity could carry the icon of some other document.
+     *
+     * @param  array<string, mixed>  $group
+     * @return 'identity'|'business'|'other'
+     */
+    public function kindOf(array $group): string
+    {
+        if ($group['key'] === $this->identityGroupKey()) {
+            return 'identity';
+        }
+
+        // In English always, so the icon is the same in either language.
+        $words = str_replace('_', ' ', (string) $group['key']).' '.self::localized($group, 'name', 'en');
+
+        return match (true) {
+            preg_match('/\b(identity|nid|passport)\b/i', $words) === 1 => 'identity',
+            preg_match('/\b(business|trade|company|tin|bin)\b/i', $words) === 1 => 'business',
+            default => 'other',
+        };
+    }
+
+    /**
      * @return array<string, mixed>|null
      */
     public function group(string $key): ?array

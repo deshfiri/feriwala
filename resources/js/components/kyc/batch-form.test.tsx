@@ -96,6 +96,7 @@ function group(
 ): KycBatchGroup {
     return {
         key: 'identity',
+        kind: 'identity',
         name: 'Identity Verification',
         description: null,
         rule,

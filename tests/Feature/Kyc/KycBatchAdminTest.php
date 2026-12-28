@@ -775,6 +775,8 @@ describe('reviewing a Partner round group by group', function () {
 
         $this->actingAs($this->applicant)->get(route('kyc.history'))
             ->assertInertia(fn (Assert $page) => $page
+                ->where('rounds.0.verifications.0.kind', 'identity')
+                ->where('rounds.0.verifications.1.kind', 'business')
                 ->where('rounds.0.verifications.0.feedback', ['Please send both again.', 'Passport: The photo is blurred.'])
                 // Names neither, and two were sent back: said on both.
                 ->where('rounds.0.verifications.1.feedback', ['Please send both again.', 'TIN: The number is wrong.']));

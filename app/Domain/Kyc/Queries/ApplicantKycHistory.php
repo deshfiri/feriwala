@@ -160,7 +160,7 @@ class ApplicantKycHistory
      *
      * @param  Collection<int, KycDocument>  $documents
      * @param  Collection<int, mixed>  $fields
-     * @return list<array{key: string, name: string, detail: string|null, is_required: bool, status: string}>
+     * @return list<array{key: string, name: string, kind: string, detail: string|null, is_required: bool, status: string}>
      */
     protected function verifications(KycSubmission $submission, Collection $documents, Collection $fields): array
     {
@@ -191,6 +191,7 @@ class ApplicantKycHistory
         return [[
             'key' => 'identity',
             'name' => (string) __('kyc.batch_form.identity_step'),
+            'kind' => 'identity',
             // Approved with nothing on file: staff confirmed it themselves.
             'detail' => $names !== [] ? implode(' · ', $names) : ($approved ? (string) __('kyc.history.verified_by_team') : null),
             'is_required' => true,
@@ -254,7 +255,7 @@ class ApplicantKycHistory
      * given for it — the National ID, say, where the group offered a choice —
      * never the group's long description.
      *
-     * @return list<array{key: string, name: string, detail: string|null, is_required: bool, status: string}>
+     * @return list<array{key: string, name: string, kind: string, detail: string|null, is_required: bool, status: string}>
      */
     protected function batchVerifications(KycSubmission $submission, bool $approved): array
     {
@@ -304,6 +305,7 @@ class ApplicantKycHistory
             $verifications[] = [
                 'key' => (string) $group['key'],
                 'name' => $definition->applicantGroupName($group),
+                'kind' => $definition->kindOf($group),
                 'detail' => implode(' · ', $names) ?: null,
                 'is_required' => (bool) $group['required'],
                 'status' => match (true) {

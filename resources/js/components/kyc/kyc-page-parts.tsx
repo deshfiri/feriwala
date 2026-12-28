@@ -19,6 +19,7 @@ import { ChoiceList, ChoiceRow } from '@/components/kyc/choice-list';
 import Notice from '@/components/notice';
 import SectionCard from '@/components/section-card';
 import { useTranslation } from '@/hooks/use-translation';
+import type { KycVerificationKind } from '@/types';
 
 /**
  * The parts a Partner's and a Vendor's KYC page share, so the two read as one
@@ -123,23 +124,35 @@ export function KycPrivacy() {
 export type KycSentItem = {
     key: string;
     name: string;
+    /** Left out where the round has no verifications, only documents. */
+    kind?: KycVerificationKind;
     /** The documents in it, joined: "National ID · Live selfie". */
     detail?: string | null;
 };
 
+/** An older round lists its documents, each known only by its key. */
+function kindOfDocument(key: string): KycVerificationKind {
+    if (/identity|national_id|nid|passport/.test(key)) {
+        return 'identity';
+    }
+
+    return /business|trade|company|tin|bin/.test(key) ? 'business' : 'other';
+}
+
 /**
  * The tile beside a verification, in the tinted squares Banij's figure cards
- * carry (owner, 2026-12-19): identity, business, or any other step.
+ * carry (owner, 2026-12-19): identity, business, or any other step. The server
+ * says which it is: a verification's key can be an older name for it.
  */
-export function verificationIcon(key: string): {
+export function verificationIcon(kind: KycVerificationKind): {
     icon: LucideIcon;
     tile: string;
 } {
-    if (/identity|nid|passport/.test(key)) {
+    if (kind === 'identity') {
         return { icon: IdCard, tile: 'bg-brand-subtle text-brand' };
     }
 
-    return /business|trade|company|tin|bin/.test(key)
+    return kind === 'business'
         ? { icon: Building2, tile: 'bg-info-subtle text-info' }
         : {
               icon: FileCheck2,
@@ -205,7 +218,7 @@ export function KycWithTeam({
                 >
                     {items.map((item) => {
                         const { icon: ItemIcon, tile } = verificationIcon(
-                            item.key,
+                            item.kind ?? kindOfDocument(item.key),
                         );
 
                         return (
