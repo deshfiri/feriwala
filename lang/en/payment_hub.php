@@ -28,6 +28,8 @@ return [
     'result' => [
         'paid_title' => 'Payment received',
         'paid' => 'Thank you. :business has your payment for order :order.',
+        'returned_title' => 'Your payment will be sent back',
+        'returned' => 'Order :order is not going ahead. Contact :business if you have a question.',
         'checking_title' => 'Checking your payment',
         'checking' => 'This can take a minute. This page updates by itself.',
         'unpaid_title' => 'Payment not completed',

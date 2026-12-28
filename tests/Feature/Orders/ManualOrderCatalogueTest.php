@@ -12,10 +12,12 @@ use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Inventory\StockLedger;
 use App\Domain\Order\Data\WebsiteCouponClaim;
 use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Exceptions\WebsiteOrderRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Queries\PriceWebsiteOrder;
 use App\Domain\Order\Queries\StorefrontProductOptions;
+use App\Domain\Order\WebsiteOrderLanding;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
@@ -275,6 +277,14 @@ describe('paid online without a storefront', function () {
         'paid' => [PaymentStatus::Paid, 'Payment received'],
         'not finished' => [PaymentStatus::Initiated, 'Payment not completed'],
     ]);
+
+    it('says the money goes back when it came in for an order that is over', function () {
+        $page = app(WebsiteOrderLanding::class)->for($this->order, 'return');
+        $this->order->payment->forceFill(['status' => PaymentStatus::Paid])->saveQuietly();
+        $this->order->forceFill(['status' => OrderStatus::Cancelled, 'cancelled_at' => now(), 'cancellation_reason' => 'Not paid in time.'])->saveQuietly();
+
+        $this->get($page)->assertOk()->assertSee('Your payment will be sent back')->assertDontSee('Payment received');
+    });
 
     it('opens only from its own signed address', function () {
         $this->get(route('payments.result', ['order' => $this->order->public_id, 'payment' => 'return']))->assertForbidden();

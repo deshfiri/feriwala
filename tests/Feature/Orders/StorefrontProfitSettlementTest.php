@@ -455,6 +455,8 @@ describe('who earns, and how much', function () {
 
     it('takes the discount off the selling side and leaves tax and delivery out', function () {
         [$account, $website] = storefrontProfitPartner(AccountType::Conditional, '1500.00');
+        // A discount is held to today's wholesale price (D144).
+        storefrontProfitWholesale('1000.00');
         storefrontProfitPurchase($account, $this->product, 1, '1000.00');
         $order = storefrontProfitPlace($website, 1, '1500.00', discount: '100.00');
 

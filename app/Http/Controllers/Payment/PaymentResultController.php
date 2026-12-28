@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Payment;
 
 use App\Domain\Billing\Enums\PaymentStatus;
+use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\WebsiteOrderLanding;
 use App\Http\Controllers\Controller;
@@ -24,6 +25,9 @@ class PaymentResultController extends Controller
     /** Seconds before a payment still being confirmed is looked at again. */
     private const int REFRESH = 10;
 
+    /** An order that is not going ahead, so money paid for it goes back. */
+    private const array OVER = [OrderStatus::Cancelled, OrderStatus::RefundPending, OrderStatus::Refunded];
+
     public function __invoke(Request $request, string $order): Response
     {
         $record = Order::query()->where('public_id', $order)->with('website')->firstOrFail();
@@ -32,6 +36,8 @@ class PaymentResultController extends Controller
 
         $payment = $record->gatewayPayment();
         $state = match (true) {
+            // Paid, but the order is over: too late, or called off since.
+            $payment?->status->isSettled() === true && in_array($record->status, self::OVER, true) => 'returned',
             $payment?->status->isSettled() === true => 'paid',
             $payment?->status === PaymentStatus::Pending => 'checking',
             ! $record->awaitsPayment() => 'closed',
