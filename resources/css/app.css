@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 
 @import 'tw-animate-css';
+@import './font-stand-ins.css';
 @import './skeleton.css';
 @import './motion.css';
 
@@ -33,23 +34,25 @@
      * English in Poppins, Bangla in Li Ador Noirrit, mixed in one sentence
      * too. Each character takes the first face that has it: Poppins has no
      * Bengali, and Li Ador Noirrit is declared for the Bengali block only (its
-     * unicode-range, app.blade.php), so the choice never depends on the
-     * browser's, the device's or the page's language. The faces after them
-     * are reached only when a file could not be loaded.
+     * unicode-range, PageFonts.php), so the choice never depends on the
+     * browser's, the device's or the page's language. The four after them are
+     * for the moment before these two arrive on a first visit (D142,
+     * font-stand-ins.css), and the rest are reached only when a file could not
+     * be loaded.
      */
     --font-sans:
-        'Poppins', 'Li Ador Noirrit', 'Noto Sans Bengali', ui-sans-serif,
-        system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+        'Poppins', 'Li Ador Noirrit', 'Arial as Poppins', 'Roboto as Poppins',
+        'Noto as Li Ador', 'Kohinoor as Li Ador', 'Noto Sans Bengali',
+        ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji',
+        'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
 
     /*
      * Bangla needs a face that actually has the glyphs; falls back gracefully.
      * Li Ador Noirrit takes the Bengali characters; Poppins is listed before the
      * Bengali fallbacks so Latin letters on a Bangla page stay Poppins rather
-     * than the fallback's own Latin. Li Ador Noirrit is served from
-     * `public/fonts`, and its `@font-face` is written by
-     * resources/views/app.blade.php from the files that are there; where one is
-     * missing the list simply moves on to Noto Sans Bengali.
+     * than the fallback's own Latin. Both are served from `public/fonts`, and
+     * their `@font-face` is written into the page from the files that are there
+     * (PageFonts.php); where one is missing the list simply moves on.
      */
     --font-bangla: var(--font-sans);
 
