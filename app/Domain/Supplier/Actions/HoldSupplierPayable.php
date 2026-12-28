@@ -19,8 +19,9 @@ use Illuminate\Database\DatabaseManager;
  * ({@see ConfirmOrderPayment::hold()}) rather than a
  * Supplier-specific one (D25, P13-22).
  *
- * A held payable is never settled; only a person moves it on, once the order
- * itself is resolved.
+ * A held payable is never settled; only a person moves it on, by resolving the
+ * order itself: letting it go on takes it off hold ({@see ReleaseSupplierPayableHold}),
+ * and cancelling the order cancels it ({@see CancelSupplierPayable}).
  */
 class HoldSupplierPayable
 {

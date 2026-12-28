@@ -113,9 +113,10 @@ class SettleSupplierPayable
                 module: PermissionModule::SupplierPayable->value,
             ));
 
-            $locked->supplier->notify(
+            // Told only once it stands: what this is a part of may still fail after it.
+            $this->database->connection()->afterCommit(fn () => $locked->supplier->notify(
                 (new SupplierPayableSettled($locked, $netAmount, $fee))->locale($locked->supplier->locale)
-            );
+            ));
 
             return $locked;
         });
