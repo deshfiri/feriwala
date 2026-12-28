@@ -59,7 +59,7 @@
         <dt>IPN</dt>
         <dd>The gateway's server-to-server notification. It says which payment to look at, nothing more.</dd>
         <dt>Reconciliation required</dt>
-        <dd>Money confirmed after the checkout had closed. Real money, purchase not reopened, waits for a person.</dd>
+        <dd>Money confirmed after the checkout had closed. Real money, purchase not reopened. Money for an order, a change to one or a wallet top-up goes on from here by itself (D146); any other waits for a person.</dd>
         <dt>Charge amount / FX rate</dt>
         <dd>What an international gateway is asked for when Taka is converted; stored beside, never instead of, the Taka <code>amount</code>.</dd>
         <dt>Platform / Partner ownership</dt>
@@ -98,10 +98,10 @@
             <tr><td><code>paid</code></td><td>refunded, partially_refunded</td><td><code>ProcessRefund::settleStatus</code></td></tr>
             <tr><td><code>partially_refunded</code></td><td>refunded</td><td>Further refunds</td></tr>
             <tr><td><code>failed</code>, <code>cancelled</code></td><td>reconciliation_required</td><td>Late confirmed success</td></tr>
-            <tr><td><code>refunded</code>, <code>reconciliation_required</code></td><td>none</td><td>Terminal (reconciliation waits for a person)</td></tr>
+            <tr><td><code>refunded</code>, <code>reconciliation_required</code></td><td>none</td><td>Terminal. Late money leaves <code>reconciliation_required</code> only through the two methods below</td></tr>
         </tbody>
     </table>
-    <p>Terminal in <code>isTerminal()</code>: failed, cancelled, refunded, reconciliation_required. Failed and cancelled are retried as a new attempt, never revived. The one exception is <code>Payment::transitionToPaidManually()</code>, which reads <code>PaymentStatus::manuallySettleable()</code> (initiated, pending, failed, cancelled, reconciliation_required; not draft) and is called only by <code>SettlePaymentManually</code>. Paid has no move to cancelled, so a sweep cannot cancel money that arrived.</p>
+    <p>Terminal in <code>isTerminal()</code>: failed, cancelled, refunded, reconciliation_required. Failed and cancelled are retried as a new attempt, never revived. There are two exceptions. <code>Payment::transitionToPaidManually()</code> reads <code>PaymentStatus::manuallySettleable()</code> (initiated, pending, failed, cancelled, reconciliation_required; not draft) and is called only by <code>SettlePaymentManually</code>. <code>Payment::transitionToPaidLate()</code> takes a payment from reconciliation_required as its money is put where it belongs (D146). Paid has no move to cancelled, so a sweep cannot cancel money that arrived.</p>
     <h3>RefundStatus (D17)</h3>
     <table>
         <thead><tr><th>From</th><th>May move to</th></tr></thead>
@@ -139,6 +139,7 @@
             <tr><td><code>VerifyGatewayReturn</code></td><td>Decides whether a browser return may ask for verification (only with a signature or an identifier we already hold).</td></tr>
             <tr><td><code>SettlePayment</code></td><td>Verify, check, mark paid under lock, then apply the purpose.</td></tr>
             <tr><td><code>SettlePaymentManually</code></td><td>Audited override for a confirmation that never landed.</td></tr>
+            <tr><td><code>SettleLatePayments</code></td><td>Every five minutes: finishes putting money that came too late where it belongs, for payments that say they wait for it (<code>late_money_waiting_at</code>) (D146).</td></tr>
             <tr><td><code>ReconcileGatewayPayments</code>, <code>ExpireUnpaidPayments</code>, <code>SetPaymentDeadline</code></td><td>Scheduled sweeps and the deadline setting.</td></tr>
             <tr><td><code>ReserveCoupon</code>, <code>SettleCouponRedemption</code></td><td>Coupon slot lifecycle. Banij's own coupons are no longer offered (D44): no admin screen, and every code is refused.</td></tr>
             <tr><td><code>RequestRefund</code>, <code>DecideRefund</code>, <code>ProcessRefund</code>, <code>SettleRefund</code>, <code>ApplyRefundReversal</code>, <code>RefundPaymentToWallet</code></td><td>The refund pipeline.</td></tr>
@@ -193,7 +194,7 @@
         <li>Refuse a Partner-owned payment, a status that is not manually settleable, or a gateway reference already held by another payment.</li>
         <li>Ask the gateway about the reference the person gave. A confirmed, matching answer settles like an IPN (basis <code>gateway_verified</code>). A gateway that contradicts the claim (another payment's transaction, another amount) is never overridable. If the gateway cannot answer, does not support verify, or says "not paid", an explicit override flag allows basis <code>manual_override</code>.</li>
         <li>In a transaction: <code>transitionToPaidManually()</code>, store reference, completion time, settled amount (the gateway's, or the payment's own on override), append a note to <code>reconciliation_reason</code>, and write audit <code>billing.payment_settled_manually</code> (sensitive, with before and after).</li>
-        <li>Write a <code>manual_settle</code> payment log, then run <code>SettlePayment::applyPurpose()</code> so a deposit credits the ledger and an order confirms exactly as for a gateway-confirmed payment.</li>
+        <li>Write a <code>manual_settle</code> payment log, then run <code>SettlePayment::applyPurpose()</code> so a deposit credits the ledger and an order confirms exactly as for a gateway-confirmed payment. The money of an order that was cancelled goes back instead (<code>ReturnLateOrderMoney</code>, D146), and the answer says where to.</li>
     </ol>
 
     <h3>Flow 4: webhook receipt (<code>PaymentWebhookController</code>)</h3>

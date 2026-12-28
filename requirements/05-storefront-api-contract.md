@@ -877,6 +877,10 @@ stock is gone, the ERP does **not** create negative stock and does **not** silen
 order moves to **manual review** and enters the configured refund-or-resolution workflow. The
 customer has paid; a human decides what happens next.
 
+Where the order was already cancelled when the money arrived, the ERP opens that refund by itself
+(D146, 2026-12-29): the order moves to `refund_pending`, staff approve and send the money back, and
+the order is `refunded` once the customer has it. It is never paid for, and its stock is not taken.
+
 The `201` response includes the reservation deadline so the storefront can show the customer how
 long they have:
 

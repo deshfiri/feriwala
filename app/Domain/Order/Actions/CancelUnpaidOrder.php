@@ -41,9 +41,9 @@ use Illuminate\Database\DatabaseManager;
  * **Never an order whose money has arrived.** A settled payment is confirmed by
  * settlement, not cancelled here. Run under the same lock settlement takes for
  * the payment, so a cancellation and a gateway confirmation for one payment
- * queue rather than race: whichever is second finds the other's result. A payment
- * the gateway confirms after this has closed it goes to reconciliation, never to
- * the cancelled order.
+ * queue rather than race: whichever is second finds the other's result. Money
+ * the gateway confirms after this has closed its payment never pays the cancelled
+ * order: it goes back ({@see ReturnLateOrderMoney}, D146).
  */
 class CancelUnpaidOrder
 {

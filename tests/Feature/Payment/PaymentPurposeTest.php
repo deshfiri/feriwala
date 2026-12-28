@@ -99,6 +99,20 @@ it('says which purposes have a module behind them and which do not', function ()
     ]);
 });
 
+it('puts late money where it belongs by itself for orders, their changes and top-ups only', function () {
+    // Anything else, an activation, a package or an exchange, is somebody's to decide (D146).
+    expect(array_values(array_filter(
+        PaymentPurpose::cases(),
+        fn (PaymentPurpose $purpose) => $purpose->placesLateMoney(),
+    )))->toBe([
+        PaymentPurpose::WholesaleOrder,
+        PaymentPurpose::WebsiteOrder,
+        PaymentPurpose::WalletDeposit,
+        PaymentPurpose::WalletTopUp,
+        PaymentPurpose::WholesaleAdjustment,
+    ]);
+});
+
 it('issues the invoice when the payment is recorded for everything but an order, and never for an exchange', function () {
     // A wholesale order's invoice records a sale, so it waits for the order to be paid (P4-11).
     $later = array_values(array_filter(
