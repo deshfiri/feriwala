@@ -35,6 +35,7 @@ use App\Domain\Package\Queries\AccountHoldings;
 use App\Domain\Wallet\Enums\LedgerTransactionType;
 use App\Domain\Wallet\Exceptions\WalletOperationRefused;
 use App\Domain\Wallet\WalletPaymentMethod;
+use App\Http\Controllers\Concerns\ChargesNoMoreThanShown;
 use App\Http\Controllers\Controller;
 use App\Integrations\Payment\Data\PaymentIntent;
 use App\Integrations\Payment\Exceptions\GatewayUnavailable;
@@ -70,6 +71,7 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
  */
 class PackageChangeController extends Controller
 {
+    use ChargesNoMoreThanShown;
     use ResolvesBusinessAccount;
 
     /** The checkout an upgrade's coupon is kept under (D124). */
@@ -332,7 +334,10 @@ class PackageChangeController extends Controller
         // Worked out before anything is opened, so a wallet that cannot pay
         // leaves nothing behind.
         $plan = $this->planner->plan($current, $target, $this->holdings->counts($account));
-        $quote = $this->quoteFor($plan, $account, $this->couponOutcome($request, $account, $target, $plan));
+        $coupon = $this->couponOutcome($request, $account, $target, $plan);
+        $quote = $this->quoteFor($plan, $account, $coupon);
+
+        $this->assertTotalAsShown($request, $quote->total(), $coupon);
 
         if ($byWallet && ($this->carriesDeposit($quote) || ! WalletPaymentMethod::canCover($account, $quote->total()))) {
             throw ValidationException::withMessages(['gateway' => __('wallet.pay.insufficient')]);

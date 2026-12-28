@@ -171,7 +171,7 @@ const bar = () => within(screen.getByRole('group', { name: /filters.title/ }));
 
 const choose = (box: HTMLElement, option: RegExp) => {
     fireEvent.click(box);
-    fireEvent.mouseDown(screen.getByRole('option', { name: option }));
+    fireEvent.click(screen.getByRole('option', { name: option }));
 };
 
 beforeEach(() => asked.mockClear());

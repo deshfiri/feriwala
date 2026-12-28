@@ -14,6 +14,7 @@ use App\Domain\Billing\Enums\DiscountType;
 use App\Domain\Billing\Models\Coupon;
 use App\Domain\Billing\Models\CouponPackage;
 use App\Domain\Billing\Models\CouponRedemption;
+use App\Domain\Billing\Models\Payment;
 use App\Domain\Package\Data\SubscriptionTerms;
 use App\Domain\Package\Enums\SubscriptionSource;
 use App\Domain\Package\Enums\UserPackageStatus;
@@ -304,6 +305,33 @@ describe('coupons that apply themselves', function () {
             ->and($hold->snapshot['protection']['purchase'])->toBe('activation');
     });
 
+    it('asks again rather than charge more when the coupon ends while the page is open', function () {
+        testBillingAddress($this->account);
+        pkgCouponGateway();
+        $coupon = pkgCouponCoupon(['code' => 'ENDING']);
+        $owner = $this->account->owner;
+
+        $this->actingAs($owner)->post(route('checkout.coupon'), ['code' => 'ENDING']);
+        $shown = $this->actingAs($owner)->get(route('checkout.show'))->inertiaProps('quote.total.amount');
+        $coupon->forceFill(['effective_until' => now()->subMinute()])->save();
+
+        $this->actingAs($owner)->from(route('checkout.show'))
+            ->post(route('checkout.pay'), ['gateway' => 'sslcommerz', 'shown_total' => $shown])
+            ->assertRedirect(route('checkout.show'))
+            ->assertSessionHasErrors(['coupon' => __('billing.coupons.refused.expired').' '.__('billing.coupons.total_changed')]);
+
+        expect(Payment::query()->count())->toBe(0);
+
+        // The page now shows the full total, and paying that one goes through.
+        $full = $this->actingAs($owner)->get(route('checkout.show'))->inertiaProps('quote.total.amount');
+
+        $this->actingAs($owner)->post(route('checkout.pay'), ['gateway' => 'sslcommerz', 'shown_total' => $full])
+            ->assertSessionDoesntHaveErrors('coupon');
+
+        expect(Payment::query()->sole()->amount->toDecimal())->toBe($full)
+            ->and((float) $full)->toBeGreaterThan((float) $shown);
+    });
+
     it('offers the codes staff gave the partner', function () {
         $this->seed(RolesAndPermissionsSeeder::class);
         $given = pkgCouponCoupon(['code' => 'FORYOU', 'assigned_only' => true]);
@@ -336,6 +364,29 @@ describe('coupons on renewals and upgrades', function () {
         expect($hold->coupon_id)->toBe($coupon->id)
             ->and($hold->snapshot['protection']['purchase'])->toBe('renewal')
             ->and($hold->payment?->amount->toDecimal())->toBe('3000.00');
+    });
+
+    it('asks again on a renewal and an upgrade too when their coupon has ended', function () {
+        $small = pkgCouponPackage('5000.00', '3000.00', renewal: '4000.00');
+        $large = pkgCouponPackage('9000.00', '3000.00');
+        [$account] = pkgCouponAccount($small, days: 10);
+        testBillingAddress($account);
+        pkgCouponGateway();
+        $coupon = pkgCouponCoupon(['code' => 'BOTH', 'purchases' => ['renewal', 'upgrade']]);
+        $owner = $account->owner;
+
+        $this->actingAs($owner)->post(route('subscription.renew.coupon'), ['code' => 'BOTH']);
+        $this->actingAs($owner)->post(route('subscription.change.coupon'), ['code' => 'BOTH']);
+        $renewal = $this->actingAs($owner)->get(route('subscription.renew.show'))->inertiaProps('quote.total.amount');
+        $upgrade = $this->actingAs($owner)->get(route('subscription.change.checkout', $large->slug))->inertiaProps('quote.total.amount');
+        $coupon->forceFill(['effective_until' => now()->subMinute()])->save();
+
+        $this->actingAs($owner)->post(route('subscription.renew.pay'), ['gateway' => 'sslcommerz', 'shown_total' => $renewal])
+            ->assertSessionHasErrors('coupon');
+        $this->actingAs($owner)->post(route('subscription.change.store'), ['package' => $large->slug, 'gateway' => 'sslcommerz', 'shown_total' => $upgrade])
+            ->assertSessionHasErrors('coupon');
+
+        expect(Payment::query()->count())->toBe(0);
     });
 
     it('takes an upgrade coupon only off what is still owed after the credit', function () {

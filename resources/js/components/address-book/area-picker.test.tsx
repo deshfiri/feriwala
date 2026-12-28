@@ -118,6 +118,62 @@ describe('choosing an address by district, then area', () => {
         );
     });
 
+    it('opens the areas by itself once the district is chosen, by click or by Enter', async () => {
+        const { posted } = open();
+        const area = screen.getByLabelText('address.fields.area');
+
+        await userEvent.click(screen.getByLabelText('address.fields.district'));
+        await userEvent.click(
+            await screen.findByRole('option', { name: 'Bogura' }),
+        );
+
+        expect(area).toHaveFocus();
+        expect(
+            await screen.findByRole('option', { name: 'Sherpur' }),
+        ).toBeInTheDocument();
+
+        await userEvent.click(screen.getByLabelText('address.fields.district'));
+        await userEvent.keyboard('dhaka{Enter}');
+
+        expect(area).toHaveFocus();
+        await screen.findByRole('option', { name: 'Savar' });
+        await userEvent.keyboard('savar{Enter}');
+
+        expect(posted()).toBe('area:26:savar');
+        expect(screen.queryByRole('listbox')).toBeNull();
+    });
+
+    it('opens the districts when Area is pressed before there is one', async () => {
+        const { view } = open();
+
+        // A field that is off takes no press itself: what is around it does.
+        await userEvent.click(
+            view.container.querySelector('#address-area')!.parentElement!,
+        );
+
+        expect(screen.getByLabelText('address.fields.district')).toHaveFocus();
+        expect(
+            await screen.findByRole('option', { name: 'Dhaka' }),
+        ).toBeInTheDocument();
+    });
+
+    it('floats its list over the dialog it is in, not inside the clipped form', async () => {
+        render(
+            <div role="dialog" data-testid="dialog">
+                <div style={{ overflow: 'hidden' }} data-testid="form">
+                    <AreaPicker districtsUrl="/districts" areasUrl={areasUrl} />
+                </div>
+            </div>,
+        );
+
+        await userEvent.click(screen.getByLabelText('address.fields.district'));
+        await screen.findByRole('option', { name: 'Dhaka' });
+        const list = screen.getByRole('listbox');
+
+        expect(screen.getByTestId('dialog')).toContainElement(list);
+        expect(screen.getByTestId('form')).not.toContainElement(list);
+    });
+
     it('finds a place by an older spelling, the other language, or without its spaces', async () => {
         open();
         const district = screen.getByLabelText('address.fields.district');

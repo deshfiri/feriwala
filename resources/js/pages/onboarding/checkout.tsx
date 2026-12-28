@@ -129,6 +129,11 @@ export default function Checkout({
                 <Form action="/checkout" method="post" className="space-y-4">
                     {({ processing, errors }) => (
                         <>
+                            <input
+                                type="hidden"
+                                name="shown_total"
+                                value={quote.total.amount}
+                            />
                             <PackagePaymentCard
                                 gateways={gateways}
                                 gateway={gateway}

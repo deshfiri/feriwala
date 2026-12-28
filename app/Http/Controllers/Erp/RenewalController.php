@@ -22,6 +22,7 @@ use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Package\Models\UserPackage;
 use App\Domain\Package\Queries\AccountSubscription;
 use App\Domain\Package\SubscriptionPolicy;
+use App\Http\Controllers\Concerns\ChargesNoMoreThanShown;
 use App\Http\Controllers\Controller;
 use App\Integrations\Payment\Data\PaymentIntent;
 use App\Integrations\Payment\Exceptions\GatewayUnavailable;
@@ -51,6 +52,7 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
  */
 class RenewalController extends Controller
 {
+    use ChargesNoMoreThanShown;
     use ResolvesBusinessAccount;
 
     /** The checkout a renewal's coupon is kept under (D124). */
@@ -150,6 +152,8 @@ class RenewalController extends Controller
         // coupon included (D124).
         $coupon = $this->couponOutcome($request, $account, $renewal, $this->currentTerm($account));
         $quote = $this->quoteFor($terms, $account, $coupon);
+
+        $this->assertTotalAsShown($request, $quote->total(), $coupon);
 
         if (! $quote->isPayable()) {
             throw ValidationException::withMessages([

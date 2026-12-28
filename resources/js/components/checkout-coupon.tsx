@@ -1,5 +1,6 @@
 import { Form } from '@inertiajs/react';
 import { TicketPercent, X } from 'lucide-react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
@@ -46,6 +47,8 @@ export default function CheckoutCoupon({
     const { t } = useTranslation();
     const applied = coupon?.accepted === true;
     const offers = given.filter((one) => one.code !== coupon?.code);
+    // A code given by staff is sent by a form of its own.
+    const [offerError, setOfferError] = useState<string | undefined>();
 
     return (
         <div className="space-y-2" data-test="checkout-coupon">
@@ -53,9 +56,19 @@ export default function CheckoutCoupon({
                 {...form}
                 options={{ preserveScroll: true }}
                 resetOnSuccess={false}
+                onStart={() => setOfferError(undefined)}
             >
-                {({ processing }) =>
-                    applied ? (
+                {({ processing, errors }) => {
+                    // Wholesale refuses the code itself; a package checkout
+                    // answers with the refused outcome.
+                    const refused =
+                        errors.code ??
+                        offerError ??
+                        (coupon?.accepted === false
+                            ? (coupon.reason ?? undefined)
+                            : undefined);
+
+                    return applied ? (
                         <div className="border-success/30 bg-success-subtle flex items-center gap-3 rounded-lg border border-dashed px-3 py-2.5">
                             <TicketPercent
                                 className="text-success size-5 shrink-0"
@@ -113,9 +126,9 @@ export default function CheckoutCoupon({
                                     autoComplete="off"
                                     maxLength={40}
                                     className="font-mono uppercase placeholder:font-sans placeholder:normal-case"
-                                    aria-invalid={coupon?.accepted === false}
+                                    aria-invalid={refused !== undefined}
                                     aria-describedby={
-                                        coupon?.accepted === false
+                                        refused !== undefined
                                             ? 'coupon-reason'
                                             : undefined
                                     }
@@ -130,19 +143,18 @@ export default function CheckoutCoupon({
                                     {t('billing.coupons.apply')}
                                 </Button>
                             </div>
-                            {coupon?.accepted === false &&
-                                coupon.reason !== null && (
-                                    <p
-                                        id="coupon-reason"
-                                        role="alert"
-                                        className="text-danger text-sm font-medium"
-                                    >
-                                        {coupon.reason}
-                                    </p>
-                                )}
+                            {refused !== undefined && (
+                                <p
+                                    id="coupon-reason"
+                                    role="alert"
+                                    className="text-danger text-sm font-medium"
+                                >
+                                    {refused}
+                                </p>
+                            )}
                         </div>
-                    )
-                }
+                    );
+                }}
             </Form>
             {!applied && offers.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -154,6 +166,8 @@ export default function CheckoutCoupon({
                             key={offer.code}
                             {...form}
                             options={{ preserveScroll: true }}
+                            onStart={() => setOfferError(undefined)}
+                            onError={(errors) => setOfferError(errors.code)}
                         >
                             {({ processing }) => (
                                 <>

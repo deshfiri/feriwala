@@ -44,9 +44,11 @@ return [
         'line' => 'কুপন :code',
         'applied_automatically' => 'আপনার জন্য :code প্রয়োগ হয়েছে',
         'yours' => 'আপনার কুপন:',
+        // Pressing Pay found a higher total than the page showed.
+        'total_changed' => 'মোট পরিমাণ বদলেছে। দেখে নিয়ে আবার পেমেন্ট করুন।',
         'refused' => [
             'missing' => 'একটি কুপন কোড লিখুন।',
-            'unknown' => 'এই কোডটি আমরা চিনি না।',
+            'unknown' => 'অনুগ্রহ করে একটি সঠিক কুপন দিন।',
             'expired' => 'এই কোডের মেয়াদ শেষ।',
             'not_started' => 'এই কোড এখনো কার্যকর হয়নি।',
             'other_package' => 'এই কোড অন্য একটি প্যাকেজের জন্য।',

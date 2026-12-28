@@ -44,9 +44,11 @@ return [
         'line' => 'Coupon :code',
         'applied_automatically' => ':code applied for you',
         'yours' => 'Your coupons:',
+        // Pressing Pay found a higher total than the page showed.
+        'total_changed' => 'The total has changed. Check it, then pay again.',
         'refused' => [
             'missing' => 'Enter a coupon code.',
-            'unknown' => 'We do not recognise that code.',
+            'unknown' => 'Please enter a valid coupon.',
             'expired' => 'That code has expired.',
             'not_started' => 'That code is not valid yet.',
             'other_package' => 'That code is for a different package.',

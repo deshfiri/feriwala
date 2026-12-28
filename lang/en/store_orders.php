@@ -156,9 +156,10 @@ return [
         'coupon_remove' => 'Remove',
         'coupon_applied' => 'Coupon :code applied',
         'coupon_or_discount' => 'A coupon replaces the discount below.',
+        'coupon_products_first' => 'Add a product first, then apply the coupon.',
         'coupon_refused' => [
-            'unknown' => 'No such coupon on this storefront.',
-            'inactive' => 'This coupon is switched off.',
+            'unknown' => 'Please enter a valid coupon.',
+            'inactive' => 'Please enter a valid coupon.',
             'not_started' => 'This coupon has not started yet.',
             'expired' => 'This coupon has expired.',
             'used_up' => 'This coupon has been used up.',

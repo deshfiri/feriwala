@@ -1226,7 +1226,7 @@ body:has([data-slot='sheet-content'][data-full-phone][data-state='open'])
     :is([data-slot='dialog-content'], [data-slot='sheet-content']):not(
             [data-sheet]
         )
-        > button:last-child {
+        > button:last-of-type {
         top: 0.25rem;
         right: 0.25rem;
         padding: 0.75rem;
@@ -1236,7 +1236,7 @@ body:has([data-slot='sheet-content'][data-full-phone][data-state='open'])
     :is([data-slot='dialog-content'], [data-slot='sheet-content']):not(
             [data-sheet]
         )
-        > button:last-child:focus:not(:focus-visible) {
+        > button:last-of-type:focus:not(:focus-visible) {
         box-shadow: none;
     }
 }
@@ -1773,7 +1773,7 @@ select.rounded-md:not([data-slot]) {
             [data-slot='dialog-content']:not([data-sheet]),
             [data-slot='sheet-content']
         )
-        > button:last-child {
+        > button:last-of-type {
         top: 0.75rem;
         right: 0.75rem;
         padding: 0.5rem;
@@ -1786,7 +1786,7 @@ select.rounded-md:not([data-slot]) {
             [data-slot='dialog-content']:not([data-sheet]),
             [data-slot='sheet-content']
         )
-        > button:last-child:hover {
+        > button:last-of-type:hover {
         background-color: var(--muted);
         color: var(--foreground);
     }
