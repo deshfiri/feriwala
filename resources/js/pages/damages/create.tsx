@@ -19,6 +19,7 @@ import {
     store as uploadEvidence,
 } from '@/routes/cases/evidence';
 import type { EvidenceFile } from '@/types/cases';
+import { uuid } from '@/lib/uuid';
 
 type Line = {
     id: string;
@@ -82,7 +83,7 @@ export default function ReportDamage({
     const [location, setLocation] = useState('send_back');
     const [description, setDescription] = useState('');
     // One key per form opened: a double submit is the same report, once.
-    const [key] = useState(() => crypto.randomUUID());
+    const [key] = useState(() => uuid());
 
     const selected = reportable.find((line) => line.id === item);
     const described = description.trim().length >= minimum_description;

@@ -19,6 +19,7 @@ import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import { store } from '@/routes/admin/partner-payables';
+import { uuid } from '@/lib/uuid';
 
 /**
  * Adding a due for any Partner by hand (D122): who, how much, why, and an
@@ -37,11 +38,11 @@ export default function AddDueButton({
     const { t } = useTranslation();
     const [open, setOpen] = useState(false);
     const [account, setAccount] = useState('');
-    const [attempt, setAttempt] = useState(() => crypto.randomUUID());
+    const [attempt, setAttempt] = useState(() => uuid());
 
     const show = () => {
         setAccount('');
-        setAttempt(crypto.randomUUID());
+        setAttempt(uuid());
         setOpen(true);
 
         if (partners === undefined) {

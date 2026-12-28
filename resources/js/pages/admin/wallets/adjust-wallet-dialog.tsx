@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import ReasonTextarea from '@/components/forms/reason-textarea';
+import { uuid } from '@/lib/uuid';
 
 const controlClass =
     'border-input bg-background focus-visible:ring-ring w-full rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none';
@@ -67,7 +68,7 @@ export default function AdjustWalletDialog({
     const [acknowledged, setAcknowledged] = useState(false);
     const [direction, setDirection] = useState<'credit' | 'debit'>('credit');
     const [balanceType, setBalanceType] = useState<BalanceType>('');
-    const [attempt] = useState(() => crypto.randomUUID());
+    const [attempt] = useState(() => uuid());
 
     const close = (next: boolean) => {
         if (!next) {
