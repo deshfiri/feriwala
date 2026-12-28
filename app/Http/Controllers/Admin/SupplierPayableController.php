@@ -9,6 +9,7 @@ use App\Domain\Supplier\Actions\BulkSettleSupplierPayables;
 use App\Domain\Supplier\Actions\CancelSupplierPayableByStaff;
 use App\Domain\Supplier\Actions\ClaimBackFromSupplierPayable;
 use App\Domain\Supplier\Actions\SettleSupplierPayable;
+use App\Domain\Supplier\Actions\WithdrawSupplierCommitment;
 use App\Domain\Supplier\Enums\PayableStatus;
 use App\Domain\Supplier\Exceptions\SupplierPayableSettlementRefused;
 use App\Domain\Supplier\Models\SupplierPayable;
@@ -108,7 +109,7 @@ class SupplierPayableController extends Controller
                 'history' => $payable->statusHistory->map(fn ($change) => [
                     'previous_status' => $change->previous_status?->label(),
                     'new_status' => $change->new_status->label(),
-                    'reason' => $change->reason,
+                    'reason' => WithdrawSupplierCommitment::inWords($change->reason),
                     'changed_by' => $change->changedBy?->name,
                     'changed_at' => $change->changed_at->toIso8601String(),
                 ])->all(),

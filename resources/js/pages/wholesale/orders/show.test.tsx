@@ -399,6 +399,28 @@ describe('wholesale order page', () => {
         expect(state).not.toHaveTextContent('orders.states.paid_title');
     });
 
+    it('says where the money is when it arrived after the order was cancelled', () => {
+        render(
+            <WholesaleOrder
+                order={order({
+                    status: 'refunded',
+                    payment_state: 'refunded',
+                    // Never paid in time: it bought nothing.
+                    paid_at: null,
+                    cancelled_at: '2026-09-15T10:16:00+06:00',
+                    paid_too_late: true,
+                    stock: { state: 'released', held_until: null },
+                })}
+                can={{ pay: false, cancel: false }}
+            />,
+        );
+
+        const state = document.querySelector('[data-state="refunded"]');
+        expect(state).toHaveTextContent('orders.states.cancelled_title');
+        expect(state).toHaveTextContent('orders.states.late_payment_body');
+        expect(state).not.toHaveTextContent('orders.states.refunded_body');
+    });
+
     it('says a cancelled order holds no stock', () => {
         render(
             <WholesaleOrder

@@ -48,6 +48,7 @@ use Illuminate\Support\Facades\DB;
  * @property CarbonImmutable|null $cancelled_at
  * @property string|null $reconciliation_reason
  * @property CarbonImmutable|null $reconciliation_required_at
+ * @property CarbonImmutable|null $late_money_waiting_at since when money that came too late waits to be put where it belongs (D146); null once it is, and on a payment left to a person
  * @property GatewayOwnership|null $gateway_ownership whose gateway was paid, frozen when the payment was handed to it; null for a payment recorded before ownership existed
  * @property string|null $funds_destination where the customer's money went (`platform` or `partner`)
  * @property int|null $website_id the Storefront the payment was taken for, frozen with its ownership
@@ -106,6 +107,7 @@ class Payment extends Model
             'failed_at' => 'immutable_datetime',
             'cancelled_at' => 'immutable_datetime',
             'reconciliation_required_at' => 'immutable_datetime',
+            'late_money_waiting_at' => 'immutable_datetime',
         ];
     }
 
@@ -374,6 +376,28 @@ class Payment extends Model
         $this->setAttribute('status', PaymentStatus::Paid);
 
         return $this;
+    }
+
+    /**
+     * Move to `Paid` as the money that came too late is put where it belongs (D146):
+     * into the wallet it was for, or back to who paid it, in the same transaction.
+     *
+     * Not one of {@see PaymentStatus::transitionsTo()}, as nothing that was closed is
+     * revived by it. Does not persist, like {@see HasStateMachine::transitionTo()}.
+     *
+     * @throws IllegalStateTransition
+     */
+    public function transitionToPaidLate(): static
+    {
+        if ($this->status !== PaymentStatus::ReconciliationRequired) {
+            throw IllegalStateTransition::between(static::class, $this->status, PaymentStatus::Paid);
+        }
+
+        return $this->forceFill([
+            'status' => PaymentStatus::Paid,
+            'completed_at' => CarbonImmutable::now(),
+            'late_money_waiting_at' => null,
+        ]);
     }
 
     /**

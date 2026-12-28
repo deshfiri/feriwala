@@ -133,6 +133,35 @@ enum PaymentPurpose: string
     }
 
     /**
+     * Whether money for this that arrives after it was closed goes where it belongs
+     * by itself (D146): back, for an order or a change that did not go ahead; into the
+     * wallet, for a top-up.
+     *
+     * Money for a package or an activation waits for a person, who may still give it.
+     * So does what a customer pays for an exchange, which may still go on.
+     */
+    public function placesLateMoney(): bool
+    {
+        return match ($this) {
+            self::WholesaleOrder,
+            self::WebsiteOrder,
+            self::WholesaleAdjustment,
+            self::WalletDeposit,
+            self::WalletTopUp => true,
+
+            self::Activation,
+            self::PackageRenewal,
+            self::PackageUpgrade,
+            self::PackageDowngrade,
+            self::ExchangeDifference,
+            self::WebsiteSetup,
+            self::DomainCharge,
+            self::HostingCharge,
+            self::MaintenanceCharge => false,
+        };
+    }
+
+    /**
      * Whether the account the payment is recorded against is the one paying.
      *
      * A website order's money comes from the shop's customer, not from the

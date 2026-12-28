@@ -23,6 +23,7 @@ return [
         'parcel_cancelled' => 'This order\'s parcel was cancelled with the courier and cannot be booked again, so the order cannot go on. Place a new order instead.',
         'no_step' => 'The step this order was cancelled at cannot be found, so it cannot go back.',
         'stock_gone' => 'The stock for :sku is no longer available, so the order cannot go back.',
+        'busy' => 'This order\'s payment is being checked right now. Try again in a moment.',
         'done' => ':reference is back on the step it was cancelled at.',
     ],
     // The one status everybody sees for an order (D50).
@@ -128,6 +129,7 @@ return [
         'cancelled_body' => 'No stock is held for it, and nothing further will be charged.',
         'refunded_body' => 'No stock is held for it, and what was paid for it has been given back.',
         'refunding_body' => 'No stock is held for it, and what was paid for it is being given back.',
+        'late_payment_body' => 'Your payment arrived after this order was cancelled, so the money is in your wallet.',
     ],
 
     'hero' => ['total' => 'Order total'],
@@ -421,6 +423,7 @@ return [
         'exchange_created' => 'Replacement order created for the exchange. It waits for the returned items to be checked.',
         'exchange_confirmed' => 'The returned items were accepted, so the replacement is on its way to being sent.',
         'exchange_cancelled' => 'The replacement was cancelled because the exchange did not go ahead.',
+        'late_payment_returned' => 'Your payment arrived after the order was cancelled. The money is in your wallet.',
     ],
 
     'actions' => [
@@ -459,6 +462,7 @@ return [
         'held' => 'Payment received. Your order is being reviewed before it goes ahead.',
         'checking' => 'We are confirming your payment. This page shows the result once it is confirmed.',
         'reconciling' => 'Your payment arrived after this order was closed. Our team will contact you.',
+        'late_payment_returned' => 'Your payment arrived after this order was cancelled. The money is in your wallet.',
         'payment_failed' => 'The payment did not go through. The order was cancelled and its stock released.',
         'payment_not_completed' => 'The payment was not completed. Your order is still waiting for payment: continue to payment, or cancel the order.',
         'cancelled' => 'Order cancelled. The stock held for it was released.',
@@ -651,6 +655,9 @@ return [
             'confirm_first' => 'Confirm the order before booking a courier or issuing its label.',
             'exchange_payment_first' => 'The customer pays for this replacement online: it is sent once the payment arrives.',
             'fulfilment_first' => 'Fulfilment is :status. Delivery and the courier can start only once fulfilment is :needed.',
+            'order_ended' => 'This order has ended, so its products need no source.',
+            'vendor_has_line' => 'A vendor is to supply this product. Cancel the vendor\'s order first, then choose another source.',
+            'vendor_goods_being_checked' => 'The vendor has handed over the goods for this product. Check them first, then choose another source.',
         ],
         'cod_collection_recorded' => 'COD collection recorded.',
         'lifecycle' => [
@@ -720,7 +727,7 @@ return [
                     'partially_fulfilled' => 'Only part of the order can go now. The rest stays open.',
                     'fulfilled' => 'Everything is prepared and handed over. Fulfilment is complete and cannot be changed again.',
                     'on_hold' => 'Work stops until someone releases it.',
-                    'cancelled' => 'Fulfilment is cancelled and cannot be reopened.',
+                    'cancelled' => 'Fulfilment is cancelled and cannot be reopened. Vendor orders that are still open are cancelled, and the vendors are told.',
                 ],
                 'order_delivery' => [
                     'not_shipped' => 'Nothing has left yet.',
@@ -729,12 +736,12 @@ return [
                     'in_transit' => 'The parcel is travelling to the customer’s area.',
                     'out_for_delivery' => 'The parcel is out with the rider for delivery.',
                     'delivered' => 'The customer has the parcel. This marks vendor payables delivered, charges the vendor’s COD fee and records the delivery half of a reseller’s earning. Only a return can follow.',
-                    'failed_delivery' => 'The delivery attempt failed. Vendor payables that are still pending are cancelled.',
+                    'failed_delivery' => 'The delivery attempt failed. The order can still be sent again.',
                     'return_requested' => 'The parcel is to be sent back.',
-                    'returned' => 'The parcel is back with us. Vendor payables that are still pending are cancelled.',
+                    'returned' => 'The parcel is back with us. Vendor orders that are still open are cancelled.',
                     'refunded' => 'Marks the delivery record as refunded. It does not move any money by itself.',
                     'on_hold' => 'Delivery pauses until someone releases it.',
-                    'cancelled' => 'Delivery is cancelled. Vendor payables that are still pending are cancelled.',
+                    'cancelled' => 'Delivery is cancelled. Vendor orders that are still open are cancelled, and the vendors are told.',
                 ],
                 'order_courier' => [
                     'unassigned' => 'No courier is attached.',
@@ -1314,6 +1321,7 @@ return [
             'change_to_nothing' => 'This would bring the order to nothing. Cancel the order instead, and everything paid goes back to the wallet.',
             'change_unseen' => 'Wait for the new total to appear, then save. Nothing was changed.',
             'line_source_arranged' => 'Where :sku comes from is already arranged, at an agreed cost. Only its quantity can be changed, not its price or discount.',
+            'line_goods_being_checked' => 'Banij is checking the goods for :sku right now. It can be changed once that is done.',
             'change_needs_no_payment' => 'This change does not need a payment. Save it as it is.',
             'change_split_not_needed' => 'The wallet cannot be used for part of this. Choose another way to pay.',
             'change_not_open' => 'This change is no longer waiting. Open Edit order to start again.',

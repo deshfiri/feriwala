@@ -105,6 +105,8 @@ export type WholesaleOrderLine = {
 export type WholesaleOrderDetail = WholesaleOrderSummary & {
     paid_at: string | null;
     cancelled_at: string | null;
+    /** Its money arrived once it was cancelled, and went back. */
+    paid_too_late?: boolean;
     placed_by: string | null;
     account_type: 'conditional' | 'non_conditional';
     /** "Send my stock to me": the Partner's own units, delivery charge only. */

@@ -88,6 +88,8 @@ class WholesaleChangePaymentReturnController extends Controller
             WholesaleChangeStatus::AwaitingPayment => ['info', $backedOut ? 'orders.changes.flash.not_paid' : 'orders.changes.flash.checking'],
             default => match (true) {
                 $change->payment?->status->needsReconciliation() === true => ['info', 'orders.flash.reconciling'],
+                // Paid once the change was over: the money is in the wallet (D146).
+                $change->payment?->status === PaymentStatus::Refunded => ['warning', 'orders.changes.flash.returned'],
                 $change->payment?->status === PaymentStatus::Failed => ['warning', 'orders.changes.flash.declined'],
                 default => ['info', 'orders.changes.flash.closed'],
             },

@@ -28,6 +28,7 @@ use App\Domain\Order\Queries\WholesaleOrderPayments;
 use App\Domain\Order\WholesalePlatformFee;
 use App\Domain\PlatformFee\Models\PlatformFeeEntry;
 use App\Domain\Supplier\Actions\CancelSupplierPayable;
+use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
 use App\Domain\Wallet\Models\Wallet;
 use App\Domain\Wallet\WalletPaymentMethod;
 use App\Models\User;
@@ -136,10 +137,20 @@ class CancelPaidWholesaleOrder
     public static function cancellableByStaff(Order $order): bool
     {
         return $order->source === OrderSource::ErpWholesale
-            && $order->canTransitionTo(OrderStatus::RefundPending)
+            && self::mayBeRefunded($order)
             && ! OrderRevisionEligibility::everHandedOver($order)
             && $order->payment !== null
             && self::wasPaid($order->payment);
+    }
+
+    /**
+     * Whether where it stands lets it be cancelled and refunded. One already cancelled is
+     * not cancelled again: its money only goes back when it arrives late, and by itself
+     * ({@see ReturnLateOrderMoney}).
+     */
+    protected static function mayBeRefunded(Order $order): bool
+    {
+        return $order->status !== OrderStatus::Cancelled && $order->canTransitionTo(OrderStatus::RefundPending);
     }
 
     /** Its payment was completed, whatever has gone back of it since. */
@@ -221,6 +232,9 @@ class CancelPaidWholesaleOrder
         }
 
         return $this->database->transaction(function () use ($order, $actor, $reason, $byStaff, $withCourier) {
+            // Its vendor orders before itself, as whatever moves one of them locks them.
+            SupplierFulfilmentCommitment::lockOfOrder($order);
+
             /** @var Order $locked */
             $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
 
@@ -350,7 +364,7 @@ class CancelPaidWholesaleOrder
             return;
         }
 
-        if (! $order->canTransitionTo(OrderStatus::RefundPending) || OrderRevisionEligibility::everHandedOver($order)) {
+        if (! self::mayBeRefunded($order) || OrderRevisionEligibility::everHandedOver($order)) {
             throw new OrderRefused(__('orders.wholesale_cancel.already_left'), 'order');
         }
 

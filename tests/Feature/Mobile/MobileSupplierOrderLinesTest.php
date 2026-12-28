@@ -6,6 +6,7 @@ use App\Domain\Order\Actions\AllocateOrderLineSource;
 use App\Domain\Order\Enums\AllocationSourceType;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
+use App\Domain\Supplier\Actions\WithdrawSupplierCommitment;
 use App\Domain\Supplier\Enums\OfferStatus;
 use App\Domain\Supplier\Enums\SupplierStatus;
 use App\Domain\Supplier\Enums\SupplyMode;
@@ -383,10 +384,28 @@ describe('fulfilment', function () {
         $this->postJson(route('mobile.v1.supplier.fulfilment.advance', $this->commitment->public_id), [
             'action' => 'decline',
             'reason' => 'Can no longer source this item.',
-        ])->assertOk()->assertJsonPath('data.status', 'cancelled');
+        ])->assertOk()->assertJsonPath('data.status', 'cancelled')->assertJsonPath('data.was_declined', true);
 
         expect($this->commitment->refresh()->cancelled_reason)->toBe('Can no longer source this item.')
             ->and($this->commitment->statusHistory->last()->source->value)->toBe('supplier');
+    });
+
+    test('an order Banij no longer needs says so, and a step sent for it is refused in plain words', function () {
+        app(WithdrawSupplierCommitment::class)->handle($this->commitment, null, 'Its order was cancelled.');
+        Sanctum::actingAs($this->supplier);
+
+        $this->withHeader('Accept-Language', 'bn')
+            ->getJson(route('mobile.v1.supplier.fulfilment.show', $this->commitment->public_id))
+            ->assertOk()
+            ->assertJsonPath('data.status', 'cancelled')
+            ->assertJsonPath('data.was_declined', false)
+            ->assertJsonPath('data.cancelled_reason', trans('supplier.fulfilment.not_needed', locale: 'bn'))
+            ->assertJsonPath('data.available_actions', []);
+
+        $this->withHeader('Accept-Language', 'en')
+            ->postJson(route('mobile.v1.supplier.fulfilment.advance', $this->commitment->public_id), ['action' => 'confirm'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['action' => 'This order has changed since you opened it, so nothing was done.']);
     });
 
     test('a supplier cannot mark a commitment failed or send an unknown action', function () {

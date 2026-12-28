@@ -21,6 +21,7 @@ use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderStatusChange;
 use App\Domain\Order\Queries\OrderLineReservation;
 use App\Models\User;
+use App\Support\Concurrency\DistributedLock;
 use App\Support\Concurrency\Exceptions\LockTimeout;
 use App\Support\StatusHistory\StatusChange;
 use Carbon\CarbonImmutable;
@@ -45,6 +46,9 @@ use Illuminate\Database\DatabaseManager;
  *   its own history, with who took the cancellation back and why.
  * - **The Partner earns on it again.** Its profit is opened in the same step, and
  *   worked out once it commits.
+ * - **Never while its payment is being confirmed.** It waits for that, under the lock
+ *   settlement takes: money that arrives in the same moment either finds the order still
+ *   cancelled and goes back (D146), or finds it taken back and pays for it.
  */
 class ReinstateCancelledOrder
 {
@@ -54,6 +58,7 @@ class ReinstateCancelledOrder
         protected SettleStorefrontProfit $storefrontProfit,
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
+        protected DistributedLock $lock,
     ) {}
 
     /**
@@ -67,6 +72,27 @@ class ReinstateCancelledOrder
             throw StoreOrderRefused::reasonRequired();
         }
 
+        if ($order->payment_id === null) {
+            return $this->takeBack($order, $actor, $reason);
+        }
+
+        try {
+            return $this->lock->run(
+                key: 'payment:settle:'.$order->payment_id,
+                callback: fn (): Order => $this->takeBack($order, $actor, $reason),
+                ttlSeconds: 30,
+                waitSeconds: 10,
+            );
+        } catch (LockTimeout) {
+            throw new StoreOrderRefused(__('orders.reinstate.busy'));
+        }
+    }
+
+    /**
+     * @throws StoreOrderRefused
+     */
+    protected function takeBack(Order $order, User $actor, string $reason): Order
+    {
         return $this->database->transaction(function () use ($order, $actor, $reason): Order {
             /** @var Order $locked */
             $locked = Order::query()->lockForUpdate()->findOrFail($order->id);

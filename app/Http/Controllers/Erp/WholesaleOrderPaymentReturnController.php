@@ -130,6 +130,8 @@ class WholesaleOrderPaymentReturnController extends Controller
             $order->status === OrderStatus::OnHold => 'orders.flash.held',
             $payment?->status->needsReconciliation() ?? false => 'orders.flash.reconciling',
             $order->status === OrderStatus::PaymentPending => 'orders.flash.checking',
+            // Paid once the order was over: the money is in the wallet (D146).
+            $order->status === OrderStatus::Refunded && $order->paidTooLate() => 'orders.flash.late_payment_returned',
             default => 'orders.flash.payment_failed',
         };
     }

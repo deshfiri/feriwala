@@ -12,6 +12,7 @@ use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderDeliveryStatusChange;
+use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
 use App\Models\User;
 use App\Support\StatusHistory\StatusChange;
 use Illuminate\Database\DatabaseManager;
@@ -27,8 +28,8 @@ use InvalidArgumentException;
  *
  * {@see SynchronizeSupplierPayablesWithDelivery} also runs in the same
  * transaction: reaching `Delivered` is what marks every Supplier payable on
- * the order delivered (closes P13-26), and reaching `FailedDelivery`,
- * `Cancelled` or `Returned` cancels any that are still `Pending`.
+ * the order delivered (closes P13-26), and reaching `Cancelled` or `Returned`
+ * withdraws what Vendors still have for it, and cancels what is `Pending`.
  *
  * {@see TrackCourierReturn} runs in the same transaction too: an undelivered
  * order that went out with a courier is expected back, and one sent again or
@@ -88,6 +89,12 @@ class AdvanceOrderDeliveryStatus
         }
 
         return $this->database->transaction(function () use ($order, $to, $actor, $reason, $source, $endingAt) {
+            // A move that may withdraw what vendors have for it: their orders before itself,
+            // as whatever moves one of them locks them.
+            if (in_array($to, SynchronizeSupplierPayablesWithDelivery::ENDS, true)) {
+                SupplierFulfilmentCommitment::lockOfOrder($order);
+            }
+
             /** @var Order $locked */
             $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
 
@@ -115,7 +122,7 @@ class AdvanceOrderDeliveryStatus
 
             $this->rollUp->handle($locked);
 
-            $this->supplierPayables->handle($locked, $to, $reason);
+            $this->supplierPayables->handle($locked, $to, $reason, $actor);
             $this->orderProceeds->handle($locked, $to);
 
             // Undelivered after going out with a courier: the parcel is expected back in Returns.

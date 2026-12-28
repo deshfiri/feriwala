@@ -5,10 +5,8 @@ namespace App\Domain\Supplier\Actions;
 use App\Domain\Access\Enums\PermissionAction;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
-use App\Domain\Supplier\Enums\FulfilmentCommitmentStatus;
 use App\Domain\Supplier\Enums\PayableStatus;
 use App\Domain\Supplier\Enums\SupplierStatusChangeSource;
-use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
 use App\Domain\Supplier\Models\SupplierPayable;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -53,14 +51,15 @@ class CancelSupplierPayableByStaff
         }
 
         return $this->database->transaction(function () use ($payable, $actor, $reason) {
+            // The vendor order first, as everything that ends one locks the two.
+            $commitment = $payable->vendorOrder()->lockForUpdate()->first();
+
             /** @var SupplierPayable $locked */
             $locked = SupplierPayable::query()->lockForUpdate()->findOrFail($payable->id);
 
             if (! in_array($locked->status, [PayableStatus::Pending, PayableStatus::OnHold], true)) {
                 throw new InvalidArgumentException(__('supplier.admin.payables.cancel.not_open'));
             }
-
-            $commitment = $this->vendorOrderOf($locked);
 
             if ($commitment !== null && $commitment->status->isHandedOver()) {
                 throw new InvalidArgumentException(__('supplier.admin.payables.cancel.goods_with_banij'));
@@ -75,24 +74,5 @@ class CancelSupplierPayableByStaff
 
             return $locked->refresh();
         });
-    }
-
-    protected function vendorOrderOf(SupplierPayable $payable): ?SupplierFulfilmentCommitment
-    {
-        $query = SupplierFulfilmentCommitment::query()->lockForUpdate();
-
-        if ($payable->supplier_fulfilment_commitment_id !== null) {
-            return $query->find($payable->supplier_fulfilment_commitment_id);
-        }
-
-        if ($payable->order_item_allocation_id !== null) {
-            return $query->where('order_item_allocation_id', $payable->order_item_allocation_id)->first();
-        }
-
-        return $query->where('order_item_id', $payable->order_item_id)
-            ->whereNull('order_item_allocation_id')
-            ->whereNotIn('status', [FulfilmentCommitmentStatus::Failed->value, FulfilmentCommitmentStatus::Cancelled->value])
-            ->latest('id')
-            ->first();
     }
 }

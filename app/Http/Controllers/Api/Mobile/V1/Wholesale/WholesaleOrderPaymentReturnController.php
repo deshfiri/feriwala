@@ -53,7 +53,9 @@ class WholesaleOrderPaymentReturnController extends MobileController
      *
      * Send the query parameters the gateway returned with. The gateway is asked
      * about the payment; the answer says whether the order is now `paid`, `held`
-     * for review, `reconciling`, still `checking`, or `failed`.
+     * for review, `reconciling`, still `checking`, or `failed`. Show `message` as it is:
+     * a payment that arrived after the order was cancelled also answers `failed`, and its
+     * message says that the money is in the wallet.
      *
      * @response array{outcome: string, message: string, data: array<string, mixed>}
      */
@@ -148,6 +150,8 @@ class WholesaleOrderPaymentReturnController extends MobileController
             $order->status === OrderStatus::OnHold => ['held', 'orders.flash.held'],
             $payment?->status->needsReconciliation() ?? false => ['reconciling', 'orders.flash.reconciling'],
             $order->status === OrderStatus::PaymentPending => ['checking', 'orders.flash.checking'],
+            // Paid once the order was over: the money is in the wallet (D146).
+            $order->status === OrderStatus::Refunded && $order->paidTooLate() => ['failed', 'orders.flash.late_payment_returned'],
             default => ['failed', 'orders.flash.payment_failed'],
         };
 

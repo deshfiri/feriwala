@@ -1,0 +1,52 @@
+name: late-payments-apply
+
+# Actions → late-payments-apply → Run workflow, with the payments to settle. Waits for
+# approval in the `production` environment, then runs `php artisan payments:late --apply`
+# on the server for exactly those: a wholesale order's or change's money goes to the
+# business's wallet, a shop order's opens a refund for its customer, and a top-up is added
+# to the wallet (D146). There is no "all". CHANGES DATA, once: a repeat finds nothing left.
+# Read the report of late-payments first.
+on:
+  workflow_dispatch:
+    inputs:
+      payments:
+        description: The payment references, with a space between them
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 5
+
+    steps:
+      - name: Ask the server
+        env:
+          PAYMENTS: ${{ inputs.payments }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          named=''
+          for payment in $PAYMENTS; do
+            if ! [[ "$payment" =~ ^PAY-[0-9]{6}-[A-Z0-9]{8}$ ]]; then echo "$payment is not a payment reference. Nothing was changed."; exit 1; fi
+            named="$named --payment=$payment"
+          done
+          if [ -z "$named" ]; then echo "Name the payments. Nothing was changed."; exit 1; fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd $(printf '%q' "${DEPLOY_PATH:-/var/www/banij}") && php artisan payments:late --apply$named --no-ansi"
+
+      - name: Forget the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

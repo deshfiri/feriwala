@@ -29,11 +29,18 @@ use Illuminate\Database\DatabaseManager;
  * Call it in the transaction that lets the order go on, last. Only what is on hold is
  * touched, under its lock, so asking twice pays nobody twice. The vendor orders are locked
  * before their payables, as Banij's check of the goods locks them.
+ *
+ * A payment held with an order that ended while Banij had the vendor's goods comes off hold
+ * too, and only that one ({@see forGoodsWithBanij()}): what Banij approves is owed all the
+ * same (2026-12-29).
  */
 class ReleaseSupplierPayableHold
 {
     /** What the payable's history says, which its vendor reads too: never the note staff left on the order. */
     public const REASON = 'The order went on, so this payment is no longer on hold.';
+
+    /** The same, where the order ended while Banij had the goods. */
+    public const GOODS_WITH_BANIJ = 'Banij has the goods, so this payment is no longer on hold.';
 
     public function __construct(
         protected EvaluateSupplierPayableEligibility $eligibility,
@@ -66,7 +73,7 @@ class ReleaseSupplierPayableHold
             $deliveredAt = $this->deliveredAt($order);
 
             foreach ($held as $payable) {
-                $this->release($payable, $actor);
+                $this->release($payable, $actor, self::REASON, $actor === null ? PayableChangeSource::System : PayableChangeSource::Staff);
 
                 if ($paidAt !== null) {
                     $this->eligibility->markPaymentSettled($payable, $paidAt);
@@ -87,14 +94,32 @@ class ReleaseSupplierPayableHold
         });
     }
 
-    protected function release(SupplierPayable $payable, ?User $actor): void
+    /**
+     * What Banij owes for goods it has, whose order ended: held no more, and paid now for
+     * what Banij approved already. In the caller's transaction, the vendor order locked.
+     */
+    public function forGoodsWithBanij(SupplierFulfilmentCommitment $vendorOrder, SupplierPayable $payable, ?User $actor): void
+    {
+        /** @var SupplierPayable $locked */
+        $locked = SupplierPayable::query()->lockForUpdate()->findOrFail($payable->id);
+
+        if ($locked->status === PayableStatus::OnHold) {
+            $this->release($locked, $actor, self::GOODS_WITH_BANIJ, PayableChangeSource::System);
+        }
+
+        if ($vendorOrder->receipt !== null) {
+            $this->pay->handle($vendorOrder, $vendorOrder->receipt);
+        }
+    }
+
+    protected function release(SupplierPayable $payable, ?User $actor, string $reason, PayableChangeSource $source): void
     {
         $payable->forceFill(['held_at' => null, 'hold_reason' => null]);
 
         $payable->transitionWithHistory(
             PayableStatus::Pending,
-            new StatusChange(actorId: $actor?->id, reason: self::REASON),
-            ['source' => $actor === null ? PayableChangeSource::System : PayableChangeSource::Staff],
+            new StatusChange(actorId: $actor?->id, reason: $reason),
+            ['source' => $source],
         );
 
         $this->audit->handle(new AuditEntry(
@@ -102,7 +127,7 @@ class ReleaseSupplierPayableHold
             actorId: $actor?->id,
             auditableType: SupplierPayable::class,
             auditableId: $payable->id,
-            reason: self::REASON,
+            reason: $reason,
             accountId: $payable->supplier_id,
             module: PermissionModule::SupplierPayable->value,
         ));

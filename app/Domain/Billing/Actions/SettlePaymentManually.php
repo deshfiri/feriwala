@@ -10,9 +10,11 @@ use App\Domain\Access\SensitiveActionGuard;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Billing\Data\ManualSettlement;
+use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Domain\Billing\Exceptions\ManualSettlementRefused;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Models\PaymentLog;
+use App\Domain\Order\Actions\ReturnLateOrderMoney;
 use App\Integrations\Payment\Data\GatewayCapability;
 use App\Integrations\Payment\Data\GatewayResult;
 use App\Integrations\Payment\PaymentGatewayManager;
@@ -44,6 +46,8 @@ use Throwable;
  *     so a wallet deposit credits the ledger, an activation proceeds and an order
  *     is confirmed (or held, if its stock is already gone) exactly as for a
  *     payment the gateway confirmed.
+ *   - **Never for an order that is over.** Money for a cancelled order goes back
+ *     instead (D146), and the answer says where to.
  *   - **Audited and logged.** An audit row with the reason, and a payment-log row.
  */
 class SettlePaymentManually
@@ -115,7 +119,8 @@ class SettlePaymentManually
             throw ManualSettlementRefused::isWalletPart();
         }
 
-        if (! $this->walletParts->canSpend($payment)) {
+        // Nothing is needed from the wallet for money that goes back.
+        if (! ReturnLateOrderMoney::isFor($payment) && ! $this->walletParts->canSpend($payment)) {
             throw ManualSettlementRefused::walletPartGivenBack();
         }
 
@@ -132,7 +137,12 @@ class SettlePaymentManually
 
         $basis = $confirmed === null ? ManualSettlement::MANUAL_OVERRIDE : ManualSettlement::GATEWAY_VERIFIED;
 
-        $locked = $this->database->transaction(function () use ($payment, $actor, $gatewayReference, $reason, $confirmed, $basis) {
+        $goesBack = false;
+
+        $locked = $this->database->transaction(function () use ($payment, $actor, $gatewayReference, $reason, $confirmed, $basis, &$goesBack) {
+            // The order before its payment, as whatever else moves the two locks them.
+            $goesBack = ReturnLateOrderMoney::isFor($payment, lock: true);
+
             /** @var Payment $locked */
             $locked = Payment::query()->lockForUpdate()->findOrFail($payment->id);
 
@@ -148,11 +158,17 @@ class SettlePaymentManually
             $locked->transitionToPaidManually();
 
             // What the wallet set aside for it is spent with it, or neither is paid (D138).
-            if (! $this->walletParts->canSpend($locked)) {
-                throw ManualSettlementRefused::walletPartGivenBack();
+            // Money that goes back needs none of it.
+            if (! $goesBack) {
+                if (! $this->walletParts->canSpend($locked)) {
+                    throw ManualSettlementRefused::walletPartGivenBack();
+                }
+
+                $this->walletParts->spend($locked);
             }
 
-            $this->walletParts->spend($locked);
+            // What the gateway said of this same transaction when its money arrived.
+            $known = $locked->gateway_reference === $gatewayReference ? $locked : null;
 
             $note = sprintf(
                 'Marked paid manually by %s on %s (%s): %s',
@@ -166,9 +182,11 @@ class SettlePaymentManually
                 'gateway_reference' => $gatewayReference,
                 'completed_at' => now(),
                 'settled_amount' => $confirmed->amount ?? $locked->amount,
-                'gateway_settlement_reference' => $confirmed?->settlementReference,
-                'gateway_fee' => $confirmed?->fee,
+                'gateway_settlement_reference' => $confirmed->settlementReference ?? $known?->gateway_settlement_reference,
+                'gateway_fee' => $confirmed->fee ?? $known?->gateway_fee,
                 'reconciliation_reason' => trim(($locked->reconciliation_reason ?? '')."\n".$note),
+                // Kept until it is back, so the sweep finishes it if this stops in between.
+                'late_money_waiting_at' => $goesBack ? now() : null,
             ])->save();
 
             $this->audit->handle(new AuditEntry(
@@ -209,7 +227,17 @@ class SettlePaymentManually
 
         $this->settle->applyPurpose($locked);
 
-        return new ManualSettlement($locked, true, $basis);
+        return new ManualSettlement($locked, true, $basis, $goesBack ? $this->wentBack($locked) : null);
+    }
+
+    /** What became of money for an order that was cancelled. */
+    protected function wentBack(Payment $payment): string
+    {
+        return match (true) {
+            $payment->refresh()->late_money_waiting_at !== null => ManualSettlement::RETURN_WAITING,
+            $payment->purpose === PaymentPurpose::WholesaleOrder => ManualSettlement::RETURNED,
+            default => ManualSettlement::REFUND_OPENED,
+        };
     }
 
     /**

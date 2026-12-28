@@ -44,11 +44,12 @@ class ManualSettlementRefused extends RuntimeException
 
     /**
      * The wallet part of this payment was given back when it ended (D138), so
-     * marking it paid now would leave the purchase short by that much.
+     * marking it paid now would leave the purchase short by that much. Once its order is
+     * cancelled it can be: the money goes back then (D146).
      */
     public static function walletPartGivenBack(): self
     {
-        return new self('Part of this payment was to come from the wallet, and that money was given back when the payment ended. It cannot be marked paid by hand: refund the online money instead.');
+        return new self('Part of this payment was to come from the wallet, and that money was given back when the payment ended, so the order cannot go on with it. Cancel the order first. Then mark this payment as paid, and its money goes to the business\'s wallet.');
     }
 
     public static function referenceTaken(): self

@@ -6,6 +6,7 @@ use App\Domain\Supplier\Enums\FulfilmentCommitmentStatus;
 use App\Domain\Supplier\Enums\SupplierStatusChangeSource;
 use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
 use App\Models\User;
+use App\Support\StateMachine\Exceptions\IllegalStateTransition;
 use App\Support\StatusHistory\StatusChange;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
@@ -43,21 +44,14 @@ class AdvanceSupplierFulfilmentCommitment
     ): SupplierFulfilmentCommitment {
         // The database's own "confirmation is recorded" CHECK is evaluated
         // against whatever transitionWithHistory()'s single UPDATE actually
-        // writes -- forceFill() before it, never after, so confirmed_at
+        // writes -- the columns are filled before it, never after, so confirmed_at
         // lands in the same statement as the status change, not a second one
         // the CHECK cannot yet see.
-        $commitment->forceFill([
+        return $this->move($commitment, FulfilmentCommitmentStatus::Confirmed, $actor, 'Confirmed by '.$source->label().'.', $source, [
             'confirmed_by' => $actor?->id,
             'confirmed_at' => now(),
             'expected_ready_at' => $expectedReadyAt,
         ]);
-        $commitment->transitionWithHistory(
-            FulfilmentCommitmentStatus::Confirmed,
-            new StatusChange(actorId: $actor?->id, reason: 'Confirmed by '.$source->label().'.'),
-            ['source' => $source],
-        );
-
-        return $commitment->refresh();
     }
 
     public function startPreparing(
@@ -65,13 +59,7 @@ class AdvanceSupplierFulfilmentCommitment
         ?User $actor,
         SupplierStatusChangeSource $source = SupplierStatusChangeSource::Staff,
     ): SupplierFulfilmentCommitment {
-        $commitment->transitionWithHistory(
-            FulfilmentCommitmentStatus::Preparing,
-            new StatusChange(actorId: $actor?->id, reason: 'Preparation started.'),
-            ['source' => $source],
-        );
-
-        return $commitment->refresh();
+        return $this->move($commitment, FulfilmentCommitmentStatus::Preparing, $actor, 'Preparation started.', $source);
     }
 
     public function markReady(
@@ -79,13 +67,7 @@ class AdvanceSupplierFulfilmentCommitment
         ?User $actor,
         SupplierStatusChangeSource $source = SupplierStatusChangeSource::Staff,
     ): SupplierFulfilmentCommitment {
-        $commitment->transitionWithHistory(
-            FulfilmentCommitmentStatus::Ready,
-            new StatusChange(actorId: $actor?->id, reason: 'Ready for pickup.'),
-            ['source' => $source],
-        );
-
-        return $commitment->refresh();
+        return $this->move($commitment, FulfilmentCommitmentStatus::Ready, $actor, 'Ready for pickup.', $source);
     }
 
     public function fail(
@@ -98,14 +80,10 @@ class AdvanceSupplierFulfilmentCommitment
             throw new InvalidArgumentException('A reason is required and is recorded against this failure.');
         }
 
-        $commitment->forceFill(['failed_reason' => $reason, 'failed_at' => now()]);
-        $commitment->transitionWithHistory(
-            FulfilmentCommitmentStatus::Failed,
-            new StatusChange(actorId: $actor?->id, reason: $reason),
-            ['source' => $source],
-        );
-
-        return $commitment->refresh();
+        return $this->move($commitment, FulfilmentCommitmentStatus::Failed, $actor, $reason, $source, [
+            'failed_reason' => $reason,
+            'failed_at' => now(),
+        ]);
     }
 
     public function cancel(
@@ -118,12 +96,40 @@ class AdvanceSupplierFulfilmentCommitment
             throw new InvalidArgumentException('A reason is required and is recorded against this cancellation.');
         }
 
-        $commitment->forceFill(['cancelled_by' => $actor?->id, 'cancelled_reason' => $reason, 'cancelled_at' => now()]);
-        $commitment->transitionWithHistory(
-            FulfilmentCommitmentStatus::Cancelled,
-            new StatusChange(actorId: $actor?->id, reason: $reason),
-            ['source' => $source],
-        );
+        return $this->move($commitment, FulfilmentCommitmentStatus::Cancelled, $actor, $reason, $source, [
+            'cancelled_by' => $actor?->id,
+            'cancelled_reason' => $reason,
+            'cancelled_at' => now(),
+        ]);
+    }
+
+    /**
+     * From where the vendor order stands by now, under its lock: whatever ended it since
+     * the page was opened stands, and is not undone by a vendor accepting it at that moment
+     * (2026-12-29).
+     *
+     * @param  array<string, mixed>  $columns  what is recorded with the move
+     *
+     * @throws IllegalStateTransition
+     */
+    protected function move(
+        SupplierFulfilmentCommitment $commitment,
+        FulfilmentCommitmentStatus $to,
+        ?User $actor,
+        string $reason,
+        SupplierStatusChangeSource $source,
+        array $columns = [],
+    ): SupplierFulfilmentCommitment {
+        $commitment->getConnection()->transaction(function () use ($commitment, $to, $actor, $reason, $source, $columns): void {
+            /** @var SupplierFulfilmentCommitment $locked */
+            $locked = SupplierFulfilmentCommitment::query()->lockForUpdate()->findOrFail($commitment->id);
+
+            $locked->forceFill($columns)->transitionWithHistory(
+                $to,
+                new StatusChange(actorId: $actor?->id, reason: $reason),
+                ['source' => $source],
+            );
+        });
 
         return $commitment->refresh();
     }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Mobile\Supplier\Fulfilment;
 
+use App\Domain\Supplier\Actions\WithdrawSupplierCommitment;
 use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
 use App\Domain\Supplier\Queries\SupplierPayableBreakdowns;
 use App\Http\Resources\Mobile\MoneyResource;
@@ -25,6 +26,8 @@ class SupplierFulfilmentDetailResource extends SupplierFulfilmentResource
 
         return [
             ...parent::toArray($request),
+            /** Added 2026-12-29: true when the supplier itself declined it, false when Banij cancelled it. */
+            'was_declined' => $this->wasDeclined(),
             /** Added in D140: the Platform fee on what the supplier is paid for this order; null when there is none. */
             'platform_fee' => SupplierPlatformFeeResource::nullable($breakdown),
             /** Added in D140: what the supplier gets for this order, after units taken off and the Platform fee; null while nothing pays for it. */
@@ -34,7 +37,7 @@ class SupplierFulfilmentDetailResource extends SupplierFulfilmentResource
                 'new_status' => $change->new_status->label(),
                 'changed_by' => $change->source->label(),
                 'changed_at' => $change->changed_at->toIso8601String(),
-                'reason' => $change->reason,
+                'reason' => WithdrawSupplierCommitment::inWords($change->reason),
             ])->values()->all(),
         ];
     }

@@ -8,6 +8,7 @@ use App\Domain\Backup\Models\DatabaseBackup;
 use App\Domain\Billing\Actions\ExpireUnpaidPayments;
 use App\Domain\Billing\Actions\ReconcileGatewayPayments;
 use App\Domain\Billing\Actions\ReleaseStrandedCouponHolds;
+use App\Domain\Billing\Actions\SettleLatePayments;
 use App\Domain\Billing\Actions\SettleRefund;
 use App\Domain\Billing\Models\PaymentLinkToken;
 use App\Domain\Catalog\Search\ProductSearchIndex;
@@ -47,6 +48,7 @@ use App\Domain\StoreUpdate\Actions\AdvanceStoreRollout;
 use App\Domain\Supplier\Actions\ExpireOverdueFulfilmentCommitments;
 use App\Domain\Supplier\Actions\NotifyExpiringSupplierDocuments;
 use App\Domain\Supplier\Actions\SweepSupplierKycDeadlines;
+use App\Domain\Supplier\Actions\WithdrawLeftOverCommitments;
 use App\Domain\Wallet\Actions\SweepWalletBalances;
 use App\Domain\Wallet\Actions\VerifyLedgerIntegrity;
 use App\Domain\Website\Actions\AnnouncePromotionWindows;
@@ -373,6 +375,20 @@ Schedule::call(fn () => app(ExpireUnpaidOrders::class)->handle())
     ->description('Confirm or cancel wholesale orders waiting for payment (§14, §19.1)');
 
 /*
+ * Money that arrived after its order, change or top-up was over (D146).
+ *
+ * Settlement puts it where it belongs as it arrives: back to who paid it, or into the
+ * wallet. This comes back to whatever stopped then. Every five minutes, as somebody's
+ * money is waiting; a pass with nothing to do is one read of a small index.
+ */
+Schedule::call(fn () => app(SettleLatePayments::class)->handle())
+    ->name('late-money-sweep')
+    ->everyFiveMinutes()
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Put money that came too late where it belongs (D146)');
+
+/*
  * Changes to paid wholesale orders that wait for money (D71).
  *
  * First the ones whose payment arrived and whose settlement stopped before them:
@@ -405,6 +421,19 @@ Schedule::call(fn () => app(ExpireUnconfirmedCodOrders::class)->handle())
     ->onOneServer()
     ->withoutOverlapping()
     ->description('Close cash-on-delivery orders nobody confirmed (P6-10)');
+
+/*
+ * Vendor orders nobody needs any more (D131, amended 2026-12-29): their order ended,
+ * was changed, or the line went to another source. Whatever ends an order withdraws
+ * them itself; this finds the ones left from before, and any forgotten. Ahead of the
+ * sweep below, so a vendor reads that the goods are not needed, not that it was late.
+ */
+Schedule::call(fn () => app(WithdrawLeftOverCommitments::class)->handle())
+    ->name('vendor-orders-left-over-sweep')
+    ->hourly()
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Withdraw vendor orders whose order ended or changed (D131)');
 
 /*
  * Supplier fulfilment commitments nobody confirmed in time (Advanced Order

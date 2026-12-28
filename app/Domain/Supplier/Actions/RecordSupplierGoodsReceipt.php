@@ -5,12 +5,6 @@ namespace App\Domain\Supplier\Actions;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
-use App\Domain\Inventory\Data\MovementContext;
-use App\Domain\Inventory\Enums\StockBucket;
-use App\Domain\Inventory\Enums\StockMovementType;
-use App\Domain\Inventory\Models\StockItem;
-use App\Domain\Inventory\Models\StockMovement;
-use App\Domain\Inventory\StockLedger;
 use App\Domain\Order\Actions\AdvanceOrderFulfilmentStatus;
 use App\Domain\Order\Enums\AllocationStatus;
 use App\Domain\Order\Enums\OrderFulfillmentStatus;
@@ -34,6 +28,10 @@ use InvalidArgumentException;
  * once ({@see PaySupplierForApprovedGoods}); approving none makes it Rejected, and the line goes
  * back to staff for another source, its pending payable cancelled.
  *
+ * Goods whose order ended before they were checked are checked and paid for the same way
+ * (2026-12-29). What Banij approves of them goes into its own stock ({@see KeepApprovedGoods}),
+ * and there is no line to go back to staff.
+ *
  * Written once ({@see SupplierGoodsReceipt} is final). The vendor cannot do
  * this: it is staff-only, behind the order's fulfilment permission.
  */
@@ -42,7 +40,7 @@ class RecordSupplierGoodsReceipt
     public function __construct(
         protected CancelSupplierPayable $cancelPayable,
         protected PaySupplierForApprovedGoods $pay,
-        protected StockLedger $ledger,
+        protected KeepApprovedGoods $keep,
         protected AdvanceOrderFulfilmentStatus $advanceFulfilment,
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
@@ -82,9 +80,11 @@ class RecordSupplierGoodsReceipt
             $note = trim((string) $note) === '' ? null : trim((string) $note);
 
             // A stock order's approved units arrive in the warehouse Banij
-            // ordered them for (D131); an order line's go out to its customer.
-            $movement = $locked->isStockOrder() && $approved > 0
-                ? $this->intoWarehouse($locked, $approved, $actor)
+            // ordered them for (D131); an order line's go out to its customer,
+            // or stay with Banij where the line is not going ahead.
+            $needed = $locked->isNeeded();
+            $movement = $locked->isStockOrder() || ! $needed
+                ? $this->keep->handle($locked, $approved, $actor)
                 : null;
 
             $receipt = SupplierGoodsReceipt::create([
@@ -114,7 +114,7 @@ class RecordSupplierGoodsReceipt
                 // The vendor is paid for the approved units, now (D131, release 3).
                 $this->pay->handle($locked, $receipt);
             } else {
-                $this->giveLineBack($locked, $actor, $note ?? 'The goods were not approved.');
+                $this->giveLineBack($locked, $actor, $note ?? 'The goods were not approved.', $needed);
             }
 
             $this->audit->handle(new AuditEntry(
@@ -142,33 +142,12 @@ class RecordSupplierGoodsReceipt
         });
     }
 
-    protected function intoWarehouse(SupplierFulfilmentCommitment $commitment, int $approved, User $actor): StockMovement
-    {
-        /** @var StockItem $stock */
-        $stock = StockItem::query()->firstOrCreate([
-            'warehouse_id' => $commitment->warehouse_id,
-            'product_id' => $commitment->offer->product_id,
-            'product_variant_id' => $commitment->offer->product_variant_id,
-        ]);
-
-        return $this->ledger->move(
-            $stock,
-            null,
-            StockBucket::Available,
-            $approved,
-            StockMovementType::Adjustment,
-            new MovementContext(
-                reason: 'Bought from the vendor on stock order '.$commitment->reference.'.',
-                actorId: $actor->id,
-                sourceType: 'supplier_stock_order',
-                sourceId: $commitment->id,
-                idempotencyKey: 'supplier-stock-order-received:'.$commitment->public_id,
-            ),
-        );
-    }
-
-    /** Nothing approved: the line needs another source, and earns this vendor nothing. */
-    protected function giveLineBack(SupplierFulfilmentCommitment $commitment, User $actor, string $reason): void
+    /**
+     * Nothing approved: the line needs another source, and earns this vendor nothing.
+     *
+     * @param  bool  $needed  whether the line is going ahead, and so goes back to staff
+     */
+    protected function giveLineBack(SupplierFulfilmentCommitment $commitment, User $actor, string $reason, bool $needed): void
     {
         if ($commitment->isStockOrder()) {
             $payable = SupplierPayable::query()->where('supplier_fulfilment_commitment_id', $commitment->id)->first();
@@ -199,7 +178,7 @@ class RecordSupplierGoodsReceipt
 
         $order = $commitment->orderItem?->order;
 
-        if ($order === null) {
+        if ($order === null || ! $needed) {
             return;
         }
 

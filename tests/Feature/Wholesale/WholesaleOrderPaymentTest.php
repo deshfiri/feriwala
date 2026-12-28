@@ -949,7 +949,8 @@ describe('failed, cancelled and expired payments (P4-10)', function () {
             ->and($this->stock->reserved)->toBe(0);
     });
 
-    it('sends a success that arrives after the window to reconciliation, never to a paid or held order', function () {
+    // Late money waited for a person until D146: now it goes to the business's wallet by itself.
+    it('gives back a success that arrives after the window, never to a paid or held order', function () {
         $order = wholesaleOrderPlaced();
 
         // Past the payment window, still inside the reservation's own.
@@ -959,19 +960,20 @@ describe('failed, cancelled and expired payments (P4-10)', function () {
 
         $order->refresh();
 
-        expect($order->payment?->status)->toBe(PaymentStatus::ReconciliationRequired)
-            ->and($order->status)->toBe(OrderStatus::Cancelled)
-            ->and($order->statusHistory->pluck('new_status')->all())->toBe([OrderStatus::PaymentPending, OrderStatus::Cancelled])
+        expect($order->payment?->status)->toBe(PaymentStatus::Refunded)
+            ->and($order->status)->toBe(OrderStatus::Refunded)
+            ->and($order->statusHistory->pluck('new_status')->all())->toBe([OrderStatus::PaymentPending, OrderStatus::Cancelled, OrderStatus::RefundPending, OrderStatus::Refunded])
+            ->and(Wallet::query()->where('business_account_id', $this->karim->id)->sole()->withdrawableHolding()->toDecimal())->toBe('20000.00')
             ->and($order->items()->sole()->stockReservation?->status)->toBe(StockReservationStatus::Released)
             ->and($this->stock->refresh()->processing)->toBe(0)
             ->and($this->stock->available)->toBe(50)
             ->and(Invoice::query()->count())->toBe(0);
 
         $this->get(route('wholesale.orders.show', $order->public_id))
-            ->assertInertia(fn (Assert $page) => $page->where('order.payment_state', 'reconciliation'));
+            ->assertInertia(fn (Assert $page) => $page->where('order.payment_state', 'refunded')->where('order.paid_too_late', true));
     });
 
-    it('sends a success that arrives after the sweep cancelled the order to reconciliation', function () {
+    it('gives back a success that arrives after the sweep cancelled the order', function () {
         $order = wholesaleOrderPlaced();
 
         $this->travel(20)->minutes();
@@ -979,8 +981,9 @@ describe('failed, cancelled and expired payments (P4-10)', function () {
 
         wholesaleOrderNotify($order);
 
-        expect($order->refresh()->payment?->status)->toBe(PaymentStatus::ReconciliationRequired)
-            ->and($order->status)->toBe(OrderStatus::Cancelled)
+        expect($order->refresh()->payment?->status)->toBe(PaymentStatus::Refunded)
+            ->and($order->status)->toBe(OrderStatus::Refunded)
+            ->and(Wallet::query()->where('business_account_id', $this->karim->id)->sole()->withdrawableHolding()->toDecimal())->toBe('20000.00')
             ->and(Invoice::query()->count())->toBe(0)
             ->and($this->stock->refresh()->processing)->toBe(0);
     });

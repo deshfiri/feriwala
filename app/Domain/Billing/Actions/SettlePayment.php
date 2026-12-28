@@ -13,6 +13,7 @@ use App\Domain\Order\Actions\CancelUnpaidOrder;
 use App\Domain\Order\Actions\ConfirmOrderPayment;
 use App\Domain\Order\Actions\FinishWholesaleChange;
 use App\Domain\Order\Actions\MarkExchangePaid;
+use App\Domain\Order\Actions\ReturnLateOrderMoney;
 use App\Domain\Order\Actions\SynchronizeOnlineCollectionWithPayment;
 use App\Domain\Order\Enums\UnpaidOrderCancellation;
 use App\Domain\Order\Models\Order;
@@ -43,6 +44,10 @@ use Throwable;
  *     for this order, whatever it says.
  *   - **Locked.** Concurrent callbacks race; the row lock and the status guard
  *     between them mean only one wins.
+ *   - **Never for something that is over.** Money confirmed after its checkout closed
+ *     buys nothing. It goes where it belongs at once (D146): back, for an order or a
+ *     change that did not go ahead; into the wallet, for a top-up. Any other waits for
+ *     a person.
  */
 class SettlePayment
 {
@@ -63,6 +68,7 @@ class SettlePayment
         protected MarkExchangePaid $exchangePaid,
         protected FinishWholesaleChange $wholesaleChanges,
         protected SettleWalletPart $walletParts,
+        protected ReturnLateOrderMoney $lateOrderMoney,
     ) {}
 
     /**
@@ -100,8 +106,8 @@ class SettlePayment
          *
          * Past it, the order is cancelled and its stock given back before the
          * gateway is asked anything — so a success that arrives late finds a
-         * closed payment and goes to reconciliation below, rather than paying
-         * for stock that is no longer held.
+         * closed payment and is given back below, rather than paying for stock
+         * that is no longer held.
          */
         if ($this->closeOverdueOrder($payment)) {
             $payment->refresh();
@@ -203,16 +209,17 @@ class SettlePayment
          * Verified, matching, and for a purchase that is already over.
          *
          * The money is real and the purchase is not being revived: nothing is
-         * activated, the expired quote and its invoice are left exactly as they
-         * are, and the payment is handed to an administrator to reconcile or
-         * refund. Recorded rather than thrown, because an exception here would
-         * leave confirmed money with no durable record anywhere.
+         * activated, and the expired quote and its invoice are left exactly as
+         * they are. Written down first, and only then put where it belongs
+         * (D146), because an exception here would leave confirmed money with no
+         * durable record anywhere.
          */
         // Part of it was to come from the wallet, and that was given back (D138):
-        // the online money alone does not pay for the purchase. Held for a person,
-        // like any confirmed money for a purchase that is over.
+        // the online money alone does not pay for the purchase. Treated like any
+        // confirmed money for a purchase that is over.
         if ($wasClosed || ! $this->walletParts->canSpend($payment)) {
             $this->flagForReconciliation($payment, $result, $gatewayReference);
+            $this->placeLateMoney($payment);
 
             return $result;
         }
@@ -359,8 +366,10 @@ class SettlePayment
      * Nothing here reads as settled, so nothing downstream activates: the
      * account stays where it was, the subscription stays where it was, and the
      * invoice still answers "not paid" because it asks the payment's status.
-     * What changes is that the payment now says, durably, that money arrived
-     * and somebody has to deal with it.
+     * What changes is that the payment now says, durably, that money arrived —
+     * and whether Banij puts it where it belongs by itself (D146) or a person has
+     * to deal with it. Never by itself for a Partner's own gateway: that money is
+     * not Banij's to move (D36).
      */
     protected function flagForReconciliation(
         Payment $payment,
@@ -375,6 +384,7 @@ class SettlePayment
             }
 
             $closed = $locked->status;
+            $placed = $locked->purpose->placesLateMoney() && ! $locked->isPartnerOwned();
 
             $locked->transitionTo(PaymentStatus::ReconciliationRequired);
 
@@ -382,7 +392,9 @@ class SettlePayment
                 'gateway_reference' => $gatewayReference,
                 'settled_amount' => $result->amount,
                 'gateway_settlement_reference' => $result->settlementReference,
+                'gateway_fee' => $result->fee,
                 'reconciliation_required_at' => now(),
+                'late_money_waiting_at' => $placed ? now() : null,
                 'reconciliation_reason' => sprintf(
                     'The gateway confirmed this payment after the checkout was %s. '
                     .'The money is real; the purchase was not reopened.',
@@ -403,6 +415,86 @@ class SettlePayment
     }
 
     /**
+     * Put confirmed money that came too late where it belongs (D146):
+     *
+     *   - paid for an **order**, back, as that order is over ({@see ReturnLateOrderMoney});
+     *   - paid for a **change** to one, into the business's wallet, as the change is over
+     *     ({@see FinishWholesaleChange});
+     *   - paid as a **top-up** or deposit, into the wallet it was for.
+     *
+     * Only a payment that says it is waiting for this. One whose money came late before
+     * D146 says nothing, as staff may have dealt with it since. Whatever stops it leaves the
+     * payment waiting, and the sweep comes back to it ({@see SettleLatePayments}).
+     *
+     * Runs inside the payment's settlement lock, which the caller holds.
+     *
+     * @return bool whether the money is where it belongs now
+     */
+    public function placeLateMoney(Payment $payment): bool
+    {
+        if ($payment->late_money_waiting_at === null || $payment->isPartnerOwned()) {
+            return false;
+        }
+
+        if ($payment->purpose->paysForOrder()) {
+            return $this->returnLateOrderMoney($payment);
+        }
+
+        try {
+            $this->database->transaction(function () use ($payment) {
+                $locked = Payment::query()->lockForUpdate()->findOrFail($payment->id);
+
+                $locked->transitionToPaidLate()->save();
+
+                $payment->setRawAttributes($locked->getAttributes(), sync: true);
+            });
+        } catch (Throwable $throwable) {
+            $this->log->channel('payment')->critical('Could not put money that came too late where it belongs', [
+                'payment' => $payment->reference,
+                'purpose' => $payment->purpose->value,
+                'amount' => $payment->amount->toDecimal(),
+                'error' => $throwable->getMessage(),
+            ]);
+
+            return false;
+        }
+
+        // Paid from here on, so whatever its purpose cannot finish now is caught up as for
+        // any other paid one.
+        $this->applyPurpose($payment);
+
+        return true;
+    }
+
+    /**
+     * Give back what was paid for an order that is over ({@see ReturnLateOrderMoney}).
+     *
+     * One that fails says it is still waiting, whichever way the money came in, so the
+     * sweep comes back to it and confirmed money is never left where nobody looks.
+     */
+    protected function returnLateOrderMoney(Payment $payment): bool
+    {
+        try {
+            return $this->lateOrderMoney->handle($payment);
+        } catch (Throwable $throwable) {
+            $this->log->channel('payment')->critical('Could not give back money that came after its order was cancelled', [
+                'payment' => $payment->reference,
+                'business_account' => $payment->business_account_id,
+                'amount' => $payment->amount->toDecimal(),
+                'error' => $throwable->getMessage(),
+            ]);
+
+            $payment->refresh();
+
+            if ($payment->late_money_waiting_at === null) {
+                $payment->forceFill(['late_money_waiting_at' => now()])->save();
+            }
+
+            return false;
+        }
+    }
+
+    /**
      * The consequence of this particular payment settling.
      *
      * Switched on purpose in one place rather than scattered through the
@@ -418,6 +510,17 @@ class SettlePayment
          */
         if ($payment->isPartnerOwned()) {
             $this->applyPartnerPayment($payment);
+
+            return;
+        }
+
+        /*
+         * Its order was cancelled before the money was there, as when staff mark a
+         * payment paid that had closed (D146). It buys nothing: it goes back, no
+         * coupon is used, and nobody is told that a purchase went through.
+         */
+        if (ReturnLateOrderMoney::isFor($payment)) {
+            $this->returnLateOrderMoney($payment);
 
             return;
         }

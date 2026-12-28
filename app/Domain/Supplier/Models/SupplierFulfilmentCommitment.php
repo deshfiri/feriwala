@@ -7,10 +7,13 @@ use App\Concerns\HasReference;
 use App\Concerns\HasStateMachine;
 use App\Concerns\RecordsStatusHistory;
 use App\Domain\Inventory\Models\Warehouse;
+use App\Domain\Order\Enums\AllocationStatus;
+use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderItemAllocation;
 use App\Domain\Supplier\Enums\FulfilmentCommitmentStatus;
+use App\Domain\Supplier\Enums\SupplierStatusChangeSource;
 use App\Models\User;
 use App\Support\Money\Money;
 use App\Support\References\ReferencePrefix;
@@ -118,6 +121,56 @@ class SupplierFulfilmentCommitment extends Model
     }
 
     /**
+     * Those whose goods are still the vendor's to prepare ({@see withVendorStatuses()}).
+     *
+     * @param  Builder<$this>  $query
+     */
+    public function scopeWithVendor(Builder $query): void
+    {
+        $query->whereIn('status', self::withVendorStatuses());
+    }
+
+    /**
+     * Those still with the vendor, that nobody needs any more: the order ended, a change
+     * replaced its line, or the line was given to another source ({@see isNeeded()}).
+     *
+     * @param  Builder<$this>  $query
+     */
+    public function scopeLeftOver(Builder $query): void
+    {
+        $query->whereIn('status', self::withVendorStatuses())
+            ->whereNotNull('order_item_id')
+            ->where(fn (Builder $left) => $left
+                ->whereHas('orderItem', fn (Builder $item) => $item
+                    ->whereNotNull('superseded_by_revision_id')
+                    ->orWhereHas('order', fn (Builder $order) => $order->where('stage', OrderStage::Cancelled->value)))
+                ->orWhereHas('allocation', fn (Builder $allocation) => $allocation->where('status', '<>', AllocationStatus::Active->value)));
+    }
+
+    /**
+     * Lock an order's vendor orders, before the order itself: whatever moves one of them
+     * locks it first and its order after, so the two wait for each other and never cross.
+     * Within the caller's transaction.
+     */
+    public static function lockOfOrder(Order $order): void
+    {
+        static::query()->ofOrder($order)->orderBy('id')->lockForUpdate()->get('id');
+    }
+
+    /**
+     * The vendor order checkout made for a line, whatever became of it: the latest, as a
+     * payment put on hold may have made the vendor a new one.
+     */
+    public static function fromCheckout(OrderItem $item): ?self
+    {
+        return static::query()
+            ->where('order_item_id', $item->id)
+            ->whereNull('order_item_allocation_id')
+            ->latest('id')
+            ->first();
+    }
+
+    /**
      * The set of statuses that still hold capacity against the offer's
      * `fulfilment_capacity` -- every state before the commitment reaches a
      * terminal one.
@@ -129,6 +182,20 @@ class SupplierFulfilmentCommitment extends Model
         return array_values(array_filter(
             FulfilmentCommitmentStatus::cases(),
             fn (FulfilmentCommitmentStatus $status) => ! $status->isTerminal(),
+        ));
+    }
+
+    /**
+     * The statuses in which the goods are still the vendor's to prepare: given to it, and
+     * not yet handed over.
+     *
+     * @return list<FulfilmentCommitmentStatus>
+     */
+    public static function withVendorStatuses(): array
+    {
+        return array_values(array_filter(
+            self::nonTerminalStatuses(),
+            fn (FulfilmentCommitmentStatus $status) => ! $status->isHandedOver(),
         ));
     }
 
@@ -248,6 +315,46 @@ class SupplierFulfilmentCommitment extends Model
     public function isStockOrder(): bool
     {
         return $this->order_item_id === null;
+    }
+
+    /**
+     * Whether the goods are still needed for what they were ordered for: the order did not
+     * end, no change replaced its line, and the line was not given to another source. Banij's
+     * own stock order is needed until somebody cancels it.
+     */
+    public function isNeeded(): bool
+    {
+        $item = $this->orderItem;
+
+        return $item === null
+            || ($item->superseded_by_revision_id === null
+                && OrderStage::of($item->order) !== OrderStage::Cancelled
+                && ($this->allocation === null || $this->allocation->status === AllocationStatus::Active));
+    }
+
+    /** The goods are still the vendor's to prepare. */
+    public function isWithVendor(): bool
+    {
+        return in_array($this->status, self::withVendorStatuses(), true);
+    }
+
+    /** The goods left the vendor, and Banij has yet to say how many it takes. */
+    public function goodsAreBeingChecked(): bool
+    {
+        return in_array($this->status, [FulfilmentCommitmentStatus::HandedOver, FulfilmentCommitmentStatus::UnderVerification], true);
+    }
+
+    /** The vendor itself turned it down, as opposed to Banij cancelling it. */
+    public function wasDeclined(): bool
+    {
+        return $this->status === FulfilmentCommitmentStatus::Cancelled
+            && $this->statusHistory->last()?->source === SupplierStatusChangeSource::Supplier;
+    }
+
+    /** The vendor is to send the goods, or Banij is still to check them: whether they come is not known yet. */
+    public function isStillToCome(): bool
+    {
+        return $this->isWithVendor() || $this->goodsAreBeingChecked();
     }
 
     /**

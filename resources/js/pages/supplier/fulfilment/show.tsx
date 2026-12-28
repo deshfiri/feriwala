@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import DateField from '@/components/forms/date-field';
 import FormField from '@/components/forms/form-field';
 import SubmitButton from '@/components/forms/submit-button';
+import InputError from '@/components/input-error';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
@@ -77,6 +78,8 @@ type Commitment = {
     expected_ready_at: string | null;
     failed_reason: string | null;
     cancelled_reason: string | null;
+    /** The vendor turned it down itself; otherwise Banij cancelled it. */
+    was_declined: boolean;
     available_actions: Action[];
     history:
         | {
@@ -160,6 +163,12 @@ export default function SupplierFulfilmentShow({
             onSuccess: () => {
                 setPendingAction(null);
                 form.reset();
+            },
+            // The step is no longer there to take: back to the order as it stands now.
+            onError: (errors) => {
+                if (errors.action) {
+                    setPendingAction(null);
+                }
             },
         });
     };
@@ -358,11 +367,17 @@ export default function SupplierFulfilmentShow({
                     )}
                     {commitment.cancelled_reason && (
                         <p className="text-muted-foreground mt-3 text-sm">
-                            {t('supplier.fulfilment.cancelled_reason', {
-                                reason: commitment.cancelled_reason,
-                            })}
+                            {t(
+                                commitment.was_declined
+                                    ? 'supplier.fulfilment.cancelled_reason'
+                                    : 'supplier.fulfilment.withdrawn_reason',
+                                { reason: commitment.cancelled_reason },
+                            )}
                         </p>
                     )}
+
+                    {/* A step Banij refused, as the order moved on meanwhile. */}
+                    <InputError message={form.errors.action} />
 
                     {commitment.available_actions.length > 0 && (
                         // On a phone the buttons share the row at a thumb's
@@ -379,6 +394,7 @@ export default function SupplierFulfilmentShow({
                                             ? 'outline'
                                             : 'default'
                                     }
+                                    disabled={form.processing}
                                     onClick={() => submit(action)}
                                 >
                                     {t(`supplier.fulfilment.actions.${action}`)}

@@ -10,6 +10,7 @@ use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Models\PaymentLog;
 use App\Domain\Billing\PaymentLogRedactor;
 use App\Domain\Billing\Policies\BillingSettingsPolicy;
+use App\Domain\Billing\Queries\LateMoney;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Search\Search;
@@ -26,9 +27,10 @@ use Inertia\Response;
  * in, and what actually happened to it.
  *
  * Payments needing reconciliation are the reason it exists. A verified payment
- * that arrived after its checkout closed activates nothing and refunds nothing
- * on its own — it waits here, and it must not be able to hide among ordinary
- * failures, so it is a filter of its own rather than a colour on a row.
+ * that arrived after its checkout closed activates nothing. Money for an order or a
+ * top-up is put where it belongs by itself (D146); any other waits here, and it must
+ * not be able to hide among ordinary failures, so it is a filter of its own rather
+ * than a colour on a row.
  *
  * Everything shown from `payment_logs` was redacted on the way in. There is
  * nothing here to leak, which is the point.
@@ -100,7 +102,7 @@ class PaymentLogController extends Controller
         ]);
     }
 
-    public function show(Request $request, string $payment): Response
+    public function show(Request $request, string $payment, LateMoney $lateMoney): Response
     {
         $actor = $this->actor($request);
 
@@ -147,8 +149,12 @@ class PaymentLogController extends Controller
             })
             ->all();
 
+        // What was paid on a Partner's own gateway is never Banij's to mark (D36).
         $mayMarkPaid = $record->canBeSettledManually()
+            && ! $record->isPartnerOwned()
             && $actor->can(PermissionCatalogue::name(PermissionModule::Payment, PermissionAction::SettleManually));
+
+        $late = $lateMoney->line($record);
 
         return Inertia::render('admin/payments/show', [
             'payment' => array_merge($this->summary($record), [
@@ -162,6 +168,8 @@ class PaymentLogController extends Controller
                 'failure_reason' => $record->failure_reason,
                 'reconciliation_reason' => $record->reconciliation_reason,
                 'reconciliation_required_at' => $record->reconciliation_required_at?->toIso8601String(),
+                // What has to be done about it, or where it went (D146).
+                'reconciliation_note' => $late === null ? null : __('payments.reconciliation.'.$late),
             ]),
 
             // Whether to offer the manual "mark paid" form. A convenience only:
