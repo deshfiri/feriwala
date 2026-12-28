@@ -109,6 +109,7 @@ export function paymentTone(status: string | null | undefined): StatusTone {
             return 'danger';
         case 'refunded':
         case 'partially_refunded':
+        case 'nothing_to_pay':
             return 'neutral';
         case undefined:
         case null:

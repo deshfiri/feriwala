@@ -162,6 +162,7 @@ const PAYMENT_TONES: Record<string, StatusTone> = {
     awaiting: 'warning',
     confirming: 'info',
     paid: 'success',
+    nothing_to_pay: 'neutral',
     failed: 'danger',
     cancelled: 'neutral',
     reconciliation: 'warning',

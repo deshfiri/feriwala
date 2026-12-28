@@ -613,7 +613,7 @@ describe('a partial delivery nobody has counted', function () {
             ->and(Artisan::call('orders:payment', ['orders' => 'ORD-000000-NOTHERE1']))->toBe(1);
     });
 
-    it('never reads paid while nobody has counted, nor when the customer kept nothing', function () {
+    it('never reads paid while nobody has counted, and has no payment due when the customer kept nothing', function () {
         websiteTestWallet($this->account, '500.00');
         $order = partialShippedOrder();
         partialCourierSays($order);
@@ -624,7 +624,47 @@ describe('a partial delivery nobody has counted', function () {
         partialCount($order, 0, ['deliveryChargeCollected' => partialTaka('100.00')]);
 
         expect(partialProfit($order)->status)->toBe(StorefrontProfitStatus::NoProfit)
-            ->and(partialPaymentReadings($order))->toBe(['customer' => 'awaiting', 'screen' => 'awaiting', 'list' => 'awaiting']);
+            ->and(partialPaymentReadings($order))->toBe(['customer' => 'nothing_to_pay', 'screen' => 'nothing_to_pay', 'list' => 'nothing_to_pay']);
+
+        // The staff list and its filter, the order's own page, and the Partner's list and page.
+        $listed = fn (string $payment) => fn (Assert $page) => $page->where('orders.data', fn ($rows) => collect($rows)->contains(fn ($row) => $row['reference'] === $order->reference) === ($payment === 'nothing_to_pay'));
+
+        foreach (['nothing_to_pay', 'awaiting', 'paid'] as $payment) {
+            $this->actingAs($this->staff)->get(route('admin.orders.index', ['payment' => $payment]))->assertOk()->assertInertia($listed($payment));
+        }
+
+        $this->actingAs($this->staff)->get(route('admin.orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page->where('order.payment.status', 'nothing_to_pay'));
+
+        $this->actingAs($this->account->owner)->get(route('orders.index', ['payment' => 'nothing_to_pay']))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('orders.data', fn ($rows) => collect($rows)->contains(fn ($row) => $row['payment_label'] === 'No payment due' && $row['payment_tone'] === 'neutral')));
+
+        $this->actingAs($this->account->owner)->get(route('store-orders.show', $order->public_id))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('order.payment', 'nothing_to_pay'));
+
+        // The invoice lists the whole order and asks for none of it.
+        $invoice = app(OrderInvoiceDocument::class)->for($order->refresh());
+        expect($invoice['payment'])->toBe('nothing_to_pay')
+            ->and($invoice['collect'])->toBeNull()
+            ->and($invoice['paid_in_part'])->toBeNull();
+    });
+
+    it('is paid after all once staff correct a count of nothing, and has no payment due again when that was wrong', function () {
+        websiteTestWallet($this->account, '500.00');
+        $order = partialShippedOrder();
+        partialCourierSays($order);
+        $nothing = ['deliveryChargeCollected' => partialTaka('100.00')];
+
+        partialCount($order, 0, $nothing);
+        expect(partialPaymentReadings($order))->toBe(['customer' => 'nothing_to_pay', 'screen' => 'nothing_to_pay', 'list' => 'nothing_to_pay']);
+
+        partialCount($order, 1);
+        expect(partialPaymentReadings($order))->toBe(['customer' => 'paid', 'screen' => 'awaiting', 'list' => 'awaiting'])
+            ->and(partialAfterHold($order)[0])->toBe('released')
+            ->and(partialPaymentReadings($order))->toBe(['customer' => 'paid', 'screen' => 'paid', 'list' => 'paid']);
+
+        partialCount($order, 0, $nothing);
+        expect(partialPaymentReadings($order))->toBe(['customer' => 'nothing_to_pay', 'screen' => 'nothing_to_pay', 'list' => 'nothing_to_pay']);
     });
 
     it('pays no profit on a partial delivery saved without what was kept', function () {

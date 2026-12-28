@@ -83,8 +83,9 @@ class OrderInvoiceDocument
                 'label' => __('platform_fee.line', ['percent' => $platformFee['percent']]),
                 'amount' => $platformFee['amount']['formatted'],
             ],
-            // What the courier collects at the door: the whole total for unpaid cash on delivery.
-            'collect' => $cashOnDelivery && $payment !== OrderPaymentState::Paid ? $order->total->format() : null,
+            // What the courier collects at the door: the whole total for unpaid cash on
+            // delivery, nothing once the customer kept none of it (D74).
+            'collect' => $cashOnDelivery && ! in_array($payment, [OrderPaymentState::Paid, OrderPaymentState::NothingToPay], true) ? $order->total->format() : null,
             'payment' => $payment?->value,
             // Partly delivered: the invoice lists the whole order, so it says what of it was paid (D74).
             'paid_in_part' => $cashOnDelivery && $payment === OrderPaymentState::Paid && OrderDeliveryOutcome::keptAndCounted($order)

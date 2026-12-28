@@ -184,15 +184,25 @@ class OrderDeliveryOutcome extends Model
      */
     public static function keptAndCounted(Order $order): bool
     {
+        return (int) self::unitsKept($order) > 0;
+    }
+
+    /**
+     * How many units of a partly delivered order the customer kept, as staff
+     * recorded it (D74): 0 when they kept nothing, null while nobody has counted
+     * or when the order is not partly delivered.
+     */
+    public static function unitsKept(Order $order): ?int
+    {
         if ($order->delivery_status !== OrderDeliveryStatus::PartiallyDelivered) {
-            return false;
+            return null;
         }
 
         $outcome = self::currentFor($order);
 
-        return $outcome?->outcome === DeliveryOutcome::PartiallyDelivered
-            && is_array($outcome->kept_quantities)
-            && ! $outcome->nothingKept();
+        return $outcome?->outcome === DeliveryOutcome::PartiallyDelivered && is_array($outcome->kept_quantities)
+            ? (int) array_sum($outcome->kept_quantities)
+            : null;
     }
 
     /** The order's current outcome: its latest revision, if staff recorded one. */

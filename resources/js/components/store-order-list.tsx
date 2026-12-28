@@ -50,6 +50,7 @@ const PAYMENT_TONES: Record<string, StatusTone> = {
     initiated: 'info',
     pending: 'info',
     paid: 'success',
+    nothing_to_pay: 'neutral',
     failed: 'danger',
     cancelled: 'neutral',
     refunded: 'info',

@@ -139,10 +139,12 @@ class StoreOrderIndex
             // A delivered cash-on-delivery order is paid: the courier collected the
             // cash. Still awaiting payment until the Partner's profit is credited;
             // before delivery it is cash still to collect at the door, never the
-            // payment record's own "draft" — the same words staff see.
+            // payment record's own "draft" — the same words staff see. Nothing to
+            // pay once the customer kept none of it.
             'payment' => match (true) {
                 OrderPaymentState::withProfit($order) === OrderPaymentState::Paid => PaymentStatus::Paid->value,
                 OrderPaymentState::withProfit($order) !== OrderPaymentState::forOrder($order) => 'awaiting',
+                OrderPaymentState::forOrder($order) === OrderPaymentState::NothingToPay => OrderPaymentState::NothingToPay->value,
                 $order->isCashOnDelivery() => 'cod_pending',
                 default => $order->payment?->status->value,
             },
