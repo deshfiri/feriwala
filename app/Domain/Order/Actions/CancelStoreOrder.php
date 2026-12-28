@@ -13,6 +13,7 @@ use App\Domain\Order\Models\Order;
 use App\Domain\Order\Queries\OrderRevisionEligibility;
 use App\Domain\Risk\Enums\RiskHoldState;
 use App\Domain\Risk\OrderHolds;
+use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
 use App\Models\User;
 use App\Support\StatusHistory\StatusChange;
 use Carbon\CarbonImmutable;
@@ -101,6 +102,9 @@ class CancelStoreOrder
         }
 
         return $this->database->transaction(function () use ($order, $actor, $reason, $asPartner, $source, $withCourier) {
+            // Its vendor orders before itself, as whatever moves one of them locks them.
+            SupplierFulfilmentCommitment::lockOfOrder($order);
+
             /** @var Order $locked */
             $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
 

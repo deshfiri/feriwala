@@ -1,8 +1,10 @@
 <?php
 
+use App\Domain\Order\Actions\CancelPaidWholesaleOrder;
 use App\Domain\Order\Actions\ReleaseOrderHold;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Models\Order;
+use App\Domain\Supplier\Actions\AdvanceSupplierFulfilmentCommitment;
 use App\Domain\Supplier\Actions\RecordSupplierGoodsReceipt;
 use App\Domain\Supplier\Actions\ReleaseSupplierCommitment;
 use App\Domain\Supplier\Enums\FulfilmentCommitmentStatus;
@@ -16,9 +18,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
 
 /*
- * Staff let an order on hold go on at the very moment something happens to its vendor's
- * goods, for real: forked workers on a connection whose writes commit. Whoever gets
- * there first, both are done, and the vendor is paid once or not at all.
+ * Staff let an order on hold go on, or cancel an order, at the very moment something happens
+ * to its vendor's goods, for real: forked workers on a connection whose writes commit.
+ * Whoever gets there first, the vendor is paid once or not at all, and never left with
+ * goods nobody needs.
  */
 
 beforeEach(function () {
@@ -95,4 +98,35 @@ it('lets the order go on and the vendor turn it down at the same moment, without
         ->and(SupplierPayable::query()->sole()->status)->toBe(PayableStatus::Cancelled)
         // Whatever was set aside there again went back to it.
         ->and(array_filter($this->offer->stock->refresh()->buckets()))->toBe(['available' => 10]);
+});
+
+it('never leaves the vendor with an order it accepted as it was cancelled', function () {
+    $orderId = vendorOrderPaid()->id;
+    $vendorOrderId = SupplierFulfilmentCommitment::query()->sole()->id;
+    $staffId = $this->staff->id;
+    $accept = fn () => app(AdvanceSupplierFulfilmentCommitment::class)->confirm(SupplierFulfilmentCommitment::query()->findOrFail($vendorOrderId), null, SupplierStatusChangeSource::Supplier);
+    $cancel = fn () => app(CancelPaidWholesaleOrder::class)->handleByStaff(Order::query()->findOrFail($orderId), User::query()->findOrFail($staffId), 'The business asked us to cancel it.');
+
+    heldVendorRace([$accept, $cancel, $accept, $cancel]);
+
+    expect(Order::query()->findOrFail($orderId)->status)->toBe(OrderStatus::Refunded)
+        ->and(SupplierFulfilmentCommitment::query()->findOrFail($vendorOrderId)->status)->toBe(FulfilmentCommitmentStatus::Cancelled)
+        ->and(SupplierPayable::query()->sole()->status)->toBe(PayableStatus::Cancelled)
+        ->and(heldVendorStock())->toBe(['available' => 10]);
+});
+
+it('pays for the goods once, and keeps them once, when Banij approves them as the order is cancelled', function () {
+    $orderId = vendorOrderPaid()->id;
+    $vendorOrderId = heldVendorCollected()->id;
+    $staffId = $this->staff->id;
+    $approve = fn () => app(RecordSupplierGoodsReceipt::class)->handle(SupplierFulfilmentCommitment::query()->findOrFail($vendorOrderId), User::query()->findOrFail($staffId), 4, 4, 'good');
+    $cancel = fn () => app(CancelPaidWholesaleOrder::class)->handleByStaff(Order::query()->findOrFail($orderId), User::query()->findOrFail($staffId), 'The business asked us to cancel it.');
+
+    heldVendorRace([$approve, $cancel, $approve, $cancel]);
+
+    expect(Order::query()->findOrFail($orderId)->status)->toBe(OrderStatus::Refunded)
+        ->and(SupplierPayable::query()->sole()->status)->toBe(PayableStatus::Settled)
+        ->and(vendorFeeStatement($this->supplier))->toBe(['settlement_credit +800.00'])
+        ->and(SupplierPurchaseInvoice::query()->count())->toBe(1)
+        ->and(heldVendorShelf($this->scarf))->toBe(['available' => 104]);
 });

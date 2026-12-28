@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Mobile\Supplier\Payables;
 
+use App\Domain\Supplier\Actions\WithdrawSupplierCommitment;
 use App\Domain\Supplier\Models\SupplierPayable;
 use App\Http\Resources\Mobile\MoneyResource;
 use Illuminate\Http\Request;
@@ -36,7 +37,7 @@ class SupplierPayableDetailResource extends SupplierPayableResource
             'history' => $this->statusHistory->map(fn ($change) => [
                 'previous_status' => $change->previous_status?->label(),
                 'new_status' => $change->new_status->label(),
-                'reason' => $change->reason,
+                'reason' => WithdrawSupplierCommitment::inWords($change->reason),
                 'changed_at' => $change->changed_at->toIso8601String(),
             ])->values()->all(),
         ];

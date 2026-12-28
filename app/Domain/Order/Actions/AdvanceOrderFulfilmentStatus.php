@@ -11,6 +11,7 @@ use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderFulfillmentStatusChange;
 use App\Domain\Supplier\Actions\AdvanceSupplierFulfilmentCommitment;
+use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
 use App\Models\User;
 use App\Support\StatusHistory\StatusChange;
 use Illuminate\Database\DatabaseManager;
@@ -37,6 +38,7 @@ class AdvanceOrderFulfilmentStatus
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
         protected RollUpOrderStatus $rollUp,
+        protected GiveBackOrderStock $stock,
     ) {}
 
     public function handle(
@@ -58,6 +60,13 @@ class AdvanceOrderFulfilmentStatus
         }
 
         return $this->database->transaction(function () use ($order, $to, $actor, $reason, $source) {
+            $ends = $to === OrderFulfillmentStatus::Cancelled;
+
+            // Its vendor orders before itself, as whatever moves one of them locks them.
+            if ($ends) {
+                SupplierFulfilmentCommitment::lockOfOrder($order);
+            }
+
             /** @var Order $locked */
             $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
 
@@ -69,6 +78,12 @@ class AdvanceOrderFulfilmentStatus
             );
 
             $this->rollUp->handle($locked);
+
+            // It cannot be reopened, so what vendors still have for it is not wanted any more
+            // (D131, 2026-12-29). What Banij bought for it stays until the order is cancelled.
+            if ($ends) {
+                $this->stock->fromVendors($locked, $actor, (string) $reason, goodsAway: true);
+            }
 
             $this->audit->handle(new AuditEntry(
                 action: 'order.fulfilment_status.advanced',

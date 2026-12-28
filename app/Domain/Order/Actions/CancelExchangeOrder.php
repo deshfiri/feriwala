@@ -13,6 +13,7 @@ use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\ExchangePayments;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderReturn;
+use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
 use App\Models\User;
 use App\Support\StatusHistory\StatusChange;
 
@@ -21,8 +22,8 @@ use App\Support\StatusHistory\StatusChange;
  * without the goods coming back (D35): the request was refused or withdrawn, or
  * inspection refused the goods.
  *
- * Gives back any stock the replacement held, and moves the order to cancelled —
- * if the order is somewhere cancelling is a legal move. A replacement that has
+ * Gives back any stock the replacement held, withdraws what vendors were to supply for
+ * it, and moves the order to cancelled — if the order is somewhere cancelling is a legal move. A replacement that has
  * already left the warehouse cannot be un-sent by a status: it is left exactly
  * as it is, and the case's audit trail says so, so somebody deals with the
  * parcel rather than the system pretending it never went.
@@ -36,6 +37,7 @@ class CancelExchangeOrder
         protected StockReservations $reservations,
         protected RecordAuditLog $audit,
         protected ExchangePayments $payments,
+        protected GiveBackOrderStock $stock,
     ) {}
 
     /**
@@ -46,6 +48,9 @@ class CancelExchangeOrder
         if ($case->exchange_order_id === null) {
             return false;
         }
+
+        // Its vendor orders before itself, as whatever moves one of them locks them.
+        SupplierFulfilmentCommitment::lockOfOrder(Order::query()->findOrFail($case->exchange_order_id));
 
         /** @var Order $order */
         $order = Order::query()->lockForUpdate()->findOrFail($case->exchange_order_id);
@@ -83,6 +88,9 @@ class CancelExchangeOrder
                 // Already ended another way; nothing left to give back.
             }
         }
+
+        // What staff gave to vendors for it is not wanted any more (2026-12-29).
+        $this->stock->fromVendors($order, $actor, $reason);
 
         $order->forceFill(['cancelled_at' => now(), 'cancellation_reason' => $reason]);
 

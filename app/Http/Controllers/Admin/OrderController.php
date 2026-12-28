@@ -321,7 +321,7 @@ class OrderController extends Controller
                     'platform_fee' => $record->platformFeeLine(),
                     'total' => $record->total->jsonSerialize(),
                 ],
-                'lines' => $record->items->map(function (OrderItem $item) use ($mediaStore, $allocation): array {
+                'lines' => $record->items->map(function (OrderItem $item) use ($record, $mediaStore, $allocation): array {
                     $image = $item->product?->media->first();
                     $allocated = (int) $item->activeAllocations->sum('quantity');
 
@@ -338,7 +338,7 @@ class OrderController extends Controller
                             fn (OrderItemAllocation $held) => $this->allocationSummary($held, $allocation['supplier_pricing'], $allocation['catalog_pricing'], $allocation['commitments']),
                         )->values()->all(),
                         'remaining_quantity' => max(0, $item->quantity - $allocated),
-                        'can_allocate' => $allocation['can'],
+                        'can_allocate' => $allocation['can'] && AllocateOrderLineSource::blocker($record, $item) === null,
                     ];
                 })->values()->all(),
                 'payment' => $payment === null ? null : [
@@ -631,11 +631,9 @@ class OrderController extends Controller
                     )->all(),
                     'allocated_quantity' => (int) $item->activeAllocations->sum('quantity'),
                     'remaining_quantity' => max(0, $item->quantity - (int) $item->activeAllocations->sum('quantity')),
-                    'can_allocate' => $canAllocate,
+                    'can_allocate' => $canAllocate && AllocateOrderLineSource::blocker($record, $item) === null,
                     // A line checkout gave a vendor, followed as any vendor order is (D131).
-                    'vendor_commitment' => $item->activeAllocations->isEmpty()
-                        ? $this->checkoutCommitmentSummary($item, $canViewSupplierPricing, $canManageFulfilmentCommitment)
-                        : null,
+                    'vendor_commitment' => $this->checkoutCommitmentSummary($item, $canViewSupplierPricing, $canManageFulfilmentCommitment),
                 ])->all(),
                 'payment' => $payment === null ? null : [
                     'reference' => $payment->reference,
@@ -1699,7 +1697,8 @@ class OrderController extends Controller
     /**
      * The commitment of a line checkout gave a vendor, with no staff
      * allocation behind it (D131): the vendor accepts it and hands it over
-     * like any other, and staff collect and check it from here.
+     * like any other, and staff collect and check it from here. Beside a source
+     * staff chose, only while it is still to come: they act on it first (2026-12-29).
      *
      * @return array<string, mixed>|null
      */
@@ -1709,17 +1708,13 @@ class OrderController extends Controller
             return null;
         }
 
-        /** @var SupplierFulfilmentCommitment|null $commitment */
-        $commitment = SupplierFulfilmentCommitment::query()
-            ->where('order_item_id', $item->id)
-            ->whereNull('order_item_allocation_id')
-            ->with(['offer.supplier', 'receipt', 'statusHistory.changedBy:id,name'])
-            ->latest('id')
-            ->first();
+        $commitment = SupplierFulfilmentCommitment::fromCheckout($item);
 
-        if ($commitment === null) {
+        if ($commitment === null || (! $commitment->isStillToCome() && $item->activeAllocations->isNotEmpty())) {
             return null;
         }
+
+        $commitment->load(['offer.supplier', 'receipt', 'statusHistory.changedBy:id,name']);
 
         return [
             ...$this->commitmentSummary($commitment, $commitment->offer, $canManage),

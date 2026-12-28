@@ -96,7 +96,9 @@ class FulfilmentController extends MobileController
                 'confirm_handover' => $this->handover->byVendor($model),
                 default => throw new InvalidArgumentException("Unknown fulfilment commitment action [{$validated['action']}]."),
             };
-        } catch (InvalidArgumentException|IllegalStateTransition $exception) {
+        } catch (IllegalStateTransition) {
+            throw ValidationException::withMessages(['action' => __('supplier.fulfilment.moved_on')]);
+        } catch (InvalidArgumentException $exception) {
             throw ValidationException::withMessages(['action' => $exception->getMessage()]);
         }
 

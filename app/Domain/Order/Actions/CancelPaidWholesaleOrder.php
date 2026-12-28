@@ -28,6 +28,7 @@ use App\Domain\Order\Queries\WholesaleOrderPayments;
 use App\Domain\Order\WholesalePlatformFee;
 use App\Domain\PlatformFee\Models\PlatformFeeEntry;
 use App\Domain\Supplier\Actions\CancelSupplierPayable;
+use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
 use App\Domain\Wallet\Models\Wallet;
 use App\Domain\Wallet\WalletPaymentMethod;
 use App\Models\User;
@@ -221,6 +222,9 @@ class CancelPaidWholesaleOrder
         }
 
         return $this->database->transaction(function () use ($order, $actor, $reason, $byStaff, $withCourier) {
+            // Its vendor orders before itself, as whatever moves one of them locks them.
+            SupplierFulfilmentCommitment::lockOfOrder($order);
+
             /** @var Order $locked */
             $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
 

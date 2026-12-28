@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Supplier;
 
+use App\Domain\Supplier\Actions\WithdrawSupplierCommitment;
 use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Supplier\Models\SupplierPayable;
 use App\Domain\Supplier\Queries\SupplierPayableBreakdowns;
@@ -78,7 +79,7 @@ class PayableController extends Controller
                 'history' => $model->statusHistory->map(fn ($change) => [
                     'previous_status' => $change->previous_status?->label(),
                     'new_status' => $change->new_status->label(),
-                    'reason' => $change->reason,
+                    'reason' => WithdrawSupplierCommitment::inWords($change->reason),
                     'changed_at' => $change->changed_at->toIso8601String(),
                 ])->all(),
             ],

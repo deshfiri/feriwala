@@ -11,6 +11,7 @@ use App\Domain\Order\Enums\UnpaidOrderCancellation;
 use App\Domain\Order\Exceptions\OrderRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Supplier\Actions\CancelSupplierPayable;
+use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
 use App\Domain\Wholesale\Actions\CloseOrderedCart;
 use App\Models\User;
 use App\Support\Concurrency\DistributedLock;
@@ -94,6 +95,9 @@ class CancelUnpaidOrder
         $payment = null;
 
         $cancelled = $this->database->transaction(function () use ($order, $why, $actor, $internalNote, $withCourier, &$payment) {
+            // Its vendor orders before itself, as whatever moves one of them locks them.
+            SupplierFulfilmentCommitment::lockOfOrder($order);
+
             /** @var Order|null $locked */
             $locked = Order::query()->lockForUpdate()->find($order->id);
 

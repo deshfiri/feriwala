@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Mobile\Supplier\Fulfilment;
 
+use App\Domain\Supplier\Actions\WithdrawSupplierCommitment;
 use App\Domain\Supplier\Enums\FulfilmentCommitmentStatus;
 use App\Domain\Supplier\Enums\SupplyMode;
 use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
@@ -81,7 +82,7 @@ class SupplierFulfilmentResource extends JsonResource
                 && $offer->lead_time_days === null,
             'expected_ready_at' => $this->expected_ready_at?->toIso8601String(),
             'failed_reason' => $this->failed_reason,
-            'cancelled_reason' => $this->cancelled_reason,
+            'cancelled_reason' => WithdrawSupplierCommitment::inWords($this->cancelled_reason),
             /** The `action` values `advance` accepts right now. */
             'available_actions' => array_values(array_filter(array_map(
                 fn (FulfilmentCommitmentStatus $to) => $actionsByTransition[$to->value] ?? null,

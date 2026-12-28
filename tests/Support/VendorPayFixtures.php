@@ -5,11 +5,14 @@ use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Catalog\Models\Product;
+use App\Domain\Inventory\Models\StockItem;
+use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Inventory\StockReservations;
 use App\Domain\Order\Actions\AllocateOrderLineSource;
 use App\Domain\Order\Enums\AllocationSourceType;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
+use App\Domain\Order\Models\OrderItemAllocation;
 use App\Domain\Payout\Actions\SavePayoutMethod;
 use App\Domain\Payout\Enums\PayoutMethodType;
 use App\Domain\Payout\Enums\PayoutOwnerType;
@@ -269,26 +272,76 @@ function heldVendorPaid(Product ...$lapsed): Order
     return $order->refresh();
 }
 
-/** The vendor takes its order on as far as handing the goods over, and Banij collects them. */
-function heldVendorCollected(): SupplierFulfilmentCommitment
+/** The order is placed and paid, and goes on: its vendor has the four scarves to send. */
+function vendorOrderPaid(): Order
 {
-    $commitment = SupplierFulfilmentCommitment::query()->sole();
+    wholesaleFeePlace()->assertSessionHasNoErrors();
+    $order = wholesaleFeeOrder();
+    wholesaleFeeNotify($order->payment, 'val-'.$order->reference);
 
-    foreach (['confirm', 'mark_ready', 'confirm_handover'] as $action) {
-        test()->actingAs(test()->supplier, 'supplier')
+    return $order->refresh();
+}
+
+/**
+ * The vendor takes these steps with its order, from its own page.
+ *
+ * @param  list<string>  $steps
+ */
+function vendorOrderSteps(SupplierFulfilmentCommitment $commitment, array $steps): void
+{
+    foreach ($steps as $action) {
+        test()->actingAs($commitment->offer->supplier, 'supplier')
             ->post(route('supplier.fulfilment.advance', $commitment->public_id), ['action' => $action])
             ->assertSessionHasNoErrors();
     }
+}
 
+/** The vendor takes its order on as far as handing the goods over, and Banij collects them. The only order unless given one. */
+function heldVendorCollected(?SupplierFulfilmentCommitment $commitment = null): SupplierFulfilmentCommitment
+{
+    $commitment ??= SupplierFulfilmentCommitment::query()->sole();
+
+    vendorOrderSteps($commitment, ['confirm', 'mark_ready', 'confirm_handover']);
     vendorPayStaffPost($commitment, test()->staff, 'admin.orders.lines.fulfilment-commitments.advance', ['action' => 'collect'])->assertSessionHasNoErrors();
 
     return $commitment->refresh();
 }
 
-/** Banij checks the four scarves it collected. */
-function heldVendorCheck(SupplierFulfilmentCommitment $commitment, int $approved = 4): void
+/** Banij checks the goods it collected, and approves them all unless said. */
+function heldVendorCheck(SupplierFulfilmentCommitment $commitment, ?int $approved = null): void
 {
+    $approved ??= $commitment->quantity;
+
     vendorPayStaffPost($commitment, test()->staff, 'admin.orders.lines.fulfilment-commitments.check', [
-        'received' => 4, 'approved' => $approved, 'condition' => $approved === 4 ? 'good' : 'mixed',
+        'received' => $commitment->quantity, 'approved' => $approved, 'condition' => $approved === $commitment->quantity ? 'good' : 'mixed',
     ])->assertSessionHasNoErrors();
+}
+
+function heldVendorLine(Product $product): OrderItem
+{
+    return wholesaleFeeOrder()->items()->where('product_id', $product->id)->sole();
+}
+
+/** Staff give a line of the order another source, for all of it unless said, and in place of one they chose before if named. */
+function heldVendorPick(Product $product, SupplierOffer|Warehouse $source, ?int $quantity = null, ?OrderItemAllocation $replacing = null): OrderItemAllocation
+{
+    return app(AllocateOrderLineSource::class)->handle(
+        heldVendorLine($product),
+        $source instanceof Warehouse ? AllocationSourceType::Warehouse : AllocationSourceType::SupplierOffer,
+        $source->public_id, test()->staff, 'It has them ready.', quantity: $quantity, replacingAllocationId: $replacing?->public_id,
+    );
+}
+
+/** @return array<string, int> what Banij's own warehouse holds of a product, the figures that are not zero */
+function heldVendorShelf(Product $product, ?Warehouse $warehouse = null): array
+{
+    $stock = StockItem::query()->where('product_id', $product->id)->where('warehouse_id', ($warehouse ?? test()->warehouse)->id)->sole();
+
+    return array_filter($stock->buckets());
+}
+
+/** @return array<string, int> what the vendor holds of its scarves, the figures that are not zero */
+function heldVendorStock(?SupplierOffer $offer = null): array
+{
+    return array_filter(($offer ?? test()->offer)->stock->refresh()->buckets());
 }

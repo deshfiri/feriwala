@@ -2,6 +2,7 @@
 
 namespace App\Domain\Supplier\Queries;
 
+use App\Domain\Supplier\Actions\WithdrawSupplierCommitment;
 use App\Domain\Supplier\Enums\FulfilmentCommitmentStatus;
 use App\Domain\Supplier\Enums\SupplierStatusChangeSource;
 use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
@@ -52,7 +53,7 @@ final class StaffCommitmentSummary
             'confirmed_at' => $commitment->confirmed_at?->toIso8601String(),
             'failed_reason' => $commitment->failed_reason,
             'failed_at' => $commitment->failed_at?->toIso8601String(),
-            'cancelled_reason' => $commitment->cancelled_reason,
+            'cancelled_reason' => WithdrawSupplierCommitment::inWords($commitment->cancelled_reason),
             'cancelled_at' => $commitment->cancelled_at?->toIso8601String(),
             'reference' => $commitment->reference,
             'pickup_instructions' => $commitment->pickup_instructions,
@@ -84,7 +85,7 @@ final class StaffCommitmentSummary
                 // reads better than a blank attribution.
                 'changed_by' => self::historyActorLabel($change->changedBy, $change->source),
                 'changed_at' => $change->changed_at->toIso8601String(),
-                'reason' => $change->reason,
+                'reason' => WithdrawSupplierCommitment::inWords($change->reason),
             ])->all(),
         ];
     }

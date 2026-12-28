@@ -350,11 +350,34 @@ class StockReservations
      */
     public function holdUntilDispatch(StockReservation $reservation): StockReservation
     {
-        return $this->locks->run('inventory:reservation:'.$reservation->id, fn () => $this->database->transaction(function () use ($reservation) {
+        return $this->holdOpenEnded($reservation, fn (StockReservation $locked) => $locked->isPartnerSourced());
+    }
+
+    /**
+     * Keep a Vendor's units held for the order line staff gave it, until it hands them over
+     * (2026-12-29: they were held for the fifteen minutes a customer has to pay, and could
+     * then be sold to somebody else while the Vendor prepared them).
+     *
+     * The Vendor's order is what holds them: handing the goods over commits them, and its
+     * end, whoever ends it, gives them back. Idempotent, and a no-op for any other source.
+     */
+    public function holdUntilHandover(StockReservation $reservation): StockReservation
+    {
+        return $this->holdOpenEnded($reservation, fn (StockReservation $locked) => $locked->isSupplierSourced());
+    }
+
+    /**
+     * Take an active reservation of the right source out of the expiry sweep's reach.
+     *
+     * @param  callable(StockReservation): bool  $isRightSource
+     */
+    protected function holdOpenEnded(StockReservation $reservation, callable $isRightSource): StockReservation
+    {
+        return $this->locks->run('inventory:reservation:'.$reservation->id, fn () => $this->database->transaction(function () use ($reservation, $isRightSource) {
             /** @var StockReservation $locked */
             $locked = StockReservation::query()->lockForUpdate()->findOrFail($reservation->id);
 
-            if ($locked->isPartnerSourced() && $locked->status === StockReservationStatus::Active && $locked->expires_at->lessThan(now()->addYears(5))) {
+            if ($isRightSource($locked) && $locked->status === StockReservationStatus::Active && $locked->expires_at->lessThan(now()->addYears(5))) {
                 $locked->forceFill(['expires_at' => now()->addYears(10)])->save();
             }
 

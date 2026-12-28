@@ -23,8 +23,10 @@ use App\Domain\Order\Models\OrderHoldReservation;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderItemAllocation;
 use App\Domain\Order\Models\OrderRedelivery;
-use App\Domain\Supplier\Actions\AdvanceSupplierFulfilmentCommitment;
+use App\Domain\Order\Queries\OrderLineReservation;
 use App\Domain\Supplier\Actions\CancelSupplierPayable;
+use App\Domain\Supplier\Actions\WithdrawSupplierCommitment;
+use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
 use App\Domain\Supplier\Models\SupplierStockMovement;
 use App\Domain\Supplier\SupplierStockLedger;
 use App\Models\User;
@@ -37,8 +39,10 @@ use Carbon\CarbonImmutable;
  * Runs inside the caller's transaction, with the order locked, before the order
  * leaves the warehouse. For each line:
  *
- *   - a source staff assigned to it stands down: its hold is released, a
- *     Vendor's capacity and unpaid payable for it are cancelled;
+ *   - a source staff assigned to it stands down, and its hold is released;
+ *   - what a Vendor was to supply for it is withdrawn, checkout's as well as staff's,
+ *     and its unpaid payable with it. Goods that are with Banij by then stand, and so does
+ *     their source: its check of them pays the Vendor ({@see WithdrawSupplierCommitment});
  *   - units still reserved are released to where they came from;
  *   - units a paid or confirmed order had moved into processing return to
  *     available, through the stock ledger that moved them, under a key. A
@@ -67,7 +71,7 @@ class GiveBackOrderStock
         protected StockReservations $reservations,
         protected StockLedger $ledger,
         protected SupplierStockLedger $vendorLedger,
-        protected AdvanceSupplierFulfilmentCommitment $commitments,
+        protected WithdrawSupplierCommitment $vendorOrders,
         protected CancelSupplierPayable $payables,
         protected MoveReturnedStock $elsewhere,
     ) {}
@@ -93,7 +97,7 @@ class GiveBackOrderStock
         $this->elsewhere->lock(array_values($returning));
 
         foreach ($items as $item) {
-            $this->line($order, $item, $actor, $reason, isset($throughReturns[$item->id]));
+            $this->line($order, $item, $actor, $reason, isset($throughReturns[$item->id]), $withCourier);
 
             if (isset($returning[$item->id])) {
                 $this->elsewhere->handle($returning[$item->id]['returned'], $returning[$item->id]['moved'], $order->reference.': '.$reason, $actor?->id);
@@ -123,17 +127,70 @@ class GiveBackOrderStock
      * One line's, for a change to the order that replaces or removes it (D71).
      *
      * @param  bool  $throughReturn  the units the line took come back, or came back, with its parcel
+     * @param  bool  $withCourier  its goods are with the courier, whether or not a return counts them
      */
-    public function line(Order $order, OrderItem $item, ?User $actor, string $reason, bool $throughReturn = false): void
+    public function line(Order $order, OrderItem $item, ?User $actor, string $reason, bool $throughReturn = false, bool $withCourier = false): void
     {
         foreach ($item->activeAllocations as $allocation) {
-            $this->standDown($allocation, $order, $actor, $reason, $throughReturn);
+            $this->standDown($allocation, $order, $actor, $reason, $throughReturn, $withCourier);
         }
 
         foreach ($this->reservationsOf($item) as $reservation) {
             if (! $this->comesThroughReturn($reservation, $throughReturn)) {
                 $this->giveBack($reservation, $order, $order->reference.': '.$reason);
             }
+        }
+
+        $this->withdrawCheckoutVendor($order, $item, $actor, $reason, $throughReturn || $withCourier);
+    }
+
+    /**
+     * Only what vendors were given for an order, and nothing else it holds: for one that ends
+     * without its stock going back here.
+     *
+     * @param  bool  $goodsAway  what Banij bought for it stays with the order for now: it left with
+     *                           the parcel, or is still set aside for it
+     */
+    public function fromVendors(Order $order, ?User $actor, string $reason, bool $goodsAway = false): void
+    {
+        foreach (SupplierFulfilmentCommitment::query()->ofOrder($order)->orderBy('id')->get() as $vendorOrder) {
+            $this->fromVendor($vendorOrder, $order, $actor, $reason, $goodsAway);
+        }
+    }
+
+    /** One vendor order, checkout's or staff's: withdrawn, and the units held for it are the vendor's to sell again. */
+    public function fromVendor(SupplierFulfilmentCommitment $vendorOrder, Order $order, ?User $actor, string $reason, bool $goodsAway = false): void
+    {
+        $allocation = $vendorOrder->allocation;
+
+        if ($allocation?->status === AllocationStatus::Active) {
+            $this->standDown($allocation, $order, $actor, $reason, withCourier: $goodsAway);
+
+            return;
+        }
+
+        if ($vendorOrder->isWithVendor()) {
+            $held = match (true) {
+                $allocation !== null => $allocation->reservation,
+                $vendorOrder->orderItem !== null => OrderLineReservation::current($vendorOrder->orderItem),
+                default => null,
+            };
+
+            if ($held?->isSupplierSourced() === true) {
+                $this->giveBack($held, $order, $order->reference.': '.$reason);
+            }
+        }
+
+        $this->vendorOrders->handle($vendorOrder, $actor, $order->reference.': '.$reason, $goodsAway);
+    }
+
+    /** The vendor checkout gave the line to, if it gave it to one. */
+    protected function withdrawCheckoutVendor(Order $order, OrderItem $item, ?User $actor, string $reason, bool $goodsAway = false): void
+    {
+        $vendorOrder = $item->isSupplierBacked() ? SupplierFulfilmentCommitment::fromCheckout($item) : null;
+
+        if ($vendorOrder !== null) {
+            $this->vendorOrders->handle($vendorOrder, $actor, $order->reference.': '.$reason, $goodsAway);
         }
     }
 
@@ -240,16 +297,19 @@ class GiveBackOrderStock
             ->get();
     }
 
-    protected function standDown(OrderItemAllocation $allocation, Order $order, ?User $actor, string $reason, bool $throughReturn = false): void
+    protected function standDown(OrderItemAllocation $allocation, Order $order, ?User $actor, string $reason, bool $throughReturn = false, bool $withCourier = false): void
     {
         if ($allocation->reservation !== null && ! $this->comesThroughReturn($allocation->reservation, $throughReturn)) {
             $this->giveBack($allocation->reservation, $order, $order->reference.': '.$reason);
         }
 
-        $commitment = $allocation->fulfilmentCommitment;
+        $vendorOrder = $allocation->fulfilmentCommitment;
 
-        if ($commitment !== null && ! $commitment->status->isTerminal()) {
-            $this->commitments->cancel($commitment, $actor, 'The order changed: '.$reason);
+        // Banij has the vendor's goods: they are still to be checked or paid for, or were, so
+        // the source they came from stays on the line for staff to do it (2026-12-29: the
+        // order could not be cancelled at all while they were being checked).
+        if ($vendorOrder !== null && $this->vendorOrders->handle($vendorOrder, $actor, $order->reference.': '.$reason, $throughReturn || $withCourier)) {
+            return;
         }
 
         if ($allocation->payable !== null) {

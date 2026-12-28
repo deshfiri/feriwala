@@ -43,8 +43,10 @@ use App\Domain\Supplier\Actions\AllocateSupplierOrderLine;
 use App\Domain\Supplier\Actions\CancelSupplierPayable;
 use App\Domain\Supplier\Actions\QualifySupplierPayablePayment;
 use App\Domain\Supplier\Data\SupplierAllocation;
+use App\Domain\Supplier\Enums\FulfilmentCommitmentStatus;
 use App\Domain\Supplier\Enums\PayableStatus;
 use App\Domain\Supplier\Exceptions\SupplierAllocationRefused;
+use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
 use App\Domain\Supplier\Models\SupplierPayable;
 use App\Domain\Wholesale\WholesaleCouponRevaluation;
 use App\Models\User;
@@ -156,9 +158,10 @@ class AmendWholesaleOrder
 
     /**
      * Run `$work` as the only thing changing this order, in one transaction with
-     * the order locked. Everything else is locked after it, in one order — a
-     * waiting change, the payments, the stock, and the wallet last — so two ways
-     * of changing orders never wait on each other.
+     * the order locked. What vendors were given for it is locked before it, as
+     * whatever moves one of them does. Everything else is locked after it, in one
+     * order — a waiting change, the payments, the stock, and the wallet last — so
+     * two ways of changing orders never wait on each other.
      *
      * @template T
      *
@@ -173,9 +176,11 @@ class AmendWholesaleOrder
         try {
             return $this->lock->run(
                 key: 'order-revision:'.$order->id,
-                callback: fn () => $this->database->transaction(
-                    fn () => $work(Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail()),
-                ),
+                callback: fn () => $this->database->transaction(function () use ($order, $work) {
+                    SupplierFulfilmentCommitment::lockOfOrder($order);
+
+                    return $work(Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail());
+                }),
                 ttlSeconds: 60,
                 waitSeconds: 10,
             );
@@ -298,6 +303,9 @@ class AmendWholesaleOrder
      */
     protected function apply(User $actor, Order $order, OrderAmendment $request, bool $preview, bool $byAccount, ?Payment $paidOnline = null, ?Money $agreed = null, bool $making = false, ?Closure $beforeMoney = null): array
     {
+        // Held already when saving; looking at what a change would do takes the same locks.
+        SupplierFulfilmentCommitment::lockOfOrder($order);
+
         /** @var Order $locked */
         $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
 
@@ -511,8 +519,10 @@ class AmendWholesaleOrder
             $this->assertSourceMayMove($entry);
         }
 
-        // Which lines hold units now, in their own name or through a source staff chose.
+        // Which lines hold units now, in their own name or through a source staff chose,
+        // and which of them Banij bought from a vendor.
         $held = [];
+        $bought = [];
 
         // Everything goes back before anything is taken, so units one line gives
         // up are there for another line of the same product.
@@ -524,13 +534,22 @@ class AmendWholesaleOrder
             }
 
             $held[$item->id] = $item->stock_reservation_id !== null || $item->activeAllocations()->exists();
+            $bought[$item->id] = $this->wasBought($item);
             $hold = OrderLineReservation::current($item);
+
+            // The checkout's, and any a source staff chose raised: none is owed for units no
+            // longer here. A vendor's goes with its order; one with none of its own, after it.
+            $owed = SupplierPayable::query()->where('order_item_id', $item->id)
+                ->whereIn('status', [PayableStatus::Pending->value, PayableStatus::OnHold->value])
+                ->orderBy('id')
+                ->get();
 
             $this->stock->line($order, $item->load(['stockReservation', 'activeAllocations']), $actor, $why);
 
-            // The checkout's, and any a source staff chose raised: none is owed for units no longer here.
-            foreach (SupplierPayable::query()->where('order_item_id', $item->id)->orderBy('id')->get() as $payable) {
-                if ($this->cancelPayable->cancelOne($payable, $order->reference.': '.$why, $actor->id)) {
+            foreach ($owed as $payable) {
+                $this->cancelPayable->cancelOne($payable, $order->reference.': '.$why, $actor->id);
+
+                if ($payable->refresh()->status === PayableStatus::Cancelled) {
                     $this->adjust($revision, RevisionAdjustmentKind::SupplierPayableCancelled, null, null, $payable, ['sku' => $entry['sku']]);
                 }
             }
@@ -545,7 +564,8 @@ class AmendWholesaleOrder
 
         foreach ($introduced as $entry) {
             $lineNumber++;
-            [$reservation, $allocation] = $this->hold($order, $entry['line'], $lineNumber, hadStock: $held[$entry['item']->id ?? 0] ?? false);
+            $replaces = $entry['item']->id ?? 0;
+            [$reservation, $allocation] = $this->hold($order, $entry['line'], $lineNumber, hadStock: $held[$replaces] ?? false, bought: $bought[$replaces] ?? false);
             $item = $this->write($order, $revision, $entry['line'], $entry['item'], $lineNumber, $reservation, $allocation);
 
             if ($reservation !== null) {
@@ -573,10 +593,22 @@ class AmendWholesaleOrder
         $this->qualifyPayable->handle($order, $order->paid_at);
     }
 
+    /** Whether Banij bought goods for the line from a vendor: checked, approved and paid for. */
+    protected function wasBought(OrderItem $item): bool
+    {
+        return SupplierFulfilmentCommitment::query()
+            ->where('order_item_id', $item->id)
+            ->whereIn('status', [FulfilmentCommitmentStatus::Approved->value, FulfilmentCommitmentStatus::Completed->value])
+            ->exists();
+    }
+
     /**
      * A price or a discount moves no units. Where a Vendor supplies the line, or
      * staff chose where it comes from, changing only what it costs would undo
      * that arrangement, and the Vendor's agreed rate with it: refused, and said.
+     *
+     * Nor does a line change while its Vendor's goods are being checked: how many of them
+     * Banij takes, and pays for, is not known yet (2026-12-29: it failed with an error page).
      *
      * @param  array{item: OrderItem|null, line: WholesaleChangeLine|null, change: RevisionLineChange|null, sku: string}  $entry
      *
@@ -585,6 +617,10 @@ class AmendWholesaleOrder
     protected function assertSourceMayMove(array $entry): void
     {
         $item = $entry['item'];
+
+        if ($item !== null && $this->goodsAreBeingChecked($item)) {
+            throw new OrderRevisionRefused('line_goods_being_checked', __('orders.revision.refused.line_goods_being_checked', ['sku' => $item->sku]), 'lines');
+        }
 
         if ($item === null || $entry['line'] === null || $item->quantity !== $entry['line']->quantity) {
             return;
@@ -600,26 +636,42 @@ class AmendWholesaleOrder
         }
     }
 
+    protected function goodsAreBeingChecked(OrderItem $item): bool
+    {
+        return SupplierFulfilmentCommitment::query()->where('order_item_id', $item->id)->get()
+            ->contains(fn (SupplierFulfilmentCommitment $vendorOrder) => $vendorOrder->goodsAreBeingChecked());
+    }
+
     /**
      * Hold a new line's stock as placing the order does — a Vendor's offer where
      * the product has one, Banij's own otherwise — and commit it, as its payment
      * did for the rest.
      *
      * @param  bool  $hadStock  whether the line it replaces held units: they were just given back, so it never goes on with none
+     * @param  bool  $bought  whether Banij bought that line's units from a Vendor: they are its own
+     *                        stock by now, and are not bought a second time
      * @return array{0: StockReservation|null, 1: SupplierAllocation|null}
      *
      * @throws OrderRevisionRefused
      */
-    protected function hold(Order $order, WholesaleChangeLine $line, int $lineNumber, bool $hadStock): array
+    protected function hold(Order $order, WholesaleChangeLine $line, int $lineNumber, bool $hadStock, bool $bought): array
     {
+        $reference = $order->reference.'-L'.$lineNumber;
+
         try {
+            if ($bought && $this->reservations->canReserve($line->product, $line->variant, $line->quantity, $order->businessAccount)) {
+                $reservation = $this->reservations->reserve($line->product, $line->variant, $line->quantity, ReservationKind::OnlinePayment, $reference, $order->businessAccount);
+
+                return [$this->reservations->commit($reservation), null];
+            }
+
             [$reservation, $allocation] = $this->allocate->handle(
                 $line->product,
                 $line->variant,
                 $line->quantity,
                 $line->subtotal->currency,
                 ReservationKind::OnlinePayment,
-                $order->reference.'-L'.$lineNumber,
+                $reference,
                 $order->businessAccount,
             );
 

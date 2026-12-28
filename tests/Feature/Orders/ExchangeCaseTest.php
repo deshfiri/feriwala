@@ -34,6 +34,7 @@ use App\Domain\Location\Enums\BdLocationType;
 use App\Domain\Location\Models\AddressDistrict;
 use App\Domain\Location\Models\BdLocation;
 use App\Domain\Order\Actions\AdvanceOrderDeliveryStatus;
+use App\Domain\Order\Actions\AllocateOrderLineSource;
 use App\Domain\Order\Actions\CancelExchangeOrder;
 use App\Domain\Order\Actions\ChangeExchangeDeliveryBearer;
 use App\Domain\Order\Actions\ChangeReturnResponsibility;
@@ -65,6 +66,7 @@ use App\Domain\Order\Data\ReturnedLine;
 use App\Domain\Order\Data\ReturnSubmission;
 use App\Domain\Order\Data\WebsiteOrderSubmission;
 use App\Domain\Order\DispatchGate;
+use App\Domain\Order\Enums\AllocationSourceType;
 use App\Domain\Order\Enums\ChargeResponsibility;
 use App\Domain\Order\Enums\DeliveryOutcome;
 use App\Domain\Order\Enums\ExchangeDeliveryBearer;
@@ -111,6 +113,10 @@ use App\Domain\Reporting\Data\DashboardFilters;
 use App\Domain\Reporting\Queries\BanijRevenueMetrics;
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
+use App\Domain\Supplier\Enums\FulfilmentCommitmentStatus;
+use App\Domain\Supplier\Enums\PayableStatus;
+use App\Domain\Supplier\Enums\SupplierStatus;
+use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Wallet\Enums\LedgerTransactionType;
 use App\Domain\Wallet\Models\LedgerEntry;
 use App\Domain\Website\Actions\DeleteProductFromWebsite;
@@ -572,6 +578,20 @@ describe('releasing the replacement', function () {
         app(DecideOrderReturn::class)->reject($this->manager, $case, 'The photos show ordinary wear.');
 
         expect($case->exchangeOrder->refresh()->status)->toBe(OrderStatus::Cancelled);
+    });
+
+    it('withdraws what a vendor was given for the replacement when the request is refused', function () {
+        $case = exAsk(exDeliveredOrder());
+        $line = $case->exchangeOrder->items()->sole();
+        $offer = supplierTestOffer(Supplier::factory()->create(['status' => SupplierStatus::Approved]), $line->product);
+        supplierTestOfferPriceVersion($offer);
+        $given = app(AllocateOrderLineSource::class)->handle($line, AllocationSourceType::SupplierOffer, $offer->public_id, $this->manager, 'From the vendor.');
+
+        app(DecideOrderReturn::class)->reject($this->manager, $case, 'The photos show ordinary wear.');
+
+        expect($given->fulfilmentCommitment?->refresh()->status)->toBe(FulfilmentCommitmentStatus::Cancelled)
+            ->and($given->payable?->refresh()->status)->toBe(PayableStatus::Cancelled)
+            ->and(array_filter($offer->stock->refresh()->buckets()))->toBe(['available' => 10]);
     });
 
     it('cancels the replacement, and sends nothing, when the goods fail inspection', function () {

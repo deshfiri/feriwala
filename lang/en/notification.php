@@ -412,6 +412,10 @@ return [
             'title' => 'New order to supply',
             'description' => 'Banij has given you an order to supply. Open it to see the product, quantity and your price.',
         ],
+        'supplier.order_withdrawn' => [
+            'title' => 'An order was cancelled',
+            'description' => 'Banij no longer needs these goods, so do not prepare or send them. Open the order to see which one it was.',
+        ],
         'supplier.fulfilment_commitment_expired' => [
             'title' => 'A fulfilment commitment was cancelled',
             'description' => 'You did not confirm it before the deadline, so it has been cancelled and returned to staff for reassignment.',

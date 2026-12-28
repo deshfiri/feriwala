@@ -19,6 +19,7 @@ use App\Domain\Order\Enums\CourierReturnStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Exceptions\AllocationRefused;
 use App\Domain\Order\Models\CourierReturn;
@@ -30,11 +31,12 @@ use App\Domain\Order\Policies\OrderPolicy;
 use App\Domain\Order\Queries\AllocationSourceCandidates;
 use App\Domain\Order\Queries\OrderLineReservation;
 use App\Domain\Supplier\Actions\AccrueSupplierPayable;
-use App\Domain\Supplier\Actions\AdvanceSupplierFulfilmentCommitment;
 use App\Domain\Supplier\Actions\CancelSupplierPayable;
 use App\Domain\Supplier\Actions\RecordSupplierFulfilmentCommitment;
+use App\Domain\Supplier\Actions\WithdrawSupplierCommitment;
 use App\Domain\Supplier\Enums\SupplyMode;
 use App\Domain\Supplier\Exceptions\FulfilmentCapacityExhausted;
+use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
 use App\Domain\Supplier\Models\SupplierOffer;
 use App\Models\User;
 use App\Support\Concurrency\DistributedLock;
@@ -85,6 +87,15 @@ use Illuminate\Support\Str;
  * unique index allows one `active` allocation per line, and one live payable
  * per line.
  *
+ * A Vendor that still has the line is told it is not needed any more; goods Banij bought
+ * from it stay bought, and go into Banij's stock ({@see WithdrawSupplierCommitment}).
+ *
+ * ### What it refuses ({@see blocker()}, 2026-12-29)
+ *
+ * A line whose order has ended: nobody would get the goods. A line that checkout gave to a
+ * Vendor who is still to send it, as it would then come from both; staff cancel the
+ * Vendor's order first. And one whose Vendor's goods are being checked, until they are.
+ *
  * ### The line's own hold
  *
  * A wholesale line usually has Banij's stock set aside for it already, in the
@@ -111,7 +122,7 @@ class AllocateOrderLineSource
         protected AccrueSupplierPayable $payables,
         protected CancelSupplierPayable $cancellations,
         protected RecordSupplierFulfilmentCommitment $commitments,
-        protected AdvanceSupplierFulfilmentCommitment $advanceCommitment,
+        protected WithdrawSupplierCommitment $vendorOrders,
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
         protected DistributedLock $lock,
@@ -157,6 +168,25 @@ class AllocateOrderLineSource
     }
 
     /**
+     * Why no source at all may be chosen for the line now, in the reader's language, or null
+     * when one may be. The order page offers none then.
+     */
+    public static function blocker(Order $order, OrderItem $line): ?string
+    {
+        if ($order->stage === OrderStage::Cancelled) {
+            return __('orders.admin.refused.order_ended');
+        }
+
+        $vendorOrder = $line->isSupplierBacked() ? SupplierFulfilmentCommitment::fromCheckout($line) : null;
+
+        if ($vendorOrder === null || ! $vendorOrder->isStillToCome()) {
+            return null;
+        }
+
+        return __($vendorOrder->goodsAreBeingChecked() ? 'orders.admin.refused.vendor_goods_being_checked' : 'orders.admin.refused.vendor_has_line');
+    }
+
+    /**
      * @throws AllocationRefused
      */
     protected function allocate(
@@ -170,7 +200,8 @@ class AllocateOrderLineSource
         ?string $replacingAllocationId,
     ): OrderItemAllocation {
         return $this->database->transaction(function () use ($line, $sourceType, $sourceId, $actor, $reason, $override, $quantity, $replacingAllocationId) {
-            // The order first, as everything that changes it does.
+            // Its vendor orders, then the order, as everything that changes it does.
+            SupplierFulfilmentCommitment::lockOfOrder($line->order);
             $order = $line->order()->lockForUpdate()->firstOrFail();
             /** @var OrderItem $locked */
             $locked = OrderItem::query()->lockForUpdate()->findOrFail($line->id);
@@ -205,6 +236,12 @@ class AllocateOrderLineSource
                 throw AllocationRefused::because('The parcel of this order came back and its units are in stock again, so its source can no longer be changed.');
             }
 
+            $blocker = self::blocker($order, $locked);
+
+            if ($blocker !== null) {
+                throw AllocationRefused::because($blocker);
+            }
+
             $activeAllocations = OrderItemAllocation::query()
                 ->where('order_item_id', $locked->id)
                 ->where('status', AllocationStatus::Active)
@@ -217,6 +254,10 @@ class AllocateOrderLineSource
 
             if ($replacingAllocationId !== null && $replacing === null) {
                 throw AllocationRefused::because('The allocation being replaced is no longer active.');
+            }
+
+            if ($replacing?->fulfilmentCommitment?->goodsAreBeingChecked() === true) {
+                throw AllocationRefused::because(__('orders.admin.refused.vendor_goods_being_checked'));
             }
 
             // Re-confirming an already-active exact source, when nothing is
@@ -310,9 +351,10 @@ class AllocateOrderLineSource
     /**
      * Give up the source a line was on, so a different one can take it.
      *
-     * Reservation released and payable cancelled together — a released
-     * reservation with a live payable would owe a Supplier for stock nobody is
-     * holding, and the reverse would hold stock nobody is paying for.
+     * Reservation released, and the Vendor's order and payable ended together — a
+     * released reservation with a live payable would owe a Supplier for stock nobody is
+     * holding, and the reverse would hold stock nobody is paying for. What Banij bought
+     * from it already stays paid for, and is Banij's to keep.
      *
      * `$keeps` is the line's own hold, which is not this source's to give up: it
      * moves with the next pick, stays with the line, or was let go already.
@@ -328,16 +370,11 @@ class AllocateOrderLineSource
         // A non-ready-stock allocation never held a reservation at all (see
         // commitTo()) -- its capacity commitment is what standing down must
         // release instead, correction 10.
-        $commitment = $current->fulfilmentCommitment;
-
-        if ($commitment !== null && ! $commitment->status->isTerminal()) {
-            $this->advanceCommitment->cancel($commitment, $actor, 'Line reallocated to another source: '.$reason);
-        }
-
-        $payable = $current->payable;
-
-        if ($payable !== null) {
-            $this->cancellations->cancelOne($payable, 'Line reallocated to another source: '.$reason, $actor->id);
+        if ($current->fulfilmentCommitment !== null) {
+            $this->vendorOrders->handle($current->fulfilmentCommitment, $actor, $order->reference.': the line was given to another source. '.$reason);
+        } elseif ($current->payable !== null) {
+            // Given to a Vendor before it accepted its lines (D131): only a payable stands for it.
+            $this->cancellations->cancelOne($current->payable, 'Line reallocated to another source: '.$reason, $actor->id);
         }
 
         $current->forceFill([
@@ -416,6 +453,12 @@ class AllocateOrderLineSource
             $asItsHold && $warehouse !== null => $this->holdThere($line, $held, $warehouse, $linkedStockItem, $actor, $reason),
             default => $this->reserve($line, $offer, $warehouse, $linkedStockItem, $quantity, ReservationKind::OnlinePayment, $key),
         };
+
+        // A Vendor's units are held as long as its order for them stands, not for the
+        // minutes a customer has to pay (2026-12-29).
+        if ($reservation !== null && $offer !== null) {
+            $this->reservations->holdUntilHandover($reservation);
+        }
 
         // A part of a line nothing else holds, from a Banij warehouse: these units
         // are all that is set aside for it (found 2026-12-17: the hold lapsed and the
