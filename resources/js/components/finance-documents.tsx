@@ -50,7 +50,8 @@ export function FinanceDocumentsFrame({
     counts: Record<string, number>;
     status: string | null;
     onStatus: (status: string | undefined) => void;
-    children: ReactNode;
+    /** The list itself, with the tabs and states at the top of its card. */
+    children: (board: ReactNode) => ReactNode;
 }) {
     const { t, locale } = useTranslation();
     const opening = useOpeningPath();
@@ -91,38 +92,38 @@ export function FinanceDocumentsFrame({
                 />
             </StatCardGrid>
 
-            <ListBoard>
-                <BoardSections
-                    data-stays="documents-tabs"
-                    kind="nav"
-                    label={t('package.documents.title')}
-                    items={tabs.map(({ key, href }) => ({
-                        key,
-                        label: t(`package.documents.tabs.${key}`),
-                        active: key === lit,
-                        href,
-                        prefetch: true,
-                        test: `documents-tab-${key}`,
-                    }))}
-                />
-                <BoardTiles
-                    label={t('package.invoices.status')}
-                    items={[
-                        { value: 'all', label: t('package.documents.all') },
-                        ...states,
-                    ].map(({ value, label }) => ({
-                        key: value,
-                        label,
-                        count: counts[value] ?? 0,
-                        active: value === (status ?? 'all'),
-                        onSelect: () =>
-                            onStatus(value === 'all' ? undefined : value),
-                        test: `documents-state-${value}`,
-                    }))}
-                />
-            </ListBoard>
-
-            {children}
+            {children(
+                <ListBoard>
+                    <BoardSections
+                        data-stays="documents-tabs"
+                        kind="nav"
+                        label={t('package.documents.title')}
+                        items={tabs.map(({ key, href }) => ({
+                            key,
+                            label: t(`package.documents.tabs.${key}`),
+                            active: key === lit,
+                            href,
+                            prefetch: true,
+                            test: `documents-tab-${key}`,
+                        }))}
+                    />
+                    <BoardTiles
+                        label={t('package.invoices.status')}
+                        items={[
+                            { value: 'all', label: t('package.documents.all') },
+                            ...states,
+                        ].map(({ value, label }) => ({
+                            key: value,
+                            label,
+                            count: counts[value] ?? 0,
+                            active: value === (status ?? 'all'),
+                            onSelect: () =>
+                                onStatus(value === 'all' ? undefined : value),
+                            test: `documents-state-${value}`,
+                        }))}
+                    />
+                </ListBoard>,
+            )}
         </PageContainer>
     );
 }

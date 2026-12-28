@@ -236,7 +236,7 @@ export default function LearningCenter({
                         </div>
                     </div>
 
-                    <ListBoard>
+                    <ListBoard framed>
                         <BoardTiles
                             label={t('learning.filter.label')}
                             items={LEARNING.map((learning) => ({

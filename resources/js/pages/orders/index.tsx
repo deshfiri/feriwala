@@ -439,31 +439,38 @@ export default function OrdersIndex({
                     }
                 />
 
-                <OrderStageBoard
-                    sectionsLabel={t('orders.unified.list_sections.label')}
-                    sections={SECTIONS.map((section) => {
-                        const key = section ?? 'all';
-
-                        return {
-                            key,
-                            label: t(
-                                `orders.unified.list_sections.short.${key}`,
-                            ),
-                            count: section_counts[key],
-                            active: (filters.section ?? null) === section,
-                            onSelect: () => openSection(section),
-                            test: `order-section-${key}`,
-                        };
-                    })}
-                    stages={tabs}
-                    counts={counts}
-                    active={filters.status ?? 'all'}
-                    onOpen={(stage) =>
-                        setFilter('status', stage === 'all' ? undefined : stage)
-                    }
-                />
-
                 <DataTable
+                    board={
+                        <OrderStageBoard
+                            sectionsLabel={t(
+                                'orders.unified.list_sections.label',
+                            )}
+                            sections={SECTIONS.map((section) => {
+                                const key = section ?? 'all';
+
+                                return {
+                                    key,
+                                    label: t(
+                                        `orders.unified.list_sections.short.${key}`,
+                                    ),
+                                    count: section_counts[key],
+                                    active:
+                                        (filters.section ?? null) === section,
+                                    onSelect: () => openSection(section),
+                                    test: `order-section-${key}`,
+                                };
+                            })}
+                            stages={tabs}
+                            counts={counts}
+                            active={filters.status ?? 'all'}
+                            onOpen={(stage) =>
+                                setFilter(
+                                    'status',
+                                    stage === 'all' ? undefined : stage,
+                                )
+                            }
+                        />
+                    }
                     columns={columns}
                     paginator={orders}
                     rowKey={(row) => `${row.kind}-${row.id}`}

@@ -148,62 +148,67 @@ export default function Invoices({
                 status={filters.status}
                 onStatus={(status) => setFilter('status', status)}
             >
-                <DataTable
-                    columns={columns}
-                    paginator={invoices}
-                    rowKey={(invoice) => invoice.id}
-                    caption={t('package.invoices.title')}
-                    searchPlaceholder={t('package.documents.search_invoices')}
-                    onlyReload={['invoices', 'filters', 'counts']}
-                    activeFilters={
-                        [filters.from, filters.to].filter(Boolean).length
-                    }
-                    inlineFilters
-                    filters={
-                        <>
-                            <DocumentDateRange
-                                filters={filters}
-                                setFilter={setFilter}
+                {(board) => (
+                    <DataTable
+                        board={board}
+                        columns={columns}
+                        paginator={invoices}
+                        rowKey={(invoice) => invoice.id}
+                        caption={t('package.invoices.title')}
+                        searchPlaceholder={t(
+                            'package.documents.search_invoices',
+                        )}
+                        onlyReload={['invoices', 'filters', 'counts']}
+                        activeFilters={
+                            [filters.from, filters.to].filter(Boolean).length
+                        }
+                        inlineFilters
+                        filters={
+                            <>
+                                <DocumentDateRange
+                                    filters={filters}
+                                    setFilter={setFilter}
+                                />
+                            </>
+                        }
+                        renderCard={(invoice) => (
+                            <div className="space-y-2">
+                                <div className="flex items-start justify-between gap-2">
+                                    <Link
+                                        href={invoiceShow(invoice.id)}
+                                        className="font-medium"
+                                    >
+                                        {invoice.number}
+                                    </Link>
+                                    {paid(invoice)}
+                                </div>
+                                <p className="text-muted-foreground text-sm">
+                                    {invoice.purpose_label} ·{' '}
+                                    {date(invoice.issued_at)}
+                                </p>
+                                <div className="flex items-center justify-between gap-2">
+                                    <MoneyAmount amount={invoice.total} />
+                                    {actions(invoice)}
+                                </div>
+                            </div>
+                        )}
+                        emptyState={
+                            <EmptyState
+                                icon={ReceiptText}
+                                title={t(
+                                    filtered
+                                        ? 'package.documents.no_match'
+                                        : 'package.invoices.empty_title',
+                                )}
+                                description={t(
+                                    filtered
+                                        ? 'common.table.no_results'
+                                        : 'package.invoices.empty_description',
+                                )}
                             />
-                        </>
-                    }
-                    renderCard={(invoice) => (
-                        <div className="space-y-2">
-                            <div className="flex items-start justify-between gap-2">
-                                <Link
-                                    href={invoiceShow(invoice.id)}
-                                    className="font-medium"
-                                >
-                                    {invoice.number}
-                                </Link>
-                                {paid(invoice)}
-                            </div>
-                            <p className="text-muted-foreground text-sm">
-                                {invoice.purpose_label} ·{' '}
-                                {date(invoice.issued_at)}
-                            </p>
-                            <div className="flex items-center justify-between gap-2">
-                                <MoneyAmount amount={invoice.total} />
-                                {actions(invoice)}
-                            </div>
-                        </div>
-                    )}
-                    emptyState={
-                        <EmptyState
-                            icon={ReceiptText}
-                            title={t(
-                                filtered
-                                    ? 'package.documents.no_match'
-                                    : 'package.invoices.empty_title',
-                            )}
-                            description={t(
-                                filtered
-                                    ? 'common.table.no_results'
-                                    : 'package.invoices.empty_description',
-                            )}
-                        />
-                    }
-                />
+                        }
+                    />
+                )}
             </FinanceDocumentsFrame>
         </>
     );

@@ -82,7 +82,7 @@ export type TicketStatItem = {
 };
 
 /**
- * The ticket counts at the top of both support lists, on the board every list
+ * The ticket counts at the top of both support lists' own card, on the board every list
  * has: a thin tile per status (and, for staff, their own queues).
  */
 export function TicketTabs({

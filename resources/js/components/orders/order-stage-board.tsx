@@ -15,7 +15,7 @@ export type OrderStageTab = {
 };
 
 /**
- * Which orders, all in one place above the list: its sections along the top,
+ * Which orders, all in one place at the top of the list's card: its sections along the top,
  * then a thin tile for each step, and the exceptions on the line under them.
  * The same board for Banij staff and for a partner's own orders. Nothing in it
  * scrolls sideways or waits in a menu.
@@ -75,7 +75,7 @@ export default function OrderStageBoard({
         <ListBoard>
             <BoardSections label={sectionsLabel} items={sections} />
 
-            <div className="flex flex-col gap-1 p-1.5 @min-[44rem]:p-2 @min-[62rem]:grid @min-[62rem]:grid-cols-[repeat(8,minmax(0,auto))] @min-[62rem]:gap-1 @min-[76rem]:gap-1.5">
+            <div className="flex flex-col gap-1 px-4 py-3 @min-[62rem]:grid @min-[62rem]:grid-cols-[repeat(8,minmax(0,auto))] @min-[62rem]:gap-1 @min-[76rem]:gap-1.5">
                 <div
                     role="tablist"
                     aria-label={t('orders.admin.tabs.steps')}

@@ -471,6 +471,29 @@ describe('DataTable column choices', () => {
     });
 });
 
+describe('the board of a list', () => {
+    it('is the top of the list’s own card, over the search', () => {
+        const { container } = render(
+            <DataTable
+                columns={columns}
+                paginator={paginator()}
+                rowKey={(row) => row.id}
+                board={<div data-test="board" />}
+            />,
+        );
+
+        const card = container.firstElementChild!;
+        const board = card.querySelector('[data-test="board"]')!;
+
+        expect(card).toHaveClass('rounded-xl', 'border');
+        expect(board.parentElement).toBe(card);
+        expect(board.nextElementSibling).toHaveAttribute(
+            'data-slot',
+            'data-table-toolbar',
+        );
+    });
+});
+
 describe('TablePagination', () => {
     it('says which page of how many, between previous and next', () => {
         const onPageChange = vi.fn();

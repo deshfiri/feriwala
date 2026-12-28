@@ -22,20 +22,26 @@ export type BoardItem = {
 type BoardKind = 'tabs' | 'nav' | 'toggles';
 
 /**
- * Which part of a list is shown, in one card above it (owner, 2026-12-29):
+ * Which part of a list is shown, at the top of the list's own card (the
+ * `board` of a `DataTable`; owner, 2026-12-29):
  * the sections of a list on a line of their own ({@see BoardSections}), and a
  * thin tile for each status with how many it holds ({@see BoardTiles}). The
  * same board on every panel, for staff, partners and vendors alike: no icons,
  * nothing that scrolls sideways, and the open choice in the brand colour.
+ * `framed` gives it a card of its own, over a list that is not in one.
  */
 export default function ListBoard({
+    framed = false,
     className,
     ...props
-}: ComponentProps<'div'>) {
+}: ComponentProps<'div'> & { framed?: boolean }) {
     return (
         <div
             className={cn(
-                'bg-card @container overflow-hidden rounded-xl border shadow-sm',
+                '@container',
+                framed
+                    ? 'bg-card overflow-hidden rounded-xl border shadow-sm'
+                    : 'border-b',
                 className,
             )}
             {...props}
@@ -71,7 +77,7 @@ export function BoardCount({ value }: { value: number }) {
 
 /**
  * The sections of a list along the top of the board, the open one underlined.
- * On a phone they share its width, each count under its name.
+ * On a phone they share its width.
  */
 export function BoardSections({
     items,
@@ -89,7 +95,7 @@ export function BoardSections({
         <BoardRow
             kind={kind}
             label={label}
-            className="grid auto-cols-fr grid-flow-col not-last:border-b not-last:*:-mb-px @min-[44rem]:flex @min-[44rem]:pl-2"
+            className="grid auto-cols-fr grid-flow-col not-last:border-b not-last:*:-mb-px @min-[44rem]:flex @min-[44rem]:gap-7 @min-[44rem]:px-4"
             {...props}
         >
             {items.map((item) => (
@@ -98,7 +104,7 @@ export function BoardSections({
                     item={item}
                     kind={kind}
                     className={cn(
-                        'focus-visible:ring-ring/50 flex h-13 flex-col items-center justify-center border-b-2 px-1 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset @min-[44rem]:flex-row @min-[44rem]:gap-2 @min-[44rem]:px-4',
+                        'focus-visible:ring-ring/50 flex h-9 items-center justify-center gap-1.5 border-b-2 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset @min-[22rem]:text-sm @min-[44rem]:gap-2',
                         item.active
                             ? 'border-brand text-brand'
                             : 'text-muted-foreground hover:text-foreground border-transparent',
@@ -139,7 +145,7 @@ export function BoardTiles({
             kind={kind}
             label={label}
             className={cn(
-                'grid grid-cols-2 gap-1 p-1.5 sm:grid-cols-4 @min-[44rem]:gap-1.5 @min-[44rem]:p-2 @min-[62rem]:flex @min-[62rem]:flex-wrap max-sm:[&>:first-child:nth-last-child(odd)]:col-span-2',
+                'grid grid-cols-2 gap-1 px-4 py-3 sm:grid-cols-4 @min-[44rem]:gap-1.5 @min-[62rem]:flex @min-[62rem]:flex-wrap max-sm:[&>:first-child:nth-last-child(odd)]:col-span-2',
                 className,
             )}
             {...props}

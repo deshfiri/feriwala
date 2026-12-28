@@ -302,33 +302,38 @@ export default function AdminSupportIndex({
                     }
                 />
 
-                <TicketTabs
-                    label={t('support.columns.status')}
-                    items={[
-                        {
-                            key: 'all',
-                            label: t('support.tabs.all'),
-                            count: options.statuses.reduce(
-                                (sum, status) =>
-                                    sum + (counts[status.value] ?? 0),
-                                0,
-                            ),
-                            active: !filters.status && !filters.assignee,
-                            href: index().url,
-                        },
-                        ...summary.map((item) => ({
-                            key: item.key,
-                            label: item.label,
-                            count: counts[item.key] ?? 0,
-                            active: isActive(item.filter),
-                            href: index({
-                                query: item.filter as Record<string, string>,
-                            }).url,
-                        })),
-                    ]}
-                />
-
                 <DataTable
+                    board={
+                        <TicketTabs
+                            label={t('support.columns.status')}
+                            items={[
+                                {
+                                    key: 'all',
+                                    label: t('support.tabs.all'),
+                                    count: options.statuses.reduce(
+                                        (sum, status) =>
+                                            sum + (counts[status.value] ?? 0),
+                                        0,
+                                    ),
+                                    active:
+                                        !filters.status && !filters.assignee,
+                                    href: index().url,
+                                },
+                                ...summary.map((item) => ({
+                                    key: item.key,
+                                    label: item.label,
+                                    count: counts[item.key] ?? 0,
+                                    active: isActive(item.filter),
+                                    href: index({
+                                        query: item.filter as Record<
+                                            string,
+                                            string
+                                        >,
+                                    }).url,
+                                })),
+                            ]}
+                        />
+                    }
                     columns={columns}
                     paginator={tickets}
                     rowKey={(row) => row.id}

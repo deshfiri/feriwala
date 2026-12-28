@@ -178,25 +178,30 @@ export default function UndeliveredOrders({
                     description={t('undelivered.queue.description')}
                 />
 
-                <ListBoard>
-                    <BoardTiles
-                        label={t('undelivered.queue.title')}
-                        items={STATES.map((state) => ({
-                            key: state,
-                            label: t(`undelivered.queue.states.${state}`),
-                            count: counts[state] ?? 0,
-                            active: filters.state === state,
-                            onSelect: () =>
-                                setFilter(
-                                    'state',
-                                    state === 'open' ? undefined : state,
-                                ),
-                            test: `undelivered-tab-${state}`,
-                        }))}
-                    />
-                </ListBoard>
-
                 <DataTable
+                    board={
+                        <ListBoard>
+                            <BoardTiles
+                                label={t('undelivered.queue.title')}
+                                items={STATES.map((state) => ({
+                                    key: state,
+                                    label: t(
+                                        `undelivered.queue.states.${state}`,
+                                    ),
+                                    count: counts[state] ?? 0,
+                                    active: filters.state === state,
+                                    onSelect: () =>
+                                        setFilter(
+                                            'state',
+                                            state === 'open'
+                                                ? undefined
+                                                : state,
+                                        ),
+                                    test: `undelivered-tab-${state}`,
+                                }))}
+                            />
+                        </ListBoard>
+                    }
                     columns={columns}
                     paginator={orders}
                     rowKey={(row) => row.id}

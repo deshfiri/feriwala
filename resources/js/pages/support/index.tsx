@@ -185,30 +185,33 @@ export default function SupportIndex({
                     }
                 />
 
-                <TicketTabs
-                    label={t('support.columns.status')}
-                    items={[
-                        {
-                            key: 'all',
-                            label: t('support.tabs.all'),
-                            count: Object.values(counts).reduce(
-                                (sum, count) => sum + count,
-                                0,
-                            ),
-                            active: !filters.status,
-                            onSelect: () => setFilter('status', undefined),
-                        },
-                        ...statuses.map((status) => ({
-                            key: status.value,
-                            label: status.label,
-                            count: counts[status.value] ?? 0,
-                            active: filters.status === status.value,
-                            onSelect: () => setFilter('status', status.value),
-                        })),
-                    ]}
-                />
-
                 <DataTable
+                    board={
+                        <TicketTabs
+                            label={t('support.columns.status')}
+                            items={[
+                                {
+                                    key: 'all',
+                                    label: t('support.tabs.all'),
+                                    count: Object.values(counts).reduce(
+                                        (sum, count) => sum + count,
+                                        0,
+                                    ),
+                                    active: !filters.status,
+                                    onSelect: () =>
+                                        setFilter('status', undefined),
+                                },
+                                ...statuses.map((status) => ({
+                                    key: status.value,
+                                    label: status.label,
+                                    count: counts[status.value] ?? 0,
+                                    active: filters.status === status.value,
+                                    onSelect: () =>
+                                        setFilter('status', status.value),
+                                })),
+                            ]}
+                        />
+                    }
                     columns={columns}
                     paginator={tickets}
                     rowKey={(row) => row.id}

@@ -154,61 +154,66 @@ export default function Receipts({
                 status={filters.status}
                 onStatus={(status) => setFilter('status', status)}
             >
-                <DataTable
-                    columns={columns}
-                    paginator={receipts}
-                    rowKey={(receipt) => receipt.id}
-                    caption={t('package.receipts.title')}
-                    searchPlaceholder={t('package.documents.search_receipts')}
-                    onlyReload={['receipts', 'filters', 'counts']}
-                    activeFilters={
-                        [filters.from, filters.to].filter(Boolean).length
-                    }
-                    inlineFilters
-                    filters={
-                        <>
-                            <DocumentDateRange
-                                filters={filters}
-                                setFilter={setFilter}
+                {(board) => (
+                    <DataTable
+                        board={board}
+                        columns={columns}
+                        paginator={receipts}
+                        rowKey={(receipt) => receipt.id}
+                        caption={t('package.receipts.title')}
+                        searchPlaceholder={t(
+                            'package.documents.search_receipts',
+                        )}
+                        onlyReload={['receipts', 'filters', 'counts']}
+                        activeFilters={
+                            [filters.from, filters.to].filter(Boolean).length
+                        }
+                        inlineFilters
+                        filters={
+                            <>
+                                <DocumentDateRange
+                                    filters={filters}
+                                    setFilter={setFilter}
+                                />
+                            </>
+                        }
+                        renderCard={(receipt) => (
+                            <div className="space-y-2">
+                                <div className="flex items-start justify-between gap-2">
+                                    <Link
+                                        href={receiptShow(receipt.id)}
+                                        className="font-medium"
+                                    >
+                                        {receipt.number}
+                                    </Link>
+                                    {flags(receipt)}
+                                </div>
+                                <p className="text-muted-foreground text-sm">
+                                    {receipt.purpose} · {date(receipt.paid_at)}
+                                </p>
+                                <div className="flex items-center justify-between gap-2">
+                                    <MoneyAmount amount={receipt.amount} />
+                                    {actions(receipt)}
+                                </div>
+                            </div>
+                        )}
+                        emptyState={
+                            <EmptyState
+                                icon={ReceiptText}
+                                title={t(
+                                    filtered
+                                        ? 'package.documents.no_match'
+                                        : 'package.receipts.empty',
+                                )}
+                                description={t(
+                                    filtered
+                                        ? 'common.table.no_results'
+                                        : 'package.receipts.empty_help',
+                                )}
                             />
-                        </>
-                    }
-                    renderCard={(receipt) => (
-                        <div className="space-y-2">
-                            <div className="flex items-start justify-between gap-2">
-                                <Link
-                                    href={receiptShow(receipt.id)}
-                                    className="font-medium"
-                                >
-                                    {receipt.number}
-                                </Link>
-                                {flags(receipt)}
-                            </div>
-                            <p className="text-muted-foreground text-sm">
-                                {receipt.purpose} · {date(receipt.paid_at)}
-                            </p>
-                            <div className="flex items-center justify-between gap-2">
-                                <MoneyAmount amount={receipt.amount} />
-                                {actions(receipt)}
-                            </div>
-                        </div>
-                    )}
-                    emptyState={
-                        <EmptyState
-                            icon={ReceiptText}
-                            title={t(
-                                filtered
-                                    ? 'package.documents.no_match'
-                                    : 'package.receipts.empty',
-                            )}
-                            description={t(
-                                filtered
-                                    ? 'common.table.no_results'
-                                    : 'package.receipts.empty_help',
-                            )}
-                        />
-                    }
-                />
+                        }
+                    />
+                )}
             </FinanceDocumentsFrame>
         </>
     );

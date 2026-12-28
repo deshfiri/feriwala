@@ -419,9 +419,8 @@ export default function AdminCases({
                     description={t('cases.description')}
                 />
 
-                {tabs}
-
                 <DataTable
+                    board={tabs}
                     columns={columns}
                     paginator={cases}
                     rowKey={(row) => `${row.kind}-${row.id}`}

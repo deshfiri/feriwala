@@ -6,7 +6,6 @@ import OrderStageBoard, {
     type OrderStageTab,
 } from '@/components/orders/order-stage-board';
 import DataTable from '@/components/data-table/data-table';
-import { useCardMode } from '@/components/data-table/use-card-mode';
 import { TOOLBAR_SELECT } from '@/components/data-table/toolbar-select';
 import DateField from '@/components/forms/date-field';
 import NativeSelect from '@/components/forms/native-select';
@@ -23,7 +22,6 @@ import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import type { StatusTone } from '@/lib/status';
-import { cn } from '@/lib/utils';
 import OrderBulkActions from '@/pages/admin/orders/order-bulk-actions';
 import type { BulkDeliveryOptions } from '@/pages/admin/orders/bulk-delivery-outcome-dialog';
 import OrderQuickView from '@/pages/admin/orders/order-quick-view';
@@ -238,9 +236,6 @@ export default function AdminOrders({
             filters.partner,
             filters.stuck,
         ].filter(Boolean).length + advancedOn;
-    // On a phone the filters are a sheet, and "More filters" opens inside it,
-    // under its button, rather than behind the sheet on the page.
-    const cards = useCardMode();
     const storefrontOrders =
         filters.source === 'website' || filters.section === 'store';
     // A section narrows the sources it offers: a store order is always a storefront's.
@@ -622,11 +617,8 @@ export default function AdminOrders({
     const advancedPanel = showAdvanced && (
         <div
             id="order-advanced-filters"
-            className={cn(
-                'bg-muted/40 grid gap-3 rounded-lg border p-3 sm:grid-cols-2 lg:grid-cols-4',
-                // On the page (a tablet or a computer) only: a phone shows it in the filter sheet.
-                cards !== true && 'max-md:hidden',
-            )}
+            // A line of its own under the search; a phone shows it in the filter sheet.
+            className="bg-muted/40 order-last grid basis-full gap-3 rounded-lg border p-3 sm:grid-cols-2 lg:grid-cols-4"
         >
             <Field label={t('orders.admin.filters.payment')}>
                 {select(
@@ -749,11 +741,8 @@ export default function AdminOrders({
             <PageContainer>
                 <PageHeader title={heading} />
 
-                {board}
-
-                {cards !== true && advancedPanel}
-
                 <DataTable
+                    board={board}
                     columns={columns}
                     paginator={orders}
                     rowKey={(row) => row.id}
@@ -907,7 +896,7 @@ export default function AdminOrders({
                                     </span>
                                 )}
                             </Button>
-                            {cards === true && advancedPanel}
+                            {advancedPanel}
                         </>
                     }
                     activeFilters={activeFilters}

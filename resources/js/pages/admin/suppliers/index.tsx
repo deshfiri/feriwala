@@ -295,6 +295,30 @@ export default function AdminSuppliersIndex({
         },
     ];
 
+    // Only while there are drafts to choose; at the top of the list's own card.
+    const board = (drafts.length > 0 || showingDrafts) && (
+        <ListBoard framed={showingDrafts}>
+            <BoardTiles
+                label={t('supplier.admin.suppliers.title')}
+                items={[
+                    {
+                        key: 'all',
+                        label: t('supplier.dashboard_admin.all_suppliers'),
+                        active: !showingDrafts,
+                        onSelect: () => setFilter('view', undefined),
+                    },
+                    {
+                        key: 'drafts',
+                        label: t('supplier.dashboard_admin.drafts'),
+                        count: drafts.length,
+                        active: showingDrafts,
+                        onSelect: () => setFilter('view', 'drafts'),
+                    },
+                ]}
+            />
+        </ListBoard>
+    );
+
     return (
         <>
             <Head title={t('supplier.admin.suppliers.title')} />
@@ -339,36 +363,14 @@ export default function AdminSuppliersIndex({
                     </StatCardGrid>
                 )}
 
-                {(drafts.length > 0 || showingDrafts) && (
-                    <ListBoard className="sm:mb-4">
-                        <BoardTiles
-                            label={t('supplier.admin.suppliers.title')}
-                            items={[
-                                {
-                                    key: 'all',
-                                    label: t(
-                                        'supplier.dashboard_admin.all_suppliers',
-                                    ),
-                                    active: !showingDrafts,
-                                    onSelect: () =>
-                                        setFilter('view', undefined),
-                                },
-                                {
-                                    key: 'drafts',
-                                    label: t('supplier.dashboard_admin.drafts'),
-                                    count: drafts.length,
-                                    active: showingDrafts,
-                                    onSelect: () => setFilter('view', 'drafts'),
-                                },
-                            ]}
-                        />
-                    </ListBoard>
-                )}
-
                 {showingDrafts ? (
-                    <DraftList drafts={drafts} />
+                    <>
+                        {board}
+                        <DraftList drafts={drafts} />
+                    </>
                 ) : (
                     <DataTable
+                        board={board}
                         columns={columns}
                         paginator={suppliers}
                         rowKey={(row) => row.id}
