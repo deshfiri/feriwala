@@ -112,6 +112,11 @@ export default function PackageCheckout({
                                 </p>
                             )}
 
+                            <input
+                                type="hidden"
+                                name="shown_total"
+                                value={quote.total.amount}
+                            />
                             <PackagePaymentCard
                                 gateways={gateways}
                                 gateway={gateway}

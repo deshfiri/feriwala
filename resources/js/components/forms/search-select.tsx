@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import {
     useEffect,
     useId,
@@ -26,26 +26,69 @@ export type SearchOption = {
 export const plainText = (text: string) =>
     text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '');
 
-/** The list's most height: `max-h-60`. */
-const LIST_HEIGHT = 240;
+/** The open list's most height, and the least room it settles for below the field. */
+const LIST_HEIGHT = 320;
+const LEAST_BELOW = 240;
+/** The least width of the list: a half-width field still shows whole names. */
+const LIST_WIDTH = 256;
+const GAP = 4;
+const EDGE = 8;
+
+/** The dialog or sheet the field is in, if any. */
+const dialogOf = (field: HTMLElement) =>
+    field.closest<HTMLElement>('[role="dialog"], [role="alertdialog"]');
 
 /**
- * Where the open list floats on the page: under the field, or over it when
- * the screen has no room below and more above.
+ * Where the open list floats: under the field, or over it when there is little
+ * room below and more above. Never past the screen (less a phone's keyboard)
+ * or the dialog that would cut it off.
  */
-function floatingPlace(field: HTMLElement): CSSProperties {
+function floatingPlace(
+    field: HTMLElement,
+    dialog: HTMLElement | null,
+): CSSProperties {
     const rect = field.getBoundingClientRect();
-    const below = window.innerHeight - rect.bottom;
-    const above = rect.top;
-    const up = below < LIST_HEIGHT + 8 && above > below;
+    const screen = window.visualViewport;
+    const around = dialog?.getBoundingClientRect();
+    const top = Math.max(screen?.offsetTop ?? 0, around?.top ?? 0);
+    const bottom = Math.min(
+        (screen?.offsetTop ?? 0) + (screen?.height ?? window.innerHeight),
+        around?.bottom ?? Infinity,
+    );
+    const start = Math.max(0, around?.left ?? 0) + EDGE;
+    const end = Math.min(window.innerWidth, around?.right ?? Infinity) - EDGE;
+
+    const below = bottom - rect.bottom - GAP - EDGE;
+    const above = rect.top - top - GAP - EDGE;
+    const up = below < LEAST_BELOW && above > below;
+    const width = Math.max(rect.width, Math.min(LIST_WIDTH, end - start));
+    const left = Math.max(start, Math.min(rect.left, end - width));
+    const size = {
+        width,
+        maxHeight: Math.max(0, Math.min(LIST_HEIGHT, up ? above : below)),
+    };
+
+    if (!dialog || !around) {
+        return {
+            ...size,
+            position: 'fixed',
+            left,
+            ...(up
+                ? { bottom: window.innerHeight - rect.top + GAP }
+                : { top: rect.bottom + GAP }),
+        };
+    }
+
+    // A dialog is its own frame: measured from inside its border.
+    const y = around.top + dialog.clientTop - dialog.scrollTop;
 
     return {
-        position: 'fixed',
-        left: rect.left,
-        width: rect.width,
+        ...size,
+        position: 'absolute',
+        left: left - around.left - dialog.clientLeft + dialog.scrollLeft,
         ...(up
-            ? { bottom: window.innerHeight - rect.top + 4 }
-            : { top: rect.bottom + 4 }),
+            ? { bottom: y + dialog.clientHeight - rect.top + GAP }
+            : { top: rect.bottom - y + GAP }),
     };
 }
 
@@ -53,9 +96,9 @@ function floatingPlace(field: HTMLElement): CSSProperties {
  * A select you can type into, over a list the page already has. Arrow keys,
  * Enter and Escape work; leaving it without choosing keeps what was chosen.
  *
- * On a page the open list floats over everything, so a card that clips what
- * runs past its edge (a section card does) never cuts it short. Inside a
- * dialog or a sheet it stays in place, where the dialog keeps it working.
+ * The open list floats over everything, so a card or a scrolling form that
+ * clips what runs past its edge never cuts it short. Inside a dialog or a sheet
+ * it floats over that dialog's own content, where the dialog keeps it working.
  */
 export default function SearchSelect({
     id,
@@ -66,6 +109,7 @@ export default function SearchSelect({
     disabled,
     loading,
     invalid,
+    openSignal = 0,
 }: {
     id: string;
     /** The chosen option's id, or an empty string. */
@@ -76,16 +120,23 @@ export default function SearchSelect({
     disabled?: boolean;
     loading?: boolean;
     invalid?: boolean;
+    /** Each new number above 0 opens the list and puts the cursor in the field. */
+    openSignal?: number;
 }) {
     const { t } = useTranslation();
     const listId = useId();
     const box = useRef<HTMLDivElement>(null);
+    const input = useRef<HTMLInputElement>(null);
     const list = useRef<HTMLUListElement>(null);
     const [term, setTerm] = useState<string | null>(null);
     const [active, setActive] = useState(0);
-    const [place, setPlace] = useState<CSSProperties | null>(null);
+    const [place, setPlace] = useState<{
+        into: HTMLElement;
+        style: CSSProperties;
+    } | null>(null);
 
     const open = term !== null && !disabled;
+    const placed = place !== null;
     const chosen = options.find((option) => option.id === value);
 
     const found = useMemo(() => {
@@ -117,31 +168,44 @@ export default function SearchSelect({
         return () => document.removeEventListener('mousedown', close);
     }, []);
 
-    // Floats only on a page, never inside a dialog, and follows the field as
-    // the page scrolls or the screen changes size.
+    // Follows the field as the page or the form scrolls, the screen changes
+    // size, or a phone's keyboard opens.
     useLayoutEffect(() => {
         const field = box.current;
 
-        if (!open || !field || field.closest('[role="dialog"]')) {
+        if (!open || !field) {
             setPlace(null);
 
             return;
         }
 
+        const dialog = dialogOf(field);
+        const put = () =>
+            setPlace({
+                into: dialog ?? document.body,
+                style: floatingPlace(field, dialog),
+            });
         let frame = 0;
-        const follow = () => {
+        const follow = (event?: Event) => {
+            // The list's own scrolling moves nothing.
+            if (event?.target === list.current && list.current !== null) {
+                return;
+            }
+
             cancelAnimationFrame(frame);
-            frame = requestAnimationFrame(() => setPlace(floatingPlace(field)));
+            frame = requestAnimationFrame(put);
         };
 
-        setPlace(floatingPlace(field));
+        put();
         window.addEventListener('scroll', follow, true);
         window.addEventListener('resize', follow);
+        window.visualViewport?.addEventListener('resize', follow);
 
         return () => {
             cancelAnimationFrame(frame);
             window.removeEventListener('scroll', follow, true);
             window.removeEventListener('resize', follow);
+            window.visualViewport?.removeEventListener('resize', follow);
         };
     }, [open]);
 
@@ -149,7 +213,7 @@ export default function SearchSelect({
         list.current
             ?.querySelector('[aria-selected="true"]')
             ?.scrollIntoView?.({ block: 'nearest' });
-    }, [active]);
+    }, [active, placed]);
 
     const choose = (option: SearchOption) => {
         onSelect(option);
@@ -167,6 +231,16 @@ export default function SearchSelect({
             );
         }
     };
+
+    const opened = useRef(0);
+
+    useEffect(() => {
+        if (openSignal > opened.current && !disabled) {
+            opened.current = openSignal;
+            input.current?.focus();
+            start();
+        }
+    });
 
     const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
         if (event.key === 'ArrowDown') {
@@ -194,11 +268,12 @@ export default function SearchSelect({
     };
 
     const floating = (content: ReactNode) =>
-        place ? createPortal(content, document.body) : content;
+        place ? createPortal(content, place.into) : null;
 
     return (
         <div ref={box} className="relative">
             <Input
+                ref={input}
                 id={id}
                 role="combobox"
                 aria-expanded={open}
@@ -237,11 +312,8 @@ export default function SearchSelect({
                         role="listbox"
                         // Opens at every menu's pace (motion.css).
                         data-slot="menu-panel"
-                        style={place ?? undefined}
-                        className={cn(
-                            'bg-popover text-popover-foreground animate-in fade-in-0 z-50 max-h-60 origin-top overflow-y-auto rounded-xl border shadow-md motion-reduce:animate-none',
-                            !place && 'absolute mt-1 w-full',
-                        )}
+                        style={place?.style}
+                        className="bg-popover text-popover-foreground animate-in fade-in-0 z-50 origin-top overflow-y-auto overscroll-contain rounded-xl border shadow-md motion-reduce:animate-none"
                     >
                         {found.length === 0 ? (
                             <li className="text-muted-foreground px-3 py-2 text-sm">
@@ -257,10 +329,11 @@ export default function SearchSelect({
                                     key={option.id}
                                     role="option"
                                     aria-selected={index === active}
-                                    onMouseDown={(event) => {
-                                        event.preventDefault();
-                                        choose(option);
-                                    }}
+                                    // The field keeps the cursor; the click chooses.
+                                    onMouseDown={(event) =>
+                                        event.preventDefault()
+                                    }
+                                    onClick={() => choose(option)}
                                     onMouseEnter={() => setActive(index)}
                                     className={cn(
                                         'flex cursor-pointer items-center justify-between gap-3 px-3 py-2 text-sm pointer-coarse:py-2.5',
@@ -275,6 +348,12 @@ export default function SearchSelect({
                                         <span className="text-muted-foreground shrink-0 text-xs">
                                             {option.note}
                                         </span>
+                                    )}
+                                    {option.id === value && (
+                                        <Check
+                                            className="text-brand size-4 shrink-0"
+                                            aria-hidden="true"
+                                        />
                                     )}
                                 </li>
                             ))

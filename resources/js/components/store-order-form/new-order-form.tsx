@@ -36,6 +36,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import { useWideScreen } from '@/hooks/use-wide-screen';
 import type { Money } from '@/lib/money';
@@ -269,6 +270,8 @@ export default function NewOrderForm({
     // A coupon replaces the hand discount: only one of them is ever sent.
     const discountText = couponCode === '' ? form.data.discount.trim() : '';
     const [couponText, setCouponText] = useState('');
+    // Why the last code was not taken, until another is typed.
+    const [couponError, setCouponError] = useState<string | undefined>();
     const hasEmail = form.data.customer_email.trim() !== '';
 
     const picked = useMemo(
@@ -294,6 +297,14 @@ export default function NewOrderForm({
         [urls.customers, storefront],
     );
 
+    // A code that is not taken leaves the order: the box shows it again, marked,
+    // and the order is priced without it.
+    const refuseCoupon = (reason: string) => {
+        setCouponText(couponCode);
+        setCouponError(reason);
+        form.setData('coupon_code', '');
+    };
+
     // The price: asked of the server whenever what is bought, where it goes
     // or how it is paid changes (online may carry the gateway fee, D54).
     useEffect(() => {
@@ -314,7 +325,16 @@ export default function NewOrderForm({
 
         const timer = window.setTimeout(async () => {
             try {
-                const answer = await quoting.post(urls.quote);
+                const answer = await quoting.post(urls.quote, {
+                    onError: (refused) => {
+                        if (
+                            refused.coupon_code &&
+                            sequence === quoteSequence.current
+                        ) {
+                            refuseCoupon(refused.coupon_code);
+                        }
+                    },
+                });
 
                 if (sequence === quoteSequence.current) {
                     setQuote(answer.data);
@@ -339,6 +359,32 @@ export default function NewOrderForm({
     ]);
 
     const shownQuote = picked.length === 0 ? null : quote;
+    // Applied only once Banij's own price has the coupon in it, never before.
+    const couponApplied =
+        couponCode !== '' &&
+        shownQuote?.coupon?.toLowerCase() === couponCode.toLowerCase();
+    const couponChecking =
+        couponCode !== '' && !couponApplied && quoting.processing;
+
+    const applyCoupon = () => {
+        const code = couponText.trim();
+
+        if (code === '') {
+            return;
+        }
+
+        if (picked.length === 0) {
+            // A coupon is checked against what is bought.
+            setCouponError(t('store_orders.create.coupon_products_first'));
+
+            return;
+        }
+
+        setCouponError(undefined);
+        form.setData('coupon_code', code);
+        // The same code again after a dropped connection is asked again.
+        setRequote((count) => count + 1);
+    };
     const quoteReady =
         shownQuote !== null && shownQuote.total !== null && !quoting.processing;
     const methodOffered = store?.payment_methods.includes(method) ?? false;
@@ -456,6 +502,8 @@ export default function NewOrderForm({
         form.reset();
         form.clearErrors();
         setPhoneKey((key) => key + 1);
+        setCouponText('');
+        setCouponError(undefined);
         setLines([]);
         setQuote(null);
         setFilledFrom(null);
@@ -503,6 +551,11 @@ export default function NewOrderForm({
             onError: (formErrors) => {
                 if ('expected_total' in formErrors) {
                     setRequote((count) => count + 1);
+                }
+
+                // Its limit for this customer is only known on placing.
+                if (formErrors.coupon_code) {
+                    refuseCoupon(formErrors.coupon_code);
                 }
             },
         });
@@ -907,20 +960,22 @@ export default function NewOrderForm({
                     <Label htmlFor="new-order-coupon">
                         {t('store_orders.create.coupon')}
                     </Label>
-                    {couponCode !== '' ? (
-                        <div className="bg-success-subtle flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm">
+                    {couponApplied ? (
+                        // As high as the box it takes the place of, so no row moves.
+                        <div className="bg-success-subtle flex h-9 items-center justify-between gap-2 rounded-lg ps-3 pe-1 text-sm">
                             <span
-                                className="font-medium"
+                                className="min-w-0 truncate font-medium"
                                 data-test="coupon-applied"
                             >
                                 {t('store_orders.create.coupon_applied', {
-                                    code: couponCode,
+                                    code: shownQuote?.coupon ?? couponCode,
                                 })}
                             </span>
                             <Button
                                 type="button"
                                 variant="ghost"
                                 size="sm"
+                                className="h-7"
                                 onClick={() => {
                                     form.setData('coupon_code', '');
                                     setCouponText('');
@@ -934,21 +989,25 @@ export default function NewOrderForm({
                             <Input
                                 id="new-order-coupon"
                                 value={couponText}
-                                onChange={(event) =>
-                                    setCouponText(event.target.value)
-                                }
+                                onChange={(event) => {
+                                    setCouponText(event.target.value);
+                                    setCouponError(undefined);
+
+                                    // Another code is another question.
+                                    if (couponCode !== '') {
+                                        form.setData('coupon_code', '');
+                                    }
+                                }}
                                 onKeyDown={(event) => {
                                     if (
                                         event.key === 'Enter' &&
                                         couponText.trim() !== ''
                                     ) {
                                         event.preventDefault();
-                                        form.setData(
-                                            'coupon_code',
-                                            couponText.trim(),
-                                        );
+                                        applyCoupon();
                                     }
                                 }}
+                                aria-invalid={couponError ? true : undefined}
                                 placeholder={t(
                                     'store_orders.create.coupon_short',
                                 )}
@@ -962,23 +1021,18 @@ export default function NewOrderForm({
                                 variant="outline"
                                 disabled={
                                     storefront === '' ||
-                                    couponText.trim() === ''
+                                    couponText.trim() === '' ||
+                                    couponChecking
                                 }
-                                onClick={() =>
-                                    form.setData(
-                                        'coupon_code',
-                                        couponText.trim(),
-                                    )
-                                }
+                                onClick={applyCoupon}
                                 data-test="coupon-apply"
                             >
+                                {couponChecking && <Spinner />}
                                 {t('store_orders.create.coupon_apply')}
                             </Button>
                         </div>
                     )}
-                    <InputError
-                        message={errors.coupon_code ?? quoteErrors.coupon_code}
-                    />
+                    <InputError message={couponError} />
                 </div>
 
                 <div className="relative">
