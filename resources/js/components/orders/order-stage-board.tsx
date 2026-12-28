@@ -92,7 +92,7 @@ export default function OrderStageBoard({
                     onClick={() =>
                         setChoice({ stage: active, open: !exceptionsOpen })
                     }
-                    className="focus-visible:ring-ring bg-muted flex h-9 w-full items-center gap-1.5 rounded-lg px-1.5 text-[13px] font-medium tracking-tight focus-visible:ring-2 focus-visible:outline-none @min-[44rem]:hidden"
+                    className="focus-visible:ring-ring bg-muted flex h-8 w-full items-center gap-1.5 rounded-lg px-1.5 text-[13px] font-medium tracking-tight focus-visible:ring-2 focus-visible:outline-none @min-[44rem]:hidden"
                 >
                     {t('orders.admin.tabs.exceptions')}
                     <span className="ml-auto font-semibold tabular-nums">
