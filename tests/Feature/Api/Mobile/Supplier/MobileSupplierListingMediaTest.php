@@ -78,6 +78,22 @@ test('a supplier uploads, edits, reorders, downloads and removes an image', func
     expect(SupplierListingMedia::query()->where('public_id', $gallery)->exists())->toBeFalse();
 });
 
+test('an image whose file is gone is not found, rather than an error', function () {
+    $supplier = Supplier::factory()->create();
+    $listing = $supplier->listings()->create(['product_name' => 'Mine']);
+    mobileSupplierMediaAs($supplier);
+
+    $image = $this->post(
+        route('mobile.v1.supplier.listings.media.store', $listing->public_id),
+        mobileSupplierMediaPayload(),
+        ['Accept' => 'application/json'],
+    )->assertCreated()->json('data.id');
+
+    Storage::disk(SupplierListingMediaStore::DISK)->delete(SupplierListingMedia::query()->where('public_id', $image)->value('path'));
+
+    $this->getJson(route('mobile.v1.supplier.listings.media.download', $image))->assertNotFound();
+});
+
 test('an unaccepted file type is refused', function () {
     $supplier = Supplier::factory()->create();
     $listing = $supplier->listings()->create(['product_name' => 'Mine']);

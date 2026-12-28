@@ -7,7 +7,6 @@ use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Sourcing\Queries\ProductLinkSummaries;
-use App\Domain\Storage\ManagedStorage;
 use App\Domain\Supplier\Actions\DecideSupplierListingLot;
 use App\Domain\Supplier\Actions\MatchSupplierListingItemToVariant;
 use App\Domain\Supplier\Enums\LotStatus;
@@ -16,6 +15,7 @@ use App\Domain\Supplier\Models\SupplierProductListing;
 use App\Domain\Supplier\Models\SupplierProductListingItem;
 use App\Domain\Supplier\Models\SupplierProductListingLot;
 use App\Domain\Supplier\Policies\SupplierProductListingLotPolicy;
+use App\Domain\Supplier\SupplierListingMediaStore;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Feedback\BulkActionToast;
@@ -253,14 +253,13 @@ class SupplierListingLotReviewController extends Controller
      * A vendor's picture, for the staff who review the listing. The vendor's own
      * address for it asks for the vendor, so staff saw no picture at all.
      */
-    public function picture(string $media, ManagedStorage $storage): SymfonyResponse
+    public function picture(string $media, SupplierListingMediaStore $pictures): SymfonyResponse
     {
         Gate::authorize('viewAny', SupplierProductListingLot::class);
 
         $picture = SupplierListingMedia::query()->where('public_id', $media)->firstOrFail();
 
-        return $storage->resolveNamedDisk($picture->disk)->response($picture->path, null, [
-            'Content-Type' => $picture->mime_type,
+        return $pictures->respond($picture, [
             'Cache-Control' => 'private, max-age=300',
             'X-Content-Type-Options' => 'nosniff',
         ]);
