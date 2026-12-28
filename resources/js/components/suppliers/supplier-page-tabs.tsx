@@ -1,6 +1,7 @@
 import { Link, usePage } from '@inertiajs/react';
 import { useRef } from 'react';
 import { useKeepInView } from '@/components/section-tabs';
+import { SWITCH_BAR, switchPill } from '@/components/switch-look';
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import { useOpeningPath } from '@/hooks/use-opening-path';
 import { useTranslation } from '@/hooks/use-translation';
@@ -114,7 +115,10 @@ export default function SupplierPageTabs({ set }: { set: SupplierPageSet }) {
             ref={rowRef}
             data-stays={`vendor-tabs-${set}`}
             aria-label={t('nav.supplier_tabs.label')}
-            className="max-sm:edge-fade-x -mx-4 flex snap-x scroll-px-4 gap-1 overflow-x-auto border-b px-4 max-lg:scrollbar-none sm:mx-0 sm:scroll-px-0 sm:px-0"
+            className={cn(
+                SWITCH_BAR,
+                'max-w-full snap-x scroll-px-1 scrollbar-none gap-1 overflow-x-auto sm:w-fit',
+            )}
         >
             {tabs.map((tab) => {
                 const active = tab.key === activeKey;
@@ -128,10 +132,8 @@ export default function SupplierPageTabs({ set }: { set: SupplierPageSet }) {
                         cacheFor="5s"
                         aria-current={active ? 'page' : undefined}
                         className={cn(
-                            'relative flex shrink-0 snap-start items-center border-b-2 px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-none',
-                            active
-                                ? 'border-brand text-foreground'
-                                : 'text-muted-foreground hover:text-foreground border-transparent',
+                            'focus-visible:ring-ring flex shrink-0 grow snap-start items-center justify-center px-3 text-sm focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset',
+                            switchPill(active),
                         )}
                     >
                         {t(`nav.supplier_tabs.${tab.key}`)}

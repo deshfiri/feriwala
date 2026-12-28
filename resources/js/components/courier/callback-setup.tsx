@@ -15,7 +15,7 @@ import { useConfirm } from '@/hooks/use-confirm';
 import { useTranslation } from '@/hooks/use-translation';
 
 const boxClass =
-    'border-input bg-muted/40 w-full min-w-0 rounded-lg border px-3 py-2 font-mono text-xs';
+    'border-input bg-muted/40 h-9 w-full min-w-0 rounded-lg border px-3 font-mono text-xs';
 
 type Made = { token: string; url?: string };
 
@@ -193,12 +193,7 @@ function CopyRow({
                     onFocus={(event) => event.currentTarget.select()}
                     className={boxClass}
                 />
-                <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={onCopy}
-                >
+                <Button type="button" variant="outline" onClick={onCopy}>
                     {copied
                         ? t('courier.accounts.callback.copied')
                         : t('courier.accounts.callback.copy')}

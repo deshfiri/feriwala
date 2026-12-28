@@ -183,7 +183,7 @@ export default function LearningVideos({
                             <Button
                                 variant="ghost"
                                 size="icon"
-                                className="size-8"
+                                className="size-8 min-h-9 min-w-9"
                                 aria-label={t('learning.admin.actions.more', {
                                     title: row.title,
                                 })}

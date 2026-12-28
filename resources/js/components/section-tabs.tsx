@@ -7,6 +7,7 @@ import {
     type RefObject,
 } from 'react';
 import { arrive } from '@/hooks/use-page-arrival';
+import { SWITCH_BAR, switchPill } from '@/components/switch-look';
 import { cn } from '@/lib/utils';
 
 /**
@@ -37,9 +38,9 @@ export type SectionTabItem = {
  *
  * Pair with {@see SectionTabPanel} for the matching `tabpanel` role.
  *
- * On a phone the strip is one row that scrolls sideways to the screen's edges,
- * snapping to a tab, with no scrollbar under it; the chosen tab is kept in
- * view (mobile redesign, 2026-12-15).
+ * On a phone the strip runs the width of the page; with more tabs than fit it
+ * scrolls sideways, snapping to a tab, with no scrollbar under it, and the
+ * chosen tab is kept in view (mobile redesign, 2026-12-15).
  */
 export default function SectionTabs({
     items,
@@ -84,7 +85,8 @@ export default function SectionTabs({
             role="tablist"
             aria-orientation="horizontal"
             className={cn(
-                'max-sm:edge-fade-x -mx-4 flex snap-x scroll-px-4 gap-1 overflow-x-auto border-b px-4 max-lg:scrollbar-none sm:mx-0 sm:scroll-px-0 sm:px-0',
+                SWITCH_BAR,
+                'max-w-full snap-x scroll-px-1 scrollbar-none gap-1 overflow-x-auto sm:w-fit',
                 className,
             )}
         >
@@ -121,10 +123,8 @@ export default function SectionTabs({
                             }
                         }}
                         className={cn(
-                            'focus-visible:ring-ring/50 relative flex h-10 shrink-0 snap-start items-center gap-1.5 rounded-t-md border-b-2 px-3 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset',
-                            isActive
-                                ? 'border-brand text-foreground'
-                                : 'text-muted-foreground hover:text-foreground hover:border-border border-transparent',
+                            'focus-visible:ring-ring flex shrink-0 grow snap-start items-center justify-center gap-1.5 px-3 text-sm focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset',
+                            switchPill(isActive),
                         )}
                     >
                         {Icon && <Icon className="size-4" aria-hidden="true" />}

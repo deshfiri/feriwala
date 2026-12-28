@@ -51,6 +51,9 @@ type Filters = {
 
 type Section = 'store' | 'wholesale';
 
+/** On the narrowest phones (320px) the header's buttons drop their icons, so all three fit one row. */
+const NARROW_WORDS_ONLY = 'max-[359px]:[&_svg]:hidden';
+
 const SECTIONS: (Section | null)[] = [null, 'store', 'wholesale'];
 
 /** `?view=` names the order open in the drawer by its kind and id. */
@@ -375,7 +378,11 @@ export default function OrdersIndex({
                     actions={
                         <>
                             {!wholesale && (
-                                <Button asChild size="sm">
+                                <Button
+                                    asChild
+                                    size="sm"
+                                    className={NARROW_WORDS_ONLY}
+                                >
                                     <NewOrderLink
                                         href={create_urls.create}
                                         data-test="new-store-order"
@@ -390,6 +397,7 @@ export default function OrdersIndex({
                                     <Button
                                         asChild
                                         size="sm"
+                                        className={NARROW_WORDS_ONLY}
                                         variant={
                                             wholesale ? 'default' : 'outline'
                                         }
@@ -404,12 +412,13 @@ export default function OrdersIndex({
                                     </Button>
                                 )}
                             {/* A phone has room for the two ways of adding an
-                                order and the export as an icon beside them. */}
+                                order and the export as an icon beside them, their
+                                height (`size-8`: 36px on a phone too). */}
                             <Button
                                 variant="outline"
                                 size="icon"
                                 asChild
-                                className="sm:hidden"
+                                className="size-8 sm:hidden"
                             >
                                 <a
                                     href={

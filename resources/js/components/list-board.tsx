@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 import type { ComponentProps, MouseEvent, ReactNode } from 'react';
+import { SWITCH_BAR, switchPill } from '@/components/switch-look';
 import { useLitChoice } from '@/hooks/use-lit-choice';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
@@ -99,7 +100,10 @@ export function BoardSections({
         <BoardRow
             kind={kind}
             label={label}
-            className="bg-muted mx-4 mt-3 flex h-9 gap-0.5 rounded-lg p-1 last:mb-3 @min-[44rem]:w-fit @min-[44rem]:gap-1"
+            className={cn(
+                SWITCH_BAR,
+                'mx-4 mt-3 gap-0.5 last:mb-3 @min-[44rem]:w-fit @min-[44rem]:gap-1',
+            )}
             {...props}
         >
             {lit.map((item) => (
@@ -108,10 +112,8 @@ export function BoardSections({
                     item={item}
                     kind={kind}
                     className={cn(
-                        'focus-visible:ring-ring flex grow items-center justify-center gap-1 rounded-md px-1 text-xs font-medium whitespace-nowrap transition focus-visible:ring-2 focus-visible:outline-none @min-[22rem]:text-[13px] @min-[44rem]:gap-2 @min-[44rem]:px-3 @min-[44rem]:text-sm',
-                        item.active
-                            ? 'bg-background text-foreground shadow-sm'
-                            : 'text-muted-foreground hover:text-foreground active:text-foreground',
+                        'focus-visible:ring-ring flex grow items-center justify-center gap-1 px-1 text-xs focus-visible:ring-2 focus-visible:outline-none @min-[22rem]:text-[13px] @min-[44rem]:gap-2 @min-[44rem]:px-3 @min-[44rem]:text-sm',
+                        switchPill(item.active),
                     )}
                 >
                     {item.label}

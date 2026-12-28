@@ -176,7 +176,7 @@ export default function Websites({
                             </p>
                         </div>
 
-                        <div className="grid gap-4 lg:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                             {shownAllocations.map((card) => (
                                 <AllocationCard key={card.id} card={card} />
                             ))}
@@ -349,7 +349,7 @@ function AllocationCard({ card }: { card: WebsiteAllocationCard }) {
                                 key={place}
                                 asChild
                                 variant="outline"
-                                className="flex-1 max-sm:gap-1.5 max-sm:px-2 sm:flex-none"
+                                className="flex-1 max-sm:gap-1.5 max-sm:px-2 sm:flex-none max-[374px]:[&_svg]:hidden"
                             >
                                 <Link href={href}>
                                     <Icon aria-hidden="true" />

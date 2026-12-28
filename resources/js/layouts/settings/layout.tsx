@@ -138,11 +138,12 @@ export function SettingsFrame({
                 // background colour alone does not (§33.9).
                 aria-current={current ? 'page' : undefined}
                 className={cn(
-                    'focus-visible:ring-ring flex items-center gap-2.5 rounded-lg text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none',
-                    'shrink-0 snap-start px-3 py-2 whitespace-nowrap xl:whitespace-normal',
+                    'focus-visible:ring-ring flex items-center text-sm transition focus-visible:ring-2 focus-visible:outline-none',
+                    'max-xl:shrink-0 max-xl:grow max-xl:snap-start max-xl:justify-center max-xl:gap-1.5 max-xl:rounded-md max-xl:px-3 max-xl:font-medium max-xl:whitespace-nowrap max-xl:focus-visible:ring-inset',
+                    'xl:gap-2.5 xl:rounded-lg xl:px-3 xl:py-2',
                     current
-                        ? 'bg-nav-active text-nav-active-foreground font-semibold'
-                        : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                        ? 'max-xl:bg-background max-xl:text-foreground xl:bg-nav-active xl:text-nav-active-foreground max-xl:shadow-sm xl:font-semibold'
+                        : 'text-muted-foreground hover:text-foreground xl:hover:bg-muted',
                 )}
             >
                 {item.icon && (
@@ -163,20 +164,20 @@ export function SettingsFrame({
 
             <div className="flex flex-col gap-4 sm:gap-6 xl:flex-row xl:items-start xl:gap-8">
                 {/*
-                 * One menu that changes shape: a scrolling row of tabs on a
-                 * phone, a tablet and a laptop beside the rail, a grouped list
+                 * One menu that changes shape: the grey switch every page's
+                 * tabs are drawn as (`switch-look.ts`) on a phone, a tablet
+                 * and a laptop beside the rail, a grouped list
                  * in a card from `xl`, where there is room for a third column
                  * (mobile redesign, 2026-12-15: beside the rail at 1024px the
                  * card left the form some 440px). One list, so a screen reader
-                 * hears each entry once. The row runs to the edges of the
-                 * page's area (past `PageContainer`'s gutter), snaps to a tab
-                 * and draws no scrollbar, like every tab row.
+                 * hears each entry once. The row snaps to a tab and draws no
+                 * scrollbar, like every tab row.
                  */}
                 <aside className="w-full xl:sticky xl:top-6 xl:w-60 xl:shrink-0">
                     <nav
                         ref={navRef}
                         data-stays="settings-menu"
-                        className="xl:bg-card xl:text-card-foreground max-xl:edge-fade-x -mx-4 flex snap-x scroll-px-4 gap-1 overflow-x-auto border-b px-4 pb-3 max-xl:scrollbar-none sm:-mx-6 sm:scroll-px-6 sm:px-6 xl:mx-0 xl:grid xl:scroll-px-0 xl:gap-4 xl:overflow-visible xl:rounded-xl xl:border xl:p-3 xl:shadow-sm"
+                        className="max-xl:bg-muted xl:bg-card xl:text-card-foreground flex max-w-full snap-x scroll-px-1 gap-1 overflow-x-auto max-xl:h-9 max-xl:scrollbar-none max-xl:rounded-lg max-xl:p-1 sm:max-xl:w-fit xl:grid xl:gap-4 xl:overflow-visible xl:rounded-xl xl:border xl:p-3 xl:shadow-sm"
                         aria-label={t('common.settings.nav.label')}
                     >
                         {groups.map(({ group, items }) => (
