@@ -4,6 +4,7 @@ import { createContext, useContext, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import SectionCard from '@/components/section-card';
 import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 
@@ -41,6 +42,8 @@ export default function EditCard({
     className,
     headingLevel,
     defaultOpen = false,
+    leading,
+    extraActions,
     children,
 }: {
     title: string;
@@ -58,6 +61,10 @@ export default function EditCard({
     headingLevel?: 'h2' | 'h3';
     /** Opens on the form: a page somebody was sent to only to fill it in. */
     defaultOpen?: boolean;
+    /** Before the title: a photo or a logo. */
+    leading?: ReactNode;
+    /** More buttons before Edit: changing the photo. */
+    extraActions?: ReactNode;
     children: ReactNode;
 }) {
     const { t } = useTranslation();
@@ -90,24 +97,30 @@ export default function EditCard({
             className={className}
             contentClassName={cn(!showsBody && 'hidden')}
             badge={badge}
+            leading={leading}
             actionsInline
             actions={
-                canEdit && (
-                    <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        aria-expanded={open}
-                        aria-label={`${open ? t('common.actions.cancel') : label}: ${title}`}
-                        onClick={() => setOpen(!open)}
-                    >
-                        {open ? (
-                            <X aria-hidden="true" />
-                        ) : (
-                            <Icon aria-hidden="true" />
+                (extraActions || canEdit) && (
+                    <>
+                        {extraActions}
+                        {canEdit && (
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                aria-expanded={open}
+                                aria-label={`${open ? t('common.actions.cancel') : label}: ${title}`}
+                                onClick={() => setOpen(!open)}
+                            >
+                                {open ? (
+                                    <X aria-hidden="true" />
+                                ) : (
+                                    <Icon aria-hidden="true" />
+                                )}
+                                {open ? t('common.actions.cancel') : label}
+                            </Button>
                         )}
-                        {open ? t('common.actions.cancel') : label}
-                    </Button>
+                    </>
                 )
             }
         >
@@ -167,3 +180,31 @@ export const EditForm = (({
         />
     );
 }) as typeof Form;
+
+/**
+ * Save at the foot of a form in an EditCard. Cancel is the card's own button,
+ * at the end of its title row, as on every edit card.
+ */
+export function EditFormActions({
+    processing,
+    saveLabel,
+    testId,
+}: {
+    processing: boolean;
+    saveLabel: string;
+    testId?: string;
+}) {
+    return (
+        <div className="pt-2">
+            <Button
+                type="submit"
+                disabled={processing}
+                data-test={testId}
+                className="w-full sm:w-auto"
+            >
+                {processing && <Spinner />}
+                {saveLabel}
+            </Button>
+        </div>
+    );
+}

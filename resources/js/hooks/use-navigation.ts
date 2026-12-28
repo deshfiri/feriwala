@@ -45,7 +45,6 @@ import {
     Mail,
     PackageSearch,
     PackageX,
-    Palette,
     MessageSquareQuote,
     PenLine,
     Percent,
@@ -159,7 +158,6 @@ import { index as storeUpdates } from '@/routes/admin/store-updates';
 import { index as adminWebsites } from '@/routes/admin/websites';
 import { index as websitePricing } from '@/routes/admin/website-pricing';
 import { index as productsIndex, mine as myProducts } from '@/routes/catalog';
-import { edit as appearanceSettings } from '@/routes/appearance';
 import { index as invoices } from '@/routes/subscription/invoices';
 import { index as receipts } from '@/routes/subscription/receipts';
 import { history as kycHistory } from '@/routes/kyc';
@@ -317,11 +315,7 @@ export function useNavigation(): {
             href: securitySettings(),
             icon: ShieldCheck,
         },
-        {
-            title: t('nav.appearance'),
-            href: appearanceSettings(),
-            icon: Palette,
-        },
+        // Appearance is in the top bar on every page (owner, 2026-12-27).
     ];
     const setupGroups: NavGroup[] =
         account === null || account === undefined
@@ -748,11 +742,6 @@ export function useNavigation(): {
                                           title: t('nav.security'),
                                           href: securitySettings(),
                                           icon: ShieldCheck,
-                                      },
-                                      {
-                                          title: t('nav.appearance'),
-                                          href: appearanceSettings(),
-                                          icon: Palette,
                                       },
                                       // One Support entry: the partner's tickets with Banij.
                                       ...(account.managesSupport

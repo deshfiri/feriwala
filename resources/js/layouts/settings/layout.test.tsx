@@ -44,6 +44,23 @@ const { default: SettingsLayout } = await import('./layout');
  * paid — are both linked here whenever there is an account to hold them.
  */
 describe('the settings sidebar', () => {
+    it("draws the vendor panel's Settings in the same frame, with its own two pages", async () => {
+        const { default: VendorSettingsFrame } =
+            await import('./vendor-settings-frame');
+        page.url = '/vendor/profile';
+
+        render(<VendorSettingsFrame>content</VendorSettingsFrame>);
+
+        expect(
+            screen.getAllByRole('link').map((link) => link.textContent),
+        ).toEqual(['supplier.nav.profile', 'supplier.nav.security']);
+        expect(screen.getByRole('navigation')).toHaveAttribute(
+            'data-stays',
+            'settings-menu',
+        );
+        page.url = '/settings/profile';
+    });
+
     it('offers an account its package, with invoices and receipts left to Finance in the main sidebar', () => {
         page.props.account = { allowsStaff: false, managesStaff: false };
 
@@ -55,12 +72,19 @@ describe('the settings sidebar', () => {
             'common.settings.nav.profile',
             'common.settings.nav.security',
             'common.settings.nav.package',
-            'common.settings.nav.appearance',
         ]) {
             expect(
                 screen.getByRole('link', { name: item }),
             ).toBeInTheDocument();
         }
+
+        // Light, dark and system are in the top bar on every page (owner,
+        // 2026-12-27): Settings no longer has an Appearance entry.
+        expect(
+            screen.queryByRole('link', {
+                name: 'common.settings.nav.appearance',
+            }),
+        ).not.toBeInTheDocument();
 
         for (const item of [
             'common.settings.nav.invoices',
@@ -119,14 +143,16 @@ describe('the settings sidebar', () => {
         const { rerender } = render(<SettingsLayout>content</SettingsLayout>);
         expect(lit()).toEqual(['common.settings.nav.profile']);
 
-        // Pressed; its page has not arrived.
-        opening.path = '/settings/appearance';
-        rerender(<SettingsLayout>content</SettingsLayout>);
-        expect(lit()).toEqual(['common.settings.nav.appearance']);
+        // Pressed; its page has not arrived. The real hook keeps its own
+        // state and draws the frame again; this stand-in does not, so the
+        // frame is handed something new to draw it again.
+        opening.path = '/settings/security';
+        rerender(<SettingsLayout>pressed</SettingsLayout>);
+        expect(lit()).toEqual(['common.settings.nav.security']);
 
         // Going somewhere else altogether: nothing here is pressed.
         opening.path = '/orders';
-        rerender(<SettingsLayout>content</SettingsLayout>);
+        rerender(<SettingsLayout>elsewhere</SettingsLayout>);
         expect(lit()).toEqual(['common.settings.nav.profile']);
         opening.path = null;
 

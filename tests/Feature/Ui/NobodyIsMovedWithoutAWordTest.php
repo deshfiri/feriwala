@@ -13,7 +13,6 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
-use Inertia\Testing\AssertableInertia as Assert;
 
 /*
  * Nobody who asks for a page ends up on a dashboard without being told why
@@ -46,6 +45,9 @@ const LEADS_THERE_ON_PURPOSE = [
     'admin.dashboard', 'admin.settings',
     // Settings opens on Profile.
     'profile.index',
+    // Appearance moved to the top bar of every page (owner, 2026-12-27): its
+    // old address opens Profile, so a bookmark does not end on an error.
+    'appearance.edit',
     // A step already taken: nothing is left to confirm or to fill in.
     'verification.notice', 'verification.mobile', 'supplier.verification.notice',
     'onboarding.details.edit', 'onboarding.business.edit', 'onboarding.review.show',
@@ -158,13 +160,12 @@ it('tells staff which sign-in they are using, and where to go', function () {
         ->assertJsonPath('banijError.action.href', route('admin.dashboard'));
 });
 
-it('opens Appearance for everybody who can open their profile', function (string $who) {
+it('sends everybody who opens the old Appearance address to their profile, appearance being in the top bar (owner, 2026-12-27)', function (string $who) {
     [$person] = somebody($who);
 
     $this->actingAs($person)
         ->get(route('appearance.edit'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('settings/appearance'));
+        ->assertRedirect(route('profile.edit'));
 })->with(['the main administrator', 'a support agent', 'a Partner', 'a Partner still signing up', 'somebody with neither a business nor a role']);
 
 describe('after signing in', function () {

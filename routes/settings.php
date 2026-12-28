@@ -172,7 +172,12 @@ Route::middleware(['auth', 'verified', 'business.activated'])->group(function ()
         ->middleware(RequirePassword::class)
         ->name('security.sessions.destroy');
 
-    Route::inertia('settings/appearance', 'settings/appearance')->name('appearance.edit');
+    /*
+     * Appearance left Settings (owner, 2026-12-27): light, dark and system
+     * are in the top bar on every page. The old address still opens, on the
+     * profile, so a bookmark or an old link does not end on an error.
+     */
+    Route::get('settings/appearance', fn () => redirect()->route('profile.edit'))->name('appearance.edit');
 
     /*
      * Staff (§8.1, D1).

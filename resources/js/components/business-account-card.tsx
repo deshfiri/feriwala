@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { useBusinessLogo } from '@/components/business-logo';
+import DetailList, { DetailItem } from '@/components/detail-list';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { useTranslation } from '@/hooks/use-translation';
@@ -26,17 +28,28 @@ export type BusinessAccountDetails = {
 
 /**
  * The business account as its people see it on their profile, read-only:
- * who it is, where it stands, what it is on and how to reach it.
+ * who it is, where it stands, what it is on and how to reach it. Its logo
+ * starts the title row, and whoever may change the business changes it from
+ * the end of that row.
  */
 export default function BusinessAccountCard({
     business,
     role,
+    logoUrl = null,
+    editsLogo = false,
 }: {
     business: BusinessAccountDetails;
     /** This person's place in the business, e.g. Owner. */
     role: string | null;
+    logoUrl?: string | null;
+    editsLogo?: boolean;
 }) {
     const { t, locale } = useTranslation();
+    const logo = useBusinessLogo({
+        businessName: business.name,
+        logoUrl,
+        editable: editsLogo,
+    });
     const date = (value: string | null) =>
         value
             ? new Date(value).toLocaleDateString(locale, {
@@ -60,15 +73,6 @@ export default function BusinessAccountCard({
         {
             label: t('common.settings.profile.business.role'),
             value: role ?? '—',
-        },
-        {
-            label: t('common.settings.profile.business.status'),
-            value: (
-                <StatusPill
-                    tone={business.status.tone}
-                    label={business.status.label}
-                />
-            ),
         },
         {
             label: t('common.settings.profile.business.account_type'),
@@ -133,20 +137,26 @@ export default function BusinessAccountCard({
     ];
 
     return (
-        <SectionCard title={t('common.settings.profile.business.title')}>
-            <dl
-                className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2"
-                data-test="business-account-details"
-            >
+        <SectionCard
+            title={t('common.settings.profile.business.title')}
+            badge={
+                <StatusPill
+                    tone={business.status.tone}
+                    label={business.status.label}
+                />
+            }
+            leading={logo.tile}
+            actions={logo.actions}
+            actionsInline
+        >
+            {logo.errorLine && <div className="mb-3">{logo.errorLine}</div>}
+            <DetailList>
                 {rows.map((row) => (
-                    <div key={row.label} className="min-w-0">
-                        <dt className="text-muted-foreground text-xs">
-                            {row.label}
-                        </dt>
-                        <dd className="font-medium break-words">{row.value}</dd>
-                    </div>
+                    <DetailItem key={row.label} label={row.label}>
+                        {row.value}
+                    </DetailItem>
                 ))}
-            </dl>
+            </DetailList>
         </SectionCard>
     );
 }
