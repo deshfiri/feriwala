@@ -379,6 +379,9 @@
                     @if ($invoice['extra_charge'])
                         <div><span>{{ $invoice['extra_charge']['label'] }}</span><span class="num">{{ $invoice['extra_charge']['amount'] }}</span></div>
                     @endif
+                    @if ($invoice['platform_fee'])
+                        <div><span>{{ $invoice['platform_fee']['label'] }}</span><span class="num">{{ $invoice['platform_fee']['amount'] }}</span></div>
+                    @endif
                     <div class="grand"><span>{{ __('orders.invoice.totals.total') }}</span><span class="num">{{ $invoice['total'] }}</span></div>
                 </div>
             </div>

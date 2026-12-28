@@ -23,7 +23,12 @@ export default function CourierLogo({
             src={logo}
             alt={name}
             title={name}
-            className={cn('h-4 w-auto max-w-24 object-contain', className)}
+            className={cn(
+                'h-4 w-auto max-w-24 object-contain',
+                // Couriers draw their names in black: on a dark card they stand on white.
+                'dark:rounded-sm dark:bg-white dark:px-1 dark:py-px',
+                className,
+            )}
             data-test="courier-logo"
         />
     );

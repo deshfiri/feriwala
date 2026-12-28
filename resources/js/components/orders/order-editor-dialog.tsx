@@ -49,6 +49,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useConfirm } from '@/hooks/use-confirm';
 import { useTranslation } from '@/hooks/use-translation';
 import { isPositive, type Money } from '@/lib/money';
+import type { PlatformFeeLine } from '@/types/orders';
 import { cn } from '@/lib/utils';
 import { uuid } from '@/lib/uuid';
 
@@ -57,7 +58,7 @@ type Fields = Record<string, string | null>;
 type Totals = Record<
     'subtotal' | 'discount' | 'delivery' | 'tax' | 'total',
     Money
-> & { extra_charge?: Money };
+> & { extra_charge?: Money; platform_fee?: PlatformFeeLine | null };
 
 /** A request the editor sends: a Wayfinder route, or a URL posted to. */
 export type EditorRequest = UrlMethodPair;
@@ -149,7 +150,7 @@ type Preview =
               | 'total_before'
               | 'difference',
               Money
-          > & { extra_charge?: Money };
+          > & { extra_charge?: Money; platform_fee?: PlatformFeeLine | null };
           /** What a paid wholesale order's change takes or gives back (D71). */
           settlement?: ChangeSettlement;
           payment_consequence?: string;
@@ -159,9 +160,10 @@ type Preview =
               net_selling: Money;
               product_base_price: Money | null;
               delivery_charge: Money;
-              cod_charge?: Money;
-              /** The COD fee rate the order is worked out at ("1.00"). */
-              cod_charge_percent?: string;
+              /** The Platform fee (D140); none on an order paid online before it. */
+              platform_fee?: Money | null;
+              platform_fee_percent?: string | null;
+              gateway_fee?: Money;
               partner_profit: Money | null;
               banij_receivable: Money | null;
               unproven: boolean;
@@ -1637,6 +1639,14 @@ function PreviewSummary({
                         <MoneyAmount amount={preview.totals.total} />
                     </span>
                 </Fact>
+                {/* Staff have it with the other charges, on the Pricing tab. */}
+                {!staff && preview.totals.platform_fee && (
+                    <Fact label={t('platform_fee.included')} inline>
+                        <MoneyAmount
+                            amount={preview.totals.platform_fee.amount}
+                        />
+                    </Fact>
+                )}
                 <Fact label={t('orders.amend.fields.difference')} inline>
                     <MoneyAmount amount={preview.totals.difference} />
                 </Fact>
@@ -1694,16 +1704,31 @@ function PreviewSummary({
                         >
                             <MoneyAmount amount={profit.delivery_charge} />
                         </Fact>
-                        {profit.cod_charge && (
-                            <Fact
-                                label={t('orders.amend.profit.cod_charge', {
-                                    percent: profit.cod_charge_percent ?? '',
-                                })}
-                                inline
-                            >
-                                <MoneyAmount amount={profit.cod_charge} />
-                            </Fact>
-                        )}
+                        {profit.platform_fee &&
+                            isPositive(profit.platform_fee) && (
+                                <Fact
+                                    label={t(
+                                        'orders.amend.profit.platform_fee',
+                                        {
+                                            percent:
+                                                profit.platform_fee_percent ??
+                                                '',
+                                        },
+                                    )}
+                                    inline
+                                >
+                                    <MoneyAmount amount={profit.platform_fee} />
+                                </Fact>
+                            )}
+                        {profit.gateway_fee &&
+                            isPositive(profit.gateway_fee) && (
+                                <Fact
+                                    label={t('orders.amend.profit.gateway_fee')}
+                                    inline
+                                >
+                                    <MoneyAmount amount={profit.gateway_fee} />
+                                </Fact>
+                            )}
                         {profit.partner_profit && (
                             <Fact
                                 label={
@@ -1768,6 +1793,16 @@ function TotalsList({ totals }: { totals: Totals }) {
             {totals.extra_charge && isPositive(totals.extra_charge) && (
                 <Fact label={t('orders.amend.fields.extra_charge')} inline>
                     <MoneyAmount amount={totals.extra_charge} />
+                </Fact>
+            )}
+            {totals.platform_fee && (
+                <Fact
+                    label={t('platform_fee.line', {
+                        percent: totals.platform_fee.percent,
+                    })}
+                    inline
+                >
+                    <MoneyAmount amount={totals.platform_fee.amount} />
                 </Fact>
             )}
             <Fact label={t('orders.amend.fields.total')} inline>

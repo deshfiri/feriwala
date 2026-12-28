@@ -10,10 +10,10 @@ use App\Domain\Catalog\ProductEligibility;
 use App\Domain\Wholesale\Actions\AcceptCartPrices;
 use App\Domain\Wholesale\Actions\OpenCart;
 use App\Domain\Wholesale\Actions\SetCartLine;
-use App\Domain\Wholesale\Data\CartQuote;
 use App\Domain\Wholesale\Exceptions\CartRefused;
 use App\Domain\Wholesale\Models\CartItem;
 use App\Domain\Wholesale\Queries\PriceCart;
+use App\Domain\Wholesale\Queries\PriceCheckout;
 use App\Http\Controllers\Api\Mobile\V1\MobileController;
 use App\Http\Controllers\Api\Mobile\V1\Wholesale\Concerns\GuardsWholesaleFacility;
 use App\Http\Requests\Mobile\Wholesale\CartLineRequest;
@@ -41,6 +41,7 @@ class WholesaleCartController extends MobileController
     public function __construct(
         protected OpenCart $carts,
         protected PriceCart $pricing,
+        protected PriceCheckout $checkout,
         protected SetCartLine $setLine,
         protected ProductEligibility $eligibility,
     ) {}
@@ -60,7 +61,7 @@ class WholesaleCartController extends MobileController
 
         return new JsonResponse([
             'facility_allowed' => $allowed,
-            'data' => $allowed ? new CartResource($this->quote($request, $account)) : null,
+            'data' => $allowed ? $this->cart($request, $account) : null,
         ]);
     }
 
@@ -100,7 +101,7 @@ class WholesaleCartController extends MobileController
 
         $this->set(fn () => $this->setLine->handle($this->person($request), $account, $product, $variant, (int) $validated['quantity']));
 
-        return (new JsonResponse(['data' => new CartResource($this->quote($request, $account))]))->setStatusCode(201);
+        return (new JsonResponse(['data' => $this->cart($request, $account)]))->setStatusCode(201);
     }
 
     /**
@@ -125,7 +126,7 @@ class WholesaleCartController extends MobileController
             (int) $request->validated('quantity'),
         ));
 
-        return new JsonResponse(['data' => new CartResource($this->quote($request, $account))]);
+        return new JsonResponse(['data' => $this->cart($request, $account)]);
     }
 
     /**
@@ -156,12 +157,14 @@ class WholesaleCartController extends MobileController
 
         $accept->handle($this->person($request), $account);
 
-        return new JsonResponse(['data' => new CartResource($this->quote($request, $account))]);
+        return new JsonResponse(['data' => $this->cart($request, $account)]);
     }
 
-    protected function quote(Request $request, BusinessAccount $account): CartQuote
+    protected function cart(Request $request, BusinessAccount $account): CartResource
     {
-        return $this->pricing->quote($this->carts->find($this->person($request), $account), $account);
+        $quote = $this->pricing->quote($this->carts->find($this->person($request), $account), $account);
+
+        return new CartResource($quote, $this->checkout->feeOnCart($quote, $account));
     }
 
     /**

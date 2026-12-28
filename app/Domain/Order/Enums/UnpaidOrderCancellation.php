@@ -34,6 +34,9 @@ enum UnpaidOrderCancellation: string
     /** Nobody confirmed a cash-on-delivery order before its window closed. */
     case ConfirmationExpired = 'confirmation_expired';
 
+    /** Somebody went to pay a wholesale order whose Platform fee has since changed (D140). */
+    case PlatformFeeChanged = 'platform_fee_changed';
+
     /**
      * The status an open payment is closed with.
      */
@@ -43,14 +46,15 @@ enum UnpaidOrderCancellation: string
     }
 
     /**
-     * Whether this is somebody's decision rather than the gateway's or the clock's.
+     * Whether this is somebody's decision, or closed as somebody goes to pay it, rather
+     * than the gateway's or the clock's.
      *
      * A person may not cancel an order whose payment the gateway is still
      * confirming: money on its way would arrive at an order that no longer wants it.
      */
     public function isByPerson(): bool
     {
-        return $this === self::ByAccount || $this === self::ByStaff || $this === self::ByStorefront;
+        return in_array($this, [self::ByAccount, self::ByStaff, self::ByStorefront, self::PlatformFeeChanged], true);
     }
 
     public function source(): OrderStatusChangeSource
@@ -61,6 +65,7 @@ enum UnpaidOrderCancellation: string
             self::ByAccount => OrderStatusChangeSource::Account,
             self::ByStaff => OrderStatusChangeSource::Staff,
             self::ByStorefront => OrderStatusChangeSource::Storefront,
+            self::PlatformFeeChanged => OrderStatusChangeSource::System,
         };
     }
 
@@ -75,6 +80,7 @@ enum UnpaidOrderCancellation: string
             self::ByAccount => 'Cancelled by the account before payment.',
             self::ByStaff => 'Cancelled by staff before payment.',
             self::ByStorefront => 'Cancelled by the customer on the website before payment.',
+            self::PlatformFeeChanged => 'The Platform fee changed before it was paid.',
         };
     }
 

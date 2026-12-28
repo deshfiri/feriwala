@@ -21,7 +21,7 @@ return [
         'items' => [
             'billing_rules' => 'Fee rules and tax on every invoice.',
             'payment_gateways' => 'Which gateways are enabled and where the money lands.',
-            'payments' => 'Payment gateways in one place: their keys, on or off, the default, and the payment log.',
+            'payments' => 'Payment gateways, their keys and the default, the Platform fee, and the payment log.',
             'deposit_rules' => 'What accounts are required to deposit and keep.',
             'withdrawal_limits' => 'Minimum and maximum withdrawal amounts, and per-account overrides.',
             'storefront_profits' => 'Partner profit on Storefront orders: held until delivery, then credited.',

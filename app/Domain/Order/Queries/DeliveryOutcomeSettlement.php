@@ -22,6 +22,9 @@ use App\Domain\Order\Models\OrderDeliveryStatusChange;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderRedelivery;
 use App\Domain\Order\ReturnChargeRate;
+use App\Domain\Order\WholesalePlatformFee;
+use App\Domain\PlatformFee\Data\PlatformFeePart;
+use App\Domain\PlatformFee\PlatformFeeTerms;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Illuminate\Database\Eloquent\Builder;
@@ -40,7 +43,8 @@ use InvalidArgumentException;
  *     here. A profit below zero is charged when the 24-hour hold ends.
  *   - **Partially delivered, paid online** (D67): the same kept quantities; the
  *     customer is refunded what they paid for the goods not kept, through the
- *     refund process (D17). The delivery charge stays paid.
+ *     refund process (D17). The delivery charge stays paid. A wholesale order's
+ *     Platform fee on those goods goes back with them (D140).
  *   - **Partially delivered, COD** (D65): staff say how many units of each line
  *     the customer kept and what was collected. Banij's share is the kept
  *     units' wholesale cost, the delivery charge and its fees; the rest is the
@@ -88,6 +92,8 @@ class DeliveryOutcomeSettlement
     public function __construct(
         protected StorefrontProfitCalculator $profits,
         protected ReturnChargeRate $rate,
+        protected PlatformFeeTerms $platformFeeTerms,
+        protected WholesalePlatformFee $wholesaleFee,
     ) {}
 
     /**
@@ -95,7 +101,8 @@ class DeliveryOutcomeSettlement
      *     outcome: DeliveryOutcome, delivery_status: OrderDeliveryStatus, payment_method: string,
      *     original_cod: Money, collected_cod: Money|null, cod_adjustment: Money, adjustment_reason: string|null,
      *     original_delivery: Money, delivery_collected: Money|null, delivery_shortfall: Money,
-     *     product_acceptance: ProductAcceptance|null, kept_quantities: array<int, int>|null, customer_refund: Money|null, return_status: ReturnProgress,
+     *     product_acceptance: ProductAcceptance|null, kept_quantities: array<int, int>|null, customer_refund: Money|null,
+     *     customer_refund_fee: PlatformFeePart|null, return_status: ReturnProgress,
      *     return_percent: string|null, return_charge: Money, return_charge_payable: bool,
      *     responsibility: ChargeResponsibility|null, split: array<string, Money>,
      *     charges: list<array{kind: DeliveryChargeKind, party: ChargeParty, amount: Money}>,
@@ -159,6 +166,8 @@ class DeliveryOutcomeSettlement
         $kept = null;
         $returned = null;
         $customerRefund = null;
+        // The part of that refund which is a wholesale order's Platform fee (D140).
+        $refundedFee = null;
 
         if ($partial) {
             [$kept, $returned] = $this->keptQuantities($order, $submission->keptQuantities);
@@ -180,12 +189,14 @@ class DeliveryOutcomeSettlement
                 fn (Money $sum, OrderItem $item) => $sum->plus($this->profits->netSelling($item))->plus($item->tax)->plus($item->tax_included),
                 $zero,
             );
+            $refundedFee = $this->wholesaleFee->whole($order);
         } elseif ($partial && $online) {
             // Paid online (D67): nothing is collected at the door. The customer is
             // refunded what they paid for the goods they did not keep; the delivery
             // charge they paid covers delivery, and nothing paid is asked for again.
-            $customerRefund = $this->profits->totals($order, $this->profits->lines($order, []), null, $zero)['selling']
-                ->minus($this->profits->totals($order, $this->profits->lines($order, $returned), null, $zero)['selling']);
+            $keptGoods = $this->profits->totals($order, $this->profits->lines($order, $returned), null, $zero);
+            $customerRefund = $this->profits->totals($order, $this->profits->lines($order, []), null, $zero)['selling']->minus($keptGoods['selling']);
+            $refundedFee = $this->wholesaleFee->leaving($order, $keptGoods['goods']);
         } elseif ($partial && ! $nothingKept) {
             $keptTotal = $exchangeCod !== null
                 ? (app(SettleExchangeShare::class)->codDue($order, $returned) ?? $zero)
@@ -201,6 +212,10 @@ class DeliveryOutcomeSettlement
             if ($adjustment->isPositive() && $reason === null) {
                 throw new InvalidArgumentException(__('delivery_outcome.refused.adjustment_reason_required'));
             }
+        }
+
+        if ($customerRefund !== null && $refundedFee !== null) {
+            $customerRefund = $customerRefund->plus($refundedFee->amount);
         }
 
         // A replacement's delivery is in what its customer owes on the exchange, never on
@@ -289,6 +304,7 @@ class DeliveryOutcomeSettlement
             },
             'kept_quantities' => $kept,
             'customer_refund' => $customerRefund,
+            'customer_refund_fee' => $refundedFee,
             'return_status' => $returnStatus,
             'return_percent' => $percent,
             'return_charge' => $returnCharge,
@@ -529,8 +545,12 @@ class DeliveryOutcomeSettlement
             $zero,
         );
 
+        // The Platform fee it is under, or on one paid before that the COD charge: never
+        // both (D140), and no line for a fee of nothing.
+        $terms = $this->platformFeeTerms->of($order->isExchange() ? $order->originalOrder : $order);
+        $platformFee = null;
         $productCost = $zero;
-        $codCharge = $zero;
+        $codCharge = $terms === null ? $zero : null;
         $gatewayFee = $zero;
         $otherCharges = $zero;
         $profit = null;
@@ -539,7 +559,8 @@ class DeliveryOutcomeSettlement
         if (($outcome->isDelivered() || $returned !== null) && $order->source === OrderSource::Website) {
             $totals = $this->profits->totals($order, $this->profits->lines($order, $returned), null, $adjustment);
             $productCost = $totals['cost'] ?? $zero;
-            $codCharge = $totals['cod_charge'];
+            $platformFee = $totals['platform_fee']->isPositive() ? $totals['platform_fee'] : null;
+            $codCharge = $terms === null ? $totals['cod_charge'] : null;
             $gatewayFee = $totals['gateway_fee'];
             $otherCharges = $totals['fees'];
             $profit = $totals['profit'];
@@ -553,6 +574,7 @@ class DeliveryOutcomeSettlement
             'product_cost' => $productCost,
             'delivery_charge' => $order->delivery,
             'return_charge' => $payable ? $returnCharge : $zero,
+            'platform_fee' => $platformFee,
             'cod_charge' => $codCharge,
             'gateway_fee' => $gatewayFee,
             'other_charges' => $otherCharges,

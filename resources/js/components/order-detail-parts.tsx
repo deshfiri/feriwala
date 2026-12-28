@@ -5,6 +5,7 @@ import StatCard, { StatCardGrid } from '@/components/stat-card';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import type { StatusTone } from '@/lib/status';
+import type { PlatformFeeLine } from '@/types/orders';
 import { cn } from '@/lib/utils';
 
 /**
@@ -38,16 +39,6 @@ export function OrderSummaryStrip({
     deliveryHint?: string | null;
 }) {
     const { t } = useTranslation();
-    // Every card the same shape: label, a value on one line, and a line under
-    // it — blank where there is nothing to add — so the four stay one height.
-    const line = (value: ReactNode) => (
-        <span
-            className="block truncate"
-            title={typeof value === 'string' ? value : undefined}
-        >
-            {value}
-        </span>
-    );
     const under = (text: string | null | undefined) =>
         text && text.trim() !== '' ? text : '\u00a0';
 
@@ -57,28 +48,28 @@ export function OrderSummaryStrip({
             <StatCard
                 label={t('orders.view.total')}
                 // The card's own figure size, not the money's small default.
-                value={line(<MoneyAmount amount={total} size="inherit" />)}
+                value={<MoneyAmount amount={total} size="inherit" />}
                 hint={under(paymentMethod)}
                 icon={Wallet}
                 tone="brand"
             />
             <StatCard
                 label={t('orders.view.status')}
-                value={line(stage)}
+                value={stage}
                 hint={under(status && status !== stage ? status : null)}
                 icon={PackageCheck}
                 tone={stageTone}
             />
             <StatCard
                 label={t('orders.view.payment')}
-                value={line(payment ?? '—')}
+                value={payment ?? '—'}
                 hint={under(paymentHint)}
                 icon={CreditCard}
                 tone={paymentTone}
             />
             <StatCard
                 label={t('orders.view.delivery')}
-                value={line(delivery)}
+                value={delivery}
                 hint={under(deliveryHint)}
                 icon={Truck}
                 tone={deliveryTone}
@@ -139,6 +130,7 @@ export type OrderTotalsData = {
     cod_fee?: Money | null;
     /** One additional charge on a wholesale order, by the name staff gave it (D71). */
     extra_charge?: { amount: Money; label: string } | null;
+    platform_fee?: PlatformFeeLine | null;
     total: Money;
 };
 
@@ -220,6 +212,15 @@ export function OrderTotals({
                 {totals.extra_charge && (
                     <TotalRow label={totals.extra_charge.label}>
                         <MoneyAmount amount={totals.extra_charge.amount} />
+                    </TotalRow>
+                )}
+                {totals.platform_fee && (
+                    <TotalRow
+                        label={t('platform_fee.line', {
+                            percent: totals.platform_fee.percent,
+                        })}
+                    >
+                        <MoneyAmount amount={totals.platform_fee.amount} />
                     </TotalRow>
                 )}
                 <TotalRow label={t('orders.view.grand_total')} strong>

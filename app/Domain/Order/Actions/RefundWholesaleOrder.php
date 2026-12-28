@@ -12,6 +12,8 @@ use App\Domain\Billing\Models\RefundRequest;
 use App\Domain\Billing\Queries\RefundableAmount;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Queries\WholesaleOrderPayments;
+use App\Domain\PlatformFee\Data\PlatformFeePart;
+use App\Domain\PlatformFee\Models\PlatformFeeEntry;
 use App\Domain\Wallet\Actions\OpenWallet;
 use App\Domain\Wallet\Data\PostingContext;
 use App\Domain\Wallet\Enums\BalanceType;
@@ -40,6 +42,9 @@ use LogicException;
  * credited as withdrawable money. Every credit carries a key worked out from
  * `$key`, so a repeat posts nothing.
  *
+ * The order's Platform fee was part of that money (D140). The caller says how much of
+ * the refund is the fee, and each part carries its share.
+ *
  * Runs inside the caller's transaction, with the order locked.
  */
 class RefundWholesaleOrder
@@ -56,11 +61,13 @@ class RefundWholesaleOrder
     /**
      * @param  string  $key  what this refund is for, once
      * @param  string  $note  who decided it, and why it needed no review
+     * @param  PlatformFeePart|null  $fee  how much of it is the order's Platform fee
+     * @param  string  $why  why that part goes back, for the record
      * @return list<RefundRequest>
      */
-    public function handle(Order $order, Money $amount, string $reason, string $note, string $key, ?User $actor): array
+    public function handle(Order $order, Money $amount, string $reason, string $note, string $key, ?User $actor, ?PlatformFeePart $fee = null, string $why = PlatformFeeEntry::CHANGED): array
     {
-        $requests = [];
+        $parts = [];
         $left = $amount;
 
         foreach ($this->payments->settled($order, lock: true) as $payment) {
@@ -75,7 +82,7 @@ class RefundWholesaleOrder
                 continue;
             }
 
-            $requests[] = $this->refund($order, $payment, $from, $reason, $note, $key.':'.$payment->reference, $actor);
+            $parts[] = [$payment, $from];
             $left = $left->minus($from);
         }
 
@@ -83,7 +90,13 @@ class RefundWholesaleOrder
             throw new LogicException("Order {$order->reference} does not hold the {$amount->toDecimal()} it was asked to refund.");
         }
 
-        return $requests;
+        $fees = $fee?->within($amount)?->among(array_column($parts, 1)) ?? [];
+
+        return array_map(
+            fn (array $part, int $position): RefundRequest => $this->refund($order, $part[0], $part[1], $reason, $note, $key.':'.$part[0]->reference, $actor, $fees[$position] ?? null, $why),
+            $parts,
+            array_keys($parts),
+        );
     }
 
     /**
@@ -97,7 +110,7 @@ class RefundWholesaleOrder
         return $left->isPositive() ? $this->refund($order, $payment, $left, $reason, $note, $key, null) : null;
     }
 
-    protected function refund(Order $order, Payment $payment, Money $amount, string $reason, string $note, string $key, ?User $actor): RefundRequest
+    protected function refund(Order $order, Payment $payment, Money $amount, string $reason, string $note, string $key, ?User $actor, ?PlatformFeePart $fee = null, string $why = PlatformFeeEntry::CHANGED): RefundRequest
     {
         $now = CarbonImmutable::now();
 
@@ -114,6 +127,7 @@ class RefundWholesaleOrder
             'status' => RefundStatus::Requested,
             'reason' => $reason,
             'requested_by' => $actor?->id,
+            ...($fee?->forRequest() ?? []),
         ]);
 
         $request->transitionTo(RefundStatus::Approved);
@@ -130,7 +144,7 @@ class RefundWholesaleOrder
             ? $this->walletRefunds->handle($payment, $request, $order)
             : $this->creditWithdrawable($order, $payment, $request);
 
-        return $this->refunds->apply($payment, $request, $result);
+        return $this->refunds->apply($payment, $request, $result, $why);
     }
 
     /**

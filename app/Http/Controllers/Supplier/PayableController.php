@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Supplier;
 
 use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Supplier\Models\SupplierPayable;
+use App\Domain\Supplier\Queries\SupplierPayableBreakdowns;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -19,6 +20,8 @@ use Inertia\Response;
  */
 class PayableController extends Controller
 {
+    public function __construct(protected SupplierPayableBreakdowns $breakdowns) {}
+
     public function index(Request $request): Response
     {
         /** @var Supplier $supplier */
@@ -30,10 +33,13 @@ class PayableController extends Controller
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->toString()))
             ->orderByDesc('id')
             ->paginate(20)
-            ->withQueryString()
-            ->through(fn (SupplierPayable $payable) => $this->row($payable));
+            ->withQueryString();
 
-        return Inertia::render('supplier/payables/index', ['payables' => $payables]);
+        $this->breakdowns->prepare($payables->items());
+
+        return Inertia::render('supplier/payables/index', [
+            'payables' => $payables->through(fn (SupplierPayable $payable) => $this->row($payable)),
+        ]);
     }
 
     public function show(Request $request, string $payable): Response
@@ -51,6 +57,7 @@ class PayableController extends Controller
         return Inertia::render('supplier/payables/show', [
             'payable' => [
                 ...$this->row($model),
+                'breakdown' => $this->breakdowns->of($model)->toArray(),
                 'approved_quantity' => $model->approvedQuantity(),
                 'purchase_invoice' => $model->purchaseInvoice === null ? null : [
                     'id' => $model->purchaseInvoice->public_id,
@@ -94,7 +101,8 @@ class PayableController extends Controller
             'quantity' => $payable->quantity,
             'supplier_rate' => $payable->supplier_rate->jsonSerialize(),
             'gross_amount' => $payable->gross_amount->jsonSerialize(),
-            'net_amount' => $payable->netAmount()->jsonSerialize(),
+            // What this Supplier gets: after what was taken off and the Platform fee (D140).
+            'net_amount' => $this->breakdowns->of($payable)->net->jsonSerialize(),
             'status' => $payable->status->value,
             'status_label' => $payable->status->label(),
             'status_tone' => $payable->status->tone(),

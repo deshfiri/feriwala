@@ -31,6 +31,9 @@ use InvalidArgumentException;
  *     `total` falls by whatever is available and `recovery` rises by
  *     whatever is not, **in one entry** — never a negative available balance,
  *     never an unrecorded shortfall.
+ *   - {@see debitPlatformFee()} / {@see refundPlatformFee()} — the Platform fee
+ *     on a payable Banij paid (D140), and its share given back; `total` falls
+ *     or rises by it, in withdrawable money.
  *   - {@see reserve()} / {@see release()} — a withdrawal request sets money
  *     aside and, if rejected or failed, gives it back. Unlike the original's
  *     hold/reserve, **these do write a ledger entry**: P13-24 asks for one at
@@ -43,10 +46,11 @@ use InvalidArgumentException;
  *
  * **Two kinds of money**, exactly as in {@see WalletService}: every entry says
  * whether it moved platform credit or withdrawable money. A Supplier's
- * earnings are withdrawable; a debit inside the platform (a fee, a reversal)
- * spends platform credit first, and when it takes both kinds it writes one
- * entry for each, under keys that carry the command's own as a prefix. A
- * withdrawal's reservation is withdrawable money and nothing else.
+ * earnings are withdrawable; a debit inside the platform (a reversal) spends
+ * platform credit first, and when it takes both kinds it writes one entry for
+ * each, under keys that carry the command's own as a prefix. The Platform fee
+ * comes out of the earnings it is on, and a withdrawal's reservation is
+ * withdrawable money: neither touches platform credit.
  */
 class SupplierWalletService
 {
@@ -121,29 +125,45 @@ class SupplierWalletService
     }
 
     /**
-     * The Delivery Success Fee, charged the moment the order reaches
-     * Delivered — independent of whether the payable itself has settled, so
-     * the wallet may not yet hold enough. Mirrors {@see debitForReversal()}'s
-     * available/recovery split for exactly that reason: debits whatever is
-     * available and raises `recovery` by the rest, never a negative balance,
-     * never a refused delivery confirmation (D-new).
+     * The Platform fee on a payable that has just been credited here (D140), taken out of
+     * that same withdrawable money. The credit always covers it, so there is never a rest
+     * to recover, and an outstanding recovery is no reason to take it from elsewhere.
      */
-    public function debitFee(SupplierWallet $wallet, Money $amount, SupplierPostingContext $context): SupplierLedgerEntry
+    public function debitPlatformFee(SupplierWallet $wallet, Money $amount, SupplierPostingContext $context): SupplierLedgerEntry
     {
-        $this->assertPostable(SupplierLedgerEntryType::DeliverySuccessFeeDebit, $context);
+        $this->assertPostable(SupplierLedgerEntryType::PlatformFeeDebit, $context);
         $this->assertCurrency($wallet, $amount);
 
         if (! $amount->isPositive()) {
             throw SupplierWalletOperationRefused::notPositive();
         }
 
-        return $this->withLockedWallet($wallet, $context->idempotencyKey, function (SupplierWallet $locked) use ($amount, $context) {
-            $available = $locked->availableBalance();
-            $toDebit = $amount->lessThanOrEqualTo($available) ? $amount : $available;
-            $toRecover = $amount->minus($toDebit);
+        return $this->withLockedWallet($wallet, $context->idempotencyKey, fn (SupplierWallet $locked) => $this->writeDebit(
+            $locked, SupplierLedgerEntryType::PlatformFeeDebit, $context, $amount, Money::zero($amount->currency), BalanceType::Withdrawable,
+        ));
+    }
 
-            return $this->writeDebit($locked, SupplierLedgerEntryType::DeliverySuccessFeeDebit, $context, $toDebit, $toRecover);
-        });
+    /**
+     * A share of the Platform fee given back (D140): withdrawable money, the kind it was
+     * taken from.
+     */
+    public function refundPlatformFee(SupplierWallet $wallet, Money $amount, SupplierPostingContext $context): SupplierLedgerEntry
+    {
+        $this->assertPostable(SupplierLedgerEntryType::PlatformFeeRefundCredit, $context);
+        $this->assertCurrency($wallet, $amount);
+
+        if (! $amount->isPositive()) {
+            throw SupplierWalletOperationRefused::notPositive();
+        }
+
+        return $this->withLockedWallet($wallet, $context->idempotencyKey, fn (SupplierWallet $locked) => $this->write(
+            $locked, SupplierLedgerEntryType::PlatformFeeRefundCredit, $context,
+            debit: Money::zero($amount->currency),
+            credit: $amount,
+            reservedDelta: Money::zero($amount->currency),
+            recoveryDelta: Money::zero($amount->currency),
+            balanceType: BalanceType::Withdrawable,
+        ));
     }
 
     /**

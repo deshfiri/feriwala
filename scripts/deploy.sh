@@ -198,7 +198,17 @@ else
     echo "WARNING: no cron entry runs 'php artisan schedule:run' (or it could not be read). Retries and store updates need it every minute."
 fi
 SSR="$(as_root supervisorctl status 2>/dev/null | awk '/ssr/ {print $1; exit}' || true)"
-if [ -n "$SSR" ]; then as_root supervisorctl restart "$SSR"; else echo "No SSR program in Supervisor: pages render in the browser."; fi
+if [ -n "$SSR" ]; then
+    as_root supervisorctl restart "$SSR"
+    # Without it no page fails, they only open more slowly: this line is the only sign (2026-12-26).
+    if curl -fsS --retry 10 --retry-delay 1 --retry-connrefused --max-time 15 -o /dev/null http://127.0.0.1:13714/health; then
+        echo "The page server answers."
+    else
+        echo "WARNING: the page server does not answer, so pages are drawn by the browser alone, more slowly. See the log of $SSR."
+    fi
+else
+    echo "No SSR program in Supervisor: pages render in the browser."
+fi
 FPM="$(systemctl list-units --type=service --no-legend 2>/dev/null | grep -o 'php[0-9.]*-fpm' | head -1 || true)"
 if [ -n "$FPM" ]; then as_root systemctl reload "$FPM"; fi
 as_root chown -R www-data:www-data storage bootstrap/cache

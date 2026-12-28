@@ -235,6 +235,8 @@ class PlacePartnerStockDelivery
             'tax' => $priced['tax'],
             'tax_included' => $priced['tax_included'],
             'cod_fee' => $zero,
+            // Nothing is bought here, so there is no Platform fee on it (D140).
+            'platform_fee' => $zero,
             'total' => $total,
             'placed_at' => CarbonImmutable::now(),
         ]);

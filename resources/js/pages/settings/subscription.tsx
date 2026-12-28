@@ -1,7 +1,6 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { Check, PackageOpen, Sparkles } from 'lucide-react';
 import { useState } from 'react';
-import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
 import PagedList from '@/components/paged-list';
@@ -59,12 +58,6 @@ export default function Subscription({
             <h1 className="sr-only">{t('package.subscription.title')}</h1>
 
             <div className="space-y-4 sm:space-y-6">
-                <Heading
-                    variant="small"
-                    title={t('package.subscription.title')}
-                    description={t('package.subscription.description')}
-                />
-
                 {current === null ? (
                     <EmptyState
                         icon={PackageOpen}
@@ -88,43 +81,37 @@ export default function Subscription({
                 )}
 
                 {previous.length > 0 && (
-                    <section className="space-y-3">
-                        <Heading
-                            variant="small"
-                            title={t('package.subscription.history')}
-                        />
+                    <SectionCard
+                        title={t('package.subscription.history')}
+                        contentClassName="p-0"
+                    >
+                        <PagedList items={previous} pageKey="history_page">
+                            {(rows) => (
+                                <ul className="divide-border divide-y text-sm">
+                                    {rows.map((row) => (
+                                        <li
+                                            key={row.id}
+                                            className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5"
+                                        >
+                                            <div className="min-w-0">
+                                                <p className="truncate font-medium">
+                                                    {row.package}
+                                                </p>
+                                                <p className="text-muted-foreground text-sm">
+                                                    <Dates subscription={row} />
+                                                </p>
+                                            </div>
 
-                        <div className="bg-card overflow-hidden rounded-xl border">
-                            <PagedList items={previous} pageKey="history_page">
-                                {(rows) => (
-                                    <ul className="divide-border divide-y text-sm">
-                                        {rows.map((row) => (
-                                            <li
-                                                key={row.id}
-                                                className="flex flex-wrap items-center justify-between gap-2 p-3"
-                                            >
-                                                <div className="min-w-0">
-                                                    <p className="truncate">
-                                                        {row.package}
-                                                    </p>
-                                                    <p className="text-muted-foreground text-xs">
-                                                        <Dates
-                                                            subscription={row}
-                                                        />
-                                                    </p>
-                                                </div>
-
-                                                <StatusPill
-                                                    tone={row.status_tone}
-                                                    label={row.status_label}
-                                                />
-                                            </li>
-                                        ))}
-                                    </ul>
-                                )}
-                            </PagedList>
-                        </div>
-                    </section>
+                                            <StatusPill
+                                                tone={row.status_tone}
+                                                label={row.status_label}
+                                            />
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </PagedList>
+                    </SectionCard>
                 )}
             </div>
         </>

@@ -135,6 +135,9 @@ class HandleInertiaRequests extends Middleware
         // Billing rules, payment gateways and the payment log (§9, §26.4, §42).
         [PermissionModule::Payment, PermissionAction::View],
 
+        // What the Platform fee brought in (D140).
+        [PermissionModule::Report, PermissionAction::View],
+
         // Deciding, sending or settling a refund, each of which is worked from
         // the returns desk (P6-12): these reach it without `order.view`.
         [PermissionModule::Payment, PermissionAction::Approve],

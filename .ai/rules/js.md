@@ -14,3 +14,7 @@ paths:
 `npx vp check --fix <path> [<path>...]` works and only touches the files you name. Use it instead of a bare `npx vp check --fix`, which reformats the whole repo including `.md` files you did not touch and leaves unrelated churn in `git status`.
 
 Bare `npx vp check` (no `--fix`) is still the right way to see whether anything is wrong.
+
+## Start-up code also runs on the page server, where there is no window
+
+The live site draws every page on the server first, from the same `app.tsx`. Whatever runs at the top of that file, or of anything it imports, runs there too: check `typeof window === 'undefined'` before using `window`, `document` or `localStorage` (see `startWarmingNextPages`). One `window.addEventListener` without it kept the live page server from starting from 2026-12-26 on. No page failed, they were only drawn by the browser alone, so nobody noticed. `npm run check:ssr` starts the page server once and names the line.

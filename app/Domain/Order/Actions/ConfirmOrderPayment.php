@@ -18,6 +18,8 @@ use App\Domain\Order\Exceptions\OrderStockUnconfirmable;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Queries\OrderLineReservation;
+use App\Domain\Order\WholesalePlatformFee;
+use App\Domain\PlatformFee\Actions\RecordOrderPlatformFee;
 use App\Domain\Risk\OrderHolds;
 use App\Domain\Supplier\Actions\HoldSupplierPayable;
 use App\Domain\Supplier\Actions\QualifySupplierPayablePayment;
@@ -43,9 +45,10 @@ use Throwable;
  *   - the order moves along the transition map to `paid`, recorded with a note
  *     for the buyer — and, for a website order, announced to its storefront;
  *   - the invoice is issued from the payment's own components (P4-11);
- *   - a wholesale order's cart is emptied.
+ *   - a wholesale order's cart is emptied, and its Platform fee recorded as taken (D140).
  *
- * A website order's owner is told a paid order is waiting for them.
+ * A website order's owner is told a paid order is waiting for them, and the Platform
+ * fee it is under is the order's own from then on (D140).
  *
  * **The same order, once.** An order no longer waiting for payment is answered
  * as it stands, so a repeated callback commits nothing, issues nothing and moves
@@ -73,6 +76,8 @@ class ConfirmOrderPayment
         protected StockEnforcement $enforcement,
         protected SynchronizeOnlineCollectionWithPayment $onlineCollection,
         protected OrderHolds $holds,
+        protected RecordOrderPlatformFee $platformFee,
+        protected WholesalePlatformFee $wholesaleFee,
     ) {}
 
     public function handle(Payment $payment): ?Order
@@ -112,12 +117,36 @@ class ConfirmOrderPayment
         }
 
         $order->refresh();
+        $this->keepPlatformFee($order);
 
         if ($wasWaiting && $order->source === OrderSource::Website && $order->status !== OrderStatus::PaymentPending) {
             $this->tellOwner($order);
         }
 
         return $order;
+    }
+
+    /**
+     * Its customer has paid, wherever the order itself stands: the Platform fee in force
+     * is the order's own, and no later rate reaches it (D140).
+     *
+     * Never allowed to fail a payment that has already happened. One that could not be
+     * kept is kept when the sale is settled, at the rate that was in force when it was paid.
+     */
+    protected function keepPlatformFee(Order $order): void
+    {
+        if ($order->source !== OrderSource::Website || $order->payment?->status->isSettled() !== true) {
+            return;
+        }
+
+        try {
+            $this->platformFee->handle($order);
+        } catch (Throwable $throwable) {
+            $this->log->channel('payment')->error('Could not keep the Platform fee of a paid order', [
+                'order' => $order->reference,
+                'error' => $throwable->getMessage(),
+            ]);
+        }
     }
 
     /**
@@ -236,6 +265,7 @@ class ConfirmOrderPayment
         }
 
         $this->carts->afterPayment($locked);
+        $this->wholesaleFee->collected($locked, $settled);
 
         // Records the fact only; a Supplier payable needs delivery too before
         // it is eligible for settlement (D25, P13-22).
@@ -306,6 +336,7 @@ class ConfirmOrderPayment
             );
 
             $this->carts->afterPayment($locked);
+            $this->wholesaleFee->collected($locked, $settled);
 
             // The reservation the payable's line relied on is missing or
             // invalid: the payable is frozen with the order, consistent with

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Domain\Account\Queries\PartnerSearch;
+use App\Domain\PlatformFee\Queries\PlatformFeeInMovement;
 use App\Domain\Wallet\Actions\ExportWalletStatement;
 use App\Domain\Wallet\Models\Wallet;
 use App\Domain\Wallet\Models\WalletDepositObligation;
@@ -110,7 +111,7 @@ class WalletController extends Controller
         ]);
     }
 
-    public function transaction(Request $request, string $wallet, string $transaction): Response
+    public function transaction(Request $request, string $wallet, string $transaction, PlatformFeeInMovement $platformFee): Response
     {
         $actor = $this->actor($request);
         $record = $this->wallet($wallet);
@@ -130,6 +131,8 @@ class WalletController extends Controller
             'transaction' => [
                 ...$this->statement->row($movement, $sensitive),
                 'payment_reference' => $movement->payment?->reference,
+                // How much of it is a wholesale order's Platform fee (D140); null when none is.
+                'platform_fee' => $platformFee->of($movement)?->jsonSerialize(),
                 'currency' => $movement->currency_code,
                 'idempotency_key' => $movement->idempotency_key,
                 'entries' => $movement->ledgerEntries

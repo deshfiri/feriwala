@@ -5,6 +5,7 @@ namespace App\Domain\Wholesale\Data;
 use App\Domain\Billing\Data\PaymentQuote;
 use App\Domain\Billing\Data\QuoteLine;
 use App\Domain\Billing\Enums\AllocationType;
+use App\Domain\PlatformFee\Data\PlatformFeeCharge;
 use App\Domain\Tax\Data\TaxBreakdown;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
@@ -14,8 +15,9 @@ use App\Support\Money\Money;
  *
  * The components a payment and its invoice carry, taken from the checkout the
  * server priced and the person confirmed: one goods component per order line,
- * then the discount, the delivery charge and the tax added on top — with the tax
- * per rate beside them. Its total is the checkout's total, to the last decimal place.
+ * then the discount, the delivery charge, the tax added on top and the Platform fee —
+ * with the tax per rate beside them. Its total is the checkout's total, to the last
+ * decimal place.
  */
 readonly class WholesalePaymentQuote implements PaymentQuote
 {
@@ -66,6 +68,12 @@ readonly class WholesalePaymentQuote implements PaymentQuote
             $lines[] = new QuoteLine(AllocationType::Tax, $added);
         }
 
+        $fee = $checkout->platformFee;
+
+        if ($fee->amount->isPositive()) {
+            $lines[] = new QuoteLine(AllocationType::PlatformFee, $fee->amount, PlatformFeeCharge::label($fee->rate->charged()));
+        }
+
         return new self($lines, $currency, $checkout->tax);
     }
 
@@ -99,8 +107,8 @@ readonly class WholesalePaymentQuote implements PaymentQuote
     }
 
     /**
-     * Goods and delivery, less the discount. Tax is collected on someone else's
-     * behalf and is not revenue.
+     * Goods, delivery and the Platform fee, less the discount. Tax is collected on
+     * someone else's behalf and is not revenue.
      */
     public function revenue(): Money
     {

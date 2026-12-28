@@ -160,13 +160,53 @@ function WholesaleCartPage({ facility_allowed, cart }: Props) {
                                             {cart.line_count}
                                         </dd>
                                     </div>
+                                    {cart.platform_fee && (
+                                        <>
+                                            <div className="flex items-baseline justify-between gap-3">
+                                                <dt className="text-muted-foreground">
+                                                    {t(
+                                                        'wholesale.cart.subtotal',
+                                                    )}
+                                                </dt>
+                                                <dd>
+                                                    <MoneyAmount
+                                                        amount={cart.subtotal}
+                                                    />
+                                                </dd>
+                                            </div>
+                                            <div className="flex items-baseline justify-between gap-3">
+                                                <dt className="text-muted-foreground">
+                                                    {t('platform_fee.line', {
+                                                        percent:
+                                                            cart.platform_fee
+                                                                .percent,
+                                                    })}
+                                                </dt>
+                                                <dd>
+                                                    <MoneyAmount
+                                                        amount={
+                                                            cart.platform_fee
+                                                                .amount
+                                                        }
+                                                    />
+                                                </dd>
+                                            </div>
+                                        </>
+                                    )}
                                     <div className="bg-muted/60 -mx-4 flex items-baseline justify-between gap-3 border-t px-4 py-4 sm:-mx-5 sm:px-5">
                                         <dt className="font-medium">
-                                            {t('wholesale.cart.subtotal')}
+                                            {cart.platform_fee
+                                                ? t(
+                                                      'wholesale.cart.total_so_far',
+                                                  )
+                                                : t('wholesale.cart.subtotal')}
                                         </dt>
                                         <dd>
                                             <MoneyAmount
-                                                amount={cart.subtotal}
+                                                amount={
+                                                    cart.total_so_far ??
+                                                    cart.subtotal
+                                                }
                                                 size="large"
                                             />
                                         </dd>

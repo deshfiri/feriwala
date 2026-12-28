@@ -45,9 +45,9 @@ import {
     Mail,
     PackageSearch,
     PackageX,
-    Palette,
     MessageSquareQuote,
     PenLine,
+    Percent,
     Receipt,
     ReceiptText,
     FileText,
@@ -126,6 +126,7 @@ import {
 } from '@/routes/admin/orders';
 import { index as undeliveredOrders } from '@/routes/admin/orders/undelivered';
 import { index as adminPartnerPayables } from '@/routes/admin/partner-payables';
+import { index as platformFees } from '@/routes/admin/platform-fees';
 import { index as adminStorefrontProfits } from '@/routes/admin/storefront-profits';
 import { index as packageCatalogue } from '@/routes/admin/packages';
 import { index as paymentLog } from '@/routes/admin/payments';
@@ -157,7 +158,6 @@ import { index as storeUpdates } from '@/routes/admin/store-updates';
 import { index as adminWebsites } from '@/routes/admin/websites';
 import { index as websitePricing } from '@/routes/admin/website-pricing';
 import { index as productsIndex, mine as myProducts } from '@/routes/catalog';
-import { edit as appearanceSettings } from '@/routes/appearance';
 import { index as invoices } from '@/routes/subscription/invoices';
 import { index as receipts } from '@/routes/subscription/receipts';
 import { history as kycHistory } from '@/routes/kyc';
@@ -315,11 +315,7 @@ export function useNavigation(): {
             href: securitySettings(),
             icon: ShieldCheck,
         },
-        {
-            title: t('nav.appearance'),
-            href: appearanceSettings(),
-            icon: Palette,
-        },
+        // Appearance is in the top bar on every page (owner, 2026-12-27).
     ];
     const setupGroups: NavGroup[] =
         account === null || account === undefined
@@ -747,11 +743,6 @@ export function useNavigation(): {
                                           href: securitySettings(),
                                           icon: ShieldCheck,
                                       },
-                                      {
-                                          title: t('nav.appearance'),
-                                          href: appearanceSettings(),
-                                          icon: Palette,
-                                      },
                                       // One Support entry: the partner's tickets with Banij.
                                       ...(account.managesSupport
                                           ? [
@@ -898,6 +889,16 @@ export function useNavigation(): {
                       href: supplierFinance[0].href,
                       items: supplierFinance,
                       icon: Landmark,
+                  },
+              ]
+            : []),
+        // From partners and vendors both, so in neither section.
+        ...(permissions['report.view']
+            ? [
+                  {
+                      title: t('platform_fee.report.title'),
+                      href: platformFees(),
+                      icon: Percent,
                   },
               ]
             : []),

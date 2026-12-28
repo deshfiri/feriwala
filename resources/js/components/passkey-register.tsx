@@ -15,9 +15,20 @@ export type PasskeyRegistrationRoutes = { options: string; submit: string };
 type Props = {
     onSuccess: () => void;
     routes?: PasskeyRegistrationRoutes;
+    /** Closes the form once a passkey is added. */
+    onClose: () => void;
 };
 
-export default function PasskeyRegistration({ onSuccess, routes }: Props) {
+/**
+ * The Add passkey form, inside the Passkeys card (Settings, 2026-12-27): the
+ * card's Add passkey button shows it (and Cancel there hides it); a passkey
+ * added hides it too.
+ */
+export default function PasskeyRegistration({
+    onSuccess,
+    routes,
+    onClose,
+}: Props) {
     const { t } = useTranslation();
     const [name, setName] = useState(() => {
         const ua = navigator.userAgent;
@@ -41,13 +52,12 @@ export default function PasskeyRegistration({ onSuccess, routes }: Props) {
         return [browser, os].filter(Boolean).join(' on ') || '';
     });
 
-    const [showForm, setShowForm] = useState(false);
     const { register, isLoading, errorInstance, isSupported } =
         usePasskeyRegister({
             routes,
             onSuccess: () => {
                 setName('');
-                setShowForm(false);
+                onClose();
                 onSuccess();
             },
         });
@@ -77,35 +87,19 @@ export default function PasskeyRegistration({ onSuccess, routes }: Props) {
         await register(name);
     };
 
-    const handleCancel = () => {
-        setShowForm(false);
-        setName('');
-    };
-
     if (!isSupported) {
         return (
-            <div className="text-muted-foreground text-sm">
+            <p className="text-muted-foreground text-sm">
                 {t('security.passkeys.unsupported')}
-            </div>
-        );
-    }
-
-    if (!showForm) {
-        return (
-            <Button
-                variant="outline"
-                onClick={() => setShowForm(true)}
-                className="w-full sm:w-auto"
-            >
-                {t('security.passkeys.add')}
-            </Button>
+            </p>
         );
     }
 
     return (
         <form
             onSubmit={handleSubmit}
-            className="border-border bg-muted/50 space-y-4 rounded-lg border p-4"
+            className="space-y-4"
+            data-test="add-passkey-form"
         >
             <div className="grid gap-2">
                 <Label htmlFor="passkey-name">
@@ -117,24 +111,22 @@ export default function PasskeyRegistration({ onSuccess, routes }: Props) {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder={t('security.passkeys.name_placeholder')}
-                    className="border-foreground/20 mt-1 block w-full"
                     autoFocus
                 />
-                <p className="text-muted-foreground text-xs">
-                    {t('security.passkeys.name_help')}
-                </p>
             </div>
 
             {error && <InputError message={error} />}
 
-            <div className="flex gap-2 max-sm:*:flex-1">
-                <Button type="submit" disabled={isLoading || !name.trim()}>
+            {/* Cancel is the card's own button, at the end of its title row. */}
+            <div className="pt-2">
+                <Button
+                    type="submit"
+                    disabled={isLoading || !name.trim()}
+                    className="w-full sm:w-auto"
+                >
                     {isLoading
                         ? t('security.passkeys.registering')
                         : t('security.passkeys.register')}
-                </Button>
-                <Button type="button" variant="ghost" onClick={handleCancel}>
-                    {t('common.actions.cancel')}
                 </Button>
             </div>
         </form>

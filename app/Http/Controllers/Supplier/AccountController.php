@@ -43,7 +43,7 @@ class AccountController extends Controller
             'description' => RestrictionNotice::isRestrictionEvent((string) ($notification->data['event'] ?? ''))
                 ? (string) RestrictionNotice::description((array) $notification->data)
                 : trim(
-                    SupplierLifecycleNotification::line((string) ($notification->data['event'] ?? 'unknown'), 'description')
+                    SupplierLifecycleNotification::description((string) ($notification->data['event'] ?? 'unknown'), (array) $notification->data)
                     .(filled($notification->data['reference'] ?? null)
                         ? ' '.__('notification.reference', ['reference' => $notification->data['reference']])
                         : '')
@@ -96,6 +96,9 @@ class AccountController extends Controller
                 'trade_licence_number' => $supplier->trade_licence_number,
                 'tax_identification_number' => $supplier->tax_identification_number,
                 'locale' => $supplier->locale,
+                // Where the vendor stands, beside the card's title, and since when (Settings, 2026-12-27).
+                'status' => ['label' => $supplier->status->label(), 'tone' => $supplier->status->tone()],
+                'member_since' => $supplier->created_at?->toIso8601String(),
             ],
         ]);
     }

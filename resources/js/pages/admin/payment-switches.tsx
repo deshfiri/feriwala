@@ -10,9 +10,13 @@ import {
 import { useState } from 'react';
 import PaymentGatewayController from '@/actions/App/Http/Controllers/Admin/PaymentGatewayController';
 import PaymentGatewayFeeController from '@/actions/App/Http/Controllers/Admin/PaymentGatewayFeeController';
+import PlatformFeeController from '@/actions/App/Http/Controllers/Admin/PlatformFeeController';
 import DeliveryAttemptLimitController from '@/actions/App/Http/Controllers/Admin/DeliveryAttemptLimitController';
 import StuckOrderThresholdController from '@/actions/App/Http/Controllers/Admin/StuckOrderThresholdController';
 import GatewayFeeCard from '@/components/payment/gateway-fee-card';
+import PlatformFeeCard, {
+    type PlatformFeeSettings,
+} from '@/components/payment/platform-fee-card';
 import DeliveryAttemptLimitCard, {
     type DeliveryAttemptSettings,
 } from '@/components/payment/delivery-attempt-limit-card';
@@ -75,13 +79,15 @@ export type PaymentSwitchSummary = {
 type Props = {
     gateways: GatewaySwitchRow[];
     summary: PaymentSwitchSummary;
-    can: { manage: boolean };
+    can: { manage: boolean; manage_platform_fee?: boolean };
     /** Live and test, for each gateway's keys. */
     modes?: string[];
     /** The gateway every new payment goes through, or null: the payer chooses. */
     default_gateway?: string | null;
     /** The partner storefront payment hub (D41). */
     storefront_hub?: StorefrontPaymentHub;
+    /** The Platform fee (D140): its rates, and every change to one. */
+    platform_fee?: PlatformFeeSettings;
     /** The payment gateway fee (D54): its rate and who covers it on top-ups. */
     gateway_fee?: GatewayFeeSettings;
     /** How many delivery attempts an order gets (D56). */
@@ -131,6 +137,7 @@ export default function PaymentSwitches({
     default_gateway: defaultGateway = null,
     modes = ['sandbox', 'live'],
     storefront_hub: storefrontHub,
+    platform_fee: platformFee,
     gateway_fee: gatewayFee,
     delivery_attempts: deliveryAttempts,
     stuck_orders: stuckOrders,
@@ -316,6 +323,14 @@ export default function PaymentSwitches({
                     chosen={defaultGateway}
                     canManage={can.manage}
                 />
+
+                {platformFee && (
+                    <PlatformFeeCard
+                        fee={platformFee}
+                        canManage={can.manage_platform_fee === true}
+                        form={PlatformFeeController.update.form()}
+                    />
+                )}
 
                 {gatewayFee && (
                     <GatewayFeeCard

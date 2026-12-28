@@ -4,6 +4,7 @@ namespace App\Domain\Supplier\Documents;
 
 use App\Domain\Billing\Documents\BillingDocument;
 use App\Domain\Billing\Documents\BillingParties;
+use App\Domain\PlatformFee\PlatformFeeRates;
 use App\Domain\Supplier\Models\SupplierPurchaseInvoice;
 use App\Support\Money\AmountInWords;
 use Carbon\CarbonImmutable;
@@ -15,7 +16,8 @@ use Carbon\CarbonImmutable;
  *
  * Banij is named at the top, as the company that wrote it; the vendor is the
  * party that supplied the goods. Every figure is the invoice's own stored
- * amount, formatted; nothing is worked out here.
+ * amount, formatted; the Platform fee under it is the one kept when Banij paid
+ * (D140), whatever was claimed back since.
  */
 class SupplierPurchaseInvoiceDocument
 {
@@ -29,9 +31,11 @@ class SupplierPurchaseInvoiceDocument
      */
     public function for(SupplierPurchaseInvoice $invoice, bool $forStaff = false, bool $embedLogo = false): array
     {
-        $invoice->loadMissing(['supplier', 'payable', 'order', 'stockOrder', 'receipt']);
+        $invoice->loadMissing(['supplier', 'payable.platformFee', 'order', 'stockOrder', 'receipt']);
         $supplier = $invoice->supplier;
         $total = $invoice->total;
+        $kept = $invoice->payable->platformFee;
+        $fee = $kept !== null && $kept->amount->isPositive() ? $kept->amount : null;
 
         $item = $invoice->product_name.($invoice->variant_label ? ' · '.$invoice->variant_label : '');
 
@@ -88,10 +92,19 @@ class SupplierPurchaseInvoiceDocument
                 'value' => $total->format(false),
                 'deduction' => false,
             ]],
-            'totals' => [
+            'totals' => array_values(array_filter([
                 ['label' => __('package.document.total'), 'value' => $total->format(false), 'grand' => true],
-                ['label' => __('supplier.purchase_invoices.document.paid_to_wallet'), 'value' => $total->format(false), 'grand' => false],
-            ],
+                $kept === null || $fee === null ? null : [
+                    'label' => __('supplier.purchase_invoices.document.platform_fee', ['percent' => PlatformFeeRates::shown($kept->percent)]),
+                    'value' => '−'.$fee->format(false),
+                    'grand' => false,
+                ],
+                [
+                    'label' => __('supplier.purchase_invoices.document.paid_to_wallet'),
+                    'value' => ($fee === null ? $total : $total->minus($fee))->format(false),
+                    'grand' => false,
+                ],
+            ])),
             'grand_total' => $total->format(false),
             'amount_in_words' => AmountInWords::for($total),
             'tax' => [],

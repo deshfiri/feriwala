@@ -2,8 +2,10 @@
 
 namespace App\Http\Resources\Mobile\Wholesale;
 
+use App\Domain\PlatformFee\Data\PlatformFeeCharge;
 use App\Domain\Wholesale\Data\CartQuote;
 use App\Http\Resources\Mobile\MoneyResource;
+use App\Http\Resources\Mobile\PlatformFeeLineResource;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -14,6 +16,11 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 class CartResource extends JsonResource
 {
+    public function __construct(CartQuote $resource, protected PlatformFeeCharge $fee)
+    {
+        parent::__construct($resource);
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -25,6 +32,10 @@ class CartResource extends JsonResource
             'lines' => CartLineResource::collection($quote->lines),
             /** Purchasable lines only. */
             'subtotal' => new MoneyResource($quote->subtotal),
+            /** The Platform fee on the subtotal, before any coupon (D140), or `null` when there is none. */
+            'platform_fee' => PlatformFeeLineResource::nullable($this->fee),
+            /** The subtotal and the Platform fee. Delivery, tax and a coupon are only known at checkout. */
+            'total_so_far' => new MoneyResource($quote->subtotal->plus($this->fee->amount)),
             'line_count' => count($quote->lines),
             'has_problems' => $quote->hasProblems(),
             /** A price moved since the person last saw it; `POST /wholesale/cart/prices` accepts the new prices. */

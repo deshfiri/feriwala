@@ -22,6 +22,8 @@ use App\Domain\Order\Exceptions\ReturnRefused;
 use App\Domain\Order\Models\OrderReturn;
 use App\Domain\Order\Models\OrderReturnItem;
 use App\Domain\Order\Queries\ReturnRefundAmount;
+use App\Domain\Order\WholesalePlatformFee;
+use App\Domain\PlatformFee\Data\PlatformFeePart;
 use App\Models\User;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
@@ -68,6 +70,7 @@ class RefundOrderReturn
         protected AnnounceReturnStatus $announcements,
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
+        protected WholesalePlatformFee $platformFee,
     ) {}
 
     /**
@@ -199,6 +202,13 @@ class RefundOrderReturn
 
         $total = $exact ?? $amounts['total'];
 
+        // A wholesale order's Platform fee on these goods was paid with them (D140).
+        $fee = $exact === null ? $this->platformFee->without($locked->order, $this->amounts->products($locked)) : null;
+
+        if ($fee !== null) {
+            $total = $total->plus($fee->amount);
+        }
+
         if ($extra !== null) {
             $total = $total->plus($extra);
         }
@@ -245,7 +255,7 @@ class RefundOrderReturn
                 'refunded_at' => CarbonImmutable::now(),
             ])->save();
         } else {
-            $refund = $this->openRefund($actor, $locked, $payment);
+            $refund = $this->openRefund($actor, $locked, $payment, $fee);
 
             $locked->forceFill([
                 'refund_state' => ReturnRefundState::Pending,
@@ -268,7 +278,7 @@ class RefundOrderReturn
      * the goods were counted in; what is left is the money decision, which
      * stays an administrator's.
      */
-    protected function openRefund(User $actor, OrderReturn $return, Payment $payment): RefundRequest
+    protected function openRefund(User $actor, OrderReturn $return, Payment $payment, ?PlatformFeePart $fee): RefundRequest
     {
         // The Partner was paid, not Banij, so Banij has no refund to open (D36).
         if ($payment->isPartnerOwned()) {
@@ -295,6 +305,7 @@ class RefundOrderReturn
                 $return->items->map(fn (OrderReturnItem $item) => $item->received_quantity.' × '.$item->orderItem->sku)->implode(', '),
             ),
             'requested_by' => $actor->id,
+            ...($fee?->within($return->refund_amount ?? $fee->amount)?->forRequest() ?? []),
         ]);
 
         DB::afterCommit(fn () => StaffQueue::RefundRequest->announce($refund));

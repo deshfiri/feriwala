@@ -6,6 +6,7 @@ use App\Concerns\ResolvesBusinessAccount;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Order\Queries\PartnerOwed;
 use App\Domain\Order\Queries\StorefrontProfitSummary;
+use App\Domain\PlatformFee\Queries\PlatformFeeInMovement;
 use App\Domain\Wallet\Actions\ExportWalletStatement;
 use App\Domain\Wallet\Models\Wallet;
 use App\Domain\Wallet\Models\WalletRestriction;
@@ -107,7 +108,7 @@ class WalletController extends Controller
     /**
      * One movement, in full.
      */
-    public function transaction(Request $request, string $transaction): Response
+    public function transaction(Request $request, string $transaction, PlatformFeeInMovement $platformFee): Response
     {
         $account = $this->businessAccountFor($request);
         $wallet = $this->walletFor($account);
@@ -125,6 +126,8 @@ class WalletController extends Controller
             'transaction' => [
                 ...$this->statement->row($record),
                 'payment_reference' => $record->payment?->reference,
+                // How much of it is a wholesale order's Platform fee (D140); null when none is.
+                'platform_fee' => $platformFee->of($record)?->jsonSerialize(),
                 'currency' => $record->currency_code,
                 'entries' => $record->ledgerEntries
                     ->map(fn ($entry) => [

@@ -186,6 +186,18 @@ class TaxEngine
     }
 
     /**
+     * Whether any tax in force is inside the prices it is charged on, so that a price is
+     * not all goods. Asked once for a whole cart, before anything is asked of its lines.
+     */
+    public function isInAnyPrice(?CarbonImmutable $at = null): bool
+    {
+        return TaxRule::query()
+            ->where('mode', TaxMode::Inclusive->value)
+            ->effectiveAt($at ?? CarbonImmutable::now())
+            ->exists();
+    }
+
+    /**
      * Whether this account pays no tax right now (D19).
      */
     public function isExempt(BusinessAccount $account, ?CarbonImmutable $at = null): bool

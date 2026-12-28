@@ -1,6 +1,6 @@
 import type { DiallingCode } from '@/components/forms/phone-field';
 import type { Money } from '@/lib/money';
-import type { IntendedResaleChannel } from '@/types/orders';
+import type { IntendedResaleChannel, PlatformFeeLine } from '@/types/orders';
 import type { AddressCard } from '@/components/address-book/address-choice';
 import type { PaymentMethodChoice } from '@/components/payment-method-option';
 
@@ -43,6 +43,10 @@ export type CartLine = {
 export type CartSummary = {
     lines: CartLine[];
     subtotal: Money;
+    /** On the subtotal, before any coupon (D140); null when there is none. */
+    platform_fee?: PlatformFeeLine | null;
+    /** The subtotal and the Platform fee; delivery, tax and coupons come at checkout. */
+    total_so_far?: Money;
     line_count: number;
     has_problems: boolean;
     has_price_changes: boolean;
@@ -179,6 +183,8 @@ export type CheckoutSummary = {
     delivery_discount?: Money | null;
     tax: CheckoutTaxLine[];
     tax_added: Money;
+    /** On the products after their discount, never on delivery or tax (D140). */
+    platform_fee?: PlatformFeeLine | null;
     total: Money;
     addresses: Record<CheckoutAddressType, CheckoutAddress | null>;
     address_book: CheckoutAddressBookEntry[];

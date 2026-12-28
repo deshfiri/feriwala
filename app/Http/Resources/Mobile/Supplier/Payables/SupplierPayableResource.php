@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Mobile\Supplier\Payables;
 
 use App\Domain\Supplier\Models\SupplierPayable;
+use App\Domain\Supplier\Queries\SupplierPayableBreakdowns;
 use App\Http\Resources\Mobile\MoneyResource;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -22,6 +23,8 @@ class SupplierPayableResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $breakdown = app(SupplierPayableBreakdowns::class)->of($this->resource);
+
         return [
             /** Public identifier (ULID). */
             'id' => $this->public_id,
@@ -35,7 +38,14 @@ class SupplierPayableResource extends JsonResource
             'quantity' => $this->quantity,
             'supplier_rate' => new MoneyResource($this->supplier_rate),
             'gross_amount' => new MoneyResource($this->gross_amount),
-            'net_amount' => new MoneyResource($this->netAmount()),
+            /** What the supplier gets: `gross_amount` less every reversal and the Platform fee (D140). */
+            'net_amount' => new MoneyResource($breakdown->net),
+            /** Added in D140: the Platform fee on the goods, already off `net_amount`; null when there is none. It follows the rate in force until the payable is paid. */
+            'platform_fee' => SupplierPlatformFeeResource::nullable($breakdown),
+            /** Added in D140: what Banij has paid of `net_amount`: all of it, or zero. */
+            'settled_amount' => new MoneyResource($breakdown->settled()),
+            /** Added in D140: what Banij has yet to pay of it: all of it, or zero. */
+            'outstanding_amount' => new MoneyResource($breakdown->outstanding()),
             /** One of `statuses[].value`. */
             'status' => $this->status->value,
             'status_label' => $this->status->label(),

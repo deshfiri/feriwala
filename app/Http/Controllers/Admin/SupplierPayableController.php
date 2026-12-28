@@ -12,6 +12,7 @@ use App\Domain\Supplier\Actions\SettleSupplierPayable;
 use App\Domain\Supplier\Enums\PayableStatus;
 use App\Domain\Supplier\Exceptions\SupplierPayableSettlementRefused;
 use App\Domain\Supplier\Models\SupplierPayable;
+use App\Domain\Supplier\Queries\SupplierPayableBreakdowns;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Feedback\BulkActionToast;
@@ -38,6 +39,8 @@ use InvalidArgumentException;
  */
 class SupplierPayableController extends Controller
 {
+    public function __construct(protected SupplierPayableBreakdowns $breakdowns) {}
+
     public function index(Request $request): Response
     {
         Gate::authorize('viewAny', SupplierPayable::class);
@@ -53,13 +56,14 @@ class SupplierPayableController extends Controller
             ->when($request->filled('date_to'), fn ($q) => $q->where('created_at', '<=', $request->date('date_to')))
             ->orderByDesc('id')
             ->paginate(25)
-            ->withQueryString()
-            ->through(fn (SupplierPayable $payable) => $this->row($payable));
+            ->withQueryString();
+
+        $this->breakdowns->prepare($payables->items());
 
         $user = $request->user();
 
         return Inertia::render('admin/supplier-payables/index', [
-            'payables' => $payables,
+            'payables' => $payables->through(fn (SupplierPayable $payable) => $this->row($payable)),
             'statuses' => array_map(
                 fn (PayableStatus $case) => ['value' => $case->value, 'label' => $case->label()],
                 PayableStatus::cases(),
@@ -85,6 +89,7 @@ class SupplierPayableController extends Controller
             'payable' => [
                 ...$this->row($payable),
                 ...$payable->suppliedItem(),
+                'breakdown' => $this->breakdowns->of($payable)->toArray(),
                 'approved_quantity' => $payable->approvedQuantity(),
                 'purchase_invoice' => $payable->purchaseInvoice === null ? null : [
                     'id' => $payable->purchaseInvoice->public_id,
@@ -245,7 +250,8 @@ class SupplierPayableController extends Controller
             'quantity' => $payable->quantity,
             'supplier_rate' => $payable->supplier_rate->jsonSerialize(),
             'gross_amount' => $payable->gross_amount->jsonSerialize(),
-            'net_amount' => $payable->netAmount()->jsonSerialize(),
+            // What the vendor gets: after what was taken off and the Platform fee (D140).
+            'net_amount' => $this->breakdowns->of($payable)->net->jsonSerialize(),
             'status' => $payable->status->value,
             'status_label' => $payable->status->label(),
             'status_tone' => $payable->status->tone(),

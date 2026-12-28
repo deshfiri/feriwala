@@ -1,12 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import {
-    MapPin,
-    Package,
-    Palette,
-    ShieldCheck,
-    UserRound,
-    Users,
-} from 'lucide-react';
+import { MapPin, Package, ShieldCheck, UserRound, Users } from 'lucide-react';
 import { useRef, type PropsWithChildren } from 'react';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -15,7 +8,6 @@ import { useCurrentUrl } from '@/hooks/use-current-url';
 import { useOpeningPath } from '@/hooks/use-opening-path';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn, toUrl } from '@/lib/utils';
-import { edit as editAppearance } from '@/routes/appearance';
 import { edit } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
 import { index as staff } from '@/routes/staff';
@@ -23,10 +15,11 @@ import { show as subscription } from '@/routes/subscription';
 import { edit as billingAddress } from '@/routes/subscription/billing-address';
 import type { NavItem } from '@/types';
 
+export type SettingsGroup = 'account' | 'billing' | 'team';
+
+export type SettingsNavItem = NavItem & { group: SettingsGroup };
+
 export default function SettingsLayout({ children }: PropsWithChildren) {
-    const { isCurrentOrParentUrl } = useCurrentUrl();
-    // The entry that was pressed is lit at once, not when its page has arrived.
-    const opening = useOpeningPath();
     const { account } = usePage().props;
     const { t } = useTranslation();
 
@@ -36,16 +29,18 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
      * sees no entry at all — not a greyed-out one, which reads as something
      * withheld rather than something the plan never included.
      */
-    const sidebarNavItems: NavItem[] = [
+    const sidebarNavItems: SettingsNavItem[] = [
         {
             title: t('common.settings.nav.profile'),
             href: edit(),
             icon: UserRound,
+            group: 'account',
         },
         {
             title: t('common.settings.nav.security'),
             href: editSecurity(),
             icon: ShieldCheck,
+            group: 'account',
         },
 
         /*
@@ -59,6 +54,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                       title: t('common.settings.nav.package'),
                       href: subscription(),
                       icon: Package,
+                      group: 'billing' as const,
                   },
                   // Invoices and receipts are under Finance in the sidebar (D68).
                   /*
@@ -69,6 +65,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                       title: t('common.settings.nav.billing_address'),
                       href: billingAddress(),
                       icon: MapPin,
+                      group: 'billing' as const,
                   },
               ]
             : []),
@@ -78,33 +75,35 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                       title: t('common.settings.nav.staff'),
                       href: staff(),
                       icon: Users,
+                      group: 'team' as const,
                   },
               ]
             : []),
-        {
-            title: t('common.settings.nav.appearance'),
-            href: editAppearance(),
-            icon: Palette,
-        },
+        /*
+         * Appearance is not here: light, dark and system are in the top bar
+         * on every page (owner, 2026-12-27).
+         */
     ];
 
-    /*
-     * The same entries, in three plain groups so a long list reads at a glance:
-     * who you are, what you pay, who you work with.
-     */
-    const groupOf = (item: NavItem) => {
-        const url = toUrl(item.href);
+    return <SettingsFrame items={sidebarNavItems}>{children}</SettingsFrame>;
+}
 
-        if ([toUrl(subscription()), toUrl(billingAddress())].includes(url)) {
-            return 'billing';
-        }
-
-        return url === toUrl(staff()) ? 'team' : 'account';
-    };
+/**
+ * The Settings page's frame in every panel: its title, the menu of its pages
+ * and the page open now. The vendor panel passes its own entries.
+ */
+export function SettingsFrame({
+    items: sidebarNavItems,
+    children,
+}: PropsWithChildren<{ items: SettingsNavItem[] }>) {
+    const { isCurrentOrParentUrl } = useCurrentUrl();
+    // The entry that was pressed is lit at once, not when its page has arrived.
+    const opening = useOpeningPath();
+    const { t } = useTranslation();
 
     /*
      * Below `xl` the menu is a row that scrolls sideways, and the page open now
-     * (Staff, Appearance) can sit past the screen's edge: it is scrolled into
+     * (Staff, Billing address) can sit past the screen's edge: it is scrolled into
      * view, the row only, never the page. The layout stays mounted from one
      * settings page to the next, so the selector names the page.
      */
@@ -121,7 +120,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
     const groups = (['account', 'billing', 'team'] as const)
         .map((group) => ({
             group,
-            items: sidebarNavItems.filter((item) => groupOf(item) === group),
+            items: sidebarNavItems.filter((item) => item.group === group),
         }))
         .filter(({ items }) => items.length > 0);
 

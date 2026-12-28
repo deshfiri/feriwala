@@ -36,6 +36,9 @@ enum AllocationType: string
     // A charge staff put on a wholesale order beside its goods and delivery (D71).
     case AdditionalCharge = 'additional_charge';
 
+    /** Banij's own fee on a wholesale order's products (D140). Never the gateway's charge. */
+    case PlatformFee = 'platform_fee';
+
     case Discount = 'discount';
     case Tax = 'tax';
     case GatewayCharge = 'gateway_charge';
@@ -55,6 +58,7 @@ enum AllocationType: string
             self::WebsiteGoods => 'Website goods',
             self::DeliveryCharge => 'Delivery charge',
             self::AdditionalCharge => 'Additional charge',
+            self::PlatformFee => 'Platform fee',
             self::Discount => 'Discount',
             self::Tax => 'VAT',
             self::GatewayCharge => 'Payment charge',
@@ -119,6 +123,6 @@ enum AllocationType: string
      */
     public function isOrderMoney(): bool
     {
-        return in_array($this, [self::WebsiteGoods, self::WholesaleGoods, self::DeliveryCharge], true);
+        return in_array($this, [self::WebsiteGoods, self::WholesaleGoods, self::DeliveryCharge, self::PlatformFee], true);
     }
 }
