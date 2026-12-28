@@ -157,6 +157,7 @@ export default function WebsiteWorkspace({
                     <li key={place}>
                         <Link
                             href={href}
+                            prefetch
                             aria-current={place === lit ? 'page' : undefined}
                             // Drawn as the main sidebar draws its lines: the
                             // page open now in the solid brand fill.

@@ -1,20 +1,27 @@
 import { router, usePage } from '@inertiajs/react';
 import { useEffect, useState, type RefObject } from 'react';
-import { traceFor } from '@/lib/skeleton/memory';
+import { rememberLead, traceFor } from '@/lib/skeleton/memory';
 import type { Trace } from '@/lib/skeleton/trace';
 import { keepsSomething } from '@/lib/skeleton/what-stays';
 
 /**
  * How long a screen may take before its skeleton stands in: one that arrives in
- * a blink is never replaced by a placeholder first.
+ * a blink is never replaced by a placeholder first. A tenth of a second still
+ * feels like the press itself.
  */
-const PATIENCE_MS = 150;
+const PATIENCE_MS = 100;
 
 /**
  * And where the menu that was pressed stays on the screen, its entry lit at once
  * already: only the part beside it waits, and a short wait is better not seen.
  */
-const PATIENCE_BESIDE_A_MENU_MS = 400;
+const PATIENCE_BESIDE_A_MENU_MS = 200;
+
+/** A screen being opened: its skeleton, its path, and the page it is opened from. */
+export type Opening = { trace: Trace; path: string; from: string };
+
+/** The address last asked for, until its page is shown: it may lead elsewhere. */
+let asked: URL | null = null;
 
 /**
  * The trace of the screen being opened, once the wait is long enough to deserve
@@ -30,14 +37,20 @@ const PATIENCE_BESIDE_A_MENU_MS = 400;
  */
 export function useOpeningScreen(
     shown: RefObject<HTMLElement | null>,
-): { trace: Trace; path: string } | null {
+): Opening | null {
     const page = usePage();
     const here = `${page.component} ${page.url}`;
-    const [opening, setOpening] = useState<{
-        trace: Trace;
-        path: string;
-        from: string;
-    } | null>(null);
+    const [opening, setOpening] = useState<Opening | null>(null);
+
+    useEffect(() => {
+        if (asked !== null) {
+            rememberLead(asked, new URL(page.url, window.location.origin));
+            asked = null;
+        }
+
+        // The page that is shown, not every refresh of it.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [here]);
 
     useEffect(() => {
         let timer: ReturnType<typeof setTimeout> | undefined;
@@ -70,6 +83,7 @@ export function useOpeningScreen(
             const id = visit.id;
             const known = traceFor(visit.url);
             current = id;
+            asked = visit.url;
 
             timer = setTimeout(() => {
                 // Something asked to stay: nothing is being opened.

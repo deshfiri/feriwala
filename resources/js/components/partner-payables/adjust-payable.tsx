@@ -17,6 +17,7 @@ import type {
     PartnerPayableDetail,
     PayableAdjustmentPreview,
 } from '@/components/partner-payables/types';
+import Bar from '@/components/skeleton/bar';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import {
@@ -323,12 +324,32 @@ function Breakdown({
         );
     }
 
+    // The breakdown itself, its figures still being worked out.
     if (plan === null) {
         return working ? (
-            <p className="text-muted-foreground flex items-center gap-2 text-sm">
-                <Spinner />
-                {t('payables.adjust.breakdown_wait')}
-            </p>
+            <section className="border-border space-y-2 rounded-lg border p-3">
+                <p role="status" className="sr-only">
+                    {t('payables.adjust.breakdown_wait')}
+                </p>
+                <h3 className="text-sm font-semibold">
+                    {t('payables.adjust.breakdown')}
+                </h3>
+                <dl className="space-y-1.5 text-sm">
+                    <Line label={t('payables.adjust.amount')}>
+                        <Bar words={[4.4]} />
+                        <span className="text-muted-foreground px-1.5">→</span>
+                        <Bar words={[4.4]} />
+                    </Line>
+                    <div className="border-border border-t pt-1.5">
+                        <Line label={t('payables.adjust.outstanding_after')}>
+                            <Bar words={[4.4]} />
+                        </Line>
+                    </div>
+                    <Line label={t('payables.adjust.status_after')}>
+                        <Bar words={[4]} />
+                    </Line>
+                </dl>
+            </section>
         ) : null;
     }
 

@@ -2,10 +2,13 @@ import { History, Search } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import type { AddressPlace } from '@/components/address-book/area-picker';
+import FetchedSection from '@/components/skeleton/fetched-section';
+import type { Shape } from '@/components/skeleton/section-skeleton';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
+import matchesShape from '@/skeletons/customer-matches.json';
 
 /** A saved address as the order form takes it. */
 export type OrderFormAddress = {
@@ -56,10 +59,12 @@ export default function CustomerLookup({
             return;
         }
 
+        // From the first letters on, not from when the server is asked: until
+        // then the list said there was nobody.
+        setLoading(true);
+
         let current = true;
         const timer = window.setTimeout(async () => {
-            setLoading(true);
-
             try {
                 const response = await fetch(searchUrl(term.trim()), {
                     headers: { Accept: 'application/json' },
@@ -172,16 +177,20 @@ export default function CustomerLookup({
             </div>
 
             {open && !disabled && term.trim().length >= 2 && (
-                <ul
+                <FetchedSection
+                    as="ul"
+                    name="customer-matches"
+                    shape={matchesShape as Shape}
+                    // The last matches stay until the next ones are here.
+                    content={loading && results.length === 0 ? null : results}
+                    remember={results.length > 0}
                     id={listId}
                     role="listbox"
                     className="bg-popover text-popover-foreground absolute top-full z-50 mt-1 max-h-72 w-full overflow-y-auto rounded-md border shadow-md"
                 >
                     {results.length === 0 ? (
                         <li className="text-muted-foreground px-3 py-2 text-sm">
-                            {loading
-                                ? t('store_orders.create.searching')
-                                : t('store_orders.create.customer_search_none')}
+                            {t('store_orders.create.customer_search_none')}
                         </li>
                     ) : (
                         results.map((customer, index) => (
@@ -229,7 +238,7 @@ export default function CustomerLookup({
                             </li>
                         ))
                     )}
-                </ul>
+                </FetchedSection>
             )}
         </div>
     );

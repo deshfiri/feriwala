@@ -11,7 +11,8 @@ import {
     type ReactNode,
 } from 'react';
 import { RestrictedState } from '@/components/restrictions/restricted-state';
-import Bar from '@/components/skeleton/bar';
+import FetchedSection from '@/components/skeleton/fetched-section';
+import type { Shape } from '@/components/skeleton/section-skeleton';
 import ErrorState from '@/components/states/error-state';
 import type {
     default as NewOrderForm,
@@ -29,6 +30,7 @@ import {
 import { useConfirm } from '@/hooks/use-confirm';
 import { useTranslation } from '@/hooks/use-translation';
 import { useRestriction } from '@/lib/restrictions';
+import newOrderShape from '@/skeletons/new-order.json';
 
 type Ready = { Form: typeof NewOrderForm; data: NewOrderFormData };
 
@@ -215,7 +217,7 @@ export function NewOrderPopup({ children }: { children: ReactNode }) {
                                         ),
                                         startedFrom,
                                     )}
-                                    {body}
+                                    <Body content={ready}>{body}</Body>
                                 </>
                             )}
                         </ready.Form>
@@ -228,7 +230,7 @@ export function NewOrderPopup({ children }: { children: ReactNode }) {
                                     className="py-12"
                                 />
                             ) : (
-                                <Waiting label={t('common.states.loading')} />
+                                <Body content={null} />
                             )}
                         </>
                     )}
@@ -238,27 +240,23 @@ export function NewOrderPopup({ children }: { children: ReactNode }) {
     );
 }
 
-/** The form's shape while it is fetched, at the size it is about to be. */
-function Waiting({ label }: { label: string }) {
+/** The form, or its skeleton at the size it is about to be. */
+function Body({
+    content,
+    children,
+}: {
+    content: Ready | null;
+    children?: ReactNode;
+}) {
     return (
-        <div
-            role="status"
-            className="bg-background grid h-[70vh] min-h-0 flex-1 gap-3 overflow-hidden p-3 sm:p-4 lg:grid-cols-2 xl:grid-cols-[minmax(0,30fr)_minmax(0,45fr)_minmax(0,25fr)]"
-            data-test="new-order-loading"
+        <FetchedSection
+            name="new-order"
+            shape={newOrderShape as Shape}
+            content={content}
+            className="flex min-h-0 flex-1 flex-col"
         >
-            <span className="sr-only">{label}</span>
-            {[7, 4, 4].map((fields) => (
-                <div
-                    key={fields}
-                    className="bg-card space-y-4 rounded-xl border p-4 shadow-sm"
-                >
-                    <Bar words={[4, 6]} className="block text-base" />
-                    {Array.from({ length: fields }, (_, field) => (
-                        <div key={field} className="bg-muted h-9 rounded-md" />
-                    ))}
-                </div>
-            ))}
-        </div>
+            {children}
+        </FetchedSection>
     );
 }
 

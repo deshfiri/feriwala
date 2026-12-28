@@ -24,12 +24,14 @@ import {
 } from '@/components/website-connection-card';
 import { websiteStatusTone } from '@/lib/website';
 import { Button } from '@/components/ui/button';
-import { create, index, show } from '@/routes/admin/websites';
+import { create, index } from '@/routes/admin/websites';
 import type { Column, Paginator } from '@/types';
 import type { WebsiteSummary } from '@/types/website';
 
 /** A website as this list shows it: with how its store is connected (D83). */
 type WebsiteRow = WebsiteSummary & {
+    /** The part of it that opens first, for whoever is looking. */
+    url: string;
     connection: WebsiteConnectionState;
     last_heard_at: string | null;
 };
@@ -90,7 +92,7 @@ export default function AdminWebsites({
             cell: (row) => (
                 <div className="min-w-0">
                     <Link
-                        href={show(row.id)}
+                        href={row.url}
                         className="block truncate text-sm font-medium underline-offset-4 hover:underline"
                     >
                         {row.name}

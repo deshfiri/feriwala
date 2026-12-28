@@ -7,7 +7,9 @@ import {
     expanded,
     guardPanel,
     panelProblems,
+    printOf,
     readPanel,
+    screenRoutes,
     sectionProblems,
     trimmed,
     writePanel,
@@ -29,6 +31,7 @@ const before = {
         '/b': { table: [[2, '4']], cards: [[0, [2, '1']]] },
         '/c': { table: [[1, '7']] },
     },
+    prints: { '/a': 'a1', '/b': 'b1', '/c': 'c1' },
 };
 
 /** A fresh trace, as a browser remembers it: heads of its own. */
@@ -95,6 +98,82 @@ describe('buildPanel', () => {
             expect(guardPanel(shipped, panel, report), name).toEqual([]);
             expect(readPanel(writePanel(panel)), name).toEqual(panel);
         }
+    });
+});
+
+describe('the prints and leads of a panel', () => {
+    const build = (more: object = {}) =>
+        buildPanel({
+            before,
+            fresh: { '/b': freshB },
+            routes: ['/a', '/b', '/c', '/go'],
+            redo: (key: string) => key === '/b',
+            ...more,
+        }).panel;
+
+    it('gives each screen a print that changes only when it is drawn anew', () => {
+        const first = build({ fresh: {} });
+        const then = build();
+
+        expect(then.prints['/a']).toBe(first.prints['/a']);
+        expect(then.prints['/b']).not.toBe(first.prints['/b']);
+        // However its elements happen to be numbered.
+        expect(printOf(['p', 'b'], { table: [[1, '2']] })).toBe(
+            printOf(['b'], { table: [[0, '2']] }),
+        );
+    });
+
+    it('keeps where an address leads, unless it has a screen of its own', () => {
+        const { leads } = build({
+            leads: { '/go': '/a', '/c': '/a', '/gone': '/a' },
+        });
+
+        expect(leads).toEqual({ '/go': '/a' });
+        expect(
+            panelProblems({ ...build(), leads: { '/go': '/nowhere' } }),
+        ).toEqual(['/go: leads to /nowhere, which has no skeleton']);
+    });
+
+    it('lets go of a screen named to be dropped', () => {
+        const panel = build({ drop: ['/c'], leads: { '/c': '/a' } });
+
+        expect(panel.screens['/c']).toBeUndefined();
+        expect(panel.leads).toEqual({ '/c': '/a' });
+    });
+});
+
+describe('screenRoutes', () => {
+    const routes = (...written: [string, object?, string?][]) =>
+        screenRoutes(
+            written.map(([uri, wheres = {}, name]) => ({ uri, wheres, name })),
+        );
+
+    it('writes each open part as one, however it is bound', () => {
+        expect(
+            routes(['/'], ['admin/orders/{order}'], ['catalog/{product?}']),
+        ).toEqual(['/', '/admin/orders/:order', '/catalog/:product']);
+    });
+
+    it('makes a screen of every word a part may be', () => {
+        expect(
+            routes([
+                'websites/{website}/settings/{section}',
+                { section: 'design|home' },
+            ]),
+        ).toEqual([
+            '/websites/:website/settings/design',
+            '/websites/:website/settings/home',
+        ]);
+        // A pattern is no list of words.
+        expect(routes(['orders/{order}', { order: '[0-9]+' }])).toEqual([
+            '/orders/:order',
+        ]);
+    });
+
+    it('leaves out what is no screen', () => {
+        expect(
+            routes(['api/v1/orders'], ['admin/{path}', {}, 'legacy.admin']),
+        ).toEqual([]);
     });
 });
 

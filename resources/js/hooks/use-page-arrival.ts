@@ -254,9 +254,13 @@ export function partsThatArrive(page: Element): Element[] {
  * A page that was opened comes up softly in the place of the last one, rather than
  * replacing it between two frames.
  *
- * A filter, a page turn or a refresh is the same page still ({@see arrive}).
+ * A filter, a page turn or a refresh is the same page still ({@see arrive}). Nor
+ * does one rise whose skeleton stood for it: that dissolves off it instead.
  */
-export function usePageArrival(content: RefObject<HTMLElement | null>): void {
+export function usePageArrival(
+    content: RefObject<HTMLElement | null>,
+    stoodFor?: RefObject<boolean>,
+): void {
     const page = usePage();
     const here = `${page.component} ${page.url.split(/[?#]/)[0]}`;
     const last = useRef(here);
@@ -268,10 +272,10 @@ export function usePageArrival(content: RefObject<HTMLElement | null>): void {
 
         last.current = here;
 
-        if (content.current) {
+        if (content.current && !stoodFor?.current) {
             return arrivePage(content.current);
         }
-    }, [here, content]);
+    }, [here, content, stoodFor]);
 }
 
 /** How long a page may still be settling and have the parts it puts in again held too. */

@@ -167,8 +167,48 @@ div[data-skeleton]::after {
     animation: skeleton-veil 1.8s ease-in-out infinite;
 }
 
+/*
+ * How a skeleton comes and goes (2026-12-28). It fades in over the page being
+ * left, which is hidden only once it is covered, and dissolves off the finished
+ * page, which lies whole under it: nothing fades out only to fade in again. As
+ * long as `useHandover` holds it. Only opacity moves.
+ */
+.skeleton-arriving {
+    animation: skeleton-arriving 0.1s ease-out both;
+}
+
+.skeleton-behind {
+    animation: skeleton-behind 0.1s step-end both;
+}
+
+.skeleton-gone {
+    pointer-events: none;
+    animation: skeleton-gone 0.16s ease-out both;
+}
+
+/* The same for a part of a page: over what came, out of the way of its layout. */
+[data-skeleton].skeleton-leaving {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    overflow: clip;
+    animation: skeleton-gone 0.16s ease-out both;
+}
+
+/*
+ * Figures sent for again stay as they are; only a wait long enough to notice
+ * makes them a shade lighter.
+ */
+[data-refreshing] {
+    animation: refreshing 0.2s ease 0.15s forwards;
+}
+
 /* In a layer, so a skeleton or a menu that has a place of its own keeps it. */
 @layer base {
+    [data-handover] {
+        position: relative;
+    }
+
     div[data-skeleton],
     [data-skeleton] [data-kept] {
         position: relative;
@@ -177,6 +217,30 @@ div[data-skeleton]::after {
     /* Over the veil: what stays is not waiting for anything. */
     [data-skeleton] [data-kept] {
         z-index: 2;
+    }
+}
+
+@keyframes skeleton-arriving {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes skeleton-behind {
+    to {
+        visibility: hidden;
+    }
+}
+
+@keyframes refreshing {
+    to {
+        opacity: 0.6;
+    }
+}
+
+@keyframes skeleton-gone {
+    to {
+        opacity: 0;
     }
 }
 
@@ -194,7 +258,25 @@ div[data-skeleton]::after {
 
 @media (prefers-reduced-motion: reduce) {
     [data-skeleton],
-    [data-skeleton]::after {
+    [data-skeleton]::after,
+    .skeleton-arriving {
         animation: none !important;
+    }
+
+    .skeleton-behind {
+        visibility: hidden;
+        animation: none;
+    }
+}
+
+/* The same on a device short of power or data. */
+[data-lite] {
+    & .skeleton-arriving {
+        animation: none;
+    }
+
+    & .skeleton-behind {
+        visibility: hidden;
+        animation: none;
     }
 }

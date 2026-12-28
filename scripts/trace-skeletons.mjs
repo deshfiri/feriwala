@@ -28,6 +28,12 @@
  * one that would not draw, or a screen changed that was not to be redone,
  * stops the run with nothing written.
  *
+ * A screen that now only leads to another, as a website's own address does to
+ * its Banij Link, keeps the trace it had until it is named: DROP=/route,….
+ *
+ * Several screens are opened at once (TABS, 6 as a rule); a slow computer, or a
+ * server that answers one at a time, may want fewer.
+ *
  * The onboarding steps are only shown to an account still being set up, each
  * at its own stage: trace them after the whole partner panel, with ONLY and the
  * cookie of an account at that stage, so they are not traced as an active
@@ -53,6 +59,7 @@ import {
     guardPanel,
     planOf,
     readPanel,
+    screenRoutes,
     screenTrace,
     sectionProblems,
     trimmed,
@@ -69,6 +76,9 @@ const OUT = fileURLToPath(
 const listed = (name) => (process.env[name] ?? '').split(',').filter(Boolean);
 /** The screens and sections to redo, or nothing for all of them. */
 const ONLY = listed('ONLY');
+/** Screens to let go of. */
+const DROP = listed('DROP');
+const TABS = Math.max(1, Number(process.env.TABS ?? 6));
 const ONLY_SCREENS = ONLY.filter((name) => !name.startsWith('section:'));
 const ONLY_SECTIONS = ONLY.filter((name) => name.startsWith('section:'));
 /** Only compare what ships with the screens as they are now. */
@@ -96,13 +106,13 @@ const PANELS = {
 const SIZES = { table: [1440, 900], cards: [390, 844] };
 
 /** Sections a script draws differently on a phone, not only the stylesheet. */
-const DRAWN_TWICE = new Set(['admin-charts', 'partner-charts']);
+const DRAWN_TWICE = new Set(['admin-charts', 'partner-charts', 'new-order']);
 
 /**
  * What opens the windows and side panels that fetch something of their own, or
  * shows a section in its second look, so that they are traced too: a kind of
  * screen, and what to press on it in turn -- the words on a button, or a
- * selector. Tried on the first few screens of that kind, for not every order has
+ * selector; `type:…` writes in the field pressed last. Tried on the first few screens of that kind, for not every order has
  * a line to allocate. A page shown in another look is put back last, as it is
  * the last look that ships.
  */
@@ -123,6 +133,16 @@ const OPENED = {
         ['/orders', ['[aria-label^="Quick view of"]']],
         ['/orders/storefront/:order', ['[data-test=customer-history]']],
         ['/my-products', ['History']],
+        // The New order window, then each of its two searches with matches.
+        [
+            '/orders/storefront',
+            [
+                'a[aria-haspopup=dialog]',
+                '[data-test=customer-lookup]',
+                'type:01',
+                '[data-test=product-search]',
+            ],
+        ],
     ],
     admin: [
         ['/admin/dashboard', PERIOD_PRESSES],
@@ -130,6 +150,7 @@ const OPENED = {
         ['/admin/orders/:order', ['[data-test=customer-history]']],
         ['/admin/orders/:order', ['Assign source']],
         ['/admin/content-library/create', ['Select products']],
+        ['/admin/content-library/products/:product', ['Download statistics']],
         [
             '/admin/catalog/products/:product/edit',
             ['Vendors', 'Assign to Vendor', 'Choose vendor'],
@@ -147,22 +168,20 @@ const press = (what) => `(() => {
         ? document.querySelector(what)
         : [...document.querySelectorAll('button, [role=tab], [role=menuitem]')].findLast((button) => button.textContent.trim() === what && !button.disabled);
     target?.scrollIntoView({ block: 'center' });
+    target?.focus();
     target?.click();
     return Boolean(target);
 })()`;
 
-const routes = JSON.parse(
-    execFileSync('php', ['artisan', 'route:list', '--method=GET', '--json'], {
-        encoding: 'utf8',
-        maxBuffer: 1 << 26,
-    }),
-)
-    // `/admin/{path}` only sends old bookmarks on. Kept, it would claim every page
-    // added since the last run as its own.
-    .filter(({ name }) => !name?.startsWith('legacy.'))
-    .map(({ uri }) => `/${uri}`.replace(/^\/\/$/, '/'))
-    .filter((uri) => !/^\/(api|_|storage|up$|horizon|docs)/.test(uri))
-    .map((uri) => uri.replace(/\{(\w+)\??\}/g, ':$1'));
+const routes = screenRoutes(
+    JSON.parse(
+        execFileSync(
+            'php',
+            [fileURLToPath(new URL('./lib/screen-routes.php', import.meta.url))],
+            { encoding: 'utf8', maxBuffer: 1 << 26 },
+        ),
+    ),
+);
 
 /** The route an address belongs to: the one with the fewest open parts. */
 function routeOf(path) {
@@ -224,6 +243,10 @@ async function browser() {
             '--no-first-run',
             '--hide-scrollbars',
             '--disk-cache-size=1',
+            // Every tab is worked in at once, as if each were in front.
+            '--disable-renderer-backgrounding',
+            '--disable-background-timer-throttling',
+            '--disable-backgrounding-occluded-windows',
             'about:blank',
         ],
         { stdio: 'ignore' },
@@ -292,27 +315,33 @@ async function browser() {
                 JSON.stringify({ id: last, method, params, sessionId }),
             );
         });
-    const { targetId } = await ask('Target.createTarget', {
-        url: 'about:blank',
-    });
-    const { sessionId } = await ask('Target.attachToTarget', {
-        targetId,
-        flatten: true,
-    });
-    const say = (method, params) => ask(method, params, sessionId);
-    const run = async (expression) =>
-        (
-            await say('Runtime.evaluate', {
-                expression,
-                returnByValue: true,
-                awaitPromise: true,
-            })
-        )?.result?.value;
+    /** One more window of this browser: they share what Banij remembers. */
+    const tab = async () => {
+        const { targetId } = await ask('Target.createTarget', {
+            url: 'about:blank',
+            newWindow: true,
+        });
+        const { sessionId } = await ask('Target.attachToTarget', {
+            targetId,
+            flatten: true,
+        });
+        const say = (method, params) => ask(method, params, sessionId);
+        const run = async (expression) =>
+            (
+                await say('Runtime.evaluate', {
+                    expression,
+                    returnByValue: true,
+                    awaitPromise: true,
+                })
+            )?.result?.value;
 
-    await say('Page.enable');
-    await say('Network.enable');
+        await say('Page.enable');
+        await say('Network.enable');
 
-    return { say, run, close };
+        return { say, run };
+    };
+
+    return { tab, close };
 }
 
 /** Everything Banij has remembered in this browser so far. */
@@ -325,7 +354,8 @@ const REMEMBERED = `new Promise((resolve) => {
         const cursor = open.result.transaction('traces').objectStore('traces').openCursor();
         cursor.onsuccess = () => {
             if (!cursor.result) { open.result.close(); resolve(all); return; }
-            all[cursor.result.key.replace(/^\\d\\|/, '')] = cursor.result.value;
+            const [, step, name] = /^(\\d)\\|(.*)$/.exec(cursor.result.key) ?? [];
+            if (step) all[name] = cursor.result.value.trace;
             cursor.result.continue();
         };
     };
@@ -352,7 +382,7 @@ async function settled(page, quiet = 1600) {
 /** `known`: where an earlier walk found the panel's screens (a phone's menu is shut). */
 async function walk(panel, cookie, [width, height], known = []) {
     const { start, owns } = PANELS[panel];
-    const page = await browser();
+    const chrome = await browser();
     const [name, ...value] = cookie.split('=');
     const seen = new Set();
     // Every address with nothing to fill in, as a menu that is shut leads
@@ -374,30 +404,60 @@ async function walk(panel, cookie, [width, height], known = []) {
         ),
     ];
     const addresses = {};
+    const leads = {};
     /** Every address seen of each route. */
     const alike = new Map();
 
-    await page.say('Network.setCookie', {
-        name,
-        value: value.join('='),
-        url: base,
-    });
-    await page.say('Emulation.setDeviceMetricsOverride', {
-        width,
-        height,
-        deviceScaleFactor: 1,
-        mobile: width < 700,
-    });
+    const tabs = await Promise.all(
+        Array.from({ length: TABS }, async () => {
+            const page = await chrome.tab();
 
-    while (queue.length > 0) {
-        const path = queue.shift();
+            await page.say('Network.setCookie', {
+                name,
+                value: value.join('='),
+                url: base,
+            });
+            await page.say('Emulation.setDeviceMetricsOverride', {
+                width,
+                height,
+                deviceScaleFactor: 1,
+                mobile: width < 700,
+            });
+
+            return page;
+        }),
+    );
+
+    /** Every tab takes the next task there is, until none is left or coming. */
+    const share = async (next) => {
+        let busy = 0;
+
+        await Promise.all(
+            tabs.map(async (page) => {
+                for (;;) {
+                    const task = next();
+
+                    if (task) {
+                        busy++;
+
+                        try {
+                            await task(page);
+                        } finally {
+                            busy--;
+                        }
+                    } else if (busy > 0) {
+                        await sleep(100);
+                    } else {
+                        return;
+                    }
+                }
+            }),
+        );
+    };
+
+    const open = async (page, path) => {
         const route = routeOf(path);
 
-        if (!route || seen.has(route) || !owns(path) || !opened(route)) {
-            continue;
-        }
-
-        seen.add(route);
         await page.say('Page.navigate', { url: base + path });
         await sleep(400);
         await settled(page);
@@ -407,7 +467,7 @@ async function walk(panel, cookie, [width, height], known = []) {
         );
 
         if (!here) {
-            continue;
+            return;
         }
 
         const [at, links] = JSON.parse(here);
@@ -415,12 +475,17 @@ async function walk(panel, cookie, [width, height], known = []) {
         // A cookie that has run out signs nobody in: every screen would be
         // the sign-in page, and the run would redo nothing while looking done.
         if (/^\/(vendor\/)?login$/.test(at) && !/login/.test(path)) {
-            page.close();
             throw new Error(
                 `${panel}: the cookie is signed out (${path} went to ${at}). Sign in again; nothing written.`,
             );
         }
+
         addresses[at] = routeOf(at) ?? at;
+
+        if (addresses[at] !== route && owns(at)) {
+            leads[route] = addresses[at];
+        }
+
         queue.push(...links);
 
         for (const link of links) {
@@ -431,14 +496,9 @@ async function walk(panel, cookie, [width, height], known = []) {
                 alike.set(kind, [...others, link]);
             }
         }
-    }
+    };
 
-    for (const [route, presses] of OPENED[panel]) {
-        // A section is redone where it opens, whichever screen that is.
-        if (!wanted(route) && ONLY_SECTIONS.length === 0) {
-            continue;
-        }
-
+    const pressThrough = async (page, route, presses) => {
         let opened = presses.length === 0;
 
         for (const path of (alike.get(route) ?? [route]).slice(0, 8)) {
@@ -451,6 +511,15 @@ async function walk(panel, cookie, [width, height], known = []) {
             await settled(page);
 
             for (const what of presses) {
+                if (what.startsWith('type:')) {
+                    await page.say('Input.insertText', {
+                        text: what.slice('type:'.length),
+                    });
+                    await settled(page);
+
+                    continue;
+                }
+
                 opened = await page.run(press(what));
 
                 if (!opened) {
@@ -470,13 +539,42 @@ async function walk(panel, cookie, [width, height], known = []) {
                 `  nothing to press for ${presses.join(', then ')} on ${route}`,
             );
         }
+    };
+
+    try {
+        await share(() => {
+            while (queue.length > 0) {
+                const path = queue.shift();
+                const route = routeOf(path);
+
+                if (route && !seen.has(route) && owns(path) && opened(route)) {
+                    seen.add(route);
+
+                    return (page) => open(page, path);
+                }
+            }
+
+            return null;
+        });
+
+        // A section is redone where it opens, whichever screen that is.
+        const presses = OPENED[panel].filter(
+            ([route]) => wanted(route) || ONLY_SECTIONS.length > 0,
+        );
+
+        await share(() => {
+            const next = presses.shift();
+
+            return next ? (page) => pressThrough(page, ...next) : null;
+        });
+
+        const remembered = (await tabs[0].run(REMEMBERED)) ?? {};
+        console.log(`${panel} at ${width}: opened ${seen.size} addresses`);
+
+        return { remembered, addresses, leads };
+    } finally {
+        chrome.close();
     }
-
-    const remembered = (await page.run(REMEMBERED)) ?? {};
-    page.close();
-    console.log(`${panel} at ${width}: opened ${seen.size} addresses`);
-
-    return { remembered, addresses };
 }
 
 /** A walk, taken again with a new browser if one goes away mid-walk. */
@@ -538,6 +636,7 @@ for (const [panel, { owns }] of Object.entries(PANELS)) {
     }
 
     const cookie = readFileSync(files[panel], 'utf8').trim();
+    // The phone's walk needs the addresses this one finds.
     const table = await walkSurely(panel, cookie, SIZES.table);
     const cards = await walkSurely(
         panel,
@@ -550,6 +649,11 @@ for (const [panel, { owns }] of Object.entries(PANELS)) {
             Object.entries(walked.remembered).flatMap(([key, trace]) => {
                 if (key.startsWith('section:')) {
                     return [[key, trace]];
+                }
+
+                // One look of a screen (`?tab=…`): only its first look ships.
+                if (key.includes('?')) {
+                    return [];
                 }
 
                 // Banij files a screen under its kind: `/catalog/:id`.
@@ -632,7 +736,7 @@ for (const [panel, { owns }] of Object.entries(PANELS)) {
     const file = `${OUT}panels/${panel}.json`;
     const before = existsSync(file)
         ? readPanel(readFileSync(file, 'utf8'))
-        : { routes: [], heads: [], screens: {} };
+        : { routes: [], heads: [], screens: {}, leads: {} };
 
     if (CHECK) {
         for (const [key, screen] of Object.entries(fresh)) {
@@ -670,6 +774,8 @@ for (const [panel, { owns }] of Object.entries(PANELS)) {
         fresh,
         routes: routes.filter(owns),
         redo: wanted,
+        leads: table.leads,
+        drop: DROP,
     });
 
     problems.push(

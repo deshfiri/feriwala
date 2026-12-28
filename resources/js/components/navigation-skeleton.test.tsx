@@ -99,7 +99,7 @@ describe('the skeleton of the screen being opened', () => {
         render(<App />);
         say('before', { visit: visit('/customers') });
 
-        await wait(140);
+        await wait(90);
         expect(skeleton()).toBeNull();
         await wait(20);
         expect(skeleton()?.querySelector('.customers')).not.toBeNull();
@@ -120,7 +120,31 @@ describe('the skeleton of the screen being opened', () => {
             url: '/customers',
         };
         act(() => inertia.turned.forEach((turn) => turn()));
+
+        // The page is there at once, whole and in reach; its skeleton only
+        // dissolves off it, and says nothing any more.
+        expect(screen.getByLabelText('Note').closest('[inert]')).toBeNull();
+        expect(document.querySelector('.skeleton-behind')).toBeNull();
+        expect(screen.queryByRole('status')).toBeNull();
+        expect(skeleton()?.closest('.skeleton-gone')).not.toBeNull();
+        await wait(200);
         expect(skeleton()).toBeNull();
+    });
+
+    it('takes the skeleton away at once for somebody who asked for less motion', async () => {
+        vi.stubGlobal('matchMedia', () => ({ matches: true }));
+        render(<App />);
+        say('before', { visit: visit('/customers') });
+        await wait(200);
+
+        inertia.page = {
+            ...inertia.page,
+            component: 'customers/index',
+            url: '/customers',
+        };
+        act(() => inertia.turned.forEach((turn) => turn()));
+        expect(skeleton()).toBeNull();
+        vi.unstubAllGlobals();
     });
 
     it('keeps what was typed in the page being left, should the move be called off', async () => {
@@ -211,7 +235,7 @@ describe('the skeleton of the screen being opened', () => {
         );
         say('before', { visit: visit('/customers') });
 
-        await wait(350);
+        await wait(150);
         expect(skeleton()).toBeNull();
         await wait(100);
         const menu = skeleton()?.querySelector('[data-stays="shop-menu"]');
@@ -232,7 +256,7 @@ describe('the skeleton of the screen being opened', () => {
         );
         const going = visit('/customers');
         say('before', { visit: going });
-        await wait(250);
+        await wait(150);
         say('finish', { visit: going });
         await wait(1000);
         expect(skeleton()).toBeNull();

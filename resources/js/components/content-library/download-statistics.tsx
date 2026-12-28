@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { RowsFailed } from '@/components/content-library/collection-parts';
+import FetchedSection from '@/components/skeleton/fetched-section';
+import type { Shape } from '@/components/skeleton/section-skeleton';
 import {
     Sheet,
     SheetContent,
@@ -8,10 +10,10 @@ import {
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/sheet';
-import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import { askServer, dateLabel } from '@/lib/content-library';
 import { statistics } from '@/routes/admin/content-library/products';
+import statisticsShape from '@/skeletons/content-statistics.json';
 import type { AdminContentProduct } from '@/types/content-library';
 
 type Subject = Pick<AdminContentProduct, 'id' | 'name'>;
@@ -102,7 +104,7 @@ export default function DownloadStatistics({
     product: Subject | null;
     onClose: () => void;
 }) {
-    const { t, locale } = useTranslation();
+    const { t } = useTranslation();
     const { answer, failed, ask } = useAsked<Statistics>(
         product === null ? null : statistics.url(product.id),
     );
@@ -113,19 +115,26 @@ export default function DownloadStatistics({
             product={product}
             onClose={onClose}
         >
-            {answer === null ? (
-                failed ? (
-                    <RowsFailed onRetry={() => void ask()} />
-                ) : (
-                    <p role="status" className="flex justify-center p-8">
-                        <Spinner />
-                        <span className="sr-only">
-                            {t('common.states.loading')}
-                        </span>
-                    </p>
-                )
+            {answer === null && failed ? (
+                <RowsFailed onRetry={() => void ask()} />
             ) : (
-                <>
+                <FetchedSection
+                    name="content-statistics"
+                    shape={statisticsShape as Shape}
+                    content={answer}
+                >
+                    {answer && <Figures {...answer} />}
+                </FetchedSection>
+            )}
+        </Panel>
+    );
+}
+
+function Figures({ items, ...totals }: Statistics) {
+    const { t, locale } = useTranslation();
+
+    return (
+        <>
                     <dl className="grid grid-cols-2 border-b text-sm">
                         {(['downloads', 'partners'] as const).map((figure) => (
                             <div key={figure} className="p-4">
@@ -133,12 +142,12 @@ export default function DownloadStatistics({
                                     {t(`content_library.admin.stat_${figure}`)}
                                 </dt>
                                 <dd className="text-lg font-semibold tabular-nums">
-                                    {answer[figure]}
+                                    {totals[figure]}
                                 </dd>
                             </div>
                         ))}
                     </dl>
-                    {answer.items.length === 0 ? (
+                    {items.length === 0 ? (
                         <p className="text-muted-foreground p-6 text-center text-sm">
                             {t('content_library.admin.no_downloads')}
                         </p>
@@ -165,7 +174,7 @@ export default function DownloadStatistics({
                                 </tr>
                             </thead>
                             <tbody className="divide-y tabular-nums">
-                                {answer.items.map((item) => (
+                                {items.map((item) => (
                                     <tr key={item.id}>
                                         <td className="px-4 py-2">
                                             {item.name}
@@ -185,8 +194,6 @@ export default function DownloadStatistics({
                             </tbody>
                         </table>
                     )}
-                </>
-            )}
-        </Panel>
+        </>
     );
 }

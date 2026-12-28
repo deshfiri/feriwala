@@ -4,8 +4,9 @@ import {
     useRememberSection,
     type Shape,
 } from '@/components/skeleton/section-skeleton';
-import { useSectionArrival } from '@/hooks/use-page-arrival';
+import { useHandover } from '@/hooks/use-handover';
 import { useTranslation } from '@/hooks/use-translation';
+import { cn } from '@/lib/utils';
 
 /**
  * What a window, a side panel or a card fetches for itself after it opens,
@@ -19,6 +20,7 @@ export default function FetchedSection({
     shape,
     content,
     as: Tag = 'div',
+    remember = true,
     className,
     children,
     ...rest
@@ -27,17 +29,24 @@ export default function FetchedSection({
     shape: Shape;
     content: unknown;
     as?: ElementType;
+    /** False for a look not to wait in next time: a list with nothing in it. */
+    remember?: boolean;
     className?: string;
     children: ReactNode;
+    id?: string;
+    role?: string;
     'data-test'?: string;
 }) {
     const { t } = useTranslation();
     const section = useRef<HTMLElement>(null);
 
-    useRememberSection(section, name, content);
-    useSectionArrival(section, content === null || content === undefined);
+    const waiting = content === null || content === undefined;
+    // In a list or a table only its own rows may stand: they change at once.
+    const leaving = useHandover(waiting) && Tag === 'div';
 
-    if (content === null || content === undefined) {
+    useRememberSection(section, name, remember ? content : null, shape);
+
+    if (waiting) {
         return (
             <>
                 {Tag !== 'tbody' && (
@@ -56,7 +65,19 @@ export default function FetchedSection({
     }
 
     return (
-        <Tag ref={section} className={className} {...rest}>
+        <Tag
+            ref={section}
+            className={className}
+            data-handover={leaving ? '' : undefined}
+            {...rest}
+        >
+            {leaving && (
+                <SectionSkeleton
+                    name={name}
+                    shape={shape}
+                    className={cn(className, 'skeleton-leaving')}
+                />
+            )}
             {children}
         </Tag>
     );
