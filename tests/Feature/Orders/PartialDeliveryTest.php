@@ -579,6 +579,40 @@ describe('a partial delivery nobody has counted', function () {
             ->and(app(CorrectCodCollection::class)->refusal($order))->toBe(__('storefront_profit.cod.refused.kept_not_recorded'));
     });
 
+    it('says on the server why its payment reads as it does, and changes nothing', function () {
+        $order = partialShippedOrder();
+        partialCourierSays($order);
+        $report = function (string $orders): string {
+            expect(Artisan::call('orders:payment', ['orders' => $orders]))->toBe(0);
+
+            return (string) preg_replace('/ ?\.{2,} ?/', ' = ', Artisan::output());
+        };
+
+        expect($report($order->reference))
+            ->toContain('What was kept = Not recorded yet')
+            ->toContain('Staff and Partner see = Awaiting payment')
+            ->toContain('Partner profit = Needs review');
+
+        partialCount($order, 1);
+        partialAfterHold($order);
+        $before = [partialProfit($order)->getRawOriginal(), $order->refresh()->getRawOriginal(), partialBalance()];
+
+        // Typed in small letters, beside one that does not exist.
+        $said = $report(strtolower($order->reference).', ORD-000000-NOTHERE1');
+
+        expect($said)
+            ->toContain('What was kept = Recorded, collected 1420.00')
+            ->toContain('Staff and Partner see = Paid')
+            ->toContain('Customer sees = Paid')
+            ->toContain('Partner profit = Credited')
+            ->toContain('Credited to the wallet = '.partialProfit($order)->netCredited()->toDecimal())
+            ->toContain('ORD-000000-NOTHERE1 = No such order')
+            ->not->toContain((string) $order->customer['name'])
+            ->and([partialProfit($order)->getRawOriginal(), $order->refresh()->getRawOriginal(), partialBalance()])->toBe($before)
+            ->and(Artisan::call('orders:payment', ['orders' => ' , ']))->toBe(1)
+            ->and(Artisan::call('orders:payment', ['orders' => 'ORD-000000-NOTHERE1']))->toBe(1);
+    });
+
     it('never reads paid while nobody has counted, nor when the customer kept nothing', function () {
         websiteTestWallet($this->account, '500.00');
         $order = partialShippedOrder();
