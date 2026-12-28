@@ -30,7 +30,8 @@ class EnsureFeatureIsNotRestricted
      * `$page` names the screen a page address shows. Restricted, that screen
      * is drawn as it always is, heading and menu included, but holding only
      * the locked state: none of its own data is read or sent, so nothing of
-     * it shows even for a moment. Any other request is refused.
+     * it shows even for a moment. Any other request is refused, a request for
+     * that screen's data as JSON (a popup's, D141) included.
      */
     public function handle(Request $request, Closure $next, string $feature, ?string $page = null): Response
     {
@@ -44,7 +45,9 @@ class EnsureFeatureIsNotRestricted
             return $next($request);
         }
 
-        if ($page !== null && $request->isMethod('GET') && ! $request->is('api/*')) {
+        $wantsData = $request->is('api/*') || ($request->wantsJson() && ! $request->inertia());
+
+        if ($page !== null && $request->isMethod('GET') && ! $wantsData) {
             return Inertia::render($page, [
                 'restricted' => [
                     'feature' => $restricted->value,

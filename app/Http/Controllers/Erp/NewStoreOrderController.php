@@ -16,6 +16,7 @@ use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteCustomer;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Localization\InternationalMobile;
 use App\Support\Money\Currency;
 use App\Support\Search\Search;
 use Illuminate\Http\JsonResponse;
@@ -25,7 +26,8 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * The page a Partner takes an order for their own customer on (D68): the
+ * Where a Partner takes an order for their own customer (D68), in a popup over
+ * their orders, or on a page of its own at the address itself (D141): the
  * storefront, the customer (typed, or an earlier customer of that store), the
  * address, the products, and how the customer pays — on delivery, or online
  * from a link sent to them, within a time the Partner chooses.
@@ -46,7 +48,11 @@ class NewStoreOrderController extends Controller
         protected OrderAddressPlace $places,
     ) {}
 
-    public function create(Request $request): Response
+    /**
+     * What the form starts from: as JSON to the popup, which draws it over the
+     * page it was opened on, and as a page to anyone opening the address itself.
+     */
+    public function create(Request $request): Response|JsonResponse
     {
         $account = $this->businessAccountFor($request);
         $user = $request->user();
@@ -59,7 +65,7 @@ class NewStoreOrderController extends Controller
             ->get()
             ->keyBy('public_id');
 
-        return Inertia::render('store-orders/create', [
+        $form = [
             // Each storefront with how its customers may pay, as checkout answers it.
             'storefronts' => array_map(function (array $option) use ($websites) {
                 /** @var Website $website */
@@ -73,6 +79,8 @@ class NewStoreOrderController extends Controller
             }, $storefronts),
             'payment_windows' => PartnerPaymentWindows::options(),
             'default_payment_window' => PartnerPaymentWindows::DEFAULT,
+            // Only a Bangladeshi mobile may place an order here (D141).
+            'dialling_codes' => array_slice(app(InternationalMobile::class)->options(), 0, 1),
             // "Repeat order", or an order a shopper left unfinished (D99), as the form's starting point.
             'prefill' => $this->repeatOf($request, $account->id, array_column($storefronts, 'value'))
                 ?? $this->unfinished($request, $account->id, array_column($storefronts, 'value')),
@@ -81,7 +89,12 @@ class NewStoreOrderController extends Controller
                 'customers' => route('store-orders.customers'),
                 'back' => route('store-orders.index'),
             ],
-        ]);
+        ];
+
+        // One address, two answers: neither may be kept in the other's place.
+        return $request->wantsJson() && ! $request->inertia()
+            ? new JsonResponse($form, headers: ['Cache-Control' => 'no-store, private'])
+            : Inertia::render('store-orders/create', $form);
     }
 
     /**

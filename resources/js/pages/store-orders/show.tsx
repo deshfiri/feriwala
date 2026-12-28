@@ -44,6 +44,10 @@ import {
 } from '@/components/storefront-profit-card';
 import type { StoreOrderTimelineData } from '@/components/store-order-timeline';
 import { ProductThumb } from '@/components/product-search-select';
+import {
+    NewOrderLink,
+    NewOrderPopup,
+} from '@/components/store-order-form/new-order-popup';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/hooks/use-translation';
@@ -193,7 +197,7 @@ export default function StoreOrderShow({
     };
 
     return (
-        <>
+        <NewOrderPopup>
             <Head title={order.reference} />
 
             <PageContainer>
@@ -242,14 +246,14 @@ export default function StoreOrderShow({
                                     size="icon"
                                     className="size-8 sm:hidden"
                                 >
-                                    <Link
+                                    <NewOrderLink
                                         href={urls.repeat}
                                         aria-label={t(
                                             'store_orders.paying.repeat',
                                         )}
                                     >
                                         <Repeat aria-hidden="true" />
-                                    </Link>
+                                    </NewOrderLink>
                                 </Button>
                             )}
                             {can.repeat && urls.repeat && (
@@ -259,13 +263,13 @@ export default function StoreOrderShow({
                                     size="sm"
                                     className={cn(crowded && 'max-sm:hidden')}
                                 >
-                                    <Link
+                                    <NewOrderLink
                                         href={urls.repeat}
                                         data-test="repeat-order"
                                     >
                                         <Repeat aria-hidden="true" />
                                         {t('store_orders.paying.repeat')}
-                                    </Link>
+                                    </NewOrderLink>
                                 </Button>
                             )}
                             {editor?.can_edit && (
@@ -597,6 +601,6 @@ export default function StoreOrderShow({
                     </div>
                 </div>
             </PageContainer>
-        </>
+        </NewOrderPopup>
     );
 }

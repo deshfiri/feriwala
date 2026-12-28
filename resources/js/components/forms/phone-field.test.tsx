@@ -24,7 +24,7 @@ const codes = [
     },
 ];
 
-function Field() {
+function Field({ only = codes }: { only?: typeof codes }) {
     const [country, setCountry] = useState('BD');
     const [number, setNumber] = useState('');
 
@@ -32,7 +32,7 @@ function Field() {
         <PhoneField
             name="mobile"
             aria-label="mobile"
-            codes={codes}
+            codes={only}
             country={country}
             number={number}
             onCountryChange={setCountry}
@@ -92,5 +92,30 @@ describe('the phone field', () => {
 
         expect(screen.getByText('+44')).toBeTruthy();
         expect(field().validity.valid).toBe(false);
+    });
+
+    it('stays selected when tabbed into, so typing replaces the number', () => {
+        render(<Field />);
+        type('01712345678');
+        fireEvent.blur(field());
+        field().select();
+        fireEvent.focus(field());
+
+        expect(field().value).toBe('1712345678');
+        expect(field().selectionStart).toBe(0);
+        expect(field().selectionEnd).toBe(10);
+    });
+
+    it('keeps the one country there is, and takes no other', () => {
+        render(<Field only={codes.slice(0, 1)} />);
+        expect(screen.queryByRole('button')).toBeNull();
+        type('+44 7400 123456');
+
+        expect(screen.getByText('+880')).toBeTruthy();
+        expect(field().validity.valid).toBe(false);
+
+        type('+8801712345678');
+        expect(field().value).toBe('1712-345678');
+        expect(field().validity.valid).toBe(true);
     });
 });
