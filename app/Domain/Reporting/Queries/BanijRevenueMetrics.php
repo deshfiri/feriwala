@@ -32,8 +32,11 @@ use Illuminate\Support\Facades\DB;
  *                     the supplier margin is, where that page has only the partner's own.
  *   Supplier margin   platform rate − supplier rate × allocated quantity on
  *                     supplier-sourced lines of orders delivered in the period.
- *   Central stock     the amount Banij keeps on central-stock storefront lines
- *                     (`platform_retained_amount`), orders delivered in the period.
+ *   Central stock     the wholesale price Banij keeps on central-stock storefront lines,
+ *                     for the units not sent back, on orders delivered in the period: what
+ *                     the partner's profit was worked out on, else the wholesale price
+ *                     frozen on the line, else `platform_retained_amount` on a line older
+ *                     than both. A line a vendor filled is in the supplier margin instead.
  *   COD fees          on orders older than the Platform fee, which it replaced: what
  *                     was kept of partners' profits and of vendors' payables, by the
  *                     day each was paid.
@@ -112,9 +115,13 @@ class BanijRevenueMetrics
                 ->value('total')),
             'central_stock' => Metric::decimal(DB::table('order_items')
                 ->joinSub($this->orders->deliveredIn($filters, $from, $to)->select('orders.id'), 'delivered', 'delivered.id', '=', 'order_items.order_id')
+                ->leftJoin('partner_storefront_profit_lines as settled', 'settled.order_item_id', '=', 'order_items.id')
+                ->leftJoin('stock_reservations as reservations', 'reservations.id', '=', 'order_items.stock_reservation_id')
                 ->whereNull('order_items.superseded_by_revision_id')
-                ->whereNotNull('order_items.platform_retained_amount')
-                ->selectRaw('coalesce(sum(order_items.platform_retained_amount), 0)::text as total')
+                ->whereNull('order_items.platform_margin')
+                // The partner's own units were paid for when they bought them.
+                ->whereNull('reservations.partner_stock_item_id')
+                ->selectRaw('coalesce(sum(coalesce(settled.cost_amount, order_items.calculated_wholesale_unit_price * order_items.quantity, order_items.platform_retained_amount)), 0)::text as total')
                 ->value('total')),
             'cod_fees' => $this->codFees($filters, $from, $to),
             'sms_charges' => Metric::decimal(DB::table('sms_messages')

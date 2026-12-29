@@ -172,7 +172,7 @@ class DemoStorefrontSeeder extends Seeder
             'total' => $total,
         ]);
 
-        $order->payment?->forceFill(['status' => PaymentStatus::Paid, 'amount' => $total])->save();
+        $order->payment?->forceFill(['status' => PaymentStatus::Paid, 'amount' => $total, 'completed_at' => now()])->save();
 
         foreach ($missing as $position => $product) {
             $lineTotal = $product->wholesale_price->multipliedBy(self::STOCK);

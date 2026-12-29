@@ -46,9 +46,6 @@ class OrderController extends Controller
 
     public const PER_PAGE = 25;
 
-    /** The most rows one export carries. */
-    public const EXPORT_LIMIT = 10000;
-
     public function __construct(
         protected BusinessOrderIndex $orders,
         protected OrderTimeline $timeline,
@@ -127,7 +124,7 @@ class OrderController extends Controller
     {
         $account = $this->readerAccount($request);
         $filters = $this->filters($request);
-        $rows = $this->orders->rows($account, $filters, self::EXPORT_LIMIT);
+        $rows = $this->orders->rows($account, $filters);
 
         return response()->streamDownload(function () use ($rows) {
             $out = fopen('php://output', 'w');
@@ -136,6 +133,8 @@ class OrderController extends Controller
                 return;
             }
 
+            // A byte-order mark, so a spreadsheet opens Bangla names as Bangla (D6).
+            fwrite($out, "\xEF\xBB\xBF");
             fputcsv($out, array_map(fn (string $column) => __('orders.unified.csv.'.$column), [
                 'number', 'source', 'store', 'customer', 'phone', 'total', 'currency',
                 'payment', 'status', 'fulfillment', 'delivery', 'placed_at',

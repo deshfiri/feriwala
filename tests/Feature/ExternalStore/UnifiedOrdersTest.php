@@ -279,7 +279,9 @@ describe('the export', function () {
 
         $csv = $response->assertOk()->streamedContent();
 
-        expect($csv)->toContain('DF-2026-001234')
+        // The mark first, without which a spreadsheet garbles a Bangla name.
+        expect($csv)->toStartWith("\xEF\xBB\xBF")
+            ->toContain('DF-2026-001234')
             ->not->toContain('THEIRS-1')
             ->toContain("'=HYPERLINK");
     });

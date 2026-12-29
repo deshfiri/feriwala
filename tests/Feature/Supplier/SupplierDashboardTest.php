@@ -6,6 +6,8 @@ use App\Domain\Learning\Enums\LearningVideoStatus;
 use App\Domain\Learning\Models\LearningCategory;
 use App\Domain\Learning\Models\LearningVideo;
 use App\Domain\Order\Models\Order;
+use App\Domain\Reporting\Data\DashboardFilters;
+use App\Domain\Reporting\Queries\VendorSales;
 use App\Domain\Supplier\Actions\OpenSupplierWallet;
 use App\Domain\Supplier\Data\SupplierPostingContext;
 use App\Domain\Supplier\Enums\ListingStatus;
@@ -15,6 +17,7 @@ use App\Domain\Supplier\SupplierWalletService;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -256,4 +259,20 @@ it('ends an open vendor\'s dashboard with the newest Learning Center videos for 
                 ->where('learning.url', route('supplier.learning.index'))
                 ->where('learning.videos', fn ($videos) => collect($videos)->pluck('title')->all() === ['For vendors'])
                 ->where('learning.videos.0.url', route('supplier.learning.show', $forVendors->public_id))));
+});
+
+it('takes the old COD fee off the vendor\'s chart on the day it was charged, as off their earnings', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-14 11:00:00'));
+    $supplier = Supplier::factory()->create();
+    $delivered = CarbonImmutable::parse('2026-12-14 10:00');
+    $claim = supplierDashboardClaim($supplier, 3, '2026-12-14 09:00', ['status' => 'eligible', 'earning_rule' => 'delivery_and_payment', 'delivered_at' => $delivered, 'payment_settled_at' => $delivered, 'eligible_at' => $delivered]);
+    vendorFeeOldCodFee($claim, '10.00');
+
+    $filters = DashboardFilters::fromRequest(Request::create('/', 'GET', ['period' => 'last_7_days']));
+    $sales = app(VendorSales::class);
+    $points = collect($sales->trend($supplier, $filters)['series'])->firstWhere('key', 'earned')['points'];
+
+    $left = $claim->gross_amount->minus($claim->gross_amount->percentage('10.00'))->format();
+    expect(collect($points)->firstWhere('label', '14 Dec')['formatted'])->toBe($left)
+        ->and($sales->kpis($supplier, $filters)['earnings']['value']['formatted'])->toBe($left);
 });

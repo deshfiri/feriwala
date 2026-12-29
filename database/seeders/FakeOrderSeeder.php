@@ -67,7 +67,7 @@ class FakeOrderSeeder extends Seeder
             'total' => $total,
         ]);
 
-        $order->payment?->forceFill(['status' => PaymentStatus::Paid, 'amount' => $total])->save();
+        $order->payment?->forceFill(['status' => PaymentStatus::Paid, 'amount' => $total, 'completed_at' => now()])->save();
 
         foreach ($lines as $position => [$product, $quantity]) {
             $lineTotal = $product->wholesale_price->multipliedBy($quantity);

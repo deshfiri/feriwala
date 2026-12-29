@@ -63,3 +63,13 @@ it('finds an order\'s vendor lines and payables by its reference typed in small 
             ->has('payables.data', 1)
             ->where('payables.data.0.order_reference', $wanted->reference));
 });
+
+it('lists the vendor lines of the whole last day of the days chosen', function () {
+    supplierOrderFilterLine(Supplier::factory()->create(), Order::factory()->create(['placed_at' => '2026-11-01 08:00:00']));
+
+    foreach (['2026-11-01' => 1, '2026-10-31' => 0] as $to => $lines) {
+        $this->actingAs($this->staff)
+            ->get(route('admin.supplier-allocations.index', ['date_from' => '2026-10-01', 'date_to' => $to]))
+            ->assertInertia(fn (Assert $page) => $page->has('allocations.data', $lines));
+    }
+});

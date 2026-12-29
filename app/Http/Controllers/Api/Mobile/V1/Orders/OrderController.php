@@ -32,9 +32,6 @@ class OrderController extends MobileController
 
     public const PER_PAGE = 25;
 
-    /** The most rows one export carries. */
-    public const EXPORT_LIMIT = 10000;
-
     public function __construct(
         protected BusinessOrderIndex $orders,
         protected OrderTimeline $timeline,
@@ -74,14 +71,14 @@ class OrderController extends MobileController
     /**
      * Export orders
      *
-     * The filtered list as a CSV download, this account's rows only, at most 10,000. Cells a
+     * The filtered list as a CSV download, all of it, this account's rows only. Cells a
      * spreadsheet would run as a formula are neutralised.
      */
     public function export(OrderListRequest $request): StreamedResponse
     {
         $account = $this->readerAccount($request);
         $filters = $this->filters($request);
-        $rows = $this->orders->rows($account, $filters, self::EXPORT_LIMIT);
+        $rows = $this->orders->rows($account, $filters);
 
         return response()->streamDownload(function () use ($rows) {
             $out = fopen('php://output', 'w');
