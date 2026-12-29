@@ -47,6 +47,13 @@ export default function ClosureCard({
     const [asking, setAsking] = useState<'close' | 'reopen' | null>(null);
     const settled = unsettled.length === 0;
     const label = t(`account.closure.${mode}`);
+    const dialog = {
+        open: asking === mode,
+        onClose: () => setAsking(null),
+        form,
+        confirmLabel: label,
+        note: { name: noteName, label: t('account.closure.note') },
+    };
 
     return (
         <SectionCard
@@ -115,23 +122,24 @@ export default function ClosureCard({
                 </ul>
             )}
 
-            <ReasonDialog
-                key={mode}
-                open={asking === mode}
-                onClose={() => setAsking(null)}
-                title={t(`account.closure.${mode}_title`)}
-                description={t(
-                    `account.closure.${closed ? 'reopen_description' : `close_${holder}`}`,
-                )}
-                form={form}
-                confirmLabel={label}
-                destructive={!closed}
-                context={`account_${mode}`}
-                note={{
-                    name: noteName,
-                    label: t('account.closure.note'),
-                }}
-            />
+            {closed ? (
+                <ReasonDialog
+                    key="reopen"
+                    {...dialog}
+                    title={t('account.closure.reopen_title')}
+                    description={t('account.closure.reopen_description')}
+                    context="account_reopen"
+                />
+            ) : (
+                <ReasonDialog
+                    key="close"
+                    {...dialog}
+                    title={t('account.closure.close_title')}
+                    description={t(`account.closure.close_${holder}`)}
+                    context="account_close"
+                    destructive
+                />
+            )}
         </SectionCard>
     );
 }

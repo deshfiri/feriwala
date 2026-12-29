@@ -22,7 +22,6 @@ import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import { formatRestrictionEnd } from '@/lib/restrictions';
-import type { ReasonContext } from '@/lib/reasons';
 
 /** What staff see of a suspension, and may choose for one (D149). */
 export type Suspension = {
@@ -37,12 +36,6 @@ type SuspensionMode = 'suspend' | 'change' | 'reactivate';
 const MODES: SuspensionMode[] = ['suspend', 'change', 'reactivate'];
 
 const ICONS = { suspend: Ban, change: CalendarClock, reactivate: RotateCcw };
-
-const REASONS: Record<SuspensionMode, ReasonContext> = {
-    suspend: 'account_suspend',
-    change: 'restriction_change',
-    reactivate: 'account_reactivate',
-};
 
 /** Open-ended unless a period is chosen, as a suspension always was. */
 const UNTIL_REMOVED: LengthChoice = { length: 'until_removed', ends_at: '' };
@@ -180,7 +173,13 @@ function SuspensionForm({
                         {(field) => (
                             <ReasonTextarea
                                 {...field}
-                                context={REASONS[mode]}
+                                context={
+                                    mode === 'suspend'
+                                        ? 'account_suspend'
+                                        : mode === 'change'
+                                          ? 'restriction_change'
+                                          : 'account_reactivate'
+                                }
                                 name="reason"
                                 rows={3}
                                 required
