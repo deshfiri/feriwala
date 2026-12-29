@@ -4,8 +4,16 @@ name: deploy
 # `production` environment, then logs in to the server and runs
 # scripts/deploy.sh from this commit (sent over SSH and saved to a temporary
 # file first, so the server always runs the version on main).
+#
+# It also starts by itself once every test of main has passed, while the
+# repository variable AUTO_DEPLOY is `true`. The approval above still applies:
+# take the reviewers off the environment to have it go live unasked.
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: [tests]
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: read
@@ -17,17 +25,44 @@ concurrency:
 
 jobs:
   deploy:
+    # By itself only for main of this repository, tested whole. A fork's branch
+    # can be called main as well, and its pull request runs the tests too.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (vars.AUTO_DEPLOY == 'true' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 45
 
     steps:
+      # The server takes whatever main is now. Merged since these tests began,
+      # that is not what they tested: its own run deploys it when it passes.
+      - name: Is this still the newest main?
+        id: newest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TESTED: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          main="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          if [ -z "$TESTED" ] || [ "$TESTED" = "$main" ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Not deployed: main has moved on from ${TESTED:0:9} to ${main:0:9}, which deploys once its own tests pass."
+          fi
+
       - name: Checkout code
+        if: steps.newest.outputs.go == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Reach the server
+        if: steps.newest.outputs.go == 'true'
         # Many of GitHub's machines on Amazon cannot reach the server (2026-12-22:
         # 17 of 21 failed, 3 of 97 on Azure). Found out in 20 seconds, before
         # anything is sent, so a failed run is plainly one that changed nothing.
@@ -51,6 +86,7 @@ jobs:
           fi
 
       - name: Deploy to the server
+        if: steps.newest.outputs.go == 'true'
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
