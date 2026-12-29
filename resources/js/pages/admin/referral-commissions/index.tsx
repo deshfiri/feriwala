@@ -164,7 +164,8 @@ export default function ReferralCommissions({
                     paginator={commissions}
                     rowKey={(row) => row.id}
                     caption={t('referral.commissions.title')}
-                    searchPlaceholder={t('referral.commissions.search')}
+                    searchPlaceholder={t('common.search.partners')}
+                    searchHelp={t('referral.commissions.search')}
                     onlyReload={['commissions', 'filters']}
                     activeFilters={
                         [

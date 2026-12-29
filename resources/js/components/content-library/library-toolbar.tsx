@@ -95,7 +95,8 @@ export default function LibraryToolbar({
                     type="search"
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
-                    placeholder={placeholder}
+                    placeholder={t('common.search.content')}
+                    title={placeholder}
                     aria-label={placeholder}
                     className="pl-8"
                 />

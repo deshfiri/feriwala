@@ -288,6 +288,9 @@ export default function AllocationPanel({
                                         <Input
                                             type="search"
                                             placeholder={t(
+                                                'common.search.sources',
+                                            )}
+                                            title={t(
                                                 'orders.admin.allocation.search',
                                             )}
                                             aria-label={t(

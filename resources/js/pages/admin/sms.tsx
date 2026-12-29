@@ -697,7 +697,8 @@ export default function AdminSms({
                         paginator={messages}
                         rowKey={(row) => row.id}
                         caption={t('sms.history.title')}
-                        searchPlaceholder={t('sms.history.search')}
+                        searchPlaceholder={t('common.search.messages')}
+                        searchHelp={t('sms.history.search')}
                         onlyReload={['messages', 'message_filters']}
                         activeFilters={messageFilters.status ? 1 : 0}
                         filters={

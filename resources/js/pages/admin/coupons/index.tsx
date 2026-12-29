@@ -510,7 +510,8 @@ export default function Coupons({
                     paginator={coupons}
                     rowKey={(coupon) => coupon.id}
                     caption={t('billing.package_coupons.title')}
-                    searchPlaceholder={t('billing.package_coupons.search')}
+                    searchPlaceholder={t('common.search.coupons')}
+                    searchHelp={t('billing.package_coupons.search')}
                     onlyReload={['coupons', 'filters', 'figures']}
                     activeFilters={activeFilters}
                     filters={

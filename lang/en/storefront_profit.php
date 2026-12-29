@@ -10,6 +10,7 @@ return [
         'waived' => 'Waived',
     ],
     'exchange_review' => [
+        'search' => 'Search by order number, exchange number or partner',
         'correction' => [
             'heading' => 'Give it back',
             'body' => 'Approving gives every Partner listed exactly the amount shown: an amount still owed is let go, and the rest is credited to their withdrawable balance. Each is recorded in their wallet history and the audit log, and cannot be paid twice.',
@@ -38,6 +39,8 @@ return [
         'empty' => 'No exchange took back more than stands.',
         'open' => 'Exchanges: profit taken back',
     ],
+
+    'search' => 'Search by order or partner',
 
     'fields' => [
         'order' => 'Order',

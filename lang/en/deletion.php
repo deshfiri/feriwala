@@ -40,7 +40,7 @@ return [
         'title' => 'Deletion requests',
         'description' => 'Past requests to have an account erased, kept as history. Banij no longer deletes accounts.',
         'caption' => 'Requests to erase an account',
-        'search' => 'Search by name, email or reference…',
+        'search' => 'Search by name, email or reference',
         'columns' => [
             'requester' => 'Requested by',
             'kind' => 'Kind',

@@ -4,12 +4,12 @@ import { Head, Link } from '@inertiajs/react';
 import { Banknote, CircleCheck, Clock, CreditCard, Lock } from 'lucide-react';
 import { useState } from 'react';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionTabs from '@/components/section-tabs';
 import StatCard, { StatCardGrid } from '@/components/stat-card';
-import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import {
@@ -215,6 +215,8 @@ export default function SupplierWithdrawalsIndex({
                     <SupplierPayoutMethodsPanel {...payout} />
                 ) : (
                     <DataTable
+                        searchPlaceholder={t('common.search.withdrawals')}
+                        searchHelp={t('supplier.search.own_withdrawals')}
                         columns={columns}
                         paginator={withdrawals}
                         rowKey={(row) => row.id}
@@ -260,7 +262,7 @@ export default function SupplierWithdrawalsIndex({
                             </Select>
                         }
                         emptyState={
-                            <EmptyState
+                            <ListEmptyState
                                 icon={Banknote}
                                 title={t('supplier.withdrawals.empty_title')}
                                 description={t(

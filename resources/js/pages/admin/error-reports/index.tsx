@@ -67,7 +67,8 @@ export default function ErrorReports({ reports }: Props) {
                             type="search"
                             value={search}
                             onChange={(event) => setSearch(event.target.value)}
-                            placeholder={t('errors.reports.search')}
+                            placeholder={t('common.search.reports')}
+                            title={t('errors.reports.search')}
                             aria-label={t('errors.reports.search')}
                             className="max-w-sm"
                         />

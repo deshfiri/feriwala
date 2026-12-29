@@ -184,7 +184,8 @@ export default function ErpAddressesIndex({
                     }}
                     rowKey={(address) => address.id}
                     caption={t('address.client.title')}
-                    searchPlaceholder={t('address.client.search')}
+                    searchPlaceholder={t('common.search.addresses')}
+                    searchHelp={t('address.client.search')}
                     onlyReload={['addresses', 'filters']}
                     activeFilters={filters.type ? 1 : 0}
                     filters={

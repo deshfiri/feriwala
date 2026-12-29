@@ -3,9 +3,9 @@ import { RestrictionNotices } from '@/components/restrictions/restricted-state';
 import { Head, Link } from '@inertiajs/react';
 import { ClipboardList, Lock, Plus } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
@@ -107,13 +107,15 @@ export default function SupplierListingsIndex({
                 />
 
                 <DataTable
+                    searchPlaceholder={t('common.search.requests')}
+                    searchHelp={t('supplier.search.own_listings')}
                     columns={columns}
                     paginator={listings}
                     rowKey={(row) => row.id}
                     caption={t('supplier.listings.title')}
                     onlyReload={['listings']}
                     emptyState={
-                        <EmptyState
+                        <ListEmptyState
                             icon={ClipboardList}
                             title={t('supplier.listings.empty_title')}
                             description={t(

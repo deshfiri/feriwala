@@ -353,7 +353,8 @@ export default function AdminAccountsIndex({
                     paginator={accounts}
                     rowKey={(row) => row.id}
                     caption={t('accounts.title')}
-                    searchPlaceholder={t('accounts.search_placeholder')}
+                    searchPlaceholder={t('common.search.partners')}
+                    searchHelp={t('accounts.search_placeholder')}
                     onlyReload={RELOAD_PROPS}
                     activeFilters={
                         FILTER_KEYS.filter(

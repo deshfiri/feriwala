@@ -133,7 +133,8 @@ export default function PlatformStaffIndex({ staff, can }: Props) {
                     paginator={staff}
                     rowKey={(row) => row.public_id}
                     caption={t('access.staff.title')}
-                    searchPlaceholder={t('access.staff.search_placeholder')}
+                    searchPlaceholder={t('common.search.staff')}
+                    searchHelp={t('access.staff.search_placeholder')}
                     onlyReload={['staff']}
                     renderCard={(row) => (
                         <Link

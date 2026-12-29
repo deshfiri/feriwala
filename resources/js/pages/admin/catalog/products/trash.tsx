@@ -119,7 +119,8 @@ export default function ProductTrash({ products, can }: Props) {
                     paginator={products}
                     rowKey={(row) => row.id}
                     caption={t('catalog.products.trash.title')}
-                    searchPlaceholder={t('catalog.products.search')}
+                    searchPlaceholder={t('common.search.products')}
+                    searchHelp={t('catalog.products.search')}
                     onlyReload={['products']}
                     emptyState={
                         <EmptyState

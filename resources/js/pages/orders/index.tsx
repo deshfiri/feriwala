@@ -484,7 +484,8 @@ export default function OrdersIndex({
                     paginator={orders}
                     rowKey={(row) => `${row.kind}-${row.id}`}
                     caption={title}
-                    searchPlaceholder={
+                    searchPlaceholder={t('common.search.orders')}
+                    searchHelp={
                         wholesale
                             ? t('orders.unified.search_wholesale')
                             : t('orders.unified.search')

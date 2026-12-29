@@ -305,7 +305,8 @@ export default function AdminActivityLog({
                                 onChange={(event) =>
                                     setSearch(event.target.value)
                                 }
-                                placeholder={t('audit.search')}
+                                placeholder={t('common.search.activity')}
+                                title={t('audit.search')}
                                 aria-label={t('audit.search')}
                                 className="h-9 pl-9"
                             />

@@ -910,7 +910,7 @@ function Stores({ stores, filters, newest, can }: Props) {
             paginator={stores}
             rowKey={(row) => row.id}
             caption={t('store_updates.stores')}
-            searchPlaceholder={t('store_updates.search')}
+            searchPlaceholder={t('common.search.stores')}
             onlyReload={['stores', 'filters']}
             selection={
                 can.manage ? { selected, onChange: setSelected } : undefined

@@ -306,7 +306,8 @@ export default function StoreOrderList({
                 paginator={orders}
                 rowKey={(row) => row.id}
                 caption={t('store_orders.title')}
-                searchPlaceholder={t('store_orders.search')}
+                searchPlaceholder={t('common.search.orders')}
+                searchHelp={t('store_orders.search')}
                 onlyReload={['orders', 'filters']}
                 activeFilters={activeFilters}
                 filters={

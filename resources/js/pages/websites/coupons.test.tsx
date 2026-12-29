@@ -116,7 +116,7 @@ describe('website coupons', () => {
         );
 
         expect(
-            screen.getByPlaceholderText('website.coupons.search'),
+            screen.getByPlaceholderText('common.search.coupons'),
         ).toBeInTheDocument();
         expect(
             document.querySelector('[data-test="coupon-state-filter"]'),
@@ -406,7 +406,7 @@ describe('website coupons', () => {
         expect(within(panel).getByText('Nasrin Fashion')).toBeInTheDocument();
         // The list stays behind it.
         expect(
-            screen.getByPlaceholderText('website.coupons.search'),
+            screen.getByPlaceholderText('common.search.coupons'),
         ).toBeInTheDocument();
     });
 

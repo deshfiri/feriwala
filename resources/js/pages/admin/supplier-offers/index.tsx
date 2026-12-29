@@ -1,10 +1,10 @@
 import { Head, Link } from '@inertiajs/react';
 import { Coins } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
@@ -138,13 +138,15 @@ export default function AdminSupplierOffersIndex({
                 <SupplierPageTabs set="products" />
 
                 <DataTable
+                    searchPlaceholder={t('common.search.offers')}
+                    searchHelp={t('supplier.search.offers')}
                     columns={columns}
                     paginator={offers}
                     rowKey={(row) => row.id}
                     caption={t('supplier.admin.offers.title')}
                     onlyReload={['offers']}
                     emptyState={
-                        <EmptyState
+                        <ListEmptyState
                             icon={Coins}
                             title={t('supplier.admin.offers.empty_title')}
                             description={t(

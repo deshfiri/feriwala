@@ -2,10 +2,10 @@ import { RestrictionNotices } from '@/components/restrictions/restricted-state';
 import { Head, Link } from '@inertiajs/react';
 import { ImageOff, PackageCheck } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
@@ -177,13 +177,15 @@ export default function SupplierOffersIndex({
                 />
 
                 <DataTable
+                    searchPlaceholder={t('common.search.products')}
+                    searchHelp={t('supplier.search.own_offers')}
                     columns={columns}
                     paginator={offers}
                     rowKey={(row) => row.id}
                     caption={t('supplier.offers.title')}
                     onlyReload={['offers']}
                     emptyState={
-                        <EmptyState
+                        <ListEmptyState
                             icon={PackageCheck}
                             title={t('supplier.offers.empty_title')}
                             description={t('supplier.offers.empty_description')}

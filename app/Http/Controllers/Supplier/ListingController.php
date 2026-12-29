@@ -15,6 +15,7 @@ use App\Http\Controllers\Controller;
 use App\Support\Money\Currency;
 use App\Support\Money\DecimalAmount;
 use App\Support\Money\Rules\DecimalAmountRule;
+use App\Support\Search\Search;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -45,6 +46,10 @@ class ListingController extends Controller
                 ListingStatus::tryFrom($status) !== null,
                 fn ($query) => $query->where('status', $status),
             )
+            ->tap(fn ($query) => Search::in($query, $request->string('search')->toString(), [
+                Search::code('supplier_product_listings.reference'),
+                Search::text('supplier_product_listings.product_name'),
+            ]))
             ->orderByDesc('updated_at')
             ->paginate(15)
             ->withQueryString()

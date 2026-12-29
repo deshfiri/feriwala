@@ -216,7 +216,8 @@ export default function PayablesTable({
                 paginator={payables}
                 rowKey={(row) => row.id}
                 caption={caption}
-                searchPlaceholder={t(
+                searchPlaceholder={t('common.search.payables')}
+                searchHelp={t(
                     staff ? 'payables.search_staff' : 'payables.search_partner',
                 )}
                 onlyReload={RELOAD}

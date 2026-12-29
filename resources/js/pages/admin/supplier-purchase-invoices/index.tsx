@@ -1,10 +1,10 @@
 import { Head, Link } from '@inertiajs/react';
 import { FileText } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import EmptyState from '@/components/states/empty-state';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
 import { index, show } from '@/routes/admin/supplier-purchase-invoices';
@@ -87,13 +87,15 @@ export default function AdminSupplierPurchaseInvoicesIndex({
                 />
 
                 <DataTable
+                    searchPlaceholder={t('common.search.invoices')}
+                    searchHelp={t('supplier.search.invoices')}
                     columns={columns}
                     paginator={invoices}
                     rowKey={(row) => row.id}
                     caption={t('supplier.purchase_invoices.title')}
                     onlyReload={['invoices']}
                     emptyState={
-                        <EmptyState
+                        <ListEmptyState
                             icon={FileText}
                             title={t('supplier.purchase_invoices.empty_title')}
                             description={t(

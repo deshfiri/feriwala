@@ -87,7 +87,7 @@ export default function WebsiteCodes({
                 paginator={websites}
                 rowKey={(row) => row.id}
                 caption={t('fraud.tabs.websites')}
-                searchPlaceholder={t('fraud.websites.search')}
+                searchPlaceholder={t('common.search.websites')}
                 onlyReload={['websites', 'search']}
                 renderCard={(row) => (
                     <div className="flex items-center justify-between gap-3">

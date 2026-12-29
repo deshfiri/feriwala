@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Supplier\Models\SupplierOffer;
 use App\Http\Controllers\Controller;
@@ -36,6 +37,11 @@ class SupplierAllocationController extends Controller
             ->when($request->filled('status'), fn ($q) => $q->whereHas('order', fn ($o) => $o->where('status', $request->string('status')->toString())))
             ->when($request->filled('date_from'), fn ($q) => $q->whereHas('order', fn ($o) => $o->where('placed_at', '>=', $request->date('date_from'))))
             ->when($request->filled('date_to'), fn ($q) => $q->whereHas('order', fn ($o) => $o->where('placed_at', '<=', $request->date('date_to')?->endOfDay())))
+            ->tap(fn ($query) => Search::in($query, $request->string('search')->toString(), [
+                Search::related('order_items.order_id', Order::query()->select('orders.id'), [Search::code('orders.reference')]),
+                Search::text('order_items.product_name'),
+                Search::vendor('order_items.supplier_id'),
+            ]))
             ->orderByDesc('id')
             ->paginate(25)
             ->withQueryString()

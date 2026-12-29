@@ -129,7 +129,8 @@ export default function AdminActivationsIndex({
                     paginator={accounts}
                     rowKey={(row) => row.id}
                     caption={t('activation.queue.caption')}
-                    searchPlaceholder={t('activation.queue.search_placeholder')}
+                    searchPlaceholder={t('common.search.partners')}
+                    searchHelp={t('activation.queue.search_placeholder')}
                     onlyReload={['accounts']}
                     emptyState={
                         <EmptyState

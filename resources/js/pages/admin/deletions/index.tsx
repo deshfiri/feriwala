@@ -119,7 +119,8 @@ export default function AdminDeletionsIndex({
                     paginator={requests}
                     rowKey={(row) => row.id}
                     caption={t('deletion.admin.caption')}
-                    searchPlaceholder={t('deletion.admin.search')}
+                    searchPlaceholder={t('common.search.requests')}
+                    searchHelp={t('deletion.admin.search')}
                     onlyReload={RELOAD_PROPS}
                     activeFilters={getFilter('status') !== undefined ? 1 : 0}
                     filters={

@@ -154,7 +154,8 @@ export default function CustomersIndex({ customers, filters, stores }: Props) {
                     paginator={customers}
                     rowKey={(row) => `${row.kind}-${row.id}`}
                     caption={t('orders.customers.title')}
-                    searchPlaceholder={t('orders.customers.search')}
+                    searchPlaceholder={t('common.search.customers')}
+                    searchHelp={t('orders.customers.search')}
                     onlyReload={['customers', 'filters']}
                     activeFilters={activeFilters}
                     filters={

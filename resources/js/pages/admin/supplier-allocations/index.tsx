@@ -1,11 +1,11 @@
 import { Head, Link } from '@inertiajs/react';
 import { PackageSearch } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import DateField from '@/components/forms/date-field';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import EmptyState from '@/components/states/empty-state';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTableQuery } from '@/hooks/use-table-query';
@@ -120,9 +120,8 @@ export default function AdminSupplierAllocationsIndex({
                     paginator={allocations}
                     rowKey={(row) => row.id}
                     caption={t('supplier.admin.allocations.title')}
-                    searchPlaceholder={t(
-                        'supplier.admin.allocations.search_placeholder',
-                    )}
+                    searchPlaceholder={t('common.search.allocations')}
+                    searchHelp={t('supplier.search.allocations')}
                     onlyReload={RELOAD_PROPS}
                     activeFilters={
                         ['supplier', 'order', 'date_from', 'date_to'].filter(
@@ -195,7 +194,7 @@ export default function AdminSupplierAllocationsIndex({
                         </div>
                     }
                     emptyState={
-                        <EmptyState
+                        <ListEmptyState
                             icon={PackageSearch}
                             title={t('supplier.admin.allocations.empty_title')}
                             description={t(

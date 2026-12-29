@@ -155,9 +155,8 @@ export default function Invoices({
                         paginator={invoices}
                         rowKey={(invoice) => invoice.id}
                         caption={t('package.invoices.title')}
-                        searchPlaceholder={t(
-                            'package.documents.search_invoices',
-                        )}
+                        searchPlaceholder={t('common.search.invoices')}
+                        searchHelp={t('package.documents.search_invoices')}
                         onlyReload={['invoices', 'filters', 'counts']}
                         activeFilters={
                             [filters.from, filters.to].filter(Boolean).length

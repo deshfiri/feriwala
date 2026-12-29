@@ -95,6 +95,7 @@ export default function DataTable<T>({
     board,
     searchable = true,
     searchPlaceholder,
+    searchHelp,
     onSearchEnter,
     filters,
     activeFilters = 0,
@@ -124,7 +125,17 @@ export default function DataTable<T>({
      */
     board?: ReactNode;
     searchable?: boolean;
+    /**
+     * What the box searches, from the shared set: `common.search.orders`,
+     * "Search orders" (owner, 2026-12-30). Always short, so it is never cut
+     * off; what can be typed goes in `searchHelp`.
+     */
     searchPlaceholder?: string;
+    /**
+     * What can be typed ("Search by name, BPC or barcode"): shown on hover, and
+     * what a screen reader calls the box.
+     */
+    searchHelp?: string;
     /**
      * Enter in the search box, with what was typed: lets a list treat a
      * scanned barcode as "open this one" (a scanner types the code, then
@@ -693,7 +704,9 @@ export default function DataTable<T>({
                                         searchPlaceholder ??
                                         t('common.table.search_placeholder')
                                     }
+                                    title={searchHelp}
                                     aria-label={
+                                        searchHelp ??
                                         searchPlaceholder ??
                                         t('common.table.search_placeholder')
                                     }
@@ -711,7 +724,7 @@ export default function DataTable<T>({
                                     }}
                                     // A thumb's height on a phone, where it is a
                                     // row of its own; the toolbar's from `md`.
-                                    className="h-10 pl-8 md:h-8"
+                                    className="h-10 pr-1.5 pl-8 md:h-8"
                                     type="search"
                                 />
                             </div>

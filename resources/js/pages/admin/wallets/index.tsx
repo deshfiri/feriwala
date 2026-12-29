@@ -100,7 +100,8 @@ export default function AdminWalletsIndex({
                     paginator={wallets}
                     rowKey={(row) => row.id}
                     caption={t('wallet.admin.caption')}
-                    searchPlaceholder={t('wallet.admin.search_placeholder')}
+                    searchPlaceholder={t('common.search.wallets')}
+                    searchHelp={t('wallet.admin.search_placeholder')}
                     onlyReload={['wallets']}
                     emptyState={
                         <EmptyState

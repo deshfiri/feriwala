@@ -16,6 +16,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Money\DecimalAmount;
 use App\Support\Money\Rules\DecimalAmountRule;
+use App\Support\Search\Search;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -53,6 +54,13 @@ class SupplierListingController extends Controller
             // A batch's entries are reviewed together, as one batch, on the lot
             // screen -- never as scattered single rows beside it.
             ->whereNull('lot_id')
+            ->tap(fn ($query) => Search::in($query, $request->string('search')->toString(), [
+                Search::code('supplier_product_listings.reference'),
+                Search::text('supplier_product_listings.product_name'),
+                Search::text('supplier_product_listings.category_suggestion'),
+                Search::related('supplier_product_listings.category_id', Category::query()->select('categories.id'), [Search::text('categories.name')]),
+                Search::vendor('supplier_product_listings.supplier_id'),
+            ]))
             ->orderBy('submitted_at')
             ->paginate(25)
             ->withQueryString()

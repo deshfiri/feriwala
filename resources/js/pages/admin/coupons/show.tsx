@@ -814,9 +814,7 @@ function AssignDialog({
                                 onChange={(value) =>
                                     form.setData('partners', value)
                                 }
-                                placeholder={t(
-                                    'billing.package_coupons.assign.pick',
-                                )}
+                                placeholder={t('common.search.partners')}
                             />
                         )}
                     </FormField>

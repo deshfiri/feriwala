@@ -301,7 +301,8 @@ export default function AdminBrands({ brands, filters, can, limits }: Props) {
                     paginator={brands}
                     rowKey={(row) => row.id}
                     caption={t('catalog.brands.caption')}
-                    searchPlaceholder={t('catalog.brands.search')}
+                    searchPlaceholder={t('common.search.brands')}
+                    searchHelp={t('catalog.brands.search')}
                     onlyReload={['brands', 'filters']}
                     filters={
                         <select

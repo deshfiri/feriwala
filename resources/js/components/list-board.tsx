@@ -11,8 +11,6 @@ export type BoardItem = {
     /** How many the choice holds; left out where there is nothing to count. */
     count?: number;
     active: boolean;
-    /** Some of them stand out: "3 waiting for you". `label` says it in words. */
-    badge?: { count: number; label: string };
     /** A page of its own, or a choice made on this one. */
     href?: string;
     prefetch?: boolean;
@@ -225,18 +223,6 @@ export function BoardTile({
                     )}
                 >
                     <BoardCount value={item.count} />
-                    {item.badge && (
-                        <>
-                            <span className="sr-only"> {item.badge.label}</span>
-                            <span
-                                aria-hidden="true"
-                                title={item.badge.label}
-                                className="bg-warning text-warning-foreground ml-1 rounded-full px-1.5 py-px text-xs sm:ml-1.5"
-                            >
-                                <BoardCount value={item.badge.count} />
-                            </span>
-                        </>
-                    )}
                 </span>
             )}
         </BoardChoice>

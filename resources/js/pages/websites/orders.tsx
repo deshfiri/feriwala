@@ -181,7 +181,8 @@ export default function WebsiteOrders({
                     paginator={orders}
                     rowKey={(row) => row.id}
                     caption={t('website.orders.title')}
-                    searchPlaceholder={t('website.orders.search')}
+                    searchPlaceholder={t('common.search.orders')}
+                    searchHelp={t('website.orders.search')}
                     onlyReload={['orders', 'filters']}
                     activeFilters={filters.status ? 1 : 0}
                     filters={

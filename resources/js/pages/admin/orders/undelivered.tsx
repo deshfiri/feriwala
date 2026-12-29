@@ -206,9 +206,8 @@ export default function UndeliveredOrders({
                     paginator={orders}
                     rowKey={(row) => row.id}
                     caption={t('undelivered.queue.caption')}
-                    searchPlaceholder={t(
-                        'undelivered.queue.search_placeholder',
-                    )}
+                    searchPlaceholder={t('common.search.orders')}
+                    searchHelp={t('undelivered.queue.search_placeholder')}
                     onlyReload={['orders', 'counts', 'filters']}
                     emptyState={
                         <EmptyState

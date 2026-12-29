@@ -136,7 +136,8 @@ export default function MyProducts({ products, filters, send }: Props) {
                     paginator={products}
                     rowKey={(product) => product.id}
                     caption={t('partner_products.my_products.title')}
-                    searchPlaceholder={t('partner_products.my_products.search')}
+                    searchPlaceholder={t('common.search.products')}
+                    searchHelp={t('partner_products.my_products.search')}
                     onlyReload={['products', 'filters']}
                     tilesOnly
                     tileGridClassName="grid-cols-1 gap-4"

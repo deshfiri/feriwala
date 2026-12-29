@@ -259,9 +259,8 @@ export default function ProfitProtectionPanel({
                                     onChange={(event) =>
                                         setQuery(event.target.value)
                                     }
-                                    placeholder={t(
-                                        'billing.profit_rules.search',
-                                    )}
+                                    placeholder={t('common.search.products')}
+                                    title={t('billing.profit_rules.search')}
                                     aria-label={t(
                                         'billing.profit_rules.search',
                                     )}

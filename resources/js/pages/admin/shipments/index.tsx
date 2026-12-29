@@ -3,6 +3,7 @@ import { Printer, Truck } from 'lucide-react';
 import { useState } from 'react';
 import ShipmentController from '@/actions/App/Http/Controllers/Admin/ShipmentController';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -11,7 +12,6 @@ import {
     shippingLabelUrl,
     useShippingLabelSize,
 } from '@/components/shipping-label';
-import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTableQuery } from '@/hooks/use-table-query';
@@ -179,6 +179,8 @@ export default function AdminShipments({
                 />
 
                 <DataTable
+                    searchPlaceholder={t('common.search.shipments')}
+                    searchHelp={t('courier.admin.search')}
                     columns={columns}
                     paginator={shipments}
                     rowKey={(row) => row.id}
@@ -241,7 +243,7 @@ export default function AdminShipments({
                         </select>
                     }
                     emptyState={
-                        <EmptyState
+                        <ListEmptyState
                             icon={Truck}
                             title={t(
                                 filtered

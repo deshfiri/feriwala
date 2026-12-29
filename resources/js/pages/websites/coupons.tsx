@@ -257,7 +257,8 @@ export default function WebsiteCoupons({
                     }}
                     rowKey={(coupon) => coupon.id}
                     caption={t('website.coupons.title')}
-                    searchPlaceholder={t('website.coupons.search')}
+                    searchPlaceholder={t('common.search.coupons')}
+                    searchHelp={t('website.coupons.search')}
                     onlyReload={['coupons', 'filters']}
                     activeFilters={filters.state ? 1 : 0}
                     filters={

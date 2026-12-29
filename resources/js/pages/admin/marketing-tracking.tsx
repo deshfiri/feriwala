@@ -253,7 +253,8 @@ export default function MarketingTracking({
                         paginator={integrations}
                         rowKey={(row) => row.id}
                         caption={t('tracking.monitor.integrations')}
-                        searchPlaceholder={t('paging.tracking.search')}
+                        searchPlaceholder={t('common.search.shops')}
+                        searchHelp={t('paging.tracking.search')}
                         onlyReload={['integrations', 'integration_search']}
                         emptyState={
                             <EmptyState

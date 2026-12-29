@@ -97,7 +97,8 @@ export default function AllocateStockDialog({
                                     type="search"
                                     autoComplete="off"
                                     value={search}
-                                    placeholder={t(
+                                    placeholder={t('common.search.accounts')}
+                                    title={t(
                                         'inventory.allocations.account_search',
                                     )}
                                     onChange={(event) =>

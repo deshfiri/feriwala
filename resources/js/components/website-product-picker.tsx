@@ -125,7 +125,8 @@ export default function WebsiteProductPicker({
                         type="search"
                         value={query}
                         onChange={(event) => search(event.target.value)}
-                        placeholder={t('website.products.picker_search')}
+                        placeholder={t('common.search.products')}
+                        title={t('website.products.picker_search')}
                         aria-label={t('website.products.picker_search')}
                         maxLength={100}
                         className="pl-9"

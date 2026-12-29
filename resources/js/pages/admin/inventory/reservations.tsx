@@ -419,7 +419,8 @@ export default function AdminReservations({
                     paginator={reservations}
                     rowKey={(row) => row.id}
                     caption={t('inventory.reservations.caption')}
-                    searchPlaceholder={t('inventory.reservations.search')}
+                    searchPlaceholder={t('common.search.reservations')}
+                    searchHelp={t('inventory.reservations.search')}
                     onlyReload={['reservations', 'filters']}
                     activeFilters={
                         [filters.status, filters.kind].filter(Boolean).length

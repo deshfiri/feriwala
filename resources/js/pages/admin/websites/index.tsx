@@ -217,7 +217,8 @@ export default function AdminWebsites({
                     paginator={websites}
                     rowKey={(row) => row.id}
                     caption={t('website.admin_title')}
-                    searchPlaceholder={t('website.admin.search')}
+                    searchPlaceholder={t('common.search.websites')}
+                    searchHelp={t('website.admin.search')}
                     onlyReload={['websites', 'filters', 'connections']}
                     activeFilters={
                         (filters.status ? 1 : 0) + (filters.connection ? 1 : 0)

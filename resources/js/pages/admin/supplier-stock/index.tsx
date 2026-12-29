@@ -4,9 +4,9 @@ import ConfirmButton from '@/components/confirm/confirm-button';
 import SubmitButton from '@/components/forms/submit-button';
 import { Spinner } from '@/components/ui/spinner';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import EmptyState from '@/components/states/empty-state';
 import { useTranslation } from '@/hooks/use-translation';
 import { index } from '@/routes/admin/supplier-stock';
 import { store as decision } from '@/routes/admin/supplier-stock/decision';
@@ -132,13 +132,15 @@ export default function AdminSupplierStockIndex({
                 <SupplierPageTabs set="products" />
 
                 <DataTable
+                    searchPlaceholder={t('common.search.stock')}
+                    searchHelp={t('supplier.search.stock')}
                     columns={columns}
                     paginator={updates}
                     rowKey={(row) => row.id}
                     caption={t('supplier.admin.stock.title')}
                     onlyReload={['updates']}
                     emptyState={
-                        <EmptyState
+                        <ListEmptyState
                             icon={Boxes}
                             title={t('supplier.admin.stock.empty_title')}
                             description={t(

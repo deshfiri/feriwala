@@ -5,6 +5,7 @@ return [
      * A Partner `BusinessAccount`'s own withdrawal requests (§27).
      */
     'erp' => [
+        'search' => 'Search by withdrawal number or payout method',
         'figures' => [
             'withdrawable' => 'Withdrawable balance',
             'in_progress' => 'Withdrawals in progress',
@@ -43,6 +44,7 @@ return [
      * The staff withdrawal queue and its decisions.
      */
     'admin' => [
+        'search' => 'Search by withdrawal number or partner',
         'title' => 'Partner withdrawals',
         'description' => 'Requests to withdraw from a business account\'s wallet, and their decisions.',
         'empty_title' => 'No withdrawals',

@@ -145,7 +145,8 @@ export default function MyDamages({
                     paginator={damages}
                     rowKey={(damage) => damage.id}
                     caption={t('damages.title')}
-                    searchPlaceholder={t('damages.search')}
+                    searchPlaceholder={t('common.search.damages')}
+                    searchHelp={t('damages.search')}
                     onlyReload={['damages', 'filters']}
                     activeFilters={
                         (filters.status !== null ? 1 : 0) +

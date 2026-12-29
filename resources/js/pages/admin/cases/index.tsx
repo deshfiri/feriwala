@@ -118,11 +118,11 @@ export default function AdminCases({
                 <div className="min-w-0 space-y-0.5">
                     <Link
                         href={link(row)}
-                        className="font-mono text-sm font-medium underline-offset-4 hover:underline"
+                        className="font-mono text-sm font-medium whitespace-nowrap underline-offset-4 hover:underline"
                     >
                         {row.reference}
                     </Link>
-                    <div className="text-muted-foreground text-xs">
+                    <div className="text-muted-foreground text-xs whitespace-nowrap">
                         {t(`cases.kinds.${row.kind}`)}
                         {row.legacy ? ` · ${t('cases.legacy')}` : ''}
                     </div>
@@ -133,10 +133,10 @@ export default function AdminCases({
             key: 'order',
             header: t('cases.columns.order'),
             cell: (row) => (
-                <div className="min-w-0 font-mono text-xs">
-                    <div className="truncate">{row.order.reference}</div>
+                <div className="font-mono text-xs whitespace-nowrap">
+                    <div>{row.order.reference}</div>
                     {row.exchange_order && (
-                        <div className="text-muted-foreground truncate">
+                        <div className="text-muted-foreground">
                             {row.exchange_order}
                         </div>
                     )}
@@ -148,10 +148,15 @@ export default function AdminCases({
             header: t('cases.columns.partner'),
             priority: 'secondary',
             cell: (row) => (
-                <div className="min-w-0">
-                    <div className="truncate text-sm">{row.partner}</div>
+                <div className="max-w-32 min-w-0 2xl:max-w-56">
+                    <div className="truncate text-sm" title={row.partner}>
+                        {row.partner}
+                    </div>
                     {row.store && (
-                        <div className="text-muted-foreground truncate text-xs">
+                        <div
+                            className="text-muted-foreground truncate text-xs"
+                            title={row.store}
+                        >
                             {row.store}
                         </div>
                     )}
@@ -163,8 +168,12 @@ export default function AdminCases({
             header: t('cases.columns.product'),
             priority: 'secondary',
             cell: (row) => (
-                <div className="min-w-0 text-sm">
-                    <div className="truncate">{row.product.name}</div>
+                // A long name wraps onto a second line: on one line it took the
+                // room of every other column and pushed the last off the card.
+                <div className="max-w-72 min-w-32 text-sm 2xl:max-w-md">
+                    <div className="line-clamp-2" title={row.product.name}>
+                        {row.product.name}
+                    </div>
                     <div className="text-muted-foreground text-xs">
                         {row.product.variant ? `${row.product.variant} · ` : ''}
                         {t('cases.quantity_short', {
@@ -226,27 +235,14 @@ export default function AdminCases({
         <ListBoard>
             <BoardTiles
                 label={t('cases.tabs.label')}
-                items={visibleTabs.map((tab) => {
-                    const count = counts[tab.key];
-
-                    return {
-                        key: tab.key,
-                        label: t(`cases.tabs.${tab.key}`),
-                        count: count?.total,
-                        active: (activeType ?? 'all') === tab.key,
-                        badge:
-                            count && count.actionable > 0
-                                ? {
-                                      count: count.actionable,
-                                      label: t('cases.tabs.waiting', {
-                                          count: String(count.actionable),
-                                      }),
-                                  }
-                                : undefined,
-                        onSelect: () => setFilter('type', tab.type),
-                        test: `case-tab-${tab.key}`,
-                    };
-                })}
+                items={visibleTabs.map((tab) => ({
+                    key: tab.key,
+                    label: t(`cases.tabs.${tab.key}`),
+                    count: counts[tab.key]?.total,
+                    active: (activeType ?? 'all') === tab.key,
+                    onSelect: () => setFilter('type', tab.type),
+                    test: `case-tab-${tab.key}`,
+                }))}
             />
         </ListBoard>
     );
@@ -425,7 +421,8 @@ export default function AdminCases({
                     paginator={cases}
                     rowKey={(row) => `${row.kind}-${row.id}`}
                     caption={t('cases.caption')}
-                    searchPlaceholder={t('cases.search')}
+                    searchPlaceholder={t('common.search.cases')}
+                    searchHelp={t('cases.search')}
                     onlyReload={[
                         'cases',
                         'filters',

@@ -1,10 +1,10 @@
 import { Head, Link } from '@inertiajs/react';
 import { PackageSearch } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
@@ -121,13 +121,15 @@ export default function SupplierAllocationsIndex({
                 />
 
                 <DataTable
+                    searchPlaceholder={t('common.search.orders')}
+                    searchHelp={t('supplier.search.own_allocations')}
                     columns={columns}
                     paginator={allocations}
                     rowKey={(row) => row.id}
                     caption={t('supplier.allocations.title')}
                     onlyReload={['allocations']}
                     emptyState={
-                        <EmptyState
+                        <ListEmptyState
                             icon={PackageSearch}
                             title={t('supplier.allocations.empty_title')}
                             description={t(

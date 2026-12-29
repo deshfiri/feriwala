@@ -19,6 +19,7 @@ use App\Support\Money\Currency;
 use App\Support\Money\DecimalAmount;
 use App\Support\Money\Money;
 use App\Support\Money\Rules\DecimalAmountRule;
+use App\Support\Search\Search;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -47,6 +48,12 @@ class WithdrawalController extends Controller
         $withdrawals = SupplierWithdrawal::query()
             ->where('supplier_id', $supplier->id)
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->toString()))
+            ->tap(fn ($query) => Search::in($query, $request->string('search')->toString(), [
+                Search::code('supplier_withdrawals.reference'),
+                Search::text('supplier_withdrawals.payout_snapshot->type_label'),
+                Search::text('supplier_withdrawals.payout_snapshot->label'),
+                Search::code("supplier_withdrawals.payout_snapshot->>'masked_number'"),
+            ]))
             ->orderByDesc('id')
             ->paginate(20)
             ->withQueryString()

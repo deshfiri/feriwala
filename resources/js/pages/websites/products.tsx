@@ -415,7 +415,8 @@ export default function WebsiteProducts({
                     paginator={selections}
                     rowKey={(row) => row.id}
                     caption={t('website.products.title')}
-                    searchPlaceholder={t('website.products.search')}
+                    searchPlaceholder={t('common.search.products')}
+                    searchHelp={t('website.products.search')}
                     onlyReload={['selections', 'filters']}
                     activeFilters={filters.status ? 1 : 0}
                     filters={

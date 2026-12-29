@@ -233,7 +233,8 @@ export default function WebsiteMessages({
                     paginator={messages}
                     rowKey={(message) => message.id}
                     caption={t('website.messages.title')}
-                    searchPlaceholder={t('website.messages.search')}
+                    searchPlaceholder={t('common.search.messages')}
+                    searchHelp={t('website.messages.search')}
                     onlyReload={['messages', 'filters', 'unread']}
                     activeFilters={filters.status ? 1 : 0}
                     filters={

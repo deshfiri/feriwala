@@ -128,16 +128,17 @@ describe('the returns, exchanges and damages queue', () => {
         ).toBeNull();
     });
 
-    it('says how many are waiting for somebody on each tab, in words as well as a badge', () => {
+    it('shows one number on each tab: how many cases it holds', () => {
         render(<AdminCases {...props()} />);
 
         expect(
-            screen.getByRole('tab', { name: /cases\.tabs\.damage/ }),
-        ).toHaveTextContent('1');
-        // Said in words for a screen reader, not only as a coloured badge.
-        expect(
-            screen.getAllByRole('tab', { name: /cases\.tabs\.waiting/ }),
-        ).toHaveLength(3);
+            screen.getAllByRole('tab').map((tab) => tab.textContent),
+        ).toEqual([
+            'cases.tabs.all3',
+            'cases.tabs.return2',
+            'cases.tabs.exchange0',
+            'cases.tabs.damage1',
+        ]);
     });
 
     it('filters by kind through the tabs, and by status, Partner and responsibility through the bar', async () => {
@@ -297,6 +298,32 @@ describe('the returns, exchanges and damages queue', () => {
             within(table).getByText('DMG-261021-BBBB2222').closest('a'),
         ).toHaveAttribute('href', '/admin/cases/damages/01DMG');
         expect(table.textContent).not.toMatch(/Ayesha Rahman|\+8801/);
+    });
+
+    it('wraps a long product name rather than letting it squeeze the numbers beside it', () => {
+        const name =
+            'PTZ Bulb Camera 360° WiFi Panorama IP Camera | Wireless Smart Home Security Surveillance Camera';
+
+        render(
+            <AdminCases
+                {...props({
+                    cases: {
+                        ...props().cases,
+                        data: [
+                            row({ product: { name, variant: null, more: 0 } }),
+                        ],
+                    },
+                })}
+            />,
+        );
+
+        const table = within(screen.getByRole('table'));
+
+        // Whole on hover, two lines at most in the row.
+        expect(table.getByTitle(name)).toHaveClass('line-clamp-2');
+        expect(table.getByText('RET-261020-AAAA1111')).toHaveClass(
+            'whitespace-nowrap',
+        );
     });
 
     it('marks a return from before the case workflow, and opens it on the page it always had', () => {

@@ -11,6 +11,7 @@ use App\Domain\Courier\Enums\ShipmentStatusChangeSource;
 use App\Domain\Courier\Exceptions\CourierBookingRefused;
 use App\Domain\Courier\Exceptions\CourierProviderUnavailable;
 use App\Domain\Courier\Exceptions\CourierReferencesRefused;
+use App\Domain\Courier\Models\CourierProvider;
 use App\Domain\Courier\Models\Shipment;
 use App\Domain\Courier\Queries\ResolveShipmentWarehouse;
 use App\Domain\Courier\Queries\ShipmentLabelPanel;
@@ -23,6 +24,7 @@ use App\Models\User;
 use App\Support\Money\Currency;
 use App\Support\Money\DecimalAmount;
 use App\Support\Money\Rules\DecimalAmountRule;
+use App\Support\Search\Search;
 use App\Support\StateMachine\Exceptions\IllegalStateTransition;
 use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -67,6 +69,12 @@ class ShipmentController extends Controller
         $shipments = Shipment::query()
             ->with(['order:id,public_id,reference,source', 'courierProvider:id,code,name', 'currentLabel:id,shipment_id,version'])
             ->when($status !== null, fn (Builder $query) => $query->where('status', $status))
+            ->tap(fn ($query) => Search::in($query, $request->string('search')->toString(), [
+                Search::code('shipments.reference'),
+                Search::code('shipments.tracking_number'),
+                Search::related('shipments.order_id', Order::query()->select('orders.id'), [Search::code('orders.reference')]),
+                Search::related('shipments.courier_provider_id', CourierProvider::query()->select('courier_providers.id'), [Search::text('courier_providers.name')]),
+            ]))
             ->orderByDesc('id')
             ->paginate(self::PER_PAGE)
             ->withQueryString()

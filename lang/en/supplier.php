@@ -229,6 +229,30 @@ return [
         'formats' => 'Accepted: :formats, up to :size KB.',
     ],
 
+    // What each vendor list can be searched by: staff's lists first, then the vendor's own (`own_`).
+    'search' => [
+        'allocations' => 'Search by order number, product or vendor',
+        'payables' => 'Search by payable, order or settlement number, or vendor',
+        'lots' => 'Search by batch number, batch name or vendor',
+        'listings' => 'Search by request number, product, category or vendor',
+        'offers' => 'Search by offer number, product, BPC or vendor',
+        'invoices' => 'Search by invoice number, product or vendor',
+        'stock_orders' => 'Search by order number, product, vendor or warehouse',
+        'stock' => 'Search by product, BPC or vendor',
+        'wallets' => 'Search by vendor name, ID, mobile or email',
+        'entries' => 'Search by transaction, payable or withdrawal number, description or note',
+        'withdrawals' => 'Search by withdrawal number or vendor',
+        'own_allocations' => 'Search by order number, payable number or product',
+        'own_orders' => 'Search by vendor order number, order number, product or BPC',
+        'own_lots' => 'Search by batch number or batch name',
+        'own_listings' => 'Search by request number or product',
+        'own_offers' => 'Search by offer number, product or BPC',
+        'own_payables' => 'Search by payable, order or settlement number, or product',
+        'own_invoices' => 'Search by invoice number or product',
+        'own_entries' => 'Search by transaction, payable or withdrawal number, or description',
+        'own_withdrawals' => 'Search by withdrawal number or payout method',
+    ],
+
     'listings' => [
         'title' => 'Product listing requests',
         'description' => 'Propose products for the catalogue. Nothing is published until our team approves it.',

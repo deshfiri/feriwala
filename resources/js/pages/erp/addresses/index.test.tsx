@@ -77,7 +77,7 @@ describe('the partner address book', () => {
         );
 
         expect(
-            screen.getByPlaceholderText('address.client.search'),
+            screen.getByPlaceholderText('common.search.addresses'),
         ).toBeInTheDocument();
         expect(
             document.querySelector('[data-test="address-type-filter"]'),

@@ -19,6 +19,7 @@ use App\Domain\Supplier\Models\SupplierOffer;
 use App\Domain\Supplier\Queries\StaffCommitmentSummary;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Search\Search;
 use App\Support\StateMachine\Exceptions\IllegalStateTransition;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\RedirectResponse;
@@ -54,6 +55,11 @@ class SupplierStockOrderController extends Controller
             ->whereNull('order_item_id')
             ->with(['offer.supplier:id,business_name', 'offer.product:id,name', 'offer.variant.values', 'warehouse:id,name', 'stockOrderPayable'])
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->toString()))
+            ->tap(fn ($query) => Search::in($query, $request->string('search')->toString(), [
+                Search::code('supplier_fulfilment_commitments.reference'),
+                Search::related('supplier_fulfilment_commitments.supplier_offer_id', SupplierOffer::query()->select('supplier_offers.id'), [Search::product('supplier_offers.product_id'), Search::vendor('supplier_offers.supplier_id')]),
+                Search::related('supplier_fulfilment_commitments.warehouse_id', Warehouse::query()->select('warehouses.id'), [Search::text('warehouses.name')]),
+            ]))
             ->orderByDesc('id')
             ->paginate(25)
             ->withQueryString()

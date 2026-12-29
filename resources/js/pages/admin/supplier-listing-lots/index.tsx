@@ -1,9 +1,9 @@
 import { Head, Link } from '@inertiajs/react';
 import { Layers } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import {
@@ -116,6 +116,8 @@ export default function AdminSupplierListingLotsIndex({
                 <SupplierPageTabs set="products" />
 
                 <DataTable
+                    searchPlaceholder={t('common.search.batches')}
+                    searchHelp={t('supplier.search.lots')}
                     columns={columns}
                     paginator={lots}
                     rowKey={(row) => row.id}
@@ -160,7 +162,7 @@ export default function AdminSupplierListingLotsIndex({
                         </Select>
                     }
                     emptyState={
-                        <EmptyState
+                        <ListEmptyState
                             icon={Layers}
                             title={t('supplier.admin.listing_lots.empty_title')}
                             description={t(

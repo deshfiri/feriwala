@@ -669,7 +669,8 @@ function PermissionsSection({
                     <Input
                         value={search}
                         onChange={(event) => setSearch(event.target.value)}
-                        placeholder={t('access.roles.find_permission')}
+                        placeholder={t('common.search.permissions')}
+                        title={t('access.roles.find_permission')}
                         aria-label={t('access.roles.find_permission')}
                         className="pl-9"
                     />
@@ -877,6 +878,9 @@ function PermissionsPanel({
                                             setSearch(event.target.value)
                                         }
                                         placeholder={t(
+                                            'common.search.permissions',
+                                        )}
+                                        title={t(
                                             'access.roles.find_permission',
                                         )}
                                         aria-label={t(

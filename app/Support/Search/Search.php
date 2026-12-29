@@ -9,6 +9,8 @@ use App\Domain\Supplier\Queries\VendorSearch;
 use App\Support\Localization\MobileNumber;
 use Closure;
 use Illuminate\Contracts\Database\Query\Builder as AnyBuilder;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 /**
  * One way every search box in Banij reads what was typed (Project Owner,
@@ -213,6 +215,34 @@ final class Search
                 $query->orWhereIn($column, $found);
             }
         });
+    }
+
+    /**
+     * Found by a row this one points at, by that row's own fields: a shipment
+     * by its order's number, a payable by its product's name. `$rows` selects
+     * the one column `$column` holds.
+     *
+     *     Search::related('shipments.order_id', Order::query()->select('orders.id'), [Search::code('orders.reference')])
+     *
+     * @param  Builder<covariant Model>  $rows
+     * @param  list<Field>  $fields
+     */
+    public static function related(string $column, Builder $rows, array $fields): Field
+    {
+        $matching = fn (Closure $look): Closure => function (AnyBuilder $query, string $typed) use ($column, $rows, $fields, $look): void {
+            $query->orWhereIn($column, (clone $rows)->where(function (AnyBuilder $any) use ($typed, $fields, $look): void {
+                $any->whereRaw('false');
+
+                foreach ($fields as $field) {
+                    $look($field, $any, $typed);
+                }
+            }));
+        };
+
+        return new Field(
+            word: $matching(fn (Field $field, AnyBuilder $any, string $word) => $field->word($any, $word)),
+            whole: $matching(fn (Field $field, AnyBuilder $any, string $typed) => $field->whole($any, $typed)),
+        );
     }
 
     /**

@@ -129,7 +129,7 @@ return [
         'customer_search' => 'Find an earlier customer',
         'customer_search_placeholder' => 'Type a name or mobile number',
         'customer_search_none' => 'No earlier customer of this storefront matches.',
-        'customer_search_pick_store' => 'Choose a storefront to find its earlier customers.',
+        'customer_search_pick_store' => 'Choose a storefront first',
         'customer_last_order' => 'Last order :date',
         'customer_filled' => 'Filled in from :name\'s last order. Change anything that is different.',
         'customer_or_new' => 'Or type a new customer\'s details',
