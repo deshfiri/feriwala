@@ -7,6 +7,7 @@ use App\Domain\Cases\Actions\AttachDraftEvidence;
 use App\Domain\Cases\Actions\StoreCaseEvidence;
 use App\Domain\Cases\Exceptions\CaseEvidenceRefused;
 use App\Domain\Cases\Queries\CaseEstimate;
+use App\Domain\Cases\Queries\CaseRequestForm;
 use App\Domain\Cases\Queries\EvidencePayload;
 use App\Domain\Cases\Queries\PartnerCasePayload;
 use App\Domain\Order\Actions\CancelOrderReturn;
@@ -19,9 +20,8 @@ use App\Domain\Order\Exceptions\ReturnRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderReturn;
 use App\Domain\Order\Queries\ReturnEligibility;
-use App\Domain\Website\Enums\WebsiteProductStatus;
+use App\Domain\Order\Queries\StorefrontProductOptions;
 use App\Domain\Website\Models\Website;
-use App\Domain\Website\Models\WebsiteProduct;
 use App\Http\Controllers\Api\Mobile\V1\Cases\Concerns\PresentsCasesToMobile;
 use App\Http\Controllers\Api\Mobile\V1\MobileController;
 use App\Support\Search\Search;
@@ -130,18 +130,39 @@ class CaseController extends MobileController
         $actor = $this->person($request);
 
         $report = $this->eligibility->for($record);
-        $website = Website::query()->find($record->website_id);
+        $website = Website::query()->withManualChannel()->find($record->website_id);
 
         return new JsonResponse([
             'order' => ['id' => $record->public_id, 'reference' => $record->reference],
             'eligibility' => $report,
             'reasons' => array_map(fn (ReturnReason $reason) => ['value' => $reason->value, 'label' => $reason->label()], ReturnReason::cases()),
-            'replacements' => $website === null ? [] : $this->replacementChoices($website),
+            'replacements' => $website === null ? [] : app(CaseRequestForm::class)->replacementChoices($website, $record),
             'estimate' => $this->estimates->for($record, ReturnCaseType::Return, []),
             'drafts' => $this->drafts($this->evidence, $actor, $record),
             'evidence_limits' => $this->evidenceLimits($this->uploads->maxBytes(), $this->uploads->maxPerCase()),
             'can_request' => $report['eligible'] && $this->managesStoreOf($actor, $record),
         ]);
+    }
+
+    /**
+     * Search replacement products
+     *
+     * The products an exchange of this order may be replaced with, up to 40
+     * matching `search` by name or BPC. `replacements` of the request form holds
+     * only the first ones. `404` for another account's order.
+     *
+     * @response array{data: list<array{sku: string, label: string, price: array{amount: string, currency: string, formatted: string}, image: string|null, stock: int|null}>}
+     */
+    public function replacementProducts(Request $request, string $order, StorefrontProductOptions $options): JsonResponse
+    {
+        $account = $this->businessAccountFor($request);
+        $record = $this->storeOrderFor($account->id, $order);
+
+        abort_unless($this->managesStoreOf($this->person($request), $record), 403);
+
+        $website = Website::query()->withManualChannel()->findOrFail($record->website_id);
+
+        return new JsonResponse(['data' => $options->forOrder($record, $website, (string) $request->query('search', ''))]);
     }
 
     /**
@@ -291,26 +312,6 @@ class CaseController extends MobileController
         abort_if($case === null, 404);
 
         return $case;
-    }
-
-    /**
-     * The products a store sells, for choosing a replacement that is not the same one.
-     *
-     * @return list<array{sku: string, label: string}>
-     */
-    protected function replacementChoices(Website $website): array
-    {
-        return array_values(WebsiteProduct::query()
-            ->where('website_id', $website->id)
-            ->where('status', WebsiteProductStatus::Published->value)
-            ->whereHas('product')
-            ->with('product:id,name,sku')
-            ->limit(100)
-            ->get()
-            ->map(fn (WebsiteProduct $selection) => ['sku' => $selection->product->sku, 'label' => $selection->product->name])
-            ->sortBy('label')
-            ->values()
-            ->all());
     }
 
     /**

@@ -81,6 +81,11 @@ readonly class WebsiteOrderSubmission
      */
     public function orderKey(int $websiteId): string
     {
-        return 'website-order:'.$websiteId.':'.$this->idempotencyKey;
+        return self::keyFor($websiteId, $this->idempotencyKey);
+    }
+
+    public static function keyFor(int $websiteId, string $idempotencyKey): string
+    {
+        return 'website-order:'.$websiteId.':'.$idempotencyKey;
     }
 }

@@ -260,7 +260,7 @@ class DashboardController extends Controller
         return [
             'partners' => array_values(DB::table('business_accounts')->orderBy('name')->limit(1000)->get(['public_id', 'name'])
                 ->map(fn ($row) => ['value' => (string) $row->public_id, 'label' => (string) $row->name])->all()),
-            'websites' => array_values(DB::table('websites')
+            'websites' => array_values(DB::table('websites')->where('websites.is_manual_channel', false)
                 ->when($filters->accountId !== null, fn ($q) => $q->where('business_account_id', $filters->accountId))
                 ->orderBy('name')->limit(1000)->get(['public_id', 'name'])
                 ->map(fn ($row) => ['value' => (string) $row->public_id, 'label' => (string) $row->name])->all()),

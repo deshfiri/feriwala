@@ -116,7 +116,7 @@ class CaseController extends Controller
     {
         $account = $this->reader($request);
         $record = $this->own($account->id, $case);
-        $website = $record->website_id === null ? null : Website::query()->find($record->website_id);
+        $website = $record->website_id === null ? null : Website::query()->withManualChannel()->find($record->website_id);
 
         // The exchange's payment link is offered to whoever may make one: the
         // same check the link endpoint makes, as a Store Order's payment card does.
@@ -133,11 +133,11 @@ class CaseController extends Controller
     {
         $account = $this->businessAccountFor($request);
         $record = $this->orderFor($request, $account->id, $order);
-        $website = Website::query()->find($record->website_id);
+        $website = Website::query()->withManualChannel()->find($record->website_id);
 
         abort_if($website === null || ! Gate::forUser($this->person($request))->allows('manage', $website), 403);
 
-        return response()->json(['data' => $options->search($website, (string) $request->query('search', ''))]);
+        return response()->json(['data' => $options->forOrder($record, $website, (string) $request->query('search', ''))]);
     }
 
     /**
@@ -149,7 +149,7 @@ class CaseController extends Controller
         $record = $this->orderFor($request, $account->id, $order);
 
         $report = $this->eligibility->for($record);
-        $website = Website::query()->find($record->website_id);
+        $website = Website::query()->withManualChannel()->find($record->website_id);
 
         return Inertia::render('cases/create', [
             'order' => [
@@ -159,7 +159,7 @@ class CaseController extends Controller
             ],
             'eligibility' => $report,
             'reasons' => array_map(fn (ReturnReason $reason) => ['value' => $reason->value, 'label' => $reason->label()], ReturnReason::cases()),
-            'replacements' => $website === null ? [] : $this->form->replacementChoices($website),
+            'replacements' => $website === null ? [] : $this->form->replacementChoices($website, $record),
             // Where "Replace with" searches the storefront's products.
             'replacement_search' => route('cases.replacement-products', $record->public_id),
             // An exchange's choices: how the customer pays, and who pays the delivery.
@@ -218,7 +218,7 @@ class CaseController extends Controller
         $record = $this->orderFor($request, $account->id, $order);
         $actor = $this->person($request);
 
-        $website = Website::query()->find($record->website_id);
+        $website = Website::query()->withManualChannel()->find($record->website_id);
 
         abort_if($website === null || ! Gate::forUser($actor)->allows('manage', $website), 403);
 
@@ -284,7 +284,7 @@ class CaseController extends Controller
         $account = $this->businessAccountFor($request);
         $record = $this->own($account->id, $case);
         $actor = $this->person($request);
-        $website = Website::query()->find($record->website_id);
+        $website = Website::query()->withManualChannel()->find($record->website_id);
 
         abort_if($website === null || ! Gate::forUser($actor)->allows('manage', $website), 403);
 
@@ -319,7 +319,7 @@ class CaseController extends Controller
         $record = $this->own($account->id, $case);
         $actor = $this->person($request);
 
-        $website = Website::query()->find($record->website_id);
+        $website = Website::query()->withManualChannel()->find($record->website_id);
 
         abort_if($website === null || ! Gate::forUser($actor)->allows('manage', $website), 403);
 

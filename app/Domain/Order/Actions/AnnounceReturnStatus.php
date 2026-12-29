@@ -39,7 +39,7 @@ class AnnounceReturnStatus
         }
 
         /** @var Website|null $website */
-        $website = Website::query()->find($return->website_id);
+        $website = Website::query()->withManualChannel()->find($return->website_id);
 
         if ($website === null) {
             return;

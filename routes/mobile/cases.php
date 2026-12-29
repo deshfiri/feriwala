@@ -23,6 +23,7 @@ Route::middleware('mobile.activated')->group(function () {
         Route::delete('evidence/{evidence}', [CaseEvidenceController::class, 'destroy'])->name('evidence.destroy');
 
         Route::get('request/{order}', [CaseController::class, 'create'])->name('create');
+        Route::get('request/{order}/products', [CaseController::class, 'replacementProducts'])->name('replacement-products');
         Route::post('request/{order}/estimate', [CaseController::class, 'estimate'])
             ->middleware('throttle:store-actions')
             ->name('estimate');

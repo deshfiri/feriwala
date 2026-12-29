@@ -126,6 +126,9 @@ const areasUrl = (district: string) => areas.url({ query: { district } });
 
 const MAX_QUANTITY = 10000;
 
+/** The store of a business with no storefront: the business itself (ManualSalesChannel::VALUE). */
+const BUSINESS = 'business';
+
 /**
  * One rhythm in every card, so the rows of the customer card and the summary
  * stand level: 8px from a label to its field, and the same gap between fields.
@@ -149,8 +152,8 @@ const preferredMethod = (storefront: Storefront | undefined): PaymentMethod =>
  * popup every New order button opens (D141) and on the page of its address.
  * What stands around it, and where its Start over button goes, is the caller's.
  *
- * The storefront and customer first — typed, or an earlier customer of that
- * store filled in with their last address — then the address, the products
+ * The storefront (or, without one, the business's own name) and customer first
+ * — typed, or an earlier customer of that store filled in with their last address — then the address, the products
  * (searched by name or BPC, shown with photo, price and stock), and how the
  * customer pays: on delivery, or online from a link sent by SMS and/or email
  * within a time the Partner picks. The summary stays beside the form.
@@ -264,6 +267,7 @@ export default function NewOrderForm({
     const quoteErrors = quoting.errors as Record<string, string | undefined>;
     const storefront = form.data.storefront;
     const store = storefronts.find((one) => one.value === storefront);
+    const underBusinessName = storefront === BUSINESS;
     const method = form.data.payment_method;
     const online = method === 'online';
     const couponCode = form.data.coupon_code.trim();
@@ -430,7 +434,7 @@ export default function NewOrderForm({
                 ? data.payment_method
                 : preferredMethod(next),
         }));
-        // Another storefront sells other products, at its own prices.
+        // Another storefront has its own prices.
         setLines([]);
         setQuote(null);
         setFilledFrom(null);
@@ -653,25 +657,47 @@ export default function NewOrderForm({
                 )}
             >
                 <div className="grid content-start gap-2 max-sm:col-span-2 xl:col-span-2">
-                    <Label htmlFor="new-order-storefront">
-                        {t('store_orders.create.storefront')}
-                    </Label>
-                    <NativeSelect
-                        id="new-order-storefront"
-                        value={storefront}
-                        onChange={(event) =>
-                            chooseStorefront(event.target.value)
-                        }
-                    >
-                        <option value="">
-                            {t('store_orders.create.storefront_placeholder')}
-                        </option>
-                        {storefronts.map((option) => (
-                            <option key={option.value} value={option.value}>
-                                {option.label}
-                            </option>
-                        ))}
-                    </NativeSelect>
+                    {underBusinessName ? (
+                        // Nothing to choose: the order is the business's own (D144).
+                        <>
+                            <span className="text-sm leading-none font-medium">
+                                {t('store_orders.create.sold_by')}
+                            </span>
+                            <p
+                                className="flex min-h-10 items-center text-sm font-medium"
+                                data-test="sold-by-business"
+                            >
+                                {store?.label}
+                            </p>
+                        </>
+                    ) : (
+                        <>
+                            <Label htmlFor="new-order-storefront">
+                                {t('store_orders.create.storefront')}
+                            </Label>
+                            <NativeSelect
+                                id="new-order-storefront"
+                                value={storefront}
+                                onChange={(event) =>
+                                    chooseStorefront(event.target.value)
+                                }
+                            >
+                                <option value="">
+                                    {t(
+                                        'store_orders.create.storefront_placeholder',
+                                    )}
+                                </option>
+                                {storefronts.map((option) => (
+                                    <option
+                                        key={option.value}
+                                        value={option.value}
+                                    >
+                                        {option.label}
+                                    </option>
+                                ))}
+                            </NativeSelect>
+                        </>
+                    )}
                     <InputError message={errors.storefront} />
                 </div>
                 <div className="min-w-0 max-sm:col-span-2 xl:col-span-2">

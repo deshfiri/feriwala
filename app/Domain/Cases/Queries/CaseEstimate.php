@@ -105,7 +105,7 @@ class CaseEstimate
         }
 
         /** @var Website $website */
-        $website = Website::query()->findOrFail($order->website_id);
+        $website = Website::query()->withManualChannel()->findOrFail($order->website_id);
         $quote = $this->pricing->quote($order, $website, $pairs);
 
         $split = ExchangeSplit::of($quote, $bearer);

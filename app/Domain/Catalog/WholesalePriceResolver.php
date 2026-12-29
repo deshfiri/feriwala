@@ -81,6 +81,22 @@ class WholesalePriceResolver
     }
 
     /**
+     * The most one unit of a product costs, over every variation still sold:
+     * what one selling price for the whole product must not go under.
+     */
+    public function highestUnitPrice(Product $product): Money
+    {
+        $highest = null;
+
+        foreach ($product->variants()->where('is_active', true)->get() as $variant) {
+            $price = $this->calculatedUnitPrice($product, $variant, 1);
+            $highest = $highest === null || $price->greaterThan($highest) ? $price : $highest;
+        }
+
+        return $highest ?? $this->calculatedUnitPrice($product, null, 1);
+    }
+
+    /**
      * One record's own calculated price, or null when it prices nothing itself
      * (a Variant that inherits its Product's).
      */

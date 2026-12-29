@@ -7,6 +7,7 @@ use App\Concerns\HasPublicId;
 use App\Concerns\HasStateMachine;
 use App\Concerns\RecordsStatusHistory;
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Order\ManualSalesChannel;
 use App\Domain\Package\Models\UserPackage;
 use App\Domain\Website\Enums\WebsiteConnectionHealth;
 use App\Domain\Website\Enums\WebsiteStatus;
@@ -61,6 +62,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property bool $lists_whole_catalogue legacy: the retired whole-catalogue listing's switch. Unused by the application
  *                                       and always false after 2026_11_19_100000_retire_whole_catalogue_listing;
  *                                       kept for one deployment for migration/history compatibility, to be dropped by a later cleanup migration
+ * @property bool $is_manual_channel not a website: the sales channel a Partner's manual orders go through, under the
+ *                                   business's own name, when it has no storefront (D144, {@see ManualSalesChannel})
  * @property string $primary_color
  * @property string $secondary_color
  * @property WebsiteTheme $theme
@@ -108,7 +111,24 @@ class Website extends Model
     /** @use HasFactory<WebsiteFactory> */
     use HasFactory, HasPublicId, HasStateMachine, RecordsStatusHistory;
 
+    /** Keeps the manual sales channel out of every list, count and lookup of websites. */
+    public const string WITHOUT_MANUAL_CHANNEL = 'without_manual_channel';
+
     protected $guarded = [];
+
+    /**
+     * The manual sales channel (D144) is no website: it has no address, no
+     * products and no charges, so every query about websites leaves it out
+     * unless it says otherwise ({@see scopeWithManualChannel()}). Only what
+     * starts from an order may need it.
+     */
+    protected static function booted(): void
+    {
+        static::addGlobalScope(
+            self::WITHOUT_MANUAL_CHANNEL,
+            fn (Builder $query) => $query->where($query->qualifyColumn('is_manual_channel'), false),
+        );
+    }
 
     /**
      * @return array<string, string>
@@ -129,6 +149,7 @@ class Website extends Model
             'keeps_unfinished_orders' => 'boolean',
             'reminds_unfinished_orders' => 'boolean',
             'lists_whole_catalogue' => 'boolean',
+            'is_manual_channel' => 'boolean',
             'social_links' => 'array',
             'tracking_options' => 'array',
             'payment_config' => 'array',
@@ -316,6 +337,18 @@ class Website extends Model
     public function scopeForAccount(Builder $query, BusinessAccount $account): Builder
     {
         return $query->where('business_account_id', $account->id);
+    }
+
+    /**
+     * Websites and the manual sales channel both: for reading the store an
+     * order was taken through, whichever it was (D144).
+     *
+     * @param  Builder<Website>  $query
+     * @return Builder<Website>
+     */
+    public function scopeWithManualChannel(Builder $query): Builder
+    {
+        return $query->withoutGlobalScope(self::WITHOUT_MANUAL_CHANNEL);
     }
 
     /**

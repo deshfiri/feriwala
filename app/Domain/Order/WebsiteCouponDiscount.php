@@ -2,18 +2,13 @@
 
 namespace App\Domain\Order;
 
-use App\Domain\Billing\PaymentGatewayFee;
 use App\Domain\Catalog\Models\Category;
-use App\Domain\Catalog\WholesalePriceResolver;
 use App\Domain\Order\Data\WebsiteCouponClaim;
 use App\Domain\Order\Data\WebsiteCouponResult;
 use App\Domain\Order\Data\WebsiteOrderLine;
 use App\Domain\Order\Data\WebsiteOrderQuote;
 use App\Domain\Order\Exceptions\WebsiteOrderRefused;
 use App\Domain\Order\Queries\PriceWebsiteOrder;
-use App\Domain\Package\Entitlements;
-use App\Domain\PlatformFee\Enums\PlatformFeeCategory;
-use App\Domain\PlatformFee\PlatformFeeRates;
 use App\Domain\Restriction\Enums\RestrictedFeature;
 use App\Domain\Restriction\FeatureRestrictions;
 use App\Domain\Website\Enums\WebsiteCouponScope;
@@ -21,7 +16,6 @@ use App\Domain\Website\Enums\WebsiteCouponType;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteCoupon;
 use App\Domain\Website\Models\WebsiteCustomer;
-use App\Domain\Website\Queries\ResolveWebsitePriceRule;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 use RoundingMode;
@@ -32,17 +26,14 @@ use RoundingMode;
  * can never disagree.
  *
  * The discount comes out of the partner's profit. A coupon that would make the
- * sale lose money, or sell a product under its minimum price, is **refused and
- * never made smaller**: a discount trimmed to fit would let anyone work out the
+ * sale lose money, or sell a product under its wholesale or minimum price, is
+ * **refused and never made smaller**: a discount trimmed to fit would let anyone work out the
  * wholesale price from the checkout page.
  */
 class WebsiteCouponDiscount
 {
     public function __construct(
-        protected WholesalePriceResolver $wholesalePrices,
-        protected ResolveWebsitePriceRule $priceRules,
-        protected Entitlements $entitlements,
-        protected PlatformFeeRates $platformFees,
+        protected PartnerMargin $margin,
         protected FeatureRestrictions $restrictions,
     ) {}
 
@@ -109,45 +100,14 @@ class WebsiteCouponDiscount
     }
 
     /**
-     * The sale with the coupon must still be worth making: no line under the
-     * product's minimum selling price, and no loss on the order.
+     * The sale with the coupon must still be worth making: held to the same
+     * rule as a discount the partner gives by hand ({@see PartnerMargin}).
      *
      * @throws WebsiteOrderRefused
      */
     public function assertAffordable(Website $website, WebsiteCouponClaim $claim, WebsiteOrderQuote $quote): void
     {
-        $account = $website->businessAccount;
-        $package = $account->isNonConditional() ? $this->entitlements->activePackage($account)?->package : null;
-        $left = Money::zero($quote->currency);
-
-        foreach ($quote->lines as $line) {
-            $net = $line->subtotal->minus($line->discount);
-
-            if ($line->discount->isPositive() && $account->isNonConditional()) {
-                $minimum = $this->priceRules->for($line->product, $package)->minimum;
-
-                if ($minimum !== null && $net->lessThan($minimum->multipliedBy($line->quantity))) {
-                    throw WebsiteOrderRefused::couponRefused($claim->code, 'too_large');
-                }
-            }
-
-            $cost = $this->wholesalePrices->calculatedUnitPrice($line->product, $line->variant, $line->quantity)->multipliedBy($line->quantity);
-            $left = $left->plus($net)->minus($line->includedTax())->minus($cost);
-        }
-
-        $goods = $quote->subtotal->minus($quote->discount)->minus($quote->tax->includedTotal());
-
-        $cod = $claim->paymentMethod === 'cod';
-
-        // The Platform fee in force, which this order would be under (D140).
-        $left = $left->minus($this->platformFees->on($goods, PlatformFeeCategory::forPartnerSelling($cod ? PlatformFeeCategory::COD : PlatformFeeCategory::ONLINE)));
-
-        if (! $cod && ! PaymentGatewayFee::customerPays($website)) {
-            // Online, the Partner covers the payment gateway fee too (D54).
-            $left = $left->minus(app(PaymentGatewayFee::class)->on($quote->total));
-        }
-
-        if ($left->isNegative()) {
+        if (! $this->margin->covers($website, $quote, $claim->paymentMethod)) {
             throw WebsiteOrderRefused::couponRefused($claim->code, 'too_large');
         }
     }

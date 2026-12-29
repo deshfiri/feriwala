@@ -56,6 +56,10 @@ A wholesale order may carry a Platform fee on its products, as part of its total
 
 When the rate changed after an order was placed and before it was paid, `POST /wholesale/orders` and `POST /wholesale/orders/{id}/payment` answer `422` with `errors.platform_fee`. That order is cancelled, nothing was charged, and its products are still in the cart. Show the message, load `GET /wholesale/checkout` again for the new total, and let the person confirm and order again. When the gateway cannot say whether the order was already paid, nothing changes: paying it again answers `422` with `errors.order` (placing it again, `200` with `message`), and the person tries again in a moment. MOBILE_PAYMENTS.md, section 3, has the steps.
 
+## Exchanging an order the partner took (D144)
+
+An order a partner took by hand can be exchanged for any product they may sell, not only what their storefront publishes. `replacements` in `GET /cases/request/{order}` then holds the first 100, the storefront's own first. For the rest, search with `GET /cases/request/{order}/products?search=…`: up to 40 products as `{ sku, label, price, image, stock }`. It works for a storefront's own orders too, with what that storefront publishes.
+
 ## Errors
 
 | Status | Meaning                                                                       |

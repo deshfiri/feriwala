@@ -72,7 +72,7 @@ class StoreOrderController extends MobileController
             'filters' => $request->only(['storefront', 'step', 'payment', 'from', 'to', 'search']),
             // The stages (D50): the same words every list and the tracking page use.
             'steps' => array_map(fn (OrderStage $stage) => ['value' => $stage->value, 'label' => $stage->label()], [...OrderStage::steps(), ...OrderStage::exceptions()]),
-            'storefronts' => Website::query()->where('business_account_id', $account->id)->orderBy('name')->get(['public_id', 'name'])
+            'storefronts' => Website::query()->withManualChannel()->where('business_account_id', $account->id)->orderBy('name')->get(['public_id', 'name'])
                 ->map(fn (Website $website) => ['value' => $website->public_id, 'label' => $website->name])
                 ->all(),
         ]);
@@ -162,7 +162,7 @@ class StoreOrderController extends MobileController
     protected function mayRequestCase(Request $request, Order $order): bool
     {
         $user = $request->user();
-        $website = $order->website_id === null ? null : Website::query()->find($order->website_id);
+        $website = $order->website_id === null ? null : Website::query()->withManualChannel()->find($order->website_id);
 
         return $user instanceof User
             && $website !== null
@@ -177,7 +177,7 @@ class StoreOrderController extends MobileController
     protected function mayReportDamage(Request $request, Order $order): bool
     {
         $user = $request->user();
-        $website = $order->website_id === null ? null : Website::query()->find($order->website_id);
+        $website = $order->website_id === null ? null : Website::query()->withManualChannel()->find($order->website_id);
 
         return $user instanceof User
             && $website !== null

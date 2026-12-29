@@ -90,7 +90,7 @@ trait PresentsCasesToMobile
      */
     protected function managesStoreOf(User $actor, Order $order): bool
     {
-        $website = $order->website_id === null ? null : Website::query()->find($order->website_id);
+        $website = $order->website_id === null ? null : Website::query()->withManualChannel()->find($order->website_id);
 
         return $website !== null && Gate::forUser($actor)->allows('manage', $website);
     }

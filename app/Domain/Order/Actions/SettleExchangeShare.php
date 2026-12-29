@@ -627,7 +627,7 @@ class SettleExchangeShare
             $shortfall = $due->minus($counted);
 
             // The Partner covers Banij's gateway fee unless their storefront passes it to its customers (D54).
-            $website = $replacement->website_id === null ? null : Website::query()->find($replacement->website_id);
+            $website = $replacement->website_id === null ? null : Website::query()->withManualChannel()->find($replacement->website_id);
 
             if ($website !== null && ! PaymentGatewayFee::customerPays($website)) {
                 $frozen = $case->exchange_share_breakdown['gateway_fee_percent'] ?? null;

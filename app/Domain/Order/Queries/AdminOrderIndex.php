@@ -289,7 +289,7 @@ class AdminOrderIndex
         return [
             // For narrowing storefront orders: which Partner, which storefront.
             'partners' => array_values(BusinessAccount::query()
-                ->whereIn('id', Website::query()->select('business_account_id'))
+                ->whereIn('id', Website::query()->withManualChannel()->select('business_account_id'))
                 ->orderBy('name')
                 ->get(['public_id', 'name'])
                 ->map(fn (BusinessAccount $account) => ['value' => $account->public_id, 'label' => $account->name])
@@ -387,7 +387,7 @@ class AdminOrderIndex
                 // The partner, by anything they are known by, and the store by its name.
                 Search::partner('orders.business_account_id'),
                 Search::custom(word: fn ($any, string $word) => $any
-                    ->orWhereIn('orders.website_id', Website::query()->select('id')->where('name', 'ilike', Search::contains($word)))),
+                    ->orWhereIn('orders.website_id', Website::query()->withManualChannel()->select('id')->where('name', 'ilike', Search::contains($word)))),
                 // The customer, by the name or number they gave.
                 Search::text('orders.customer->name'),
                 Search::text('orders.customer->contact_name'),

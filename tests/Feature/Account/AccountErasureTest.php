@@ -12,6 +12,7 @@ use App\Domain\Kyc\Enums\KycStatus;
 use App\Domain\Kyc\Models\KycDocumentType;
 use App\Domain\Kyc\Models\KycSubmission;
 use App\Domain\Kyc\Models\StaffEnteredDetail;
+use App\Domain\Order\ManualSalesChannel;
 use App\Domain\Order\Models\Order;
 use App\Domain\Restriction\Models\FeatureRestriction;
 use App\Domain\Supplier\Actions\OpenSupplierKycRound;
@@ -137,6 +138,16 @@ describe('erasing a partner', function () {
             ->and($result->deleted)->not->toHaveKey('orders')
             ->and($result->deleted)->not->toHaveKey('ledger_entries')
             ->and($result->deleted)->not->toHaveKey('audit_logs');
+    });
+
+    it('takes the business\'s name off the channel its manual orders went through (D144)', function () {
+        ['user' => $user, 'account' => $account] = erasureTestPartner();
+        $channel = app(ManualSalesChannel::class)->open($account, $user);
+
+        app(EraseAccount::class)->handle($user, $this->admin, 'Requested by the owner.', $user->email);
+
+        expect(DB::table('websites')->where('id', $channel->id)->value('name'))->toBe('Closed website')
+            ->and($account->refresh()->status)->toBe(AccountStatus::Closed);
     });
 
     it('never switches a trigger off, and only ever adds to the audit trail', function () {

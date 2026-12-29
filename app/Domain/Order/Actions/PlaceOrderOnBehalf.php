@@ -10,7 +10,9 @@ use App\Domain\Order\Data\WebsiteCouponClaim;
 use App\Domain\Order\Data\WebsiteOrderQuote;
 use App\Domain\Order\Data\WebsiteOrderSubmission;
 use App\Domain\Order\Exceptions\WebsiteOrderRefused;
+use App\Domain\Order\ManualSalesChannel;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\PartnerMargin;
 use App\Domain\Order\Queries\PriceWebsiteOrder;
 use App\Domain\Restriction\Enums\RestrictedFeature;
 use App\Domain\Restriction\FeatureRestrictions;
@@ -23,10 +25,11 @@ use Illuminate\Support\Str;
 
 /**
  * A Partner takes an order for one of their own customers — by phone, in a
- * shop, in a chat — and puts it on their storefront's books.
+ * shop, in a chat — and puts it on their storefront's books, or their business's
+ * own when they have no storefront ({@see ManualSalesChannel}).
  *
  * It is the storefront's own intake, not a second one: the order is priced by
- * the ERP from the website's selling prices ({@see PriceWebsiteOrder}), the
+ * the ERP from its own selling prices ({@see PriceWebsiteOrder}), the
  * figures the Partner saw are the figures it is held to, and it goes through
  * {@see PlaceWebsiteOrder} — the same checks, the same stock hold, the same
  * payment record.
@@ -37,7 +40,10 @@ use Illuminate\Support\Str;
  * within the time the Partner chose, or the order is cancelled and its stock
  * released ({@see ExpireUnpaidOrders}). Banij stays merchant of record.
  *
- * Nothing here chooses a price. The Partner names what and how many.
+ * Nothing here chooses a price. The Partner names what and how many: any
+ * product they are eligible to sell, whether or not a storefront publishes it,
+ * and without a storefront the order is the business's own (D144). Taking such
+ * an order never selects or publishes anything on a storefront.
  */
 class PlaceOrderOnBehalf
 {
@@ -46,6 +52,8 @@ class PlaceOrderOnBehalf
         protected PriceWebsiteOrder $pricing,
         protected MobileNumber $mobiles,
         protected RecordAuditLog $audit,
+        protected PartnerMargin $margin,
+        protected ManualSalesChannel $channel,
     ) {}
 
     /**
@@ -59,7 +67,23 @@ class PlaceOrderOnBehalf
     {
         // Online carries the gateway fee when the customer pays it (D54). A
         // storefront coupon prices exactly as at the shop's own checkout.
-        return $this->pricing->quote($website, $this->normalised($items), null, $discount, $deliveryLocation, WebsiteCouponClaim::from($couponCode, $paymentMethod), $paymentMethod);
+        return $this->priced($website, $this->normalised($items), $discount, $deliveryLocation, WebsiteCouponClaim::from($couponCode, $paymentMethod), $paymentMethod);
+    }
+
+    /**
+     * Any product the Partner may sell, published on the storefront or not
+     * (D144), and none of what Banij supplies under its wholesale price.
+     *
+     * @param  array<int, array{sku: string, quantity: int}>  $items
+     *
+     * @throws WebsiteOrderRefused
+     */
+    protected function priced(Website $website, array $items, ?Money $discount, BdLocation|AddressArea|null $deliveryLocation, ?WebsiteCouponClaim $coupon, string $paymentMethod): WebsiteOrderQuote
+    {
+        $quote = $this->pricing->quote($website, $items, null, $discount, $deliveryLocation, $coupon, $paymentMethod, wholeCatalogue: true);
+        $below = $this->margin->lineBelowWholesale($website, $quote);
+
+        return $below === null ? $quote : throw WebsiteOrderRefused::priceBelowWholesale($below->sku, $below->product->name);
     }
 
     /**
@@ -96,9 +120,20 @@ class PlaceOrderOnBehalf
             throw WebsiteOrderRefused::invalidMobileNumber();
         }
 
+        // Derived from the key, so the same form submitted twice is one order.
+        $reference = 'PO-'.Str::upper(substr(hash('sha256', $idempotencyKey), 0, 10));
+
+        // Sent again after its answer was lost: the order it placed, whatever
+        // has become of the prices and the stock since (that order holds some).
+        $placed = $website->exists ? $this->orders->existingFor($website, $reference) : null;
+
+        if ($placed !== null && $placed->idempotency_key === WebsiteOrderSubmission::keyFor($website->id, $idempotencyKey)) {
+            return [$placed, false];
+        }
+
         $items = $this->normalised($items);
         $coupon = WebsiteCouponClaim::from($couponCode, $paymentMethod, $mobile);
-        $quote = $this->pricing->quote($website, $items, null, $discount, $deliveryLocation, $coupon, $paymentMethod);
+        $quote = $this->priced($website, $items, $discount, $deliveryLocation, $coupon, $paymentMethod);
 
         // The total moved since the Partner looked (a rate, a price): they are
         // shown the new figures and place it again, never charged a figure
@@ -108,11 +143,15 @@ class PlaceOrderOnBehalf
             throw WebsiteOrderRefused::priceMismatch($quote->authoritative(), $shownTotal);
         }
 
+        // No storefront: the order goes under the business's own name (D144).
+        if ($website->is_manual_channel) {
+            $website = $this->channel->open($website->businessAccount, $actor);
+        }
+
         // The figures come from the ERP's own quote, so the claim the intake
         // checks is the price the Partner was shown a moment ago.
         $submission = new WebsiteOrderSubmission(
-            // Derived from the key, so the same form submitted twice is one order.
-            reference: 'PO-'.Str::upper(substr(hash('sha256', $idempotencyKey), 0, 10)),
+            reference: $reference,
             idempotencyKey: $idempotencyKey,
             customer: new WebsiteCustomerDetails(
                 name: trim($customer['name']),

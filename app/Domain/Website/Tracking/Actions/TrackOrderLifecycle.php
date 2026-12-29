@@ -236,7 +236,7 @@ class TrackOrderLifecycle
         $this->database->afterCommit(function () use ($order, $step): void {
             try {
                 /** @var Website|null $website */
-                $website = Website::query()->find($order->website_id);
+                $website = Website::query()->withManualChannel()->find($order->website_id);
 
                 if ($website === null || ! $website->trackingIntegrations()->where('is_enabled', true)->exists()) {
                     return;

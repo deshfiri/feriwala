@@ -4,6 +4,8 @@ namespace App\Domain\Website\Actions;
 
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\Catalog\WholesalePriceResolver;
+use App\Domain\Order\WholesaleFloor;
 use App\Domain\Package\Entitlements;
 use App\Domain\Website\Data\WebsitePricingTerms;
 use App\Domain\Website\Enums\WebhookEvent;
@@ -43,6 +45,8 @@ class UpdateWebsiteProduct
         protected Entitlements $entitlements,
         protected RecordAuditLog $audit,
         protected SyncWebsiteProduct $sync,
+        protected WholesalePriceResolver $wholesalePrices,
+        protected WholesaleFloor $floor,
     ) {}
 
     /**
@@ -76,6 +80,8 @@ class UpdateWebsiteProduct
             $changes['promotional_price'] = $promotion === null
                 ? null
                 : $this->price($terms, $currency, $promotion, 'promotional_price');
+
+            $this->assertPromotionCoversWholesale($selection, $changes['promotional_price']);
 
             // A promotion taken away takes its window with it.
             if ($promotion === null) {
@@ -194,6 +200,26 @@ class UpdateWebsiteProduct
 
         if (! $price instanceof Money || ! $promotion->lessThan($price)) {
             throw WebsiteRefused::promotionNotAReduction();
+        }
+    }
+
+    /**
+     * A promotion is the partner's own discount, so it comes out of their
+     * profit and stops at the wholesale price (D144) — the dearest variation's,
+     * as one price covers them all, with any tax inside the price on top.
+     *
+     * @throws WebsiteRefused
+     */
+    protected function assertPromotionCoversWholesale(WebsiteProduct $selection, ?Money $promotion): void
+    {
+        if ($promotion === null) {
+            return;
+        }
+
+        $least = $this->floor->leastPrice($selection->product, $this->wholesalePrices->highestUnitPrice($selection->product));
+
+        if ($promotion->currency === $least->currency && $promotion->lessThan($least)) {
+            throw WebsiteRefused::promotionBelowWholesale($least);
         }
     }
 

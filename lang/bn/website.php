@@ -953,6 +953,7 @@ return [
         'already_selected' => 'এই ওয়েবসাইটে পণ্যটি আগেই যোগ করা আছে।',
         'price_required' => 'বিক্রির জন্য প্রকাশের আগে দাম দিন।',
         'publish_limit' => 'আপনার প্যাকেজে :limit টি পণ্য প্রকাশ করা যায়। নতুন প্রকাশ করতে একটি সরান।',
+        'promotion_below_wholesale' => 'পাইকারি দাম উঠে আসতে প্রচারমূল্য অন্তত :least হতে হবে।',
         'promotion_not_a_reduction' => 'প্রচারমূল্য বিক্রয়মূল্যের চেয়ে কম হতে হবে।',
         'promotion_window_out_of_order' => 'প্রচার শুরুর পরেই শেষ হতে হবে।',
         'promotion_window_needs_a_promotion' => 'শুরু বা শেষের সময় দেওয়ার আগে প্রচারমূল্য নির্ধারণ করুন।',

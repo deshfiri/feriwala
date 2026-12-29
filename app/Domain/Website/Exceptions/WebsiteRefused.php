@@ -3,6 +3,7 @@
 namespace App\Domain\Website\Exceptions;
 
 use App\Domain\Website\Data\WebsitePricingTerms;
+use App\Support\Money\Money;
 use RuntimeException;
 
 /**
@@ -251,6 +252,12 @@ class WebsiteRefused extends RuntimeException
     public static function promotionNotAReduction(): self
     {
         return new self(__('website.refused.promotion_not_a_reduction'), 'promotional_price');
+    }
+
+    /** The discount is more than the partner's profit on the product (D144). */
+    public static function promotionBelowWholesale(Money $least): self
+    {
+        return new self(__('website.refused.promotion_below_wholesale', ['least' => $least->format()]), 'promotional_price');
     }
 
     /** The administrator holds this setting for this product (§15.1). */

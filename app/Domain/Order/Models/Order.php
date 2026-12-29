@@ -117,6 +117,7 @@ use LogicException;
  * @property WholesalePaymentModel|null $wholesale_payment_model null on an order placed under the earlier delivery-only rule
  * @property WholesaleDestination|null $wholesale_destination null on an order placed before Store or Deliver was asked (2026-12-14)
  * @property array<string, mixed>|null $wholesale_minimums the wholesale minimum order rules it was placed under (D116); null before them
+ * @property bool $placed_manually taken by the Partner for their customer, from the whole catalogue (D144)
  * @property bool $ships_partner_stock a "Send my stock to me" order: the Partner's own units, delivery charge only (2026-12-15)
  * @property CarbonImmutable $placed_at
  * @property CarbonImmutable|null $paid_at
@@ -163,6 +164,7 @@ class Order extends Model
             'wholesale_destination' => WholesaleDestination::class,
             'wholesale_minimums' => 'array',
             'ships_partner_stock' => 'boolean',
+            'placed_manually' => 'boolean',
             'fulfillment_status' => OrderFulfillmentStatus::class,
             'courier_status' => OrderCourierStatus::class,
             'stage' => OrderStage::class,
@@ -346,7 +348,7 @@ class Order extends Model
      */
     public function website(): BelongsTo
     {
-        return $this->belongsTo(Website::class);
+        return $this->belongsTo(Website::class)->withoutGlobalScope(Website::WITHOUT_MANUAL_CHANNEL);
     }
 
     /**

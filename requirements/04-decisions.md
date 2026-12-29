@@ -4173,6 +4173,21 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **"Check balance" shows the amount the moment it is answered.** Its skeleton was held for at least 0.6 seconds (D79); the Project Owner had that taken out on 2026-12-28. How the pill opens and fades stays.
 - **Less motion, or a phone saving power,** gets the same outlines with no movement.
 
+## D144 — A manual order needs no storefront, sells from the whole catalogue, and is never discounted past the Partner's profit (2026-12-29) — **amends D44's and D68's checks on a discount**
+
+**Asked for by the Project Owner on 2026-12-29:** discounts only within the Partner's profit, manual orders with or without a storefront, and every eligible product on them whatever a storefront publishes.
+
+- **A discount comes out of the Partner's profit and stops there.** With the discount taken off, each product still sells for at least its wholesale price, and the order still leaves no loss after the Platform fee and any payment gateway fee the Partner covers. One rule for a discount typed on a manual order, a coupon at any checkout, and an edit of the order. Banij's minimum selling prices hold as before.
+- **The most that can be given is told to the Partner,** on the discount field, as soon as they type more. A shopper is only told that the coupon cannot be used, never what the goods cost (D12).
+- **Editing is no way around it.** Taking products off an order leaves the same discount on fewer goods, so the rule is asked again on every change a Partner makes. Banij staff are not held to it.
+- **A promotional price** on a storefront cannot be set under the wholesale price, the dearest variation's where there are several.
+- **Goods Banij supplies are never sold under the wholesale price on a manual order,** discount or not. Units the Partner already bought stay theirs to price when no discount is given; a discount on them is held to today's wholesale price.
+- **Without a live storefront the order is the business's own,** under its registered name. The New order form shows the name where the storefront would be. It needs Partner Selling in the package and the role that runs the business, as a storefront does.
+- **The business's own channel is not a website.** An order, its customer and its payment each belong to a store, so the database keeps one record per business for this (`websites.is_manual_channel`). It has no address, products or charges, and is left out of every website list, count, limit and update.
+- **Manual orders and storefronts are apart.** A manual order may hold any product the Partner is eligible to sell, also when it is edited or exchanged. Placing one never selects or publishes a product and never counts toward the product limit. A storefront still sells only what it publishes, and so does an order its own customer placed.
+- **Its price:** the storefront's own where it publishes the product, otherwise Banij's suggested price (or the minimum), never under the wholesale price. The Partner can change it with Edit order on cash on delivery, as before.
+- **Nothing else changes:** packages, stock, delivery charges, wallet cover, payment and settlement are as they were.
+
 ## D145 — A coupon is only shown as applied once it has been accepted, and nobody pays more than the total they were shown (2026-12-29)
 
 **Asked for by the Project Owner on 2026-12-29:** a coupon that is not valid must never look applied or be taken, anywhere in Banij, and must say "Please enter a valid coupon." They also asked for District and Area to be easier to choose in a New order.

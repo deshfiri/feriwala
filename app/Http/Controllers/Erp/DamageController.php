@@ -327,7 +327,7 @@ class DamageController extends Controller
      */
     protected function mayManage(Request $request, Order $order): bool
     {
-        $website = $order->website_id === null ? null : Website::query()->find($order->website_id);
+        $website = $order->website_id === null ? null : Website::query()->withManualChannel()->find($order->website_id);
 
         return $website !== null && Gate::forUser($request->user())->allows('manage', $website);
     }

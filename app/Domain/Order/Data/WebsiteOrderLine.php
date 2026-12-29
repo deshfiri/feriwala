@@ -18,7 +18,8 @@ use App\Support\Money\Money;
 readonly class WebsiteOrderLine implements AmendedLine
 {
     public function __construct(
-        public WebsiteProduct $selection,
+        /** The website's own listing of it; null when a manual order holds a product that website never listed (D144). */
+        public ?WebsiteProduct $selection,
         public Product $product,
         public ?ProductVariant $variant,
         public string $sku,

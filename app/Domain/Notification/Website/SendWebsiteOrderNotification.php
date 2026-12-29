@@ -49,7 +49,7 @@ class SendWebsiteOrderNotification implements ShouldQueue
         /** @var Order|null $order */
         $order = Order::query()->where('source', OrderSource::Website)->find($this->orderId);
         /** @var Website|null $website */
-        $website = $order?->website_id === null ? null : Website::query()->find($order->website_id);
+        $website = $order?->website_id === null ? null : Website::query()->withManualChannel()->find($order->website_id);
 
         if ($event === null || $order === null || $website === null || ! $website->status->acceptsSync()) {
             return;

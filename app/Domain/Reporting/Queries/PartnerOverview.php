@@ -210,7 +210,7 @@ class PartnerOverview
      */
     public function websiteOptions(BusinessAccount $account): array
     {
-        return array_values(DB::table('websites')
+        return array_values(DB::table('websites')->where('websites.is_manual_channel', false)
             ->where('business_account_id', $account->id)
             ->orderBy('name')
             ->get(['public_id', 'name'])
