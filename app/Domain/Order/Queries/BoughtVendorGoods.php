@@ -4,6 +4,7 @@ namespace App\Domain\Order\Queries;
 
 use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Order\Actions\GiveBackOrderStock;
+use App\Domain\Order\Actions\ReleaseUnitsVendorReplaced;
 use App\Domain\Order\Enums\AllocationStatus;
 use App\Domain\Order\Enums\CourierReturnStatus;
 use App\Domain\Order\Models\CourierReturnItem;
@@ -52,8 +53,8 @@ class BoughtVendorGoods
     /**
      * Those whose goods travel with the line's parcel as themselves. Not those that went into
      * Banij's stock because the line did not go ahead ({@see KeepApprovedGoods}). Nor, once a
-     * parcel was counted in, those of a line that has Banij's own units set aside: they are
-     * among Banij's units from then on, and what is sent again is taken from its own hold.
+     * parcel was counted in, those of a line that still had all of Banij's own units set aside:
+     * they are among Banij's units from then on, and what is sent again is taken from its own hold.
      *
      * @return Collection<int, SupplierFulfilmentCommitment>
      */
@@ -101,15 +102,20 @@ class BoughtVendorGoods
             ->exists();
     }
 
-    /** Banij's own units were taken for the line, whether or not they were given back since. */
+    /**
+     * Banij's own units were taken for the whole line, whether or not they were given back
+     * since. No longer once a vendor's left in their place: those went back on sale for good,
+     * and the vendor's are counted as themselves ({@see ReleaseUnitsVendorReplaced}).
+     */
     public static function hasBanijHold(OrderItem $item): bool
     {
         $hold = OrderLineReservation::current($item);
 
-        return $hold !== null && $hold->stock_item_id !== null && $hold->status === StockReservationStatus::Committed;
+        return $hold !== null && $hold->stock_item_id !== null && $hold->status === StockReservationStatus::Committed
+            && GiveBackOrderStock::replacedUnits($hold) === 0;
     }
 
-    /** Banij's own units taken for the line stand beside the vendor's that went out instead, and never left the shelf. */
+    /** Banij's own units taken for the line all still stand beside the vendor's that go out instead, and never leave the shelf. */
     public static function banijHoldStands(OrderItem $item): bool
     {
         $hold = OrderLineReservation::current($item);

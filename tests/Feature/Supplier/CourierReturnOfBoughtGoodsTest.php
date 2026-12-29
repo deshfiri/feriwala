@@ -1,35 +1,16 @@
 <?php
 
-use App\Domain\Courier\Enums\CourierProviderCode;
-use App\Domain\Courier\Models\CourierProvider;
-use App\Domain\Courier\Models\Shipment;
-use App\Domain\Inventory\StockEnforcement;
-use App\Domain\Inventory\StockReservations;
 use App\Domain\Order\Actions\AdvanceOrderDeliveryStatus;
 use App\Domain\Order\Actions\GiveBackOrderStock;
 use App\Domain\Order\Actions\ReceiveCourierReturn;
-use App\Domain\Order\Actions\RecordDeliveryOutcome;
-use App\Domain\Order\Actions\ResendUndeliveredOrder;
-use App\Domain\Order\Data\DeliveryOutcomeSubmission;
 use App\Domain\Order\Enums\ChargeParty;
-use App\Domain\Order\Enums\ChargeResponsibility;
 use App\Domain\Order\Enums\DeliveryChargeKind;
-use App\Domain\Order\Enums\DeliveryOutcome;
 use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
-use App\Domain\Order\Enums\OrderStatusChangeSource;
-use App\Domain\Order\Enums\ReturnProgress;
 use App\Domain\Order\Models\CourierReturn;
-use App\Domain\Order\Models\CourierReturnItem;
-use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderDeliveryCharge;
 use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
-use App\Domain\Supplier\Models\SupplierOffer;
 use App\Domain\Supplier\Models\SupplierPayable;
-use App\Support\Money\Currency;
-use App\Support\Money\Money;
-use App\Support\StatusHistory\StatusChange;
-use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /*
@@ -41,110 +22,6 @@ use Inertia\Testing\AssertableInertia as Assert;
  * at ৳200, so ৳800 to the vendor.
  */
 beforeEach(fn () => heldVendorWorld());
-
-/** The order's parcel leaves with a courier. */
-function boughtGoodsSent(Order $order, bool $collected = true): Order
-{
-    Shipment::create([
-        'order_id' => $order->id,
-        'courier_provider_id' => CourierProvider::query()->where('code', CourierProviderCode::Manual->value)->firstOrFail()->id,
-        'warehouse_id' => test()->warehouse->id,
-        'status' => OrderCourierStatus::Assigned,
-        'tracking_number' => 'RTO-BOUGHT',
-        'currency_code' => 'BDT',
-        'delivery_charge' => Money::fromDecimal('80.00', Currency::BDT),
-        'cod_amount' => Money::zero(Currency::BDT),
-    ]);
-
-    foreach ($collected ? [OrderDeliveryStatus::CourierAssigned, OrderDeliveryStatus::Shipped] : [OrderDeliveryStatus::CourierAssigned] as $step) {
-        $order->refresh()->moveDeliveryTo($step, new StatusChange(reason: 'Handed to the courier by the test.'), OrderStatusChangeSource::Staff);
-    }
-
-    return $order->refresh();
-}
-
-/** Nobody took it, so its parcel is expected back. */
-function boughtGoodsFailed(Order $order): CourierReturn
-{
-    app(AdvanceOrderDeliveryStatus::class)->handle($order->refresh(), OrderDeliveryStatus::FailedDelivery, test()->staff, 'Customer was not at home.');
-
-    return CourierReturn::query()->where('order_id', $order->id)->latest('id')->firstOrFail();
-}
-
-/**
- * Staff count the parcel in: every unit as good, unless said otherwise for a product.
- *
- * @param  array<int, array{restock: int, damaged: int}>  $counts  by product id
- */
-function boughtGoodsReceived(CourierReturn $return, array $counts = [], ?ChargeParty $damagedBy = null, ?string $note = null): CourierReturn
-{
-    return app(ReceiveCourierReturn::class)->handle(test()->staff, $return, $return->items()->with('orderItem')->get()
-        ->mapWithKeys(fn (CourierReturnItem $line): array => [$line->public_id => $counts[$line->orderItem->product_id] ?? ['restock' => $line->quantity_sent, 'damaged' => 0]])
-        ->all(), $note, $damagedBy);
-}
-
-/** Nobody took it, the courier brings it back, and staff count every unit in as good. */
-function boughtGoodsComeBack(Order $order): CourierReturn
-{
-    return boughtGoodsReceived(boughtGoodsFailed($order));
-}
-
-function boughtGoodsSentAgain(Order $order): void
-{
-    test()->travel(1)->hours();
-    app(ResendUndeliveredOrder::class)->handle(test()->staff, $order->refresh(), Money::zero(Currency::BDT), null, [], 'The customer asked for it again.');
-    test()->travel(1)->hours();
-    $order->refresh()->moveDeliveryTo(OrderDeliveryStatus::Shipped, new StatusChange(reason: 'Handed to the courier by the test.'), OrderStatusChangeSource::Staff);
-}
-
-/** The customer kept this many of each product, and the rest is expected back. */
-function boughtGoodsPartlyKept(Order $order, int $panjabis, int $scarves): CourierReturn
-{
-    app(RecordDeliveryOutcome::class)->handle(test()->staff, $order->refresh(), new DeliveryOutcomeSubmission(
-        outcome: DeliveryOutcome::PartiallyDelivered,
-        returnStatus: ReturnProgress::Pending,
-        responsibility: ChargeResponsibility::Banij,
-        keptQuantities: [heldVendorLine(test()->panjabi)->public_id => $panjabis, heldVendorLine(test()->scarf)->public_id => $scarves],
-    ));
-
-    return CourierReturn::query()->where('order_id', $order->id)->sole();
-}
-
-/** What the order still holds goes back, as when it ends. */
-function boughtGoodsGivenBack(Order $order): void
-{
-    app(GiveBackOrderStock::class)->handle($order->refresh(), test()->staff, 'The business asked us to cancel it.');
-}
-
-/** Staff cancel the order from its page, and say the courier still has the goods. */
-function boughtGoodsCancel(Order $order): TestResponse
-{
-    return test()->actingAs(test()->staff)->post(route('admin.orders.cancellation.store', $order->public_id), [
-        'reason' => 'The business asked us to cancel it.', 'parcel_cancelled' => true, 'goods_with_courier' => true,
-    ]);
-}
-
-/** Paid while nothing of Banij's is held for the panjabis, and stock does not block orders. */
-function boughtGoodsNothingHeld(): Order
-{
-    app(StockEnforcement::class)->switchTo(false, test()->staff, 'Partners must always be able to order.');
-    wholesaleFeePlace()->assertSessionHasNoErrors();
-    $order = wholesaleFeeOrder();
-    app(StockReservations::class)->release(heldVendorLine(test()->panjabi)->stockReservation, 'Released by hand');
-    wholesaleFeeNotify($order->payment);
-
-    return $order->refresh();
-}
-
-/** A vendor staff chose supplies this many of the panjabis, and Banij approves them. */
-function boughtGoodsPanjabis(int $units): SupplierOffer
-{
-    $offer = heldVendorOffer(test()->supplier, test()->panjabi);
-    heldVendorPick(test()->panjabi, $offer, $units);
-    heldVendorCheck(heldVendorCollected(SupplierFulfilmentCommitment::query()->whereNotNull('order_item_allocation_id')->sole()));
-
-    return $offer;
-}
 
 it('puts what checkout\'s vendor supplied into Banij\'s warehouse, never into the vendor\'s stock', function () {
     $order = vendorOrderPaid();
@@ -246,7 +123,7 @@ it('sends them again from Banij\'s warehouse, and takes them back there once mor
         boughtGoodsPanjabis(10);
 
         return $order;
-    }, 'panjabi', ['available' => 100, 'processing' => 10], ['available' => 110]],
+    }, 'panjabi', ['available' => 100], ['available' => 110]],
     'a vendor staff chose, with nothing of Banij\'s held' => [function () {
         $order = boughtGoodsNothingHeld();
         heldVendorCheck(heldVendorCollected());

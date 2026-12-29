@@ -63,7 +63,9 @@ use Carbon\CarbonImmutable;
  * back when the parcel is counted in (found 2026-12-17: both could happen).
  *
  * A committed reservation stays committed on the record — it ends once — so
- * {@see wasReturned()} is how anything later knows its units are back on sale.
+ * {@see wasReturned()} is how anything later knows its units are back on sale. Where a
+ * vendor's goods left in place of some of them, those are back already
+ * ({@see ReleaseUnitsVendorReplaced}), and only the rest is given back here.
  */
 class GiveBackOrderStock
 {
@@ -265,20 +267,34 @@ class GiveBackOrderStock
             foreach ([...$this->reservationsOf($item), ...$item->activeAllocations->map->reservation->filter()] as $reservation) {
                 $counts = $reservation->status === StockReservationStatus::Active
                     || ($reservation->status === StockReservationStatus::Committed && ! $reservation->isPartnerSourced() && ! self::wasReturned($reservation));
-                $held[$reservation->id] = $counts ? $reservation->quantity : 0;
+                $held[$reservation->id] = $counts ? $reservation->quantity - self::replacedUnits($reservation) : 0;
             }
         }
 
         return array_sum($held);
     }
 
-    /** Whether a committed reservation's units were already put back on sale by a cancellation. */
+    /**
+     * Whether a committed reservation's units were already put back on sale: by a
+     * cancellation, or all of them because a vendor's left in their place.
+     */
     public static function wasReturned(StockReservation $reservation): bool
     {
         // Each ledger keeps its own movements: a Vendor's units went back in the Vendor's.
-        $movements = $reservation->isSupplierSourced() ? SupplierStockMovement::query() : StockMovement::query();
+        if ($reservation->isSupplierSourced()) {
+            return SupplierStockMovement::query()->where('idempotency_key', self::key($reservation))->exists();
+        }
 
-        return $movements->where('idempotency_key', self::key($reservation))->exists();
+        return StockMovement::query()
+            ->whereIn('idempotency_key', [self::key($reservation), self::replacedKey($reservation)])
+            ->get(['idempotency_key', 'quantity'])
+            ->contains(fn (StockMovement $movement) => $movement->idempotency_key === self::key($reservation) || $movement->quantity >= $reservation->quantity);
+    }
+
+    /** How many of a hold's units went back on sale because a vendor's left in their place ({@see ReleaseUnitsVendorReplaced}). */
+    public static function replacedUnits(StockReservation $reservation): int
+    {
+        return (int) StockMovement::query()->where('idempotency_key', self::replacedKey($reservation))->value('quantity');
     }
 
     /**
@@ -380,9 +396,17 @@ class GiveBackOrderStock
      * drew on what staff set aside for this business, back to what is set aside:
      * never to everyone. Once, under the movement's key. The stock is locked
      * before what is set aside of it, as when a hold is let go.
+     *
+     * @param  int|null  $units  all the hold still has, unless said
      */
-    public function toItsOwner(StockReservation $reservation, StockBucket $from, MovementContext $context): void
+    public function toItsOwner(StockReservation $reservation, StockBucket $from, MovementContext $context, ?int $units = null): void
     {
+        $units ??= $reservation->quantity - self::replacedUnits($reservation);
+
+        if ($units < 1) {
+            return;
+        }
+
         /** @var StockItem $stock */
         $stock = StockItem::query()->lockForUpdate()->findOrFail($reservation->stock_item_id);
         $already = $context->idempotencyKey !== null && StockMovement::query()->where('idempotency_key', $context->idempotencyKey)->exists();
@@ -394,13 +418,13 @@ class GiveBackOrderStock
             $stock,
             $from,
             $setAside === null ? StockBucket::Available : StockBucket::Allocated,
-            $reservation->quantity,
+            $units,
             StockMovementType::Adjustment,
             $context,
         );
 
         if ($setAside !== null && ! $already) {
-            $setAside->forceFill(['quantity' => $setAside->quantity + $reservation->quantity])->save();
+            $setAside->forceFill(['quantity' => $setAside->quantity + $units])->save();
         }
     }
 
@@ -408,5 +432,10 @@ class GiveBackOrderStock
     {
         // The name it was first released with; a change's line uses it too.
         return 'order-cancelled:returned:'.$reservation->id;
+    }
+
+    public static function replacedKey(StockReservation $reservation): string
+    {
+        return 'vendor-supplied:returned:'.$reservation->id;
     }
 }
