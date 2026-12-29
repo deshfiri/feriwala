@@ -77,7 +77,7 @@ class CouponReportController extends Controller
 
             foreach ($report['coupons'] as $row) {
                 fputcsv($handle, [
-                    $row['code'], $row['name'], $row['uses'], $row['returned'],
+                    $this->cell($row['code']), $this->cell($row['name']), $row['uses'], $row['returned'],
                     $row['discount']->toDecimal(), $row['held']->toDecimal(),
                     $row['budget']?->toDecimal() ?? '', $row['discount']->currency->value,
                 ]);
@@ -133,6 +133,12 @@ class CouponReportController extends Controller
         });
 
         return $report;
+    }
+
+    /** A cell a spreadsheet would run as a formula is written as plain text. */
+    protected function cell(string $value): string
+    {
+        return preg_match('/^[=+\-@\t\r]/', $value) === 1 ? "'".$value : $value;
     }
 
     /**

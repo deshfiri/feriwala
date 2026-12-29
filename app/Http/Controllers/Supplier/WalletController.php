@@ -70,7 +70,7 @@ class WalletController extends Controller
             : $wallet->ledgerEntries()
                 ->when($request->filled('type'), fn ($q) => $q->where('type', $request->string('type')->toString()))
                 ->when($request->filled('date_from'), fn ($q) => $q->where('created_at', '>=', $request->date('date_from')))
-                ->when($request->filled('date_to'), fn ($q) => $q->where('created_at', '<=', $request->date('date_to')))
+                ->when($request->filled('date_to'), fn ($q) => $q->where('created_at', '<=', $request->date('date_to')?->endOfDay()))
                 ->paginate(25);
 
         return Inertia::render('supplier/wallet/transactions', [

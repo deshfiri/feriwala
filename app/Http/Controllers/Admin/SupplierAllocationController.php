@@ -35,7 +35,7 @@ class SupplierAllocationController extends Controller
             ->when($request->filled('order'), fn ($q) => $q->whereHas('order', fn ($o) => Search::in($o, $request->string('order')->toString(), [Search::code('orders.reference')])))
             ->when($request->filled('status'), fn ($q) => $q->whereHas('order', fn ($o) => $o->where('status', $request->string('status')->toString())))
             ->when($request->filled('date_from'), fn ($q) => $q->whereHas('order', fn ($o) => $o->where('placed_at', '>=', $request->date('date_from'))))
-            ->when($request->filled('date_to'), fn ($q) => $q->whereHas('order', fn ($o) => $o->where('placed_at', '<=', $request->date('date_to'))))
+            ->when($request->filled('date_to'), fn ($q) => $q->whereHas('order', fn ($o) => $o->where('placed_at', '<=', $request->date('date_to')?->endOfDay())))
             ->orderByDesc('id')
             ->paginate(25)
             ->withQueryString()

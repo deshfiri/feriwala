@@ -445,8 +445,9 @@ class DemoOrdersSeeder extends Seeder
         $this->lines($order, $lines, $products);
 
         if ($status === OrderStatus::Processing) {
-            $order->payment?->forceFill(['status' => PaymentStatus::Paid])->save();
-            $order->forceFill(['paid_at' => now()->subDays(2)]);
+            $paidAt = now()->subDays(2);
+            $order->payment?->forceFill(['status' => PaymentStatus::Paid, 'completed_at' => $paidAt])->save();
+            $order->forceFill(['paid_at' => $paidAt]);
         }
 
         $steps = match ($status) {

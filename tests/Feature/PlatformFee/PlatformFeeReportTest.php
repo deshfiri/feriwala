@@ -441,6 +441,36 @@ describe('Banij\'s revenue on the dashboard', function () {
             ->and(feeReportRevenue(['partner' => $this->seller->public_id])[0])->toBe('30.00');
     });
 
+    /** What Banij kept on goods from its own stock. */
+    function feeReportOwnStock(): string
+    {
+        $pieces = app(BanijRevenueMetrics::class)->summary(DashboardFilters::fromRequest(Request::create('/admin/dashboard', 'GET', [])))['pieces'];
+
+        return array_column($pieces, null, 'key')['central_stock']['value']['amount'];
+    }
+
+    it('counts the wholesale price Banij keeps on its own stock, not the price suggested to the partner', function () {
+        // Two at ৳1,000, which is what is suggested too; ৳600 of each is Banij's.
+        $order = platformFeeOrder(lines: [[$this->product, 2, '1000.00']]);
+        expect($order->items()->sole()->platform_retained_amount?->toDecimal())->toBe('2000.00');
+        platformFeeDeliver($order);
+
+        expect(feeReportOwnStock())->toBe('1200.00');
+
+        platformFeeSweep();
+        platformFeeReturn($order, 1);
+
+        expect(feeReportOwnStock())->toBe('600.00');
+    });
+
+    it('leaves the partner\'s own units out of what Banij keeps, as they were paid for before', function () {
+        websiteTestPurchase($this->account, $this->product, quantity: 5);
+        platformFeeDeliver($order = platformFeeOrder());
+
+        expect(DB::table('stock_reservations')->where('id', $order->items()->sole()->stock_reservation_id)->value('partner_stock_item_id'))->not->toBeNull()
+            ->and(feeReportOwnStock())->toBe('0.00');
+    });
+
     it('has the COD fees older orders were settled under apart, as far as each still stands', function () {
         platformFeeBefore(function () {
             $this->old = platformFeeOrder(lines: [[$this->product, 2, '1000.00']]);

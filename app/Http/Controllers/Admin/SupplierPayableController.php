@@ -54,7 +54,7 @@ class SupplierPayableController extends Controller
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->toString()))
             ->when($request->filled('currency'), fn ($q) => $q->where('currency_code', $request->string('currency')->toString()))
             ->when($request->filled('date_from'), fn ($q) => $q->where('created_at', '>=', $request->date('date_from')))
-            ->when($request->filled('date_to'), fn ($q) => $q->where('created_at', '<=', $request->date('date_to')))
+            ->when($request->filled('date_to'), fn ($q) => $q->where('created_at', '<=', $request->date('date_to')?->endOfDay()))
             ->orderByDesc('id')
             ->paginate(25)
             ->withQueryString();

@@ -143,6 +143,13 @@ it('exports each coupon\'s performance as a CSV', function () {
     expect($response->streamedContent())->toContain('CSVCODE')->toContain('600.00');
 });
 
+it('writes a coupon\'s name as plain text in the CSV when a spreadsheet would run it', function () {
+    couponReportUse(couponReportCoupon(['name' => '=HYPERLINK("http://evil")']), '600.00');
+
+    expect($this->actingAs($this->admin)->get(route('admin.coupons.reports.export'))->assertOk()->streamedContent())
+        ->toContain("'=HYPERLINK");
+});
+
 it('shows the report without export or profit to staff without those permissions', function () {
     $manager = testPlatformStaff(PlatformRole::PackageManager);
 

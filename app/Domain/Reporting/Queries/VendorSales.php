@@ -111,7 +111,7 @@ class VendorSales
      * 2026-12-26). "Given" is everything given to the Vendor by the day it was
      * given; "earned" is a claim on the day it was earned (approved, or
      * delivered on the old rule), net of what was not approved or came back, and
-     * after the Platform fee.
+     * after the Platform fee and the COD fee it replaced.
      *
      * @return array{granularity: string, series: list<array<string, mixed>>, orders: list<array<string, mixed>>, ticks: list<array{value: int, label: string}>}
      */
@@ -149,6 +149,23 @@ class VendorSales
             ->get()
             ->keyBy(fn ($row) => CarbonImmutable::parse((string) $row->bucket)->toDateString());
 
+        // The COD fee, off the day it was charged, as it comes off the earnings above the chart.
+        $feeBucket = match ($unit) {
+            'week' => "date_trunc('week', created_at) as bucket",
+            'month' => "date_trunc('month', created_at) as bucket",
+            default => "date_trunc('day', created_at) as bucket",
+        };
+        $fees = DB::table('delivery_success_fees')
+            ->where('supplier_id', $supplier->id)
+            ->where('currency_code', 'BDT')
+            ->where('created_at', '>=', $start)
+            ->where('created_at', '<=', $filters->end)
+            ->selectRaw($feeBucket)
+            ->selectRaw('sum(fee_amount)::text as amount')
+            ->groupBy('bucket')
+            ->get()
+            ->keyBy(fn ($row) => CarbonImmutable::parse((string) $row->bucket)->toDateString());
+
         $givenPoints = [];
         $earnedPoints = [];
         $orderPoints = [];
@@ -162,7 +179,7 @@ class VendorSales
         while ($cursor->lessThanOrEqualTo($filters->end)) {
             $key = $cursor->toDateString();
             $in = Metric::decimal($given->get($key)->amount ?? null);
-            $out = Metric::decimal($earned->get($key)->amount ?? null);
+            $out = bcsub(Metric::decimal($earned->get($key)->amount ?? null), Metric::decimal($fees->get($key)->amount ?? null), 2);
             $orders = (int) ($given->get($key)->orders ?? 0);
             $label = $unit === 'month' ? $cursor->translatedFormat('M Y') : $cursor->translatedFormat('j M');
 

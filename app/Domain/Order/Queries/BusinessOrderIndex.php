@@ -64,14 +64,14 @@ class BusinessOrderIndex
     }
 
     /**
-     * The same rows, unpaged, for an export — capped by the caller.
+     * The same rows, all of them, for an export: read one at a time.
      *
      * @param  array{search: string|null, source: string|null, store: string|null, status: string|null, payment: string|null, from: string|null, to: string|null, sort: string, direction: string, section?: string|null}  $filters
      * @return iterable<int, array<string, mixed>>
      */
-    public function rows(BusinessAccount $account, array $filters, int $limit): iterable
+    public function rows(BusinessAccount $account, array $filters): iterable
     {
-        foreach ($this->filtered($account, $filters)->limit($limit)->cursor() as $row) {
+        foreach ($this->filtered($account, $filters)->cursor() as $row) {
             yield $this->row($row);
         }
     }
