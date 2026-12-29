@@ -393,7 +393,8 @@ class ReceiveCourierReturn
             return;
         }
 
-        $bought = min($item->quantity_sent, BoughtVendorGoods::unitsWithParcel($item->orderItem));
+        $supplied = BoughtVendorGoods::unitsWithParcel($item->orderItem);
+        $bought = min($item->quantity_sent, $supplied);
         $good = min($item->restocked_quantity, $item->quantity_sent - $bought);
         $damaged = min($item->damaged_quantity, $item->quantity_sent - $bought - $good);
 
@@ -401,9 +402,9 @@ class ReceiveCourierReturn
         $this->move($return, $item, StockBucket::Damaged, $damaged, $actor);
 
         // Banij's own units were set aside for the line as well, and the vendor's went out in
-        // their place: whatever became of those, these never left the shelf.
+        // their place: whatever became of those, kept by the customer too, these never left the shelf.
         if (BoughtVendorGoods::banijHoldStands($item->orderItem)) {
-            $this->move($return, $item, StockBucket::Available, $bought, $actor, neverLeft: true);
+            $this->move($return, $item, StockBucket::Available, $supplied, $actor, neverLeft: true);
         }
 
         $this->takeInBought($vendorOrders, $return, $item, $item->restocked_quantity - $good, $item->damaged_quantity - $damaged, $actor);

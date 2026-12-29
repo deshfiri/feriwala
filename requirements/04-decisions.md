@@ -3958,7 +3958,7 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **Customer returns never touch a goods-approval payable.** Goods Banij bought from a vendor come back into Banij's warehouse (the returned, damaged or quarantine bucket), not the vendor's stock, and the vendor keeps its pay.
 - **So do parcels the courier brings back (found 2026-12-29).** Goods Banij approved and a courier could not deliver went into the vendor's stock although Banij had paid for them, or were counted nowhere where staff had chosen the vendor. Counted in, they now arrive in Banij's default warehouse, available or damaged, up to the units approved (`BoughtVendorGoods`); the vendor's stock and pay stay as they are.
     - **Part vendor, part warehouse:** the warehouse's units are counted first, then the vendor's.
-    - **Banij's own units set aside for the same line** never left the shelf, so they go back on sale with the parcel.
+    - **Banij's own units set aside for the same line** never left the shelf, so they go back on sale with the parcel. All of those the vendor's replaced, also where the customer kept some of the vendor's.
     - **Sent again,** the goods leave Banij's warehouse, and come back to it if that fails too.
     - **Counted in once:** an order that ends after its parcel came back does not add them a second time (`KeepApprovedGoods`).
     - A payable on the older rule is as before: the units go back to the vendor.

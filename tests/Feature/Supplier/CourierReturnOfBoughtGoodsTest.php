@@ -8,12 +8,17 @@ use App\Domain\Inventory\StockReservations;
 use App\Domain\Order\Actions\AdvanceOrderDeliveryStatus;
 use App\Domain\Order\Actions\GiveBackOrderStock;
 use App\Domain\Order\Actions\ReceiveCourierReturn;
+use App\Domain\Order\Actions\RecordDeliveryOutcome;
 use App\Domain\Order\Actions\ResendUndeliveredOrder;
+use App\Domain\Order\Data\DeliveryOutcomeSubmission;
 use App\Domain\Order\Enums\ChargeParty;
+use App\Domain\Order\Enums\ChargeResponsibility;
 use App\Domain\Order\Enums\DeliveryChargeKind;
+use App\Domain\Order\Enums\DeliveryOutcome;
 use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
+use App\Domain\Order\Enums\ReturnProgress;
 use App\Domain\Order\Models\CourierReturn;
 use App\Domain\Order\Models\CourierReturnItem;
 use App\Domain\Order\Models\Order;
@@ -90,6 +95,19 @@ function boughtGoodsSentAgain(Order $order): void
     app(ResendUndeliveredOrder::class)->handle(test()->staff, $order->refresh(), Money::zero(Currency::BDT), null, [], 'The customer asked for it again.');
     test()->travel(1)->hours();
     $order->refresh()->moveDeliveryTo(OrderDeliveryStatus::Shipped, new StatusChange(reason: 'Handed to the courier by the test.'), OrderStatusChangeSource::Staff);
+}
+
+/** The customer kept this many of each product, and the rest is expected back. */
+function boughtGoodsPartlyKept(Order $order, int $panjabis, int $scarves): CourierReturn
+{
+    app(RecordDeliveryOutcome::class)->handle(test()->staff, $order->refresh(), new DeliveryOutcomeSubmission(
+        outcome: DeliveryOutcome::PartiallyDelivered,
+        returnStatus: ReturnProgress::Pending,
+        responsibility: ChargeResponsibility::Banij,
+        keptQuantities: [heldVendorLine(test()->panjabi)->public_id => $panjabis, heldVendorLine(test()->scarf)->public_id => $scarves],
+    ));
+
+    return CourierReturn::query()->where('order_id', $order->id)->sole();
 }
 
 /** What the order still holds goes back, as when it ends. */
@@ -315,4 +333,42 @@ it('says on the return that they go to the warehouse', function () {
 
     $this->actingAs($this->staff)->get(route('admin.cases.courier-returns.show', $return->public_id))
         ->assertInertia(fn (Assert $page) => $page->where('courier_return.lines', fn ($lines) => collect($lines)->pluck('source')->unique()->values()->all() === ['warehouse']));
+});
+
+it('takes in only what the customer did not keep of a partly delivered parcel', function () {
+    $order = vendorOrderPaid();
+    heldVendorCheck(heldVendorCollected());
+    $vendorHas = heldVendorStock();
+
+    $return = boughtGoodsPartlyKept(boughtGoodsSent($order), panjabis: 10, scarves: 1);
+    expect($return->items()->sole()->quantity_sent)->toBe(3);
+    boughtGoodsReceived($return);
+
+    expect(heldVendorShelf($this->scarf))->toBe(['available' => 103])
+        ->and(heldVendorStock())->toBe($vendorHas)
+        ->and(SupplierPayable::query()->sole()->netAmount()->toDecimal())->toBe('800.00');
+});
+
+it('takes in what came back of a partly delivered line that a vendor and a warehouse supplied', function () {
+    $order = boughtGoodsNothingHeld();
+    $offer = boughtGoodsPanjabis(4);
+    heldVendorPick($this->panjabi, $this->warehouse, 6);
+    $vendorHas = heldVendorStock($offer);
+
+    // Five came back: 94 on the shelf and those five, whichever of them the customer kept.
+    boughtGoodsReceived(boughtGoodsPartlyKept(boughtGoodsSent($order), panjabis: 5, scarves: 4));
+
+    expect(heldVendorShelf($this->panjabi)['available'])->toBe(99)
+        ->and(heldVendorStock($offer))->toBe($vendorHas);
+});
+
+it('puts every unit Banij set aside back on sale when a vendor\'s parcel was partly delivered', function () {
+    $order = vendorOrderPaid();
+    boughtGoodsPanjabis(10);
+    expect(heldVendorShelf($this->panjabi))->toBe(['available' => 90, 'processing' => 10]);
+
+    // Seven of the vendor's came back, and none of Banij's own ten ever left.
+    boughtGoodsReceived(boughtGoodsPartlyKept(boughtGoodsSent($order), panjabis: 3, scarves: 4));
+
+    expect(heldVendorShelf($this->panjabi))->toBe(['available' => 107]);
 });
