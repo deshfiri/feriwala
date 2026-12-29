@@ -2,6 +2,8 @@
 
 namespace App\Notifications\Account;
 
+use App\Domain\Account\SuspensionNotice;
+use Carbon\CarbonImmutable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -23,7 +25,22 @@ class AccountSuspended extends Notification implements ShouldQueue
 
     public function __construct(
         public readonly ?string $note = null,
+        /** When it ends by itself (D149); null until it is lifted. */
+        public readonly ?CarbonImmutable $until = null,
     ) {}
+
+    protected function event(): string
+    {
+        return 'account.suspended';
+    }
+
+    /**
+     * @return array{0: string, 1: string} the subject and the first line
+     */
+    protected function words(): array
+    {
+        return [__('Your account has been suspended'), __('Your Banij account has been suspended and cannot be used for now.')];
+    }
 
     /**
      * @return array<int, string>
@@ -39,8 +56,14 @@ class AccountSuspended extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         $message = (new MailMessage)
-            ->subject(__('Your account has been suspended'))
-            ->line(__('Your Banij account has been suspended and cannot be used for now.'));
+            ->subject($this->words()[0])
+            ->line($this->words()[1]);
+
+        $opensAt = SuspensionNotice::opensAt($this->toArray($notifiable));
+
+        if ($opensAt !== null) {
+            $message->line($opensAt);
+        }
 
         if ($this->note !== null && trim($this->note) !== '') {
             $message->line($this->note);
@@ -58,8 +81,10 @@ class AccountSuspended extends Notification implements ShouldQueue
     public function toArray(object $notifiable): array
     {
         return [
-            'event' => 'account.suspended',
+            'event' => $this->event(),
             'note' => $this->note,
+            // `??`: one queued before D149 carries none.
+            'suspended_until' => ($this->until ?? null)?->toIso8601String(),
         ];
     }
 }

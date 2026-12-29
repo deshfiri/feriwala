@@ -264,7 +264,7 @@ describe('signing in', function () {
         $this->get(route('supplier.dashboard'))->assertOk();
     });
 
-    it('refuses a deactivated account even with the right password, and signs out a live session', function () {
+    it('shuts a closed account at once, and signs it in to nothing but the screen that says so (D148)', function () {
         Notification::fake();
         $supplier = onboardedSupplier(['must_change_password' => '0']);
         $admin = testPlatformStaff(PlatformRole::Admin);
@@ -272,7 +272,7 @@ describe('signing in', function () {
         $this->post(route('supplier.login.store'), ['email' => 'acme@example.com', 'password' => testStrongPassword()]);
         $this->assertAuthenticatedAs($supplier, 'supplier');
 
-        // A Supplier Manager may not close an account for good; an Admin may.
+        // A Supplier Manager may not close an account; an Admin may.
         $this->actingAs($this->manager, 'web')->post(route('admin.suppliers.deactivation.store', $supplier), ['reason' => 'Fraudulent documents.'])
             ->assertForbidden();
         $this->actingAs($admin, 'web')->post(route('admin.suppliers.deactivation.store', $supplier), ['reason' => 'Fraudulent documents.'])
@@ -284,12 +284,13 @@ describe('signing in', function () {
         // A fresh request reads the account again, as a real browser's would.
         $this->app['auth']->forgetGuards();
 
-        $this->get(route('supplier.dashboard'))->assertRedirect(route('supplier.login'));
-        $this->assertGuest('supplier');
+        $this->get(route('supplier.dashboard'))->assertRedirect(route('supplier.restricted'));
 
+        $this->post(route('supplier.logout'));
         $this->post(route('supplier.login.store'), ['email' => 'acme@example.com', 'password' => testStrongPassword()])
-            ->assertSessionHasErrors('email');
-        $this->assertGuest('supplier');
+            ->assertSessionHasNoErrors();
+        $this->get(route('supplier.restricted'))
+            ->assertInertia(fn ($page) => $page->component('supplier/account-restricted')->where('restriction', 'closed'));
     });
 });
 

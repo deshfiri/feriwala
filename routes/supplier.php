@@ -29,6 +29,7 @@ use App\Http\Controllers\Supplier\OfferController;
 use App\Http\Controllers\Supplier\PayableController;
 use App\Http\Controllers\Supplier\PayoutMethodController;
 use App\Http\Controllers\Supplier\PurchaseInvoiceController;
+use App\Http\Controllers\Supplier\RestrictedAccountController;
 use App\Http\Controllers\Supplier\StockController;
 use App\Http\Controllers\Supplier\SupportTicketController as SupplierSupportTicketController;
 use App\Http\Controllers\Supplier\WalletController;
@@ -89,7 +90,7 @@ Route::prefix('vendor')
 
         // Each limit below names itself: without a name Laravel counts by the
         // person's number alone, and Vendor 7 would share theirs with user 7.
-        Route::middleware(['auth:supplier', 'supplier.password-fresh'])->group(function () {
+        Route::middleware(['auth:supplier', 'supplier.password-fresh', 'panel.open:supplier'])->group(function () {
             Route::post('logout', [AuthenticatedSupplierSessionController::class, 'destroy'])
                 ->name('logout');
 
@@ -114,6 +115,8 @@ Route::prefix('vendor')
             // The address people type; a guest signs in first.
             Route::get('/', fn () => redirect()->route('supplier.dashboard'))->name('home');
             Route::get('dashboard', DashboardController::class)->name('dashboard');
+            // All a suspended or closed vendor sees (D147, D148); `panel.open` leads here.
+            Route::get('account-status', RestrictedAccountController::class)->name('restricted');
 
             // The Supplier's own notifications, profile and password.
             Route::get('notifications', [AccountController::class, 'notifications'])->name('notifications.index');

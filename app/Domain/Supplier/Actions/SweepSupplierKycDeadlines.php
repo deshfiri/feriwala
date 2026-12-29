@@ -3,6 +3,7 @@
 namespace App\Domain\Supplier\Actions;
 
 use App\Domain\Access\Enums\PermissionModule;
+use App\Domain\Account\Actions\ChangeSuspensionEnd;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Kyc\Actions\SweepKycDeadlines;
@@ -43,6 +44,7 @@ class SweepSupplierKycDeadlines
 
     public function __construct(
         protected KycDeadlines $deadlines,
+        protected ChangeSuspensionEnd $changeSuspensionEnd,
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
     ) {}
@@ -117,7 +119,9 @@ class SweepSupplierKycDeadlines
 
     private function enforceOne(SupplierKycSubmission $round): bool
     {
-        $supplier = $this->database->transaction(function () use ($round) {
+        $keepsSuspended = false;
+
+        $supplier = $this->database->transaction(function () use ($round, &$keepsSuspended) {
             $locked = SupplierKycSubmission::query()->lockForUpdate()->find($round->id);
 
             if ($locked === null || $locked->deadline_enforced_at !== null || ! $locked->isOverdue()) {
@@ -157,11 +161,18 @@ class SweepSupplierKycDeadlines
                 ));
             }
 
+            $keepsSuspended = $supplier->suspensionEndsAt() !== null && ($suspends || $byPlatform);
+
             return $supplier;
         });
 
         if ($supplier === null) {
             return false;
+        }
+
+        // Suspended for a period already (D149): it no longer ends by itself.
+        if ($keepsSuspended) {
+            $this->changeSuspensionEnd->handle($supplier, null, null, 'KYC deadline passed.');
         }
 
         $supplier->notify((new SupplierKycDeadlineMissed)->locale($supplier->locale));

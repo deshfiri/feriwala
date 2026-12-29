@@ -7,7 +7,8 @@ const page: { props: Record<string, unknown> } = { props: {} };
 
 vi.mock('@inertiajs/react', () => ({ usePage: () => page }));
 
-const { useWorkingAccount } = await import('./use-working-account');
+const { usePanelAccount, useWorkingAccount } =
+    await import('./use-working-account');
 
 const read = (account: unknown) => {
     page.props = { account };
@@ -48,5 +49,26 @@ describe('the account the signed-in person works in', () => {
 
         // The admin withdrawal limits: the platform's own figures.
         expect(read({ minimum: '500.00', maximum: null })).toBeNull();
+    });
+});
+
+describe('the account whose menu the shell draws', () => {
+    const readPanel = (status: string, panelRestriction?: string) => {
+        page.props = {
+            account: { status, managesStaff: true },
+            panelRestriction,
+        };
+
+        return renderHook(() => usePanelAccount()).result.current;
+    };
+
+    it('is kept by a suspended or closed partner, and not by staff who own one (D147, D148)', () => {
+        for (const status of ['suspended', 'closed']) {
+            expect(readPanel(status, status)).not.toBeNull();
+            // The server marks no restriction on a staff login.
+            expect(readPanel(status)).toBeNull();
+        }
+
+        expect(readPanel('active')).not.toBeNull();
     });
 });

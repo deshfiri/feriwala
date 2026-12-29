@@ -164,6 +164,7 @@ return [
         'appeal_accepted' => 'অ্যাকাউন্টধারীর আপিল গৃহীত হয়েছে।',
         'verification_completed' => 'বাকি থাকা যাচাই এখন সম্পন্ন।',
         'suspended_by_mistake' => 'ভুল করে স্থগিত করা হয়েছিল।',
+        'closed_by_mistake' => 'ভুল করে বন্ধ করা হয়েছিল।',
         'awaiting_payment_confirmation' => 'পেমেন্ট নিশ্চিত হওয়ার অপেক্ষায়।',
         'documents_under_review' => 'কাগজপত্র এখনো পর্যালোচনা করা হচ্ছে।',
         'suspicious_signup' => 'সাইন-আপটি সন্দেহজনক, যাচাই প্রয়োজন।',

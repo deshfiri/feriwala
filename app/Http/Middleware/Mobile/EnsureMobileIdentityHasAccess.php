@@ -2,10 +2,10 @@
 
 namespace App\Http\Middleware\Mobile;
 
-use App\Domain\Supplier\Enums\SupplierStatus;
 use App\Domain\Supplier\Models\Supplier;
 use App\Http\Middleware\EnsureIdentityHasPlatformAccess;
 use App\Models\User;
+use App\Support\Navigation\RestrictedPanel;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -27,9 +27,16 @@ use Symfony\Component\HttpFoundation\Response;
  * on the next request, not at the next sign-in. The web gate ends a session;
  * this one revokes the token it arrived with, which is the same act for a
  * client that has no session.
+ *
+ * A closed account (D148) loses its tokens the same way, a partner's team
+ * included. A suspended one may still read its own status.
  */
 class EnsureMobileIdentityHasAccess
 {
+    public function __construct(
+        protected RestrictedPanel $restricted,
+    ) {}
+
     public function handle(Request $request, Closure $next, string $audience = 'user'): Response
     {
         $login = $request->user();
@@ -57,14 +64,9 @@ class EnsureMobileIdentityHasAccess
         ], Response::HTTP_FORBIDDEN);
     }
 
-    /**
-     * A Supplier that is suspended may still sign in to see its own status (the
-     * web lets it reach its dashboard), so only a closed one loses its tokens.
-     */
     protected function mayUsePlatform(User|Supplier $login): bool
     {
-        return $login instanceof User
-            ? $login->hasPlatformAccess()
-            : $login->status !== SupplierStatus::Closed;
+        return ! $this->restricted->shutsMobileFor($login)
+            && ($login instanceof Supplier || $login->hasPlatformAccess());
     }
 }

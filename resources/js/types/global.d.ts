@@ -18,6 +18,8 @@ declare module '@inertiajs/core' {
             branding: Branding;
             auth: Auth;
             sidebarOpen: boolean;
+            /** The panel is a suspended or closed partner's or vendor's: its menu is headed by Account status (D147, D148). */
+            panelRestriction?: 'suspended' | 'closed' | null;
             /**
              * The stepper and the next thing to do, on each page of setting
              * up an account; null elsewhere and once the account is active.

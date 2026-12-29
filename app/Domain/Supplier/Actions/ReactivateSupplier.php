@@ -24,7 +24,11 @@ class ReactivateSupplier
         protected DatabaseManager $database,
     ) {}
 
-    public function handle(Supplier $supplier, int $decidedBy, string $reason, ?string $userVisibleNote = null): Supplier
+    /**
+     * @param  int|null  $decidedBy  the member of staff lifting it, or null when its
+     *                               period is over (D149), as for a partner
+     */
+    public function handle(Supplier $supplier, ?int $decidedBy, string $reason, ?string $userVisibleNote = null): Supplier
     {
         if (trim($reason) === '') {
             throw new InvalidArgumentException('Reactivating a Vendor requires a recorded reason.');
@@ -38,15 +42,20 @@ class ReactivateSupplier
                 throw new InvalidArgumentException('Only a suspended Vendor can be reactivated.');
             }
 
+            if ($decidedBy === null && ! $locked->suspensionHasRunOut()) {
+                throw new InvalidArgumentException('This suspension is not over yet.');
+            }
+
             $locked->transitionWithHistory(
                 SupplierStatus::Approved,
                 new StatusChange(actorId: $decidedBy, reason: $reason, publicNote: $userVisibleNote),
-                ['source' => SupplierStatusChangeSource::Staff],
+                ['source' => $decidedBy === null ? SupplierStatusChangeSource::Scheduler : SupplierStatusChangeSource::Staff],
             );
 
             $this->audit->handle(new AuditEntry(
                 action: 'supplier.reactivated',
                 actorId: $decidedBy,
+                actorType: $decidedBy === null ? 'system' : 'user',
                 auditableType: Supplier::class,
                 auditableId: $locked->id,
                 before: ['status' => SupplierStatus::Suspended->value],

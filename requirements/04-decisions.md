@@ -298,6 +298,9 @@ Public refund policy to be finalised before production launch.
 
 ## D18 — Data after account or website closure (was A7)
 
+> **Amended by [D148](#d148--an-account-can-be-closed-and-reopened-by-staff-2026-12-29).** A closed account may be
+> reopened by authorised staff. Everything else here stands.
+
 No immediate deletion.
 
 - Set account/website to **Closed or read-only**; stop new orders; disable public storefront
@@ -4156,6 +4159,46 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **"Mark as paid"** on a cancelled order's payment gives the money back the same way, and says where it went. It is not offered for a payment on a Partner's own gateway. The payment's page says who has to do what while money waits, and where it went afterwards.
 - **"Undo cancellation"** waits while the order's payment is being confirmed. The order is either taken back and paid, or its money goes back; never both.
 - **Payments from before this** are left as they are, as staff may have dealt with one some other way. `php artisan payments:late` lists them and changes nothing; one is put where it belongs only when it is named, with the owner's word.
+
+## D147 — A suspended account sees that it is suspended, on every page (2026-12-29) — **amends §5.4 for a suspended account**
+
+**Asked for by the Project Owner on 2026-12-29:** when an account is suspended the sidebar goes, the screen says "your account has been suspended", and Contact Support is offered; the same for Vendors.
+
+- **Inside Banij, with the sidebar of setting up.** Amended the same day by the Project Owner: "not a page like that … there will be a sidebar, but it will be like about the onboarding page … the account status in the top", and then "the sidebar options will show all the options when onboarding, like the support ticket, the learning center, the profile and settings and everything. Just in the screen show your account is closed, your account is suspended". A suspended Partner, their team, and a suspended Vendor keep the panel's own frame and the menu of an account still being set up, with **Account status** where Account setup was, and the Learning Center.
+- **Only support opens.** Every other entry, and every other address, leads to Account status, which says that the account is suspended and whose it is, and offers Contact Support. The bell and the wallet are left out of the top bar. The reason staff gave is never shown.
+- **Support tickets stay open,** as that is the way back. A team member who may not open tickets is told to ask the owner.
+- **A verification Banij is waiting for can still be sent.** A missed deadline suspends an account by itself (§7.4), so the screen offers it while it is owed. A Vendor suspended this way was refused when they sent it; now it is taken, and they stay suspended until it is approved.
+- **Staff who also own a suspended business** keep the admin panel, with only its own menu.
+- **The mobile app is as it was** for a suspended account.
+
+## D148 — An account can be closed and reopened by staff (2026-12-29) — **amends D18 and the "Deactivate" of a Vendor**
+
+**Asked for by the Project Owner on 2026-12-29:** "Add an Account Closed option to the admin panel for both Partner and Vendor accounts", with the same window as a restricted account, everything blocked, all records kept, and "only authorized administrators to reopen".
+
+- **Close account and Reopen account** are the last card of the access tab on a Partner's and a Vendor's page in the admin panel, never a button at the top of it (Project Owner, 2026-12-29: "do not just give it a direct button"). It is an ordinary Banij card: one sentence, one button, and the usual pop-up asking for a reason, which stays internal, and an optional note, which is sent with the notice (Project Owner, 2026-12-29: "simple and convenient"). A Vendor's "Deactivate", which could not be undone, is this now.
+- **Only once everything is settled** (Project Owner, 2026-12-29: "after all the settlement is done, then only the account can be closed"). Until then the card lists what is open, each line leading to the page it is settled on, and the button waits. The server refuses it as well, whoever asks.
+    - _A Partner:_ orders not finished; returns, exchanges and damages not decided; refunds not finished; payments waiting for a decision; profit, reseller earnings and referral rewards not paid yet; what they owe Banij; withdrawals in progress; and money in the wallet that is on hold or can be withdrawn.
+    - _A Vendor:_ purchase requests not finished; goods Banij has not paid for; what they owe Banij; withdrawals in progress; and money in the wallet that can be withdrawn.
+    - _Not counted:_ platform credit, the deposit and the minimum balance, which cannot be withdrawn and stay in the wallet; a website fee nobody paid; and units a Partner keeps at Banij Warehouse, which stay theirs.
+    - An account that has to stop before it is settled is suspended (D149).
+- **What they see** is D147's sidebar and page, saying "Account Closed". Nothing else opens but support tickets; no verification is asked for.
+- **What stops:** every page of the panel, the mobile app (its sign-ins end and new ones are refused), and, for a Partner, their websites: the storefront API answers `website_unavailable`, updates to the store stop, and so do reminders to shoppers and orders from a connected store.
+- **Nothing is deleted or changed but the status.** Orders, payments, wallet, documents and history stay, and staff see them as before.
+- **Reopening puts the account back where it was:** active, still being set up, or suspended. Its websites come back with it.
+- **Only a person reopens one.** A late payment, a top-up or a check that runs by itself cannot.
+- **Permissions:** `account.deactivate` and `account.reopen` for Partners, `supplier.deactivate` and `supplier.reopen` for Vendors. Admin and Super Admin hold them. Nobody closes or reopens their own business.
+
+## D149 — A suspension may last for a period and end by itself (2026-12-29) — **extends §5.3 and D147**
+
+**Asked for by the Project Owner on 2026-12-29:** "we can temporarily suspend the customer account. We can select the time and everything, like for what period we want to suspend the account, or we can suspend the account, until we remove that."
+
+- **How long is chosen when suspending** a Partner or a Vendor: 24 hours, 3, 7, 15 or 30 days, a custom date and time, or until removed, the same lengths a restriction has (D137). Until removed is what is chosen first, as every suspension was before.
+- **It ends by itself.** A check every minute lifts a suspension whose time is over, exactly as staff would: the same history, audit entry and notice, recorded as done by the system. Nothing in the account has changed meanwhile.
+- **Change period** gives a suspension in force another end, counted from now: later, sooner, or none. It needs a reason, is in the audit log (`account.suspension_changed`, `supplier.suspension_changed`), and the account holder is told. Reactivate lifts one at once, as before. Whoever may suspend may change the period.
+- **Shown.** Staff see until when beside the status. The suspended Partner or Vendor sees "It opens again by itself on …" on Account status and in the email, never the reason.
+- **A missed verification outlasts it.** When a deadline passes that suspends the account (§7.4) while it is suspended for a period, the suspension no longer ends by itself.
+- **Closing keeps it.** An account closed while suspended for a period is reopened as suspended until the same time (D148), and opens by itself if that has passed.
+- **Kept** in `suspended_until` on `business_accounts` and `suppliers`, cleared whenever the account leaves Suspended.
 
 ## D143 — Every screen loads in its own outline, and what is on the screen stays while it is brought up to date (2026-12-28) — **keeps "no skeleton is drawn by hand"**
 

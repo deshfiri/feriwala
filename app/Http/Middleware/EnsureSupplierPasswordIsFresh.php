@@ -2,18 +2,17 @@
 
 namespace App\Http\Middleware;
 
-use App\Domain\Supplier\Enums\SupplierStatus;
 use App\Domain\Supplier\Models\Supplier;
+use App\Support\Navigation\PanelRestriction;
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
  * A Supplier signing in with a password staff set for them changes it before
  * anything else: every page but the security page and signing out leads
- * there until they do. And a deactivated Supplier still holding a session is
- * signed out.
+ * there until they do. A closed account has no panel to protect: it goes on to the
+ * screen that says so ({@see EnsurePanelIsOpen}, D148).
  */
 class EnsureSupplierPasswordIsFresh
 {
@@ -28,17 +27,9 @@ class EnsureSupplierPasswordIsFresh
     {
         $supplier = $request->user('supplier');
 
-        // A deactivated account is signed out wherever it still had a session.
-        if ($supplier instanceof Supplier && $supplier->status === SupplierStatus::Closed) {
-            Auth::guard('supplier')->logout();
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
-
-            return redirect()->route('supplier.login')->withErrors(['email' => __('supplier.auth.deactivated')]);
-        }
-
         if ($supplier instanceof Supplier
             && $supplier->must_change_password
+            && PanelRestriction::of($supplier) !== PanelRestriction::Closed
             && ! $request->routeIs(...self::ALLOWED)) {
             return redirect()->route('supplier.security.edit')->with('warning', __('supplier.security.must_change'));
         }

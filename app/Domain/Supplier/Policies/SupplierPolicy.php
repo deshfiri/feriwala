@@ -139,11 +139,19 @@ class SupplierPolicy
     }
 
     /**
-     * Closing the account for good.
+     * Closing the account (D148).
      */
     public function deactivate(User $user, Supplier $supplier): bool
     {
         return $user->can($this->permission(PermissionAction::Deactivate));
+    }
+
+    /**
+     * Opening a closed one again (D148).
+     */
+    public function reopen(User $user, Supplier $supplier): bool
+    {
+        return $user->can($this->permission(PermissionAction::Reopen));
     }
 
     protected function permission(PermissionAction $action): string

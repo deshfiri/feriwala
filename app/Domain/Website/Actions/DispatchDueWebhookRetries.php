@@ -63,6 +63,7 @@ class DispatchDueWebhookRetries
                     // delivery to a shop closed long ago is not worth sending.
                     ->where('created_at', '>=', $now->subDays(self::PENDING_WITHIN_DAYS))
                     ->whereIn('website_id', Website::query()
+                        ->ofOpenAccounts()
                         ->whereIn('status', array_map(
                             fn (WebsiteStatus $status): string => $status->value,
                             array_filter(WebsiteStatus::cases(), fn (WebsiteStatus $status): bool => $status->acceptsSync()),

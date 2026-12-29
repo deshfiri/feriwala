@@ -81,9 +81,12 @@ test('a supplier sees their offers ten at a time, and only their own on every pa
 });
 
 test('a supplier that is not approved cannot reach availability at all', function () {
-    supplierTestSignIn(Supplier::factory()->suspended()->create());
-
+    supplierTestSignIn(Supplier::factory()->kycPending()->create());
     $this->get(route('supplier.stock.index'))->assertForbidden();
+
+    // Suspended: shown that it is, instead of a refusal (D147).
+    supplierTestSignIn(Supplier::factory()->suspended()->create());
+    $this->get(route('supplier.stock.index'))->assertRedirect(route('supplier.restricted'));
 });
 
 test('staff approval applies the quantity, records an immutable movement and an audit row', function () {

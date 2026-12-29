@@ -43,6 +43,9 @@ class ReactivateAccount
     ) {}
 
     /**
+     * @param  int|null  $decidedBy  the member of staff lifting it, or null when
+     *                               its period is over (D149): then only one that
+     *                               still is, looked at again under the lock
      * @param  string  $reason  the internal record. Required.
      * @param  string|null  $userVisibleNote  what the account holder is told, if anything
      *
@@ -50,7 +53,7 @@ class ReactivateAccount
      */
     public function handle(
         BusinessAccount $account,
-        int $decidedBy,
+        ?int $decidedBy,
         string $reason,
         ?string $userVisibleNote = null,
         ?string $internalNote = null,
@@ -75,6 +78,10 @@ class ReactivateAccount
                 );
             }
 
+            if ($decidedBy === null && ! $locked->suspensionHasRunOut()) {
+                throw new InvalidArgumentException('This suspension is not over yet.');
+            }
+
             $from = $locked->status;
 
             $change = $this->changeStatus->handle($locked, new AccountStatusChange(
@@ -88,6 +95,7 @@ class ReactivateAccount
             $this->audit->handle(new AuditEntry(
                 action: 'account.reactivated',
                 actorId: $decidedBy,
+                actorType: $decidedBy === null ? 'system' : 'user',
                 auditableType: BusinessAccount::class,
                 auditableId: $locked->id,
                 before: ['status' => $from->value],

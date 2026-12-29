@@ -227,8 +227,9 @@ enum AccountStatus: string implements TransitionableState
                 self::Closed,
             ],
 
-            // D18: a closed account is preserved read-only, never deleted, and
-            // never reopened — a new relationship is a new account.
+            // D18: a closed account is preserved read-only and never deleted.
+            // Nothing leads out of it here, so no payment, top-up or sweep brings
+            // one back; authorised staff do, through ReopenAccount (D148).
             self::Closed => [],
         };
     }

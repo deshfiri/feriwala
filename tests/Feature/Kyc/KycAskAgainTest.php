@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Access\Enums\PlatformRole;
+use App\Domain\Account\Actions\EndSuspensionsThatRanOut;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Kyc\Actions\AskForExpiredDocuments;
@@ -22,6 +23,7 @@ use App\Domain\Settings\SettingsRepository;
 use App\Domain\Supplier\Actions\ApproveSupplierKyc;
 use App\Domain\Supplier\Actions\RequestSupplierKycCorrection;
 use App\Domain\Supplier\Actions\SubmitSupplierKyc;
+use App\Domain\Supplier\Actions\SuspendSupplier;
 use App\Domain\Supplier\Actions\SweepSupplierKycDeadlines;
 use App\Domain\Supplier\Enums\SupplierKycStatus;
 use App\Domain\Supplier\Enums\SupplierStatus;
@@ -401,6 +403,17 @@ describe('a Vendor verifying again', function () {
         Notification::assertSentTo($this->supplier, SupplierReverificationSubmitted::class);
     });
 
+    it('sends it while suspended for missing the deadline, and stays suspended until it is approved (D147)', function () {
+        $this->round->forceFill(['status' => SupplierKycStatus::Draft, 'submitted_at' => null])->save();
+        ($this->answer)('accepted');
+        $this->supplier->forceFill(['status' => SupplierStatus::Suspended])->save();
+
+        app(SubmitSupplierKyc::class)->handle($this->supplier);
+
+        expect($this->round->refresh()->status)->toBe(SupplierKycStatus::UnderReview)
+            ->and($this->supplier->refresh()->status)->toBe(SupplierStatus::Suspended);
+    });
+
     it('is listed for staff as waiting once sent', function () {
         $this->actingAs($this->staff)
             ->get(route('admin.suppliers.index', ['status' => 'in_review']))
@@ -467,6 +480,18 @@ describe('a Vendor\'s deadline', function () {
         $this->supplier = reverifySupplier($this->batch, passportExpires: '2027-01-10');
         app(AskForExpiredDocuments::class)->handle(CarbonImmutable::parse('2027-01-10'));
         $this->round = $this->supplier->kycSubmissions()->first();
+    });
+
+    it('keeps a Vendor suspended for a period from opening by itself (D149)', function () {
+        $this->travelTo($this->round->deadline_at->addDay());
+        app(SuspendSupplier::class)->handle($this->supplier->refresh(), $this->staff->id, 'Investigating.', until: CarbonImmutable::now()->addDay());
+
+        expect(app(SweepSupplierKycDeadlines::class)->handle()['enforced'])->toBe(1)
+            ->and($this->supplier->refresh()->suspended_until)->toBeNull();
+
+        $this->travel(2)->days();
+        app(EndSuspensionsThatRanOut::class)->sweep();
+        expect($this->supplier->refresh()->status)->toBe(SupplierStatus::Suspended);
     });
 
     it('is given the usual time, reminded once, then suspended until it is approved, as a Partner is restricted', function () {

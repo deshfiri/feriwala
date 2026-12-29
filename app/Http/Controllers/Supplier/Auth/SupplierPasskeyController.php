@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Supplier\Auth;
 
 use App\Domain\Supplier\Actions\StoreSupplierPasskey;
 use App\Domain\Supplier\Actions\VerifySupplierPasskey;
-use App\Domain\Supplier\Enums\SupplierStatus;
 use App\Domain\Supplier\Models\Supplier;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\RequireSupplierPassword;
@@ -16,7 +15,6 @@ use Laravel\Passkeys\Actions\GenerateRegistrationOptions;
 use Laravel\Passkeys\Actions\GenerateVerificationOptions;
 use Laravel\Passkeys\Contracts\PasskeyDeletedResponse;
 use Laravel\Passkeys\Contracts\PasskeyRegistrationResponse;
-use Laravel\Passkeys\Exceptions\InvalidPasskeyException;
 use Laravel\Passkeys\Http\Requests\PasskeyRegistrationRequest;
 use Laravel\Passkeys\Http\Requests\PasskeyVerificationRequest;
 use Laravel\Passkeys\Support\WebAuthn;
@@ -32,11 +30,6 @@ class SupplierPasskeyController extends Controller
     {
         /** @var Supplier $supplier */
         $supplier = $verify($request->credential(), $request->verificationOptions())->user;
-
-        // As with the right password, a deactivated account is refused.
-        if ($supplier->status === SupplierStatus::Closed) {
-            throw InvalidPasskeyException::make(__('supplier.auth.deactivated'));
-        }
 
         Auth::guard('supplier')->login($supplier, $request->remember());
 

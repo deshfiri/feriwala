@@ -16,6 +16,7 @@ window.matchMedia = vi.fn().mockReturnValue({
 });
 
 const english = {
+    account: { panel_restricted: { menu: 'Account status' } },
     common: { nav: { skip: 'Skip to content' } },
     nav: {
         notifications: { unread: ':count unread' },
@@ -99,6 +100,7 @@ const page = {
     props: {
         translations: english as unknown,
         supplierAccount: null as unknown,
+        panelRestriction: null as string | null,
         sidebarOpen: true,
         name: 'Banij',
     },
@@ -191,6 +193,7 @@ afterEach(() => {
     page.url = '/vendor/dashboard';
     page.props.translations = english;
     page.props.supplierAccount = null;
+    page.props.panelRestriction = null;
 });
 
 /**
@@ -202,6 +205,43 @@ afterEach(() => {
  * that open onto a refusal.
  */
 describe('the supplier portal navigation', () => {
+    it("keeps an applicant's menu, headed by Account status, while the account is suspended or closed (D147, D148)", () => {
+        for (const restriction of ['suspended', 'closed']) {
+            page.url = '/vendor/account-status';
+            page.props.supplierAccount = account({ status: restriction });
+            page.props.panelRestriction = restriction;
+
+            const { container, unmount } = renderLayout('The page itself');
+            const rail = within(
+                container.querySelector('[data-slot="sidebar"]') as HTMLElement,
+            );
+
+            expect(screen.getByText('The page itself')).toBeInTheDocument();
+            expect(rail.getAllByRole('link')[0]).toHaveTextContent(
+                'Account Status',
+            );
+            expect(
+                rail
+                    .getAllByRole('link')
+                    .map((link) => link.getAttribute('href')),
+            ).toEqual([
+                '/vendor/account-status',
+                '/vendor/kyc',
+                '/vendor/support',
+                '/vendor/learning',
+            ]);
+            expect(
+                rail.getByRole('button', { name: 'Settings' }),
+            ).toBeVisible();
+            expect(rail.queryByText('Dashboard')).toBeNull();
+            // The bell's page does not open, so there is no bell.
+            expect(
+                container.querySelector('a[href="/vendor/notifications"]'),
+            ).toBeNull();
+            unmount();
+        }
+    });
+
     it('gives an applicant the application and Settings, and no door to the work', () => {
         page.props.supplierAccount = account();
 

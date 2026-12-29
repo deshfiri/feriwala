@@ -8,11 +8,13 @@ import {
     type ReactNode,
 } from 'react';
 import DetailList, { DetailItem } from '@/components/detail-list';
-import DateField from '@/components/forms/date-field';
 import FormField from '@/components/forms/form-field';
-import NativeSelect from '@/components/forms/native-select';
 import ReasonTextarea from '@/components/forms/reason-textarea';
 import Notice from '@/components/notice';
+import LengthFields, {
+    type LengthChoice as Choice,
+    type LengthOption,
+} from '@/components/restrictions/length-fields';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -71,7 +73,7 @@ export type RestrictionPanelData = {
         sensitive: boolean;
         in_force: boolean;
     }>;
-    lengths: Array<{ value: string; label: string }>;
+    lengths: LengthOption[];
     history: RestrictionHistoryRow[];
 };
 
@@ -86,8 +88,6 @@ type View =
     | { name: 'add' }
     | { name: 'edit'; row: RestrictionInForce }
     | { name: 'remove'; ids: string[] };
-
-type Choice = { length: string; ends_at: string };
 
 const DEFAULT_LENGTH = '7_days';
 
@@ -580,67 +580,6 @@ function ListView({
                 )}
             </Footer>
         </>
-    );
-}
-
-function LengthFields({
-    lengths,
-    value,
-    onChange,
-    lengthError,
-    endError,
-}: {
-    lengths: RestrictionPanelData['lengths'];
-    value: Choice;
-    onChange: (value: Choice) => void;
-    lengthError?: string;
-    endError?: string;
-}) {
-    const { t } = usePanelTranslation();
-
-    return (
-        <div className="grid gap-3 @md:grid-cols-2">
-            <FormField
-                label={t('restriction.panel.length')}
-                error={lengthError}
-                required
-            >
-                {(field) => (
-                    <NativeSelect
-                        {...field}
-                        value={value.length}
-                        onChange={(event) =>
-                            onChange({ ...value, length: event.target.value })
-                        }
-                    >
-                        {lengths.map((length) => (
-                            <option key={length.value} value={length.value}>
-                                {length.label}
-                            </option>
-                        ))}
-                    </NativeSelect>
-                )}
-            </FormField>
-            {value.length === 'custom' && (
-                <FormField
-                    label={t('restriction.panel.ends_at')}
-                    error={endError}
-                    required
-                >
-                    {(field) => (
-                        <DateField
-                            {...field}
-                            time
-                            end
-                            value={value.ends_at}
-                            onChange={(ends_at) =>
-                                onChange({ ...value, ends_at })
-                            }
-                        />
-                    )}
-                </FormField>
-            )}
-        </div>
     );
 }
 

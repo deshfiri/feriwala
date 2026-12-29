@@ -2,7 +2,9 @@
 
 namespace App\Http\Middleware;
 
+use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Enums\OnboardingStep;
+use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Account\OnboardingProgress;
 use App\Domain\Account\OnboardingState;
 use App\Models\User;
@@ -45,7 +47,7 @@ class EnsureOnboardingStepIsOpen
         $user = $request->user();
         $account = $user instanceof User ? $user->businessAccount : null;
 
-        if ($account === null || $account->isActivated()) {
+        if ($account === null || $account->isActivated() || $this->verifiesAgainWhileSuspended($account, $guarded)) {
             return $next($request);
         }
 
@@ -69,5 +71,16 @@ class EnsureOnboardingStepIsOpen
         return redirect()
             ->to($this->progress->nextUrl($account))
             ->with('info', $message);
+    }
+
+    /**
+     * An account suspended after it was activated is not being set up either, and
+     * sending the verification it owes is how the suspension ends (D147).
+     */
+    protected function verifiesAgainWhileSuspended(BusinessAccount $account, OnboardingStep $step): bool
+    {
+        return $step === OnboardingStep::Kyc
+            && $account->status === AccountStatus::Suspended
+            && $account->activated_at !== null;
     }
 }

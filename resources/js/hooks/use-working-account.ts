@@ -31,3 +31,18 @@ export function useWorkingAccount(): AccountContext | null {
 
     return isWorkingAccount(account) ? account : null;
 }
+
+/**
+ * The business whose menu the shell draws. Null for Banij's own staff who also
+ * own a suspended or closed one (D147, D148): they have only the admin panel's
+ * menu. Anybody else's shell is marked `panelRestriction` by the server, and
+ * keeps the business with the menu of an account still being set up.
+ */
+export function usePanelAccount(): AccountContext | null {
+    const account = useWorkingAccount();
+    const { panelRestriction } = usePage().props;
+    const shut =
+        account?.status === 'suspended' || account?.status === 'closed';
+
+    return shut && !panelRestriction ? null : account;
+}

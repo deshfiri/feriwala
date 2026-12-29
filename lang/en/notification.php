@@ -192,6 +192,21 @@ return [
             'description' => 'Contact support to find out what is needed to restore access.',
         ],
 
+        'account.suspension_changed' => [
+            'title' => 'Your suspension has changed',
+            'description' => 'Your account stays suspended until our team lifts it. Contact support if you have a question.',
+        ],
+
+        'account.closed' => [
+            'title' => 'Your account has been closed',
+            'description' => 'It can no longer be used. Your records are kept. Contact support if you think this is a mistake.',
+        ],
+
+        'account.reopened' => [
+            'title' => 'Your account is open again',
+            'description' => 'It has been reopened with all of its records.',
+        ],
+
         'identity.new_device_sign_in' => [
             'title' => 'A new device signed in',
             'description' => 'If this was not you, change your password and sign out the other devices.',
@@ -327,6 +342,11 @@ return [
             'description' => 'Contact support to find out what is needed to restore access.',
         ],
 
+        'supplier.suspension_changed' => [
+            'title' => 'Your Vendor suspension has changed',
+            'description' => 'Your account stays suspended until our team lifts it. Contact support if you have a question.',
+        ],
+
         'supplier.account_created' => [
             'title' => 'A Banij Vendor account has been opened for you',
             'description' => 'Sign in with your email address or mobile number and the password our team gave you. If you have not received a password yet, use the set-password link we sent separately.',
@@ -369,8 +389,13 @@ return [
         ],
 
         'supplier.deactivated' => [
-            'title' => 'Your Vendor account has been deactivated',
-            'description' => 'You can no longer sign in to the Vendor panel. Contact support if you think this is a mistake.',
+            'title' => 'Your Vendor account has been closed',
+            'description' => 'It can no longer be used. Your records are kept. Contact support if you think this is a mistake.',
+        ],
+
+        'supplier.reopened' => [
+            'title' => 'Your Vendor account is open again',
+            'description' => 'It has been reopened with all of its records.',
         ],
 
         'supplier.document_expiring' => [

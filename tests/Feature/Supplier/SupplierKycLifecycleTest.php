@@ -218,10 +218,10 @@ test('suspension and reactivation require a reason, rejection does not', functio
     expect($approved->refresh()->status)->toBe(SupplierStatus::Suspended);
     Notification::assertSentTo($approved, SupplierSuspended::class);
 
-    // A suspended Supplier keeps its login but loses every operational route.
+    // A suspended Supplier keeps its login, and only sees that it is suspended (D147).
     supplierTestSignIn($approved);
-    $this->get(route('supplier.dashboard'))->assertOk();
-    $this->get(route('supplier.listings.index'))->assertForbidden();
+    $this->get(route('supplier.dashboard'))->assertRedirect(route('supplier.restricted'));
+    $this->get(route('supplier.listings.index'))->assertRedirect(route('supplier.restricted'));
 
     $this->actingAs($staff)->post(route('admin.suppliers.reactivation.store', $approved), ['reason' => ''])->assertSessionHasErrors('reason');
     $this->post(route('admin.suppliers.reactivation.store', $approved), ['reason' => 'Complaint withdrawn.']);

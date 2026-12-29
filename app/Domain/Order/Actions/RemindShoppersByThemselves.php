@@ -41,7 +41,7 @@ class RemindShoppersByThemselves
 
         $sent = 0;
 
-        Website::query()->where('keeps_unfinished_orders', true)->where('reminds_unfinished_orders', true)->orderBy('id')->each(function (Website $website) use ($now, &$sent): void {
+        Website::query()->ofOpenAccounts()->where('keeps_unfinished_orders', true)->where('reminds_unfinished_orders', true)->orderBy('id')->each(function (Website $website) use ($now, &$sent): void {
             $left = self::A_DAY - UnfinishedOrder::query()->where('website_id', $website->id)
                 ->where('sms_by_itself', true)->where('sms_sent_at', '>=', $now->startOfDay())->count();
 

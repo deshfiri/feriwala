@@ -71,7 +71,7 @@ class AuthenticateStorefrontRequest
 
         /** @var WebsiteCredential|null $credential */
         $credential = WebsiteCredential::query()
-            ->with('website')
+            ->with('website.businessAccount')
             ->where('key_id', $authorization['key_id'])
             ->first();
 
@@ -174,16 +174,19 @@ class AuthenticateStorefrontRequest
      *
      * A shop being built needs its catalogue to build against, and one under
      * maintenance is being worked on; a suspended, disabled, lapsed or closed
-     * one is not served and its credentials stop working with it.
+     * one is not served and its credentials stop working with it. Nor is any
+     * website of a partner whose account is closed (D148): its own status stays
+     * as it was, so reopening the account brings it straight back.
      */
     protected function websiteIsServing(Website $website): bool
     {
-        return $website->status->isLive()
-            || in_array($website->status, [
-                WebsiteStatus::Development,
-                WebsiteStatus::ApiConnectionPending,
-                WebsiteStatus::Maintenance,
-            ], true);
+        return ! $website->businessAccount->isClosed()
+            && ($website->status->isLive()
+                || in_array($website->status, [
+                    WebsiteStatus::Development,
+                    WebsiteStatus::ApiConnectionPending,
+                    WebsiteStatus::Maintenance,
+                ], true));
     }
 
     /**

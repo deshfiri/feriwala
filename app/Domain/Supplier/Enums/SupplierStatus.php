@@ -64,6 +64,7 @@ enum SupplierStatus: string implements TransitionableState
             // Suspension is reversible, exactly as D22 makes it for accounts.
             self::Suspended => [self::Approved, self::Closed],
 
+            // Only staff open one again, through ReopenSupplier (D148).
             self::Closed => [],
         };
     }

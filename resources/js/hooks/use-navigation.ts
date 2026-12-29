@@ -56,6 +56,7 @@ import {
     Settings,
     Settings2,
     Share2,
+    ShieldAlert,
     ShieldCheck,
     ShoppingBag,
     ShoppingCart,
@@ -80,9 +81,10 @@ import {
 } from 'lucide-react';
 
 import { useTranslation } from '@/hooks/use-translation';
-import { useWorkingAccount } from '@/hooks/use-working-account';
+import { usePanelAccount } from '@/hooks/use-working-account';
 import { lockRestrictedEntries } from '@/lib/restrictions';
 import { dashboard } from '@/routes';
+import { restricted as accountStatus } from '@/routes/account';
 import { index as addresses } from '@/routes/addresses';
 import { index as allocatedStock } from '@/routes/allocated-stock';
 import {
@@ -219,7 +221,10 @@ export function useNavigation(): {
     const { t } = useTranslation();
 
     const permissions = page.props.permissions ?? {};
-    const account = useWorkingAccount();
+    const account = usePanelAccount();
+    // Suspended or closed: the menu of setting up, headed by the account's own
+    // status. Every page but support leads there (D147, D148).
+    const restricted = Boolean(page.props.panelRestriction);
 
     // The one Returns, Exchanges & Damages workspace is for whoever may see any
     // of the three kinds of case (D35).
@@ -303,7 +308,7 @@ export function useNavigation(): {
      * settings. The routes refuse everything else either way; this keeps the
      * sidebar from offering doors that only lead back to the stepper.
      */
-    const settingUp = account?.isActivated === false;
+    const settingUp = restricted || account?.isActivated === false;
     const settingsItems: NavItem[] = [
         {
             title: t('nav.profile'),
@@ -342,6 +347,16 @@ export function useNavigation(): {
                                         title: t('nav.support'),
                                         href: partnerSupport(),
                                         icon: LifeBuoy,
+                                    },
+                                ]
+                              : []),
+                          ...(restricted
+                              ? [
+                                    {
+                                        title: t('nav.learning_center'),
+                                        href: learningCenter(),
+                                        icon: GraduationCap,
+                                        footer: true,
                                     },
                                 ]
                               : []),
@@ -908,17 +923,23 @@ export function useNavigation(): {
         {
             label: t('nav.groups.overview'),
             items: [
-                settingUp
+                restricted
                     ? {
-                          title: t('nav.account_setup'),
-                          href: onboardingStatus(),
-                          icon: ListChecks,
+                          title: t('account.panel_restricted.menu'),
+                          href: accountStatus(),
+                          icon: ShieldAlert,
                       }
-                    : {
-                          title: t('nav.dashboard'),
-                          href: account ? dashboard() : adminDashboard(),
-                          icon: LayoutGrid,
-                      },
+                    : settingUp
+                      ? {
+                            title: t('nav.account_setup'),
+                            href: onboardingStatus(),
+                            icon: ListChecks,
+                        }
+                      : {
+                            title: t('nav.dashboard'),
+                            href: account ? dashboard() : adminDashboard(),
+                            icon: LayoutGrid,
+                        },
             ],
         },
         ...partnerGroups,

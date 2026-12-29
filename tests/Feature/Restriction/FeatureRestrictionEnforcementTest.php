@@ -209,7 +209,7 @@ it('leaves a suspended account as suspension has it', function () {
 
     $this->actingAs($this->owner)
         ->get(route('content-library.index'))
-        ->assertRedirect(route('onboarding.status'));
+        ->assertRedirect(route('account.restricted'));
 });
 
 describe('a vendor', function () {

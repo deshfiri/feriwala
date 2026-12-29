@@ -28,6 +28,8 @@ export type ReasonContext =
     | 'sign_in_unlock'
     | 'account_suspend'
     | 'account_reactivate'
+    | 'account_close'
+    | 'account_reopen'
     | 'activation_hold'
     | 'activation_corrections'
     | 'activation_suspend'
@@ -266,6 +268,18 @@ export const REASON_PRESETS: Record<ReasonContext, string[]> = {
         'appeal_accepted',
         'verification_completed',
         'suspended_by_mistake',
+    ],
+    account_close: [
+        'requested_by_owner',
+        'duplicate_account',
+        'policy_violation',
+        'fraud_suspected',
+    ],
+    account_reopen: [
+        'requested_by_owner',
+        'appeal_accepted',
+        'issue_resolved',
+        'closed_by_mistake',
     ],
     activation_hold: [
         'awaiting_payment_confirmation',
@@ -850,6 +864,8 @@ export const SECURITY_REASON_CONTEXTS: ReasonContext[] = [
     'sign_in_unlock',
     'account_suspend',
     'account_reactivate',
+    'account_close',
+    'account_reopen',
     'restriction_apply',
     'restriction_change',
     'activation_hold',

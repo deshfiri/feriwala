@@ -11,7 +11,6 @@ import { Head } from '@inertiajs/react';
 import {
     Activity,
     BadgeCheck,
-    Ban,
     Building2,
     CalendarDays,
     ExternalLink,
@@ -20,9 +19,7 @@ import {
     Lock,
     Package,
     Pencil,
-    RotateCcw,
     ShieldCheck,
-    XCircle,
 } from 'lucide-react';
 import { useState } from 'react';
 import CompleteSupplierDialog from './complete-supplier-dialog';
@@ -51,15 +48,18 @@ import SubmittedKycSection, {
 import { evidenceValue as kycEvidenceValue } from '@/routes/admin/suppliers/kyc';
 import { show as kycDocument } from '@/routes/admin/suppliers/kyc/documents';
 import type { PlaceForm } from '@/components/address-book/banij-address-fields';
-import {
-    VendorDeactivateDialog,
-    VendorStatusDialog,
-} from './vendor-action-dialogs';
 import type {
     AuditRow,
     SupplierNoteRow,
     SupplierProfile,
 } from './onboarding-sections';
+import ClosureCard, {
+    type UnsettledItem,
+} from '@/components/admin/closure-card';
+import SuspensionControls, {
+    SuspensionEnd,
+    type Suspension,
+} from '@/components/admin/suspension-controls';
 import AccountSummary from '@/components/admin/account-summary';
 import KycStandingCard, {
     type KycStanding,
@@ -78,6 +78,11 @@ import { useUrlTab } from '@/hooks/use-url-tab';
 import type { StatusTone } from '@/lib/status';
 import ManagedSupplierController from '@/actions/App/Http/Controllers/Admin/ManagedSupplierController';
 import { index } from '@/routes/admin/suppliers';
+import { store as reactivate } from '@/routes/admin/suppliers/reactivation';
+import {
+    store as suspend,
+    update as changeSuspension,
+} from '@/routes/admin/suppliers/suspension';
 import type { SupplierProductsState } from '@/types';
 import AssignedProductsSection from './assigned-products-section';
 
@@ -104,6 +109,10 @@ type Props = {
         can_upload_kyc_document: boolean;
         can_suspend: boolean;
         can_reactivate: boolean;
+        /** Another end for the suspension it is under (D149). */
+        can_change_suspension: boolean;
+        /** Opening a closed account again (D148). */
+        can_reopen: boolean;
         /** Stopping single features, changing or ending that (D137). */
         can_restrict?: boolean;
         kyc_verified_at?: string | null;
@@ -131,6 +140,10 @@ type Props = {
     kyc_fill?: KycFill | null;
     /** Email/mobile standing, including what staff confirmed by hand. */
     contact: ContactState;
+    /** Until when it is suspended, and the lengths to choose from (D149). */
+    suspension: Suspension;
+    /** What has to be settled before it may be closed (D148). */
+    unsettled: UnsettledItem[];
     /** Features stopped without suspending, and their history (D137). */
     restrictions?: RestrictionPanelData | null;
     /** Staff-only: Products this Supplier has; null without product_supplier.view. */
@@ -160,6 +173,8 @@ export default function AdminSupplierShow({
     kyc_fill: kycFill = null,
     kyc_awaits_decision = false,
     contact,
+    suspension,
+    unsettled,
     restrictions = null,
     assigned_products,
     status_history,
@@ -177,10 +192,6 @@ export default function AdminSupplierShow({
     const [editingPart, setEditingPart] = useState<VendorEditPart>('personal');
     const [restricting, setRestricting] = useState(false);
     const restrictedCount = restrictions?.in_force.length ?? 0;
-    const [statusChange, setStatusChange] = useState<
-        'suspend' | 'reactivate' | null
-    >(null);
-    const [deactivating, setDeactivating] = useState(false);
     const canEdit =
         supplier.can_edit &&
         profile_form !== null &&
@@ -234,6 +245,7 @@ export default function AdminSupplierShow({
                                 tone={supplier.status_tone}
                                 label={supplier.status_label}
                             />
+                            <SuspensionEnd suspension={suspension} />
                             {/* Beside the status, never in its place (D137). */}
                             <RestrictedPill
                                 count={restrictedCount}
@@ -276,41 +288,20 @@ export default function AdminSupplierShow({
                                         {t('restriction.panel.action')}
                                     </Button>
                                 )}
-                            {supplier.can_suspend && (
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => setStatusChange('suspend')}
-                                    data-test="open-vendor-suspend"
-                                >
-                                    <Ban aria-hidden="true" />
-                                    {t('supplier.admin.suppliers.suspend')}
-                                </Button>
-                            )}
-                            {supplier.can_reactivate && (
-                                <Button
-                                    size="sm"
-                                    onClick={() =>
-                                        setStatusChange('reactivate')
-                                    }
-                                    data-test="open-vendor-reactivate"
-                                >
-                                    <RotateCcw aria-hidden="true" />
-                                    {t('supplier.admin.suppliers.reactivate')}
-                                </Button>
-                            )}
-                            {supplier.can_deactivate && (
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                    onClick={() => setDeactivating(true)}
-                                    data-test="open-vendor-deactivate"
-                                >
-                                    <XCircle aria-hidden="true" />
-                                    {t('supplier.onboarding.deactivate')}
-                                </Button>
-                            )}
+                            <SuspensionControls
+                                can={{
+                                    suspend: supplier.can_suspend,
+                                    change: supplier.can_change_suspension,
+                                    reactivate: supplier.can_reactivate,
+                                }}
+                                forms={{
+                                    suspend: suspend.form(supplier.id),
+                                    change: changeSuspension.form(supplier.id),
+                                    reactivate: reactivate.form(supplier.id),
+                                }}
+                                noteName="note"
+                                suspension={suspension}
+                            />
                             {supplier.can_complete && (
                                 <Button
                                     size="sm"
@@ -501,6 +492,25 @@ export default function AdminSupplierShow({
                     />
 
                     <SecuritySection supplier={supplier} />
+
+                    {/* Last on purpose, and only here (owner, 2026-12-29). */}
+                    {(supplier.can_deactivate || supplier.can_reopen) && (
+                        <ClosureCard
+                            closed={supplier.can_reopen}
+                            holder="vendor"
+                            unsettled={unsettled}
+                            form={
+                                supplier.can_reopen
+                                    ? ManagedSupplierController.reopen.form(
+                                          supplier.id,
+                                      )
+                                    : ManagedSupplierController.deactivate.form(
+                                          supplier.id,
+                                      )
+                            }
+                            noteName="note"
+                        />
+                    )}
                 </SectionTabPanel>
 
                 <SectionTabPanel tab="activity" active={tab}>
@@ -583,23 +593,6 @@ export default function AdminSupplierShow({
                             }),
                         remove: removeRestrictions.url(supplier.id),
                     }}
-                />
-            )}
-
-            {(supplier.can_suspend || supplier.can_reactivate) && (
-                <VendorStatusDialog
-                    supplierId={supplier.id}
-                    mode={statusChange ?? 'suspend'}
-                    open={statusChange !== null}
-                    onOpenChange={(open) => !open && setStatusChange(null)}
-                />
-            )}
-
-            {supplier.can_deactivate && (
-                <VendorDeactivateDialog
-                    supplierId={supplier.id}
-                    open={deactivating}
-                    onOpenChange={setDeactivating}
                 />
             )}
 

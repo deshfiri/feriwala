@@ -22,8 +22,9 @@ test('a vendor\'s profile says where the vendor stands and since when', function
             ->where('profile.member_since', $supplier->created_at->toIso8601String()));
 });
 
-test('a suspended vendor sees it in the pill\'s tone, not only its words', function () {
-    supplierTestSignIn(Supplier::factory()->create(['status' => SupplierStatus::Suspended]));
+test('a rejected vendor sees it in the pill\'s tone, not only its words', function () {
+    // One suspended has no profile page to see it on (D147).
+    supplierTestSignIn(Supplier::factory()->create(['status' => SupplierStatus::Rejected]));
 
     $this->get(route('supplier.profile.edit'))
         ->assertInertia(fn (Assert $page) => $page->where('profile.status.tone', 'danger'));

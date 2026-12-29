@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Supplier\Auth;
 
-use App\Domain\Supplier\Enums\SupplierStatus;
 use App\Domain\Supplier\SupplierLogin;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\RequireSupplierPassword;
@@ -43,8 +42,8 @@ class AuthenticatedSupplierSessionController extends Controller
 
     /**
      * A Supplier signs in with the email address or the mobile number on the
-     * account. Failures are throttled exactly as the main sign-in is, and a
-     * deactivated account is refused even with the right password.
+     * account. Failures are throttled exactly as the main sign-in is. A
+     * suspended or closed account signs in to the screen that says so (D148).
      */
     public function store(Request $request, SupplierLogin $logins, LoginRateLimiter $throttle, SteadyRefusal $steady): RedirectResponse
     {
@@ -70,10 +69,6 @@ class AuthenticatedSupplierSessionController extends Controller
 
             return $supplier;
         });
-
-        if ($supplier->status === SupplierStatus::Closed) {
-            throw ValidationException::withMessages(['email' => __('supplier.auth.deactivated')]);
-        }
 
         $throttle->clear($request);
 

@@ -65,10 +65,7 @@ class RestrictionPanel
                 'sensitive' => $feature->isSensitive(),
                 'in_force' => in_array($feature->value, $restricted, true),
             ], $this->options->offeredFor($subject)),
-            'lengths' => array_map(fn (RestrictionLength $length) => [
-                'value' => $length->value,
-                'label' => $length->label(),
-            ], RestrictionLength::cases()),
+            'lengths' => RestrictionLength::options(),
             'history' => $this->history(array_values($rows->map(fn (FeatureRestriction $row) => $row->id)->all())),
         ];
     }

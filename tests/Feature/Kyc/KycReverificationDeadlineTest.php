@@ -1,6 +1,8 @@
 <?php
 
 use App\Domain\Access\Enums\PlatformRole;
+use App\Domain\Account\Actions\EndSuspensionsThatRanOut;
+use App\Domain\Account\Actions\SuspendAccount;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Kyc\Actions\CancelKycReverification;
@@ -14,6 +16,7 @@ use App\Domain\Order\Models\Order;
 use App\Models\User;
 use App\Notifications\Account\AccountSuspended;
 use App\Notifications\Kyc\KycReverificationCancelled;
+use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\Notification;
 
@@ -95,6 +98,18 @@ describe('a deadline that passes', function () {
             ->where('to_status', AccountStatus::Suspended)->count())->toBe(1);
 
         Notification::assertSentTo($this->account->owner, AccountSuspended::class);
+    });
+
+    it('keeps an account suspended for a period from opening by itself (D149)', function () {
+        $round = kycDeadlineTestOverdueRound([KycConsequence::SuspendAfterDeadline]);
+        app(SuspendAccount::class)->handle($this->account, null, 'Investigating.', until: CarbonImmutable::now()->addDay());
+
+        expect(app(EnforceKycDeadline::class)->handle($round))->toBeTrue()
+            ->and($this->account->refresh()->suspended_until)->toBeNull();
+
+        $this->travel(2)->days();
+        app(EndSuspensionsThatRanOut::class)->sweep();
+        expect($this->account->refresh()->status)->toBe(AccountStatus::Suspended);
     });
 
     it('leaves a warning-only account trading', function () {

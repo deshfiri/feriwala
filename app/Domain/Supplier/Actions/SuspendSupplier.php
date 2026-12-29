@@ -11,6 +11,7 @@ use App\Domain\Supplier\Models\Supplier;
 use App\Http\Middleware\EnsureSupplierIsOperational;
 use App\Notifications\Supplier\SupplierSuspended;
 use App\Support\StatusHistory\StatusChange;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\DatabaseManager;
 use InvalidArgumentException;
 
@@ -30,13 +31,16 @@ class SuspendSupplier
         protected DatabaseManager $database,
     ) {}
 
-    public function handle(Supplier $supplier, int $decidedBy, string $reason, ?string $userVisibleNote = null): Supplier
+    /**
+     * @param  CarbonImmutable|null  $until  when it ends by itself (D149); null until it is lifted
+     */
+    public function handle(Supplier $supplier, int $decidedBy, string $reason, ?string $userVisibleNote = null, ?CarbonImmutable $until = null): Supplier
     {
         if (trim($reason) === '') {
             throw new InvalidArgumentException('Suspending a Vendor requires a recorded reason.');
         }
 
-        $locked = $this->database->transaction(function () use ($supplier, $decidedBy, $reason, $userVisibleNote) {
+        $locked = $this->database->transaction(function () use ($supplier, $decidedBy, $reason, $userVisibleNote, $until) {
             /** @var Supplier $locked */
             $locked = Supplier::query()->lockForUpdate()->findOrFail($supplier->id);
 
@@ -44,7 +48,7 @@ class SuspendSupplier
                 throw new InvalidArgumentException('Only an approved Vendor can be suspended.');
             }
 
-            $locked->transitionWithHistory(
+            $locked->forceFill(['suspended_until' => $until])->transitionWithHistory(
                 SupplierStatus::Suspended,
                 new StatusChange(actorId: $decidedBy, reason: $reason, publicNote: $userVisibleNote),
                 ['source' => SupplierStatusChangeSource::Staff],
@@ -56,7 +60,7 @@ class SuspendSupplier
                 auditableType: Supplier::class,
                 auditableId: $locked->id,
                 before: ['status' => SupplierStatus::Approved->value],
-                after: ['status' => SupplierStatus::Suspended->value],
+                after: ['status' => SupplierStatus::Suspended->value, 'suspended_until' => $until?->toIso8601String()],
                 reason: $reason,
                 note: $userVisibleNote,
                 module: PermissionModule::Supplier->value,
@@ -66,7 +70,7 @@ class SuspendSupplier
             return $locked;
         });
 
-        $locked->notify((new SupplierSuspended($userVisibleNote))->locale($locked->locale));
+        $locked->notify((new SupplierSuspended($userVisibleNote, $until))->locale($locked->locale));
 
         return $locked;
     }

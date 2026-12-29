@@ -7,6 +7,7 @@ use App\Domain\Account\Enums\UserStatus;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Account\Models\BusinessAccountStatusChange;
 use App\Support\StateMachine\Exceptions\IllegalStateTransition;
+use Closure;
 use Illuminate\Database\DatabaseManager;
 
 /**
@@ -36,12 +37,28 @@ class ChangeAccountStatus
      */
     public function handle(BusinessAccount $account, AccountStatusChange $change): BusinessAccountStatusChange
     {
-        return $this->database->transaction(function () use ($account, $change) {
+        return $this->record($account, $change, fn () => $account->transitionTo($change->to));
+    }
+
+    /**
+     * Out of Closed, which nothing else may leave (D148). For {@see ReopenAccount}.
+     *
+     * @throws IllegalStateTransition
+     */
+    public function reopen(BusinessAccount $account, AccountStatusChange $change): BusinessAccountStatusChange
+    {
+        return $this->record($account, $change, fn () => $account->reopenTo($change->to));
+    }
+
+    /**
+     * @param  Closure(): BusinessAccount  $move  throws when the move is not legal, before anything is written
+     */
+    protected function record(BusinessAccount $account, AccountStatusChange $change, Closure $move): BusinessAccountStatusChange
+    {
+        return $this->database->transaction(function () use ($account, $change, $move) {
             $from = $account->status;
 
-            // Throws when the move is not declared legal, before anything is
-            // written.
-            $account->transitionTo($change->to);
+            $move();
 
             if ($change->to->isActivated() && $account->activated_at === null) {
                 $account->activated_at = now();

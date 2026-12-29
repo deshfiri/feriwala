@@ -6,6 +6,8 @@ use App\Concerns\HasPartnerNumber;
 use App\Concerns\HasPublicId;
 use App\Concerns\HasSlug;
 use App\Concerns\HasStateMachine;
+use App\Concerns\ReopensWhenClosed;
+use App\Concerns\SuspendsForAPeriod;
 use App\Domain\Account\Enums\AccountRole;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Enums\AccountType;
@@ -103,7 +105,7 @@ use Illuminate\Support\Carbon;
 class BusinessAccount extends Model
 {
     /** @use HasFactory<BusinessAccountFactory> */
-    use HasFactory, HasPartnerNumber, HasStateMachine, SoftDeletes;
+    use HasFactory, HasPartnerNumber, HasStateMachine, ReopensWhenClosed, SoftDeletes, SuspendsForAPeriod;
 
     /*
      * Both traits offer a route key. The public id wins: it is opaque, stable,
@@ -308,6 +310,12 @@ class BusinessAccount extends Model
     public function directReferrals(): HasMany
     {
         return $this->hasMany(AccountReferral::class, 'referrer_account_id');
+    }
+
+    /** Closed by staff (D18, D148): every service to it stops until they reopen it. */
+    public function isClosed(): bool
+    {
+        return $this->status === AccountStatus::Closed;
     }
 
     public function isActivated(): bool

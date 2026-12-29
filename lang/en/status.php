@@ -186,7 +186,7 @@ return [
         'approved' => 'Active',
         'rejected' => 'Rejected',
         'suspended' => 'Suspended',
-        'closed' => 'Deactivated',
+        'closed' => 'Closed',
     ],
 
     'listing' => [

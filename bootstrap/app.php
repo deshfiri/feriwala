@@ -12,6 +12,7 @@ use App\Http\Middleware\EnsureBusinessAccountIsActivated;
 use App\Http\Middleware\EnsureFeatureIsNotRestricted;
 use App\Http\Middleware\EnsureIdentityHasPlatformAccess;
 use App\Http\Middleware\EnsureOnboardingStepIsOpen;
+use App\Http\Middleware\EnsurePanelIsOpen;
 use App\Http\Middleware\EnsurePlatformStaff;
 use App\Http\Middleware\EnsureSupplierIsOperational;
 use App\Http\Middleware\EnsureSupplierPasswordIsFresh;
@@ -196,10 +197,12 @@ return Application::configure(basePath: dirname(__DIR__))
              * The Supplier domain's own funnel gate (D25): only an approved,
              * un-suspended Supplier may reach operational Supplier routes
              * (listing submission, rates, stock). Applied per-route, inside
-             * `auth:supplier`, never globally — a Draft or Suspended Supplier
-             * still needs `supplier.dashboard` to see their own status.
+             * `auth:supplier`, never globally — a Draft Supplier still needs
+             * `supplier.dashboard` to see their own status. A suspended or closed
+             * one is led to the screen that says so before this is asked (D147).
              */
             'supplier.operational' => EnsureSupplierIsOperational::class,
+            'panel.open' => EnsurePanelIsOpen::class,
             'supplier.password-fresh' => EnsureSupplierPasswordIsFresh::class,
 
             /*

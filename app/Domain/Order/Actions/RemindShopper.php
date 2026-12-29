@@ -67,7 +67,7 @@ class RemindShopper
 
             $url = $kept->resume_url;
 
-            if ($url === null || ! $kept->website->status->isLive()) {
+            if ($url === null || ! $kept->website->status->isLive() || $kept->website->businessAccount->isClosed()) {
                 throw UnfinishedOrderRefused::because('no_link');
             }
 

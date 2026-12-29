@@ -176,7 +176,7 @@ return [
         'approved' => 'সক্রিয়',
         'rejected' => 'প্রত্যাখ্যাত',
         'suspended' => 'স্থগিত',
-        'closed' => 'নিষ্ক্রিয়',
+        'closed' => 'বন্ধ',
     ],
 
     'listing' => [

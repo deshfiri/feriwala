@@ -52,7 +52,7 @@ class PublishWebsiteEvent
         // and restored (contract §7.1); nothing else goes to a shop not served.
         $aboutTheWebsite = in_array($event, [WebhookEvent::WebsiteSuspended, WebhookEvent::WebsiteRestored], true);
 
-        if (! $aboutTheWebsite && ! $website->status->acceptsSync()) {
+        if (! $aboutTheWebsite && ! $website->acceptsSync()) {
             return null;
         }
 

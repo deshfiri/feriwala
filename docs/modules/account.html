@@ -20,7 +20,7 @@
         <li><strong>§5.3</strong> the twenty-two account statuses, status history, suspension and reactivation.</li>
         <li><strong>§6</strong> identity status (lock, suspend, close a login) as a separate question from business status.</li>
         <li><strong>§8.1 / D1</strong> staff inside an account: one owner, owner and managers invite staff, staff limit comes from the package.</li>
-        <li><strong>D18</strong> closed accounts are preserved, never reopened; <strong>D23</strong> identity versus business account; <strong>D27</strong> automatic activation once conditions are met, with a manual hold as the exception; <strong>D22</strong> activation readiness.</li>
+        <li><strong>D18</strong> closed accounts are preserved; <strong>D148</strong> authorised staff may close and reopen one; <strong>D149</strong> a suspension may last for a period and end by itself; <strong>D147</strong> what a suspended or closed account sees; <strong>D23</strong> identity versus business account; <strong>D27</strong> automatic activation once conditions are met, with a manual hold as the exception; <strong>D22</strong> activation readiness.</li>
         <li>Account deletion requests and erasure (an account is anonymised into a tombstone, not deleted).</li>
     </ul>
     <p>Who uses it: the <strong>partner</strong> (owner, manager, staff) works inside the account; <strong>platform staff</strong> review, activate, suspend and create accounts from <code>/admin</code>; the <strong>system</strong> activates accounts automatically when payment settles or KYC is approved.</p>
@@ -165,7 +165,7 @@
         <tr><td><code>temporarily_restricted</code></td><td>Approval</td><td>active, temporarily_disabled, suspended, closed</td></tr>
         <tr><td><code>temporarily_disabled</code></td><td>Approval</td><td>active, suspended, closed</td></tr>
         <tr><td><code>suspended</code></td><td>Approval</td><td>active, closed</td></tr>
-        <tr><td><code>closed</code></td><td>Approval</td><td>none. Terminal (D18): preserved read-only, never reopened; a new relationship is a new account.</td></tr>
+        <tr><td><code>closed</code></td><td>Approval</td><td>none by itself. Everything is preserved (D18). Only authorised staff reopen it, to the status it held before (D148).</td></tr>
         </tbody>
     </table>
     <p>Predicates worth knowing, because they differ:</p>
@@ -184,7 +184,7 @@
         <li>KYC statuses: the <a href="kyc.html">KYC module</a> (<code>SubmitKyc</code>, <code>ReviewKyc</code>, <code>RequestKycResubmission</code>). Approval then also moves the account on to <code>package_selection_pending</code>.</li>
         <li><code>payment_pending</code> onward: the Billing and Package modules; <code>AdvanceToApprovalGate</code> takes the intermediate <code>payment_verification_pending</code> step so the history shows the payment being received.</li>
         <li><code>approval_pending</code>: <code>EvaluateActivationReadiness</code>. <code>active</code>: <code>ActivateAccount</code>.</li>
-        <li><code>suspended</code>: <code>SuspendAccount</code>; back to <code>active</code>: <code>ReactivateAccount</code>.</li>
+        <li><code>suspended</code>: <code>SuspendAccount</code>, for a period or until lifted (<code>suspended_until</code>, D149); back to <code>active</code>: <code>ReactivateAccount</code>, by staff or by <code>EndSuspensionsThatRanOut</code> every minute once the period is over. <code>ChangeSuspensionEnd</code> gives one in force another end.</li>
         <li><code>temporarily_restricted</code>: the KYC deadline sweep (<code>EnforceKycDeadline</code>), when enabled.</li>
         <li><code>package_renewal_due</code>, <code>package_expired</code>, <code>low_wallet_balance</code>, <code>wallet_topup_required</code>: set by the Package and Wallet modules (the scheduler has <code>SweepSubscriptionLifecycle</code>; the wallet has <code>EnforceBalanceRules</code> and <code>RestoreWalletServices</code>). Not traced in detail here.</li>
         <li><code>closed</code>: <code>EraseAccount</code> (through <code>ChangeAccountStatus</code>, only when the machine allows it from the current status).</li>
@@ -197,7 +197,7 @@
         <tr><td><code>active</code></td><td>May sign in and use whatever roles and account allow.</td><td>locked, suspended, closed</td></tr>
         <tr><td><code>locked</code></td><td>Security control (failed attempts, suspicious sign-in). Reversible without anyone judging the person.</td><td>active, suspended, closed</td></tr>
         <tr><td><code>suspended</code></td><td>Administrator's decision. No access anywhere, admin included.</td><td>active, closed</td></tr>
-        <tr><td><code>closed</code></td><td>Terminal (D18).</td><td>none</td></tr>
+        <tr><td><code>closed</code></td><td>Closed by staff once everything is settled, everything preserved (D18, D148).</td><td>none by itself; <code>ReopenAccount</code> only</td></tr>
         </tbody>
     </table>
     <p><code>permitsAccess()</code> is true only for <code>active</code>. <code>EnsureIdentityHasPlatformAccess</code> asks <code>User::hasPlatformAccess()</code> on every web request, signs a refused identity out (so the suspension holds even if a route forgets the gate), and lets only <code>logout</code>, <code>locale.</code> and <code>suspended</code> through. There is deliberately no <code>admin.*</code> exemption and no <code>password.</code> route: someone suspended does not get to reset their way back in.</p>
@@ -298,6 +298,7 @@
         <tr><td><code>accounts.show</code></td><td>GET <code>/admin/accounts/{account}</code></td><td><code>AccountController@show</code> (<code>viewDossier</code>)</td></tr>
         <tr><td><code>accounts.complete-manually</code></td><td>POST <code>/admin/accounts/{account}/complete-manually</code></td><td><code>AccountController@completeManually</code></td></tr>
         <tr><td><code>accounts.suspend</code>, <code>accounts.reactivate</code></td><td>POST <code>/admin/accounts/{account}/suspend</code>, <code>/reactivate</code></td><td><code>AccountController</code></td></tr>
+        <tr><td><code>accounts.suspension.update</code></td><td>PUT <code>/admin/accounts/{account}/suspension</code></td><td><code>AccountController::changeSuspension</code>: another end for a suspension in force (D149); <code>suspendTrading</code></td></tr>
         <tr><td><code>accounts.setup-link.store</code>, <code>.destroy</code></td><td>POST/DELETE <code>/admin/accounts/{account}/setup-link</code></td><td><code>ManagedAccountController</code></td></tr>
         <tr><td><code>accounts.verify-contact</code></td><td>POST <code>/admin/accounts/{account}/verify-contact</code></td><td><code>ManagedAccountController@verifyContact</code></td></tr>
         <tr><td><code>accounts.account-type.update</code></td><td>POST <code>/admin/accounts/{account}/account-type</code></td><td><code>ManagedAccountController@changeAccountType</code></td></tr>
@@ -394,7 +395,8 @@
         <li><strong>One owner, one account, one membership per person</strong> (D1), enforced by unique indexes on <code>owner_id</code> and on <code>business_account_members.user_id</code>. An invitee who already works somewhere is refused; there is no account switcher.</li>
         <li><strong>Solo accounts see no staff concept</strong> (<code>BusinessAccount::isSolo()</code>): no switcher, no members list, no "team".</li>
         <li><strong>Identity versus business</strong> (D23): <code>UserStatus</code> gates everything including admin; <code>AccountStatus</code> gates trading only. A closed login's business is not automatically closed by <code>ChangeIdentityAccess</code> (only <code>EraseAccount</code> moves both).</li>
-        <li><strong><code>closed</code> is terminal</strong> (D18). Suspension is reversible and must not be used as a quiet substitute for closure.</li>
+        <li><strong>An account is closed only once nothing is open between Banij and the partner</strong> (D148): <code>PartnerSettlement</code> is the one list of what counts, asked by <code>CloseAccount</code> under the account's lock and shown on the partner's page. Something new that Banij or a partner can owe belongs in it.</li>
+        <li><strong><code>closed</code> is left only by <code>ReopenAccount</code></strong> (D148): no payment, check or sweep reopens an account. Suspension is reversible and must not be used as a quiet substitute for closure.</li>
         <li><strong>Reactivation is not activation.</strong> <code>ReactivateAccount</code> only returns a suspended account to <code>active</code>; it opens no wallet, starts no subscription, calculates no commission. It refuses any account that is not suspended.</li>
         <li><strong>Manual activation still works on a held account</strong>; a hold stops only the automatic path (D27).</li>
         <li><strong>The subscription term comes from what was bought</strong> (<code>$subscription-&gt;terms()</code>), not from the live package row, so editing <code>validity_days</code> between purchase and approval cannot shorten a paid year. The term starts at activation, not purchase.</li>

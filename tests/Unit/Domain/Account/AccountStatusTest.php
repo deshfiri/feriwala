@@ -164,7 +164,7 @@ describe('restriction and restoration', function () {
 });
 
 describe('closure', function () {
-    it('is terminal', function () {
+    it('leads nowhere by itself: only staff reopen an account (D148)', function () {
         expect(AccountStatus::Closed->isTerminal())->toBeTrue()
             ->and(AccountStatus::Closed->transitionsTo())->toBe([]);
     });

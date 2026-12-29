@@ -37,8 +37,14 @@ return [
         'admin.staff.*',
         'admin.identities.*',
         'admin.accounts.suspend',
+        'admin.accounts.suspension.update',
         'admin.activations.suspend',
         'admin.accounts.reactivate',
+        // Closing an account, and opening a closed one again (D148).
+        'admin.accounts.close',
+        'admin.accounts.reopen',
+        'admin.suppliers.deactivation.*',
+        'admin.suppliers.reopening.*',
         'admin.suppliers.suspension.*',
         'admin.suppliers.reactivation.*',
         // Stopping single features, changing or ending that (D137).

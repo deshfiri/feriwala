@@ -174,8 +174,11 @@ enum PermissionAction: string
     /** Setting someone's password, requiring a change at next sign-in, sending set-password links. */
     case ManageCredentials = 'manage_credentials';
 
-    /** Closing an account for good (it can no longer sign in). */
+    /** Closing a partner's or vendor's account: nothing in it can be used until it is reopened (D148). */
     case Deactivate = 'deactivate';
+
+    /** Opening a closed account again (D148). Its own verb: undoing it is a decision of its own. */
+    case Reopen = 'reopen';
 
     public function label(): string
     {
@@ -227,7 +230,8 @@ enum PermissionAction: string
             self::VerifyMobile => 'Verify mobile by hand',
             self::VerifyEmail => 'Verify email by hand',
             self::ManageCredentials => 'Manage credentials',
-            self::Deactivate => 'Deactivate',
+            self::Deactivate => 'Close account',
+            self::Reopen => 'Reopen closed account',
         };
     }
 
@@ -269,8 +273,9 @@ enum PermissionAction: string
             // A revision that changes what someone pays opens a payment or a
             // refund (D38): password, two factor and a reason, like a refund.
             self::ReviseFinancials,
-            // Closing a Supplier's account for good: a reason and a second factor.
+            // Closing an account, or opening a closed one: a reason and a second factor.
             self::Deactivate,
+            self::Reopen,
             self::Delete => true,
             default => false,
         };

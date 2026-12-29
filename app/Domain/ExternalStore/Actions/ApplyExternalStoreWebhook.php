@@ -52,7 +52,9 @@ class ApplyExternalStoreWebhook
 
         $store = $record->store;
 
-        if (! $store->status->isLive()) {
+        // Nor for a closed account (D148): the next sync after it is reopened
+        // brings in what the store took meanwhile.
+        if (! $store->status->isLive() || $store->businessAccount->isClosed()) {
             $this->finish($record, ExternalWebhookState::Ignored);
 
             return;

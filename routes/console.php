@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Account\Actions\EndSuspensionsThatRanOut;
 use App\Domain\Audit\Actions\PurgeAuditLogs;
 use App\Domain\Audit\Models\ErrorReport;
 use App\Domain\Backup\Actions\CheckDatabaseBackups;
@@ -912,3 +913,14 @@ Schedule::call(fn () => app(ExpireFeatureRestrictions::class)->sweep())
     ->onOneServer()
     ->withoutOverlapping()
     ->description('Close and announce feature restrictions that have run out (D137)');
+
+/*
+ * Partners and vendors suspended for a period that is over (D149): the account
+ * opens again, with its history, audit entry and notice.
+ */
+Schedule::call(fn () => app(EndSuspensionsThatRanOut::class)->sweep())
+    ->name('suspension-expiry')
+    ->everyMinute()
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Lift suspensions whose period is over (D149)');
