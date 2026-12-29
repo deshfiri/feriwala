@@ -14,6 +14,7 @@ use App\Domain\Order\Enums\ReturnProgress;
 use App\Domain\Order\Models\CourierReturn;
 use App\Domain\Order\Models\CourierReturnItem;
 use App\Domain\Order\Models\OrderDeliveryOutcome;
+use App\Domain\Order\Queries\BoughtVendorGoods;
 use App\Http\Controllers\Concerns\RunsCaseActions;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
@@ -71,6 +72,8 @@ class CourierReturnController extends Controller
                     'sku' => $item->orderItem->sku,
                     'source' => match (true) {
                         $item->orderItem->stockReservation?->isPartnerSourced() === true => 'partner',
+                        // Banij bought them, so they come back into its own warehouse (D131).
+                        BoughtVendorGoods::bought($item->orderItem)->isNotEmpty() => 'warehouse',
                         $item->orderItem->stockReservation?->isSupplierSourced() === true => 'vendor',
                         default => 'warehouse',
                     },

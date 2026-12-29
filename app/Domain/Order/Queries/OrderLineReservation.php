@@ -135,16 +135,27 @@ class OrderLineReservation
         return $own?->status === StockReservationStatus::Active ? collect([$own]) : self::waitingPartPicks($item);
     }
 
-    /** How many of the line's units are out with its parcel: all of them on its own hold, else what its part picks hold. */
+    /**
+     * How many of the line's units are out with its parcel: all of them on its own hold, else
+     * what its part picks hold and what Banij bought from vendors for it (D131). A vendor's
+     * own hold counts only what Banij approved of it.
+     */
     public static function unitsOut(OrderItem $item): int
     {
+        $bought = BoughtVendorGoods::unitsWithParcel($item);
         $parts = self::partPicks($item);
 
         if ($parts->isNotEmpty()) {
-            return (int) $parts->sum('quantity');
+            return min((int) $item->quantity, (int) $parts->sum('quantity') + $bought);
         }
 
-        return self::current($item)?->status === StockReservationStatus::Committed && ! self::wasGivenBack($item) ? (int) $item->quantity : 0;
+        $own = self::current($item);
+
+        if ($own?->status !== StockReservationStatus::Committed || self::wasGivenBack($item) || ($bought > 0 && $own->isSupplierSourced())) {
+            return $bought;
+        }
+
+        return (int) $item->quantity;
     }
 
     /**

@@ -29,7 +29,10 @@ use App\Domain\Order\Models\CourierReturnItem;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderDeliveryOutcome;
 use App\Domain\Order\Models\OrderItem;
+use App\Domain\Order\Queries\BoughtVendorGoods;
 use App\Domain\Order\Queries\OrderLineReservation;
+use App\Domain\Supplier\Actions\KeepApprovedGoods;
+use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
 use App\Domain\Supplier\SupplierStockLedger;
 use App\Models\User;
 use App\Support\Money\Money;
@@ -52,6 +55,10 @@ use InvalidArgumentException;
  * movement carries its own idempotency key, so a double submit moves nothing
  * twice. A line can never take in more units than went out, and when some
  * units did not come back staff must say what happened to them.
+ *
+ * **What Banij bought from a vendor is Banij's** (D131): it arrives in Banij's own
+ * warehouse, never in the vendor's stock, and the vendor keeps its pay
+ * ({@see takeInBought()}).
  *
  * **Units already back are never added again.** An order cancelled before its
  * parcel was closed with it (2026-12-17) had its units put back on sale and left
@@ -114,7 +121,7 @@ class ReceiveCourierReturn
 
             $this->takenFromParts = [];
             $items = $locked->items()->with('orderItem.stockReservation.partnerStock', 'orderItem.stockReservation.supplierStock', 'orderItem.stockReservation.item')->get();
-            $back = $items->filter(fn (CourierReturnItem $item) => OrderLineReservation::wasGivenBack($item->orderItem));
+            $back = $items->filter(fn (CourierReturnItem $item) => BoughtVendorGoods::nothingIsOut($item->orderItem));
 
             if ($order->cancelled_at !== null && $items->isNotEmpty() && $back->count() === $items->count()) {
                 return $this->close($locked, $actor, $note);
@@ -146,8 +153,7 @@ class ReceiveCourierReturn
             }
 
             foreach ($items->diff($back) as $item) {
-                $this->move($locked, $item, StockBucket::Available, $item->restocked_quantity, $actor);
-                $this->move($locked, $item, StockBucket::Damaged, $item->damaged_quantity, $actor);
+                $this->takeIn($locked, $item, $actor);
 
                 if ($item->damaged_quantity > 0 && $damageResponsibility !== null) {
                     $item->forceFill(['damage_responsibility' => $damageResponsibility->value])->save();
@@ -194,7 +200,8 @@ class ReceiveCourierReturn
     public static function leavesOut(CourierReturn $return): bool
     {
         return $return->items()->with('orderItem.stockReservation')->get()
-            ->contains(fn (CourierReturnItem $item) => OrderLineReservation::wasGivenBack($item->orderItem));
+            ->contains(fn (CourierReturnItem $item) => $item->restocked_quantity + $item->damaged_quantity === 0
+                && BoughtVendorGoods::nothingIsOut($item->orderItem));
     }
 
     /** Nothing in it is still out: its order was cancelled and the units are on sale again. */
@@ -367,12 +374,98 @@ class ReceiveCourierReturn
     }
 
     /**
-     * Take `$quantity` units of one line back into `$to`, from wherever the
-     * order's reservation drew them.
+     * One line's counted units go where they belong: those Banij bought from a vendor into
+     * Banij's warehouse, the rest to where the order took them from.
+     *
+     * The count does not say which units are whose. Units from a warehouse are counted
+     * first: they have to leave processing, while a bought one nobody counted is in no stock.
      *
      * @throws ReturnRefused
      */
-    protected function move(CourierReturn $return, CourierReturnItem $item, StockBucket $to, int $quantity, User $actor): void
+    protected function takeIn(CourierReturn $return, CourierReturnItem $item, User $actor): void
+    {
+        $vendorOrders = BoughtVendorGoods::withParcel($item->orderItem);
+
+        if ($vendorOrders->isEmpty()) {
+            $this->move($return, $item, StockBucket::Available, $item->restocked_quantity, $actor);
+            $this->move($return, $item, StockBucket::Damaged, $item->damaged_quantity, $actor);
+
+            return;
+        }
+
+        $bought = min($item->quantity_sent, BoughtVendorGoods::unitsWithParcel($item->orderItem));
+        $good = min($item->restocked_quantity, $item->quantity_sent - $bought);
+        $damaged = min($item->damaged_quantity, $item->quantity_sent - $bought - $good);
+
+        $this->move($return, $item, StockBucket::Available, $good, $actor);
+        $this->move($return, $item, StockBucket::Damaged, $damaged, $actor);
+
+        // Banij's own units were set aside for the line as well, and the vendor's went out in
+        // their place: whatever became of those, these never left the shelf.
+        if (BoughtVendorGoods::banijHoldStands($item->orderItem)) {
+            $this->move($return, $item, StockBucket::Available, $bought, $actor, neverLeft: true);
+        }
+
+        $this->takeInBought($vendorOrders, $return, $item, $item->restocked_quantity - $good, $item->damaged_quantity - $damaged, $actor);
+    }
+
+    /**
+     * Goods Banij bought were in no warehouse before, so they arrive in Banij's default one
+     * rather than leave processing: good units first, then damaged ones, never more of a
+     * vendor order than Banij approved.
+     *
+     * @param  Collection<int, SupplierFulfilmentCommitment>  $vendorOrders
+     *
+     * @throws ReturnRefused
+     */
+    protected function takeInBought(Collection $vendorOrders, CourierReturn $return, CourierReturnItem $item, int $good, int $damaged, User $actor): void
+    {
+        $left = [StockBucket::Available->value => $good, StockBucket::Damaged->value => $damaged];
+
+        foreach ($vendorOrders as $vendorOrder) {
+            $room = $vendorOrder->receipt->approved_quantity ?? 0;
+
+            foreach ([StockBucket::Available, StockBucket::Damaged] as $to) {
+                $units = min($left[$to->value], $room);
+
+                if ($units < 1) {
+                    continue;
+                }
+
+                $this->ledger->move(
+                    KeepApprovedGoods::stockFor($vendorOrder) ?? throw ReturnRefused::courierReturnStockMissing($item->orderItem->sku),
+                    null,
+                    $to,
+                    $units,
+                    StockMovementType::Adjustment,
+                    new MovementContext(
+                        reason: 'Bought from the vendor on '.$vendorOrder->reference.', back from the courier on '.$return->reference.': '.($to === StockBucket::Damaged ? 'damaged' : 'back in stock').'.',
+                        actorId: $actor->id,
+                        sourceType: 'courier_return',
+                        sourceId: $return->id,
+                        idempotencyKey: 'courier-return-item:'.$item->public_id.':'.$to->value.':bought:'.$vendorOrder->public_id,
+                    ),
+                );
+
+                $left[$to->value] -= $units;
+                $room -= $units;
+            }
+        }
+
+        if (array_sum($left) > 0) {
+            throw ReturnRefused::courierReturnStockMissing($item->orderItem->sku);
+        }
+    }
+
+    /**
+     * Take `$quantity` units of one line back into `$to`, from wherever the
+     * order's reservation drew them.
+     *
+     * @param  bool  $neverLeft  set aside for the line, but a vendor's went out in their place
+     *
+     * @throws ReturnRefused
+     */
+    protected function move(CourierReturn $return, CourierReturnItem $item, StockBucket $to, int $quantity, User $actor, bool $neverLeft = false): void
     {
         if ($quantity < 1) {
             return;
@@ -380,8 +473,10 @@ class ReceiveCourierReturn
 
         $orderItem = $item->orderItem;
         $reservation = OrderLineReservation::current($orderItem);
-        $reason = 'Back from the courier on '.$return->reference.': '.($to === StockBucket::Damaged ? 'damaged' : 'back in stock').'.';
-        $key = 'courier-return-item:'.$item->public_id.':'.$to->value;
+        $reason = $neverLeft
+            ? 'Set aside for an order a vendor supplied, and back on sale with its parcel '.$return->reference.'.'
+            : 'Back from the courier on '.$return->reference.': '.($to === StockBucket::Damaged ? 'damaged' : 'back in stock').'.';
+        $key = 'courier-return-item:'.$item->public_id.':'.($neverLeft ? 'never-left' : $to->value);
         $parts = OrderLineReservation::partPicks($orderItem);
 
         // Parts picked from warehouses carried the line out: each takes back what it sent.

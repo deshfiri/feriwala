@@ -11,6 +11,7 @@ use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Models\CourierReturn;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
+use App\Domain\Order\Queries\BoughtVendorGoods;
 use App\Domain\Order\Queries\OrderLineReservation;
 use App\Domain\Order\Queries\OrderRevisionEligibility;
 
@@ -42,7 +43,8 @@ class ParcelBeforeCancelling
 
         // Units already taken for it: where they are now decides when they are on sale again.
         $taken = $returning || ($live && $order->items()->with('stockReservation')->get()
-            ->contains(fn (OrderItem $item) => OrderLineReservation::current($item)?->status === StockReservationStatus::Committed));
+            ->contains(fn (OrderItem $item) => OrderLineReservation::current($item)?->status === StockReservationStatus::Committed
+                || BoughtVendorGoods::unitsWithParcel($item) > 0));
 
         return [
             'live' => $live,
