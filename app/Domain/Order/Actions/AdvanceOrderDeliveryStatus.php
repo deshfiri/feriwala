@@ -35,6 +35,10 @@ use InvalidArgumentException;
  * order that went out with a courier is expected back, and one sent again or
  * delivered after all is not.
  *
+ * {@see ReleaseUnitsVendorReplaced} runs in the same transaction on every move of a
+ * parcel that has left: Banij's own units set aside for a line a vendor supplied go back
+ * on sale, once.
+ *
  * {@see SynchronizeOrderProceedsWithDelivery} runs here too (D-new):
  * reaching `Delivered` records the "delivered" half of a Non-Conditional
  * order's reseller-earning eligibility — never, by itself, what credits a
@@ -70,6 +74,7 @@ class AdvanceOrderDeliveryStatus
         protected SettleStorefrontProfit $storefrontProfit,
         protected TrackCourierReturn $courierReturns,
         protected CommitPartnerStockAtDispatch $partnerStockAtDispatch,
+        protected ReleaseUnitsVendorReplaced $replacedUnits,
     ) {}
 
     public function handle(
@@ -121,6 +126,11 @@ class AdvanceOrderDeliveryStatus
             );
 
             $this->rollUp->handle($locked);
+
+            // Before its return is opened or counted, so what comes back is only what went out.
+            if (in_array($to, self::HANDED_OVER, true)) {
+                $this->replacedUnits->handle($locked, $actor);
+            }
 
             $this->supplierPayables->handle($locked, $to, $reason, $actor);
             $this->orderProceeds->handle($locked, $to);

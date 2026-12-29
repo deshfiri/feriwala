@@ -125,6 +125,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
 
 // Fixtures for the return, exchange and damage screens: shared by several test files.
+require_once __DIR__.'/Support/BoughtGoodsFixtures.php';
 require_once __DIR__.'/Support/CaseFixtures.php';
 require_once __DIR__.'/Support/LabelFixtures.php';
 require_once __DIR__.'/Support/PlatformFeeFixtures.php';
