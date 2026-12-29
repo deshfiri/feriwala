@@ -29,6 +29,7 @@ use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderItemAllocation;
 use App\Domain\Order\Policies\OrderPolicy;
 use App\Domain\Order\Queries\AllocationSourceCandidates;
+use App\Domain\Order\Queries\BoughtVendorGoods;
 use App\Domain\Order\Queries\OrderLineReservation;
 use App\Domain\Supplier\Actions\AccrueSupplierPayable;
 use App\Domain\Supplier\Actions\CancelSupplierPayable;
@@ -232,7 +233,8 @@ class AllocateOrderLineSource
 
             // Back on the shelf already, so they cannot be given back again — whether the
             // line's own hold sent them, or parts picked from warehouses did (2026-12-17).
-            if (($this->isBanijHold($held) || OrderLineReservation::partPicks($locked)->isNotEmpty())
+            // So are goods bought from a vendor for it.
+            if (($this->isBanijHold($held) || OrderLineReservation::partPicks($locked)->isNotEmpty() || BoughtVendorGoods::withParcel($locked)->isNotEmpty())
                 && CourierReturn::query()->where('order_id', $order->id)->where('status', CourierReturnStatus::Received->value)->exists()) {
                 throw AllocationRefused::because('The parcel of this order came back and its units are in stock again, so its source can no longer be changed.');
             }

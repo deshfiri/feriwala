@@ -23,8 +23,11 @@ use App\Domain\Order\Models\CourierReturnItem;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderRedelivery;
 use App\Domain\Order\Models\OrderUndeliveredRefund;
+use App\Domain\Order\Queries\BoughtVendorGoods;
 use App\Domain\Order\Queries\DeliveryOutcomeSettlement;
 use App\Domain\Order\Queries\OrderLineReservation;
+use App\Domain\Supplier\Actions\KeepApprovedGoods;
+use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
 use App\Domain\Supplier\SupplierStockLedger;
 use App\Models\User;
 use App\Support\Money\Money;
@@ -223,7 +226,7 @@ class ResendUndeliveredOrder
             $item = $line->orderItem;
 
             // Put back on sale by a cancellation already, not by this parcel: nothing goes out.
-            if ($units < 1 || OrderLineReservation::wasGivenBack($item)) {
+            if ($units < 1 || BoughtVendorGoods::nothingIsOut($item)) {
                 continue;
             }
 
@@ -232,6 +235,17 @@ class ResendUndeliveredOrder
             $key = 'redelivery:'.$order->public_id.':'.$attempt.':'.$line->public_id;
             $reason = $order->reference.': sent again, attempt '.$attempt.'.';
             $parts = OrderLineReservation::partPicks($item);
+            $bought = BoughtVendorGoods::withParcel($item);
+
+            // Bought from a vendor, and in Banij's warehouse since the parcel came back: they
+            // leave it as they arrived, and never the vendor's stock (D131).
+            if ($bought->isNotEmpty()) {
+                $units -= $this->boughtOutAgain($bought, $units, $key, $reason, $order, $actor, $refused);
+
+                if ($units < 1 || ($parts->isEmpty() && $hold?->isSupplierSourced() === true)) {
+                    continue;
+                }
+            }
 
             // Parts picked from warehouses: each sends again what it sent.
             if ($parts->isNotEmpty()) {
@@ -263,6 +277,43 @@ class ResendUndeliveredOrder
                 throw $refused;
             }
         }
+    }
+
+    /**
+     * What Banij bought from vendors for the line leaves the warehouse it came back to.
+     *
+     * @param  Collection<int, SupplierFulfilmentCommitment>  $vendorOrders
+     * @return int how many units that is
+     *
+     * @throws InvalidArgumentException
+     */
+    protected function boughtOutAgain(Collection $vendorOrders, int $units, string $key, string $reason, Order $order, User $actor, InvalidArgumentException $refused): int
+    {
+        $left = $units;
+
+        foreach ($vendorOrders as $vendorOrder) {
+            $take = min($left, $vendorOrder->receipt->approved_quantity ?? 0);
+
+            if ($take < 1) {
+                continue;
+            }
+
+            try {
+                $this->ledger->move(KeepApprovedGoods::stockFor($vendorOrder) ?? throw $refused, StockBucket::Available, null, $take, StockMovementType::Adjustment, new MovementContext(
+                    reason: $reason,
+                    actorId: $actor->id,
+                    sourceType: 'order_redelivery',
+                    sourceId: $order->id,
+                    idempotencyKey: $key.':bought:'.$vendorOrder->public_id,
+                ));
+            } catch (InventoryRefused) {
+                throw $refused;
+            }
+
+            $left -= $take;
+        }
+
+        return $units - $left;
     }
 
     /**

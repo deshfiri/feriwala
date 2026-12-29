@@ -43,11 +43,9 @@ class KeepApprovedGoods
             return null;
         }
 
-        $warehouseId = $vendorOrder->isStockOrder()
-            ? $vendorOrder->warehouse_id
-            : Warehouse::query()->active()->inPriorityOrder()->value('id');
+        $stock = self::stockFor($vendorOrder);
 
-        if ($warehouseId === null) {
+        if ($stock === null) {
             $this->log->channel('supplier')->error('Goods bought from a vendor have no warehouse to go into', [
                 'vendor_order' => $vendorOrder->reference,
                 'approved' => $approved,
@@ -55,13 +53,6 @@ class KeepApprovedGoods
 
             return null;
         }
-
-        /** @var StockItem $stock */
-        $stock = StockItem::query()->firstOrCreate([
-            'warehouse_id' => $warehouseId,
-            'product_id' => $vendorOrder->offer->product_id,
-            'product_variant_id' => $vendorOrder->offer->product_variant_id,
-        ]);
 
         return $this->ledger->move(
             $stock,
@@ -79,6 +70,36 @@ class KeepApprovedGoods
                 idempotencyKey: self::key($vendorOrder),
             ),
         );
+    }
+
+    /**
+     * Banij's stock record these goods belong in: the warehouse a stock order was for, else
+     * the default one, as the vendor's own product. Null where Banij has no warehouse.
+     */
+    public static function stockFor(SupplierFulfilmentCommitment $vendorOrder): ?StockItem
+    {
+        $warehouseId = $vendorOrder->isStockOrder()
+            ? $vendorOrder->warehouse_id
+            : Warehouse::query()->active()->inPriorityOrder()->value('id');
+
+        if ($warehouseId === null) {
+            return null;
+        }
+
+        /** @var StockItem $stock */
+        $stock = StockItem::query()->firstOrCreate([
+            'warehouse_id' => $warehouseId,
+            'product_id' => $vendorOrder->offer->product_id,
+            'product_variant_id' => $vendorOrder->offer->product_variant_id,
+        ]);
+
+        return $stock;
+    }
+
+    /** Whether these goods went into Banij's stock here already. */
+    public static function wasKept(SupplierFulfilmentCommitment $vendorOrder): bool
+    {
+        return StockMovement::query()->where('idempotency_key', self::key($vendorOrder))->exists();
     }
 
     protected static function key(SupplierFulfilmentCommitment $vendorOrder): string

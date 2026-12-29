@@ -3956,6 +3956,12 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
     - **Left behind before the fix:** an hourly sweep (`WithdrawLeftOverCommitments`) withdraws vendor orders nobody needs. `php artisan vendor-orders:left-over` lists them and those a person has to look at, such as a payment cancelled although Banij has the goods; it only reads. No money is paid for these by itself.
 - **Payables made before this release** keep `delivery_and_payment`: delivered and paid for, then settled by staff, as before. A customer return still reverses only these.
 - **Customer returns never touch a goods-approval payable.** Goods Banij bought from a vendor come back into Banij's warehouse (the returned, damaged or quarantine bucket), not the vendor's stock, and the vendor keeps its pay.
+- **So do parcels the courier brings back (found 2026-12-29).** Goods Banij approved and a courier could not deliver went into the vendor's stock although Banij had paid for them, or were counted nowhere where staff had chosen the vendor. Counted in, they now arrive in Banij's default warehouse, available or damaged, up to the units approved (`BoughtVendorGoods`); the vendor's stock and pay stay as they are.
+    - **Part vendor, part warehouse:** the warehouse's units are counted first, then the vendor's.
+    - **Banij's own units set aside for the same line** never left the shelf, so they go back on sale with the parcel. All of those the vendor's replaced, also where the customer kept some of the vendor's.
+    - **Sent again,** the goods leave Banij's warehouse, and come back to it if that fails too.
+    - **Counted in once:** an order that ends after its parcel came back does not add them a second time (`KeepApprovedGoods`).
+    - A payable on the older rule is as before: the units go back to the vendor.
 - **No Delivery Success Fee** on a goods-approval payable.
 - **Claim back:** staff with `supplier_payable.approve` (and their password) take units back off a paid payable, with a reason, e.g. goods found faulty. A `vendor_claim` reversal, the units × the agreed rate, taken out of the vendor's withdrawable money; what the wallet does not hold is recorded as recovery and taken from the vendor's next earnings. The vendor is told.
 - **Wallet totals:** the vendor's wallet, dashboard and app show payable figures net of what was not approved or claimed back, plus Total earned and Total withdrawn (`SupplierEarnings`).

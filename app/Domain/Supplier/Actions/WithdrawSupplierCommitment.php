@@ -6,6 +6,7 @@ use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Order\Actions\GiveBackOrderStock;
+use App\Domain\Order\Queries\BoughtVendorGoods;
 use App\Domain\Supplier\Enums\FulfilmentCommitmentStatus;
 use App\Domain\Supplier\Enums\PayableChangeSource;
 use App\Domain\Supplier\Enums\SupplierStatusChangeSource;
@@ -27,7 +28,8 @@ use Illuminate\Database\DatabaseManager;
  *   - **with Banij**, or on their way there: it stands. Banij's check of the goods decides,
  *     and pays for the units it approves, whatever became of the order. A payment held with
  *     the order is held no more. What Banij approved is its own, and goes into its stock
- *     ({@see KeepApprovedGoods}), now or once they are checked.
+ *     ({@see KeepApprovedGoods}), now or once they are checked. Not goods a parcel already
+ *     brought back into it.
  *
  * A payment on the rule before D131 is earned by delivery alone, so it ends with the line.
  *
@@ -68,7 +70,7 @@ class WithdrawSupplierCommitment
             if ($withBanij && $payable?->isPaidOnApproval() === true) {
                 $this->payableHold->forGoodsWithBanij($locked, $payable, $actor);
 
-                if ($locked->receipt !== null && ! $goodsAway) {
+                if ($locked->receipt !== null && ! $goodsAway && ! BoughtVendorGoods::cameBack($locked)) {
                     $this->keep->handle($locked, $locked->receipt->approved_quantity, $actor);
                 }
 
