@@ -51,6 +51,8 @@ const LEADS_THERE_ON_PURPOSE = [
     // A step already taken: nothing is left to confirm or to fill in.
     'verification.notice', 'verification.mobile', 'supplier.verification.notice',
     'onboarding.details.edit', 'onboarding.business.edit', 'onboarding.review.show',
+    // The page a suspended or closed account has: an open one is led home (D147, D148).
+    'account.restricted', 'supplier.restricted',
     // Back from a payment page, with no payment to show.
     'checkout.return',
 ];

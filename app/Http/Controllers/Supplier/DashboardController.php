@@ -31,9 +31,9 @@ use Throwable;
 /**
  * The Supplier portal's landing screen (D25, P13-1).
  *
- * Reachable regardless of application status — a Draft or Suspended Supplier
- * needs to see where their application stands. Operational actions (listing
- * submission, rates, stock) are their own routes, gated separately by
+ * Reachable whatever the application's status — a Draft Supplier needs to see
+ * where their application stands; a suspended or closed one has its own screen
+ * (D147, D148). Operational actions (listing submission, rates, stock) are their own routes, gated separately by
  * {@see EnsureSupplierIsOperational}; the snapshot cards below follow the same
  * boundary; a Supplier that is not yet operational sees none of them, since
  * every underlying screen already refuses it.

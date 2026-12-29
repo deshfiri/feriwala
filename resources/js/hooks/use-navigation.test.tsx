@@ -133,6 +133,36 @@ describe('catalogue navigation', () => {
         ].forEach((title) => expect(sidebarTitles).not.toContain(title));
     });
 
+    it('keeps the setting-up menu for a suspended or closed partner, headed by Account status (D147, D148)', () => {
+        for (const status of ['suspended', 'closed']) {
+            renderFor({
+                permissions: {},
+                panelRestriction: status,
+                account: {
+                    status,
+                    isActivated: status === 'suspended',
+                    allowsWholesale: true,
+                    allowsWebsites: true,
+                    viewsOrders: true,
+                    managesSupport: true,
+                    managesStaff: true,
+                },
+            });
+
+            expect(sidebarTitles).toEqual([
+                'account.panel_restricted.menu',
+                'nav.groups.business',
+                'nav.subscription',
+                'package.documents.title',
+                'nav.support',
+                'nav.learning_center',
+                'nav.groups.settings',
+                'nav.profile',
+                'nav.security',
+            ]);
+        }
+    });
+
     it('keeps the admin sidebar as it is, with nothing pinned to its foot', () => {
         renderFor({
             permissions: { 'learning_center.view': true },

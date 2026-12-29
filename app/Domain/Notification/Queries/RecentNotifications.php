@@ -5,6 +5,7 @@ namespace App\Domain\Notification\Queries;
 use App\Domain\Access\Enums\PermissionAction;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
+use App\Domain\Account\SuspensionNotice;
 use App\Domain\ContentLibrary\Support\ContentCounts;
 use App\Domain\Damage\Queries\MyDamages;
 use App\Domain\Notification\Data\HeaderNotification;
@@ -105,6 +106,13 @@ class RecentNotifications
         // Which features, and until when, in the reader's language (D137).
         if (RestrictionNotice::isRestrictionEvent($event)) {
             return RestrictionNotice::description($data);
+        }
+
+        // When a suspension ends by itself, after any note staff wrote (D149).
+        $opensAt = SuspensionNotice::opensAt($data);
+
+        if ($opensAt !== null) {
+            return trim(($data['note'] ?? '').' '.$opensAt);
         }
 
         foreach (self::DETAIL_KEYS as $key) {
@@ -222,6 +230,11 @@ class RecentNotifications
             'account.kyc_resubmission_requested' => route('kyc.create'),
 
             'account.suspended',
+            'account.suspension_changed',
+            'account.closed' => route('account.restricted'),
+
+            'account.reopened' => route('dashboard'),
+
             'account.onboarding_package_assigned' => route('onboarding.status'),
 
             // The dashboard lists what is restricted and until when (D137).

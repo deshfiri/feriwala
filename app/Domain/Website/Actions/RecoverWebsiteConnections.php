@@ -335,6 +335,7 @@ class RecoverWebsiteConnections
     {
         Website::query()
             ->open()
+            ->ofOpenAccounts()
             ->whereIn('id', WebsiteWebhookEndpoint::query()->where('is_active', true)->select('website_id'))
             ->chunkById(100, function (Collection $websites) use ($each) {
                 foreach ($websites as $website) {

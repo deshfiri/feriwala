@@ -6,6 +6,7 @@ use App\Casts\MoneyCast;
 use App\Concerns\HasPublicId;
 use App\Concerns\HasStateMachine;
 use App\Concerns\RecordsStatusHistory;
+use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Order\ManualSalesChannel;
 use App\Domain\Package\Models\UserPackage;
@@ -326,6 +327,30 @@ class Website extends Model
     public function isLive(): bool
     {
         return $this->status->isLive();
+    }
+
+    /**
+     * Whether changes are pushed out to it: its status takes them, and the
+     * partner's account is not closed (D148).
+     */
+    public function acceptsSync(): bool
+    {
+        return $this->status->acceptsSync() && ! $this->businessAccount->isClosed();
+    }
+
+    /**
+     * Websites of partners whose account is not closed (D148). What works on
+     * websites by itself leaves the others as they are until it is reopened.
+     *
+     * @param  Builder<Website>  $query
+     * @return Builder<Website>
+     */
+    public function scopeOfOpenAccounts(Builder $query): Builder
+    {
+        return $query->whereNotIn('business_account_id', BusinessAccount::query()
+            ->withTrashed()
+            ->where('status', AccountStatus::Closed->value)
+            ->select('id'));
     }
 
     /**

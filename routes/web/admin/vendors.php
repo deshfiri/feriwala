@@ -39,6 +39,7 @@ Route::delete('vendor-drafts/{draft}', [ManagedSupplierController::class, 'destr
 Route::put('vendors/{supplier}/details', [ManagedSupplierController::class, 'updateDetails'])->name('suppliers.details.update');
 Route::put('vendors/{supplier}/password', [ManagedSupplierController::class, 'setPassword'])->name('suppliers.password.update');
 Route::post('vendors/{supplier}/deactivation', [ManagedSupplierController::class, 'deactivate'])->name('suppliers.deactivation.store');
+Route::post('vendors/{supplier}/reopening', [ManagedSupplierController::class, 'reopen'])->name('suppliers.reopening.store');
 Route::post('vendors/{supplier}/notes', [ManagedSupplierController::class, 'storeNote'])->name('suppliers.notes.store');
 Route::post('vendors/{supplier}/setup-link', [ManagedSupplierController::class, 'sendSetupLink'])->name('suppliers.setup-link.store');
 Route::delete('vendors/{supplier}/setup-link', [ManagedSupplierController::class, 'revokeSetupLink'])->name('suppliers.setup-link.destroy');
@@ -70,6 +71,7 @@ Route::get('vendors/{supplier}/entered-details/{field}', [StaffEnteredDetailCont
 Route::post('vendors/{supplier}/approval', [SupplierController::class, 'approve'])->name('suppliers.approval.store');
 Route::post('vendors/{supplier}/rejection', [SupplierController::class, 'reject'])->name('suppliers.rejection.store');
 Route::post('vendors/{supplier}/suspension', [SupplierController::class, 'suspend'])->name('suppliers.suspension.store');
+Route::put('vendors/{supplier}/suspension', [SupplierController::class, 'changeSuspension'])->name('suppliers.suspension.update');
 Route::post('vendors/{supplier}/reactivation', [SupplierController::class, 'reactivate'])->name('suppliers.reactivation.store');
 // Restricting single features without suspending (D137).
 Route::post('vendors/{supplier}/restrictions', [FeatureRestrictionController::class, 'storeForVendor'])->name('suppliers.restrictions.store');

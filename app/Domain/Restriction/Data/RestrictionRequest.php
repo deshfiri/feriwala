@@ -25,16 +25,6 @@ final readonly class RestrictionRequest
      */
     public function endsAt(CarbonImmutable $from, string $field): ?CarbonImmutable
     {
-        if ($this->length === RestrictionLength::Custom && $this->customEnd === null) {
-            throw RestrictionRefused::endMissing($field);
-        }
-
-        $endsAt = $this->length->endsAt($from, $this->customEnd);
-
-        if ($endsAt !== null && $endsAt->lessThanOrEqualTo($from)) {
-            throw RestrictionRefused::endInPast($field);
-        }
-
-        return $endsAt;
+        return $this->length->resolve($from, $this->customEnd, $field);
     }
 }

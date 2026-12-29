@@ -146,6 +146,7 @@ class SyncWebsiteCatalogue
         $announced = 0;
 
         Website::query()
+            ->ofOpenAccounts()
             ->whereIn('id', WebsiteWebhookEndpoint::query()->where('is_active', true)->select('website_id'))
             ->chunkById(50, function (Collection $websites) use (&$announced) {
                 foreach ($websites as $website) {

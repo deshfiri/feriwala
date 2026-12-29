@@ -105,8 +105,10 @@ class SweepWebsiteLifecycle
             'low_balance' => 0, 'renewals' => 0, 'disabled' => 0, 'reminders' => 0,
         ];
 
+        // A closed account's websites wait as they are for it to be reopened (D148).
         Website::query()
             ->open()
+            ->ofOpenAccounts()
             ->with(['businessAccount'])
 
             // Chunked: a daily pass over every website ever opened would load

@@ -9,6 +9,7 @@ use App\Domain\Account\Models\BusinessAccountStatusChange;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Notifications\Account\AccountSuspended;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\DatabaseManager;
 use InvalidArgumentException;
 
@@ -43,6 +44,7 @@ class SuspendAccount
      *                               own status path (§7.4)
      * @param  string  $reason  the internal record. Required.
      * @param  string|null  $userVisibleNote  what the account holder is told, if anything
+     * @param  CarbonImmutable|null  $until  when it ends by itself (D149); null until it is lifted
      */
     public function handle(
         BusinessAccount $account,
@@ -50,6 +52,7 @@ class SuspendAccount
         string $reason,
         ?string $userVisibleNote = null,
         ?string $internalNote = null,
+        ?CarbonImmutable $until = null,
     ): BusinessAccountStatusChange {
         if (trim($reason) === '') {
             throw new InvalidArgumentException(
@@ -57,7 +60,7 @@ class SuspendAccount
             );
         }
 
-        $change = $this->database->transaction(function () use ($account, $decidedBy, $reason, $userVisibleNote, $internalNote) {
+        $change = $this->database->transaction(function () use ($account, $decidedBy, $reason, $userVisibleNote, $internalNote, $until) {
             /** @var BusinessAccount $locked */
             $locked = BusinessAccount::query()->lockForUpdate()->findOrFail($account->id);
 
@@ -73,7 +76,7 @@ class SuspendAccount
                 userVisibleNote: $userVisibleNote,
             ));
 
-            $locked->forceFill(['approval_pending_at' => null])->save();
+            $locked->forceFill(['approval_pending_at' => null, 'suspended_until' => $until])->save();
 
             $this->audit->handle(new AuditEntry(
                 action: 'account.suspended',
@@ -82,7 +85,7 @@ class SuspendAccount
                 auditableType: BusinessAccount::class,
                 auditableId: $locked->id,
                 before: ['status' => $from->value],
-                after: ['status' => AccountStatus::Suspended->value],
+                after: ['status' => AccountStatus::Suspended->value, 'suspended_until' => $until?->toIso8601String()],
                 reason: $reason,
                 note: $internalNote,
                 accountId: $locked->id,
@@ -96,7 +99,7 @@ class SuspendAccount
             return $change;
         });
 
-        $account->owner?->notify(new AccountSuspended($userVisibleNote));
+        $account->owner?->notify(new AccountSuspended($userVisibleNote, $until));
 
         return $change;
     }

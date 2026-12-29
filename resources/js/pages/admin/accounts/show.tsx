@@ -11,7 +11,6 @@ import { Head, Link } from '@inertiajs/react';
 import {
     Activity,
     BadgeCheck,
-    Ban,
     Building2,
     CalendarDays,
     ExternalLink,
@@ -23,7 +22,6 @@ import {
     PackagePlus,
     Pencil,
     RefreshCw,
-    RotateCcw,
     ShieldCheck,
     Wallet,
 } from 'lucide-react';
@@ -32,6 +30,9 @@ import ManagedAccountController from '@/actions/App/Http/Controllers/Admin/Manag
 import CopyableText from '@/components/copyable-text';
 import MoneyAmount from '@/components/money-amount';
 import AccountSummary from '@/components/admin/account-summary';
+import ClosureCard, {
+    type UnsettledItem,
+} from '@/components/admin/closure-card';
 import SubmittedKycSection, {
     KycFactValue,
     type KycFacts,
@@ -61,7 +62,14 @@ import PagedList from '@/components/paged-list';
 import { useTranslation } from '@/hooks/use-translation';
 import { useUrlTab } from '@/hooks/use-url-tab';
 import WebsiteLinks, { type WebsiteLink } from '@/components/website-links';
-import { index as accountsIndex } from '@/routes/admin/accounts';
+import {
+    close,
+    index as accountsIndex,
+    reactivate,
+    reopen,
+    suspend,
+} from '@/routes/admin/accounts';
+import { update as changeSuspension } from '@/routes/admin/accounts/suspension';
 import { evidenceValue as kycEvidenceValue } from '@/routes/admin/kyc';
 import {
     download as kycDocumentDownload,
@@ -79,7 +87,10 @@ import AssignPackageDialog, {
 } from './assign-package-dialog';
 import SignInAccessDialog, { type Person } from './sign-in-access-dialog';
 import WithdrawKycRequestDialog from './withdraw-kyc-request-dialog';
-import SuspensionDialog from './suspension-dialog';
+import SuspensionControls, {
+    SuspensionEnd,
+    type Suspension,
+} from '@/components/admin/suspension-controls';
 import CompleteAccountDialog from './complete-account-dialog';
 import RemovePackageDialog from './remove-package-dialog';
 import PartnerEditDialog, {
@@ -199,6 +210,11 @@ type Props = {
         withdraw_kyc_request: boolean;
         suspend: boolean;
         reactivate: boolean;
+        /** Another end for the suspension it is under (D149). */
+        change_suspension: boolean;
+        /** Closing the account, or opening a closed one again (D148). */
+        close: boolean;
+        reopen: boolean;
         /** Stopping single features, changing or ending that (D137). */
         restrict?: boolean;
         complete_manually: boolean;
@@ -224,6 +240,10 @@ type Props = {
     /** The cards' facts: the KYC's own, then numbers staff typed in (D134). */
     kyc_facts?: KycFacts | null;
     can_reveal_kyc?: boolean;
+    /** Until when it is suspended, and the lengths to choose from (D149). */
+    suspension: Suspension;
+    /** What has to be settled before it may be closed (D148). */
+    unsettled: UnsettledItem[];
     /** Features stopped without suspending, and their history (D137). */
     restrictions?: RestrictionPanelData | null;
     /** The partner's websites once set up, each opening its page here (D130). */
@@ -273,6 +293,8 @@ export default function AdminAccountShow({
     kyc_submitted: kycSubmitted = null,
     kyc_facts: kycFacts = null,
     can_reveal_kyc: canRevealKyc = false,
+    suspension,
+    unsettled,
     restrictions = null,
     websites = [],
     can,
@@ -333,9 +355,6 @@ export default function AdminAccountShow({
     const [removingPackage, setRemovingPackage] = useState(false);
     const [completing, setCompleting] = useState(false);
     const [changingAccountType, setChangingAccountType] = useState(false);
-    const [suspending, setSuspending] = useState<
-        'suspend' | 'reactivate' | null
-    >(null);
     const [restricting, setRestricting] = useState(false);
     const restrictedCount = restrictions?.in_force.length ?? 0;
 
@@ -368,6 +387,7 @@ export default function AdminAccountShow({
                                 tone={business.status_tone}
                                 label={business.status_label}
                             />
+                            <SuspensionEnd suspension={suspension} />
                             {/* Beside the status, never in its place (D137). */}
                             <RestrictedPill
                                 count={restrictedCount}
@@ -464,35 +484,20 @@ export default function AdminAccountShow({
                                     </Button>
                                 )}
 
-                            {/* §5.3 both ways. Mutually exclusive by status,
-                                so only the one that can actually happen is
-                                offered. */}
-                            {can.suspend && (
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => setSuspending('suspend')}
-                                >
-                                    <Ban
-                                        aria-hidden="true"
-                                        className="size-4"
-                                    />
-                                    {t('account.suspension.suspend_action')}
-                                </Button>
-                            )}
-
-                            {can.reactivate && (
-                                <Button
-                                    size="sm"
-                                    onClick={() => setSuspending('reactivate')}
-                                >
-                                    <RotateCcw
-                                        aria-hidden="true"
-                                        className="size-4"
-                                    />
-                                    {t('account.suspension.reactivate_action')}
-                                </Button>
-                            )}
+                            <SuspensionControls
+                                can={{
+                                    suspend: can.suspend,
+                                    change: can.change_suspension,
+                                    reactivate: can.reactivate,
+                                }}
+                                forms={{
+                                    suspend: suspend.form(business.id),
+                                    change: changeSuspension.form(business.id),
+                                    reactivate: reactivate.form(business.id),
+                                }}
+                                noteName="feedback"
+                                suspension={suspension}
+                            />
                         </>
                     }
                 />
@@ -1316,6 +1321,21 @@ export default function AdminAccountShow({
                             ))}
                         </ul>
                     </SectionCard>
+
+                    {/* Last on purpose, and only here (owner, 2026-12-29). */}
+                    {(can.close || can.reopen) && (
+                        <ClosureCard
+                            closed={can.reopen}
+                            holder="partner"
+                            unsettled={unsettled}
+                            form={
+                                can.reopen
+                                    ? reopen.form(business.id)
+                                    : close.form(business.id)
+                            }
+                            noteName="feedback"
+                        />
+                    )}
                 </SectionTabPanel>
 
                 <SectionTabPanel tab="activity" active={tab}>
@@ -1387,13 +1407,6 @@ export default function AdminAccountShow({
                 accountId={business.id}
                 open={completing}
                 onOpenChange={setCompleting}
-            />
-
-            <SuspensionDialog
-                accountId={business.id}
-                mode={suspending ?? 'suspend'}
-                open={suspending !== null}
-                onOpenChange={(open) => !open && setSuspending(null)}
             />
 
             <RequestKycUpdateDialog

@@ -64,6 +64,9 @@ class PermissionCatalogue
                 // Stopping single features without suspending (D137).
                 Action::Restrict,
 
+                // Closing an account, and opening a closed one again (D148).
+                Action::Deactivate, Action::Reopen,
+
                 // Deciding a request to have an account erased, and erasing it
                 // (§5.3). Nobody erases their own account; they ask, and a person
                 // holding this decides. Handed to staff by an administrator.
@@ -262,9 +265,9 @@ class PermissionCatalogue
                 // Staff-run onboarding, one permission per decision: refusing
                 // an application, the password and first-sign-in rules,
                 // sending codes, verifying a mobile or an email by hand (each
-                // its own), and closing an account for good.
+                // its own), closing an account and reopening a closed one (D148).
                 Action::Reject, Action::ManageCredentials, Action::SendVerificationCode,
-                Action::VerifyMobile, Action::VerifyEmail, Action::Deactivate,
+                Action::VerifyMobile, Action::VerifyEmail, Action::Deactivate, Action::Reopen,
             ],
 
             //   supplier.kyc.view / supplier.kyc.review

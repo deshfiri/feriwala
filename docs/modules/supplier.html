@@ -152,7 +152,7 @@
             <tr><td><code>rejected</code></td><td>correction_required, closed</td></tr>
             <tr><td><code>approved</code></td><td>suspended, closed</td></tr>
             <tr><td><code>suspended</code></td><td>approved, closed</td></tr>
-            <tr><td><code>closed</code></td><td>(terminal)</td></tr>
+            <tr><td><code>closed</code></td><td>none by itself; <code>ReopenSupplier</code> only (D148). A vendor is closed only once <code>VendorSettlement</code> finds nothing open.</td></tr>
         </tbody>
     </table>
     <p>Registration creates the supplier at <code>draft</code> and moves it to <code>verification_pending</code> in the same step. <code>AdvanceSupplierPastVerification</code> moves it to <code>kyc_pending</code> when email (always) and mobile (only while the admin's mobile-verification requirement is on) are verified; it is called from every place a verification can complete, and is a no-op for anyone not at <code>verification_pending</code>. <code>SubmitSupplierKyc</code> moves to <code>under_review</code>; <code>ApproveSupplierKyc</code> to <code>approved</code>; <code>RejectSupplierKyc</code> to <code>rejected</code>; <code>RequestSupplierKycCorrection</code> to <code>correction_required</code>; <code>SuspendSupplier</code> / <code>ReactivateSupplier</code> toggle <code>approved</code> &harr; <code>suspended</code>. Every move goes through <code>transitionWithHistory()</code> and writes <code>supplier_status_history</code>.</p>
@@ -222,7 +222,7 @@
             <tr><td><code>OpenSupplierKycRound</code>, <code>CaptureSupplierKycRequirements</code></td><td>Opens (or returns) the supplier's single round; snapshots requirements from the admin document catalogue (types whose audience includes suppliers; package/country rules do not apply). With nothing configured, falls back to a built-in vocabulary with every item optional so the supplier is never stranded.</td></tr>
             <tr><td><code>SubmitSupplierKyc</code></td><td>Checks required items (batch-version rounds use <code>KycCompletion</code>), then round &rarr; <code>under_review</code> and supplier &rarr; <code>under_review</code>. Audit <code>supplier_kyc.submitted</code> / <code>.resubmitted</code>. Notifies and announces to the <code>StaffQueue::SupplierKyc</code> queue.</td></tr>
             <tr><td><code>ApproveSupplierKyc</code>, <code>RejectSupplierKyc</code>, <code>RequestSupplierKycCorrection</code></td><td>Staff decisions. Approve is the one action that makes a supplier operational. Reject needs an internal reason (a separate applicant-facing note exists). Correction needs user-visible feedback. Audit <code>supplier.approved</code>, <code>supplier.rejected</code>, <code>supplier_kyc.correction_requested</code>.</td></tr>
-            <tr><td><code>SuspendSupplier</code>, <code>ReactivateSupplier</code></td><td>Reversible; reason required. A suspended supplier keeps its login; only operational routes refuse it. Audit <code>supplier.suspended</code>, <code>supplier.reactivated</code>.</td></tr>
+            <tr><td><code>SuspendSupplier</code>, <code>ReactivateSupplier</code></td><td>Reversible; reason required. For a period or until lifted (<code>suspended_until</code>, D149; changed by <code>ChangeSuspensionEnd</code>). A suspended supplier keeps its login; only operational routes refuse it. Audit <code>supplier.suspended</code>, <code>supplier.reactivated</code>.</td></tr>
         </tbody>
     </table>
 

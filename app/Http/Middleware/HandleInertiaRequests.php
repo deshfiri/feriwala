@@ -19,6 +19,7 @@ use App\Http\Controllers\Erp\WebsiteShortcutController;
 use App\Models\User;
 use App\Support\Localization\InterfaceLines;
 use App\Support\Localization\Locale;
+use App\Support\Navigation\RestrictedPanel;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
@@ -50,6 +51,7 @@ class HandleInertiaRequests extends Middleware
         protected RecentNotifications $notifications,
         protected Entitlements $entitlements,
         protected Branding $branding,
+        protected RestrictedPanel $restrictedPanel,
     ) {}
 
     /**
@@ -346,6 +348,11 @@ class HandleInertiaRequests extends Middleware
              * every layout shows, with the one way out.
              */
             'impersonation' => fn () => $this->impersonation($request, $onSupplierPortal, $user),
+            /*
+             * A suspended or closed partner's or vendor's panel is drawn without
+             * its menu (D147, D148). The routes refuse the pages either way.
+             */
+            'panelRestriction' => fn () => $this->restrictedPanel->hidingMenuFor($onSupplierPortal ? $this->supplier($request) : $user),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
 
             /*
@@ -461,10 +468,9 @@ class HandleInertiaRequests extends Middleware
      */
     protected function supplierAccount(Request $request): ?array
     {
-        $supplier = $request->user('supplier');
+        $supplier = $this->supplier($request);
 
-        // Only a Supplier is ever described here, whatever the guard holds.
-        if (! $supplier instanceof Supplier) {
+        if ($supplier === null) {
             return null;
         }
 
@@ -478,6 +484,14 @@ class HandleInertiaRequests extends Middleware
             // Features staff restricted, and when each ends (D137).
             'restrictions' => app(FeatureRestrictions::class)->forScreens($supplier),
         ];
+    }
+
+    /** Only ever a Supplier, whatever the guard holds. */
+    protected function supplier(Request $request): ?Supplier
+    {
+        $supplier = $request->user('supplier');
+
+        return $supplier instanceof Supplier ? $supplier : null;
     }
 
     /**

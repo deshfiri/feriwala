@@ -96,17 +96,17 @@ it('keeps Vendors\' passkeys and everybody else\'s apart', function () {
     $this->assertGuest('supplier');
 });
 
-it('refuses a deactivated Vendor, as it does with the right password', function () {
+it('signs a closed Vendor in to the screen that says so, as the right password does (D148)', function () {
     supplierPasskeySignIn($this->supplier);
     supplierPasskeyAdd($this->passkey)->assertOk();
     $this->post(route('supplier.logout'));
 
     $this->supplier->forceFill(['status' => SupplierStatus::Closed])->saveQuietly();
 
-    supplierPasskeyUse($this->passkey)
-        ->assertUnprocessable()
-        ->assertJsonValidationErrors(['credential' => __('supplier.auth.deactivated')]);
-    $this->assertGuest('supplier');
+    supplierPasskeyUse($this->passkey)->assertOk();
+    $this->app['auth']->forgetGuards();
+
+    $this->get(route('supplier.dashboard'))->assertRedirect(route('supplier.restricted'));
 });
 
 describe('the Security page', function () {

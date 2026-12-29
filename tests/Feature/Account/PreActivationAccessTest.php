@@ -145,7 +145,7 @@ describe('administration is not behind the commercial gate (D23)', function () {
 
         $this->actingAs($reviewer)
             ->get(route('dashboard'))
-            ->assertRedirect(route('onboarding.status'));
+            ->assertRedirect(route('account.restricted'));
 
         $this->actingAs($reviewer)
             ->get(route('admin.kyc.index'))

@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\Mobile\V1\MobileController;
 use App\Http\Requests\Mobile\Auth\LoginRequest;
 use App\Http\Resources\Mobile\Auth\UserResource;
 use App\Models\User;
+use App\Support\Navigation\RestrictedPanel;
 use App\Support\Security\LoginThrottle;
 use App\Support\Security\SteadyRefusal;
 use Illuminate\Http\JsonResponse;
@@ -39,6 +40,7 @@ class LoginController extends MobileController
         protected LoginRateLimiter $throttle,
         protected IssueMobileAccessToken $issueToken,
         protected SteadyRefusal $steady,
+        protected RestrictedPanel $restricted,
     ) {}
 
     /**
@@ -82,7 +84,7 @@ class LoginController extends MobileController
             return $user;
         });
 
-        if (! $user->hasPlatformAccess()) {
+        if (! $user->hasPlatformAccess() || $this->restricted->shutsMobileFor($user)) {
             return new JsonResponse([
                 'code' => 'account_unavailable',
                 'message' => __('This account is not available. Contact support if you believe this is a mistake.'),

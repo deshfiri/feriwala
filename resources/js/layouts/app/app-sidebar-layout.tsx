@@ -1,3 +1,4 @@
+import { usePage } from '@inertiajs/react';
 import {
     ClipboardList,
     House,
@@ -12,9 +13,10 @@ import NotificationMenu from '@/components/notification-menu';
 import PartnerHeaderTools from '@/components/partner-header-tools';
 import { useNavigation } from '@/hooks/use-navigation';
 import { useTranslation } from '@/hooks/use-translation';
-import { useWorkingAccount } from '@/hooks/use-working-account';
+import { usePanelAccount } from '@/hooks/use-working-account';
 import { AppFrame } from '@/layouts/app/app-frame';
 import { dashboard } from '@/routes';
+import { restricted as accountStatus } from '@/routes/account';
 import { index as accountDirectory } from '@/routes/admin/accounts';
 import { mine as myProducts } from '@/routes/catalog';
 import { status as onboardingStatus } from '@/routes/onboarding';
@@ -40,14 +42,16 @@ export default function AppSidebarLayout({
 }: AppLayoutProps) {
     const { t } = useTranslation();
     const { sidebarGroups, sidebarFooter, searchGroups } = useNavigation();
-    const account = useWorkingAccount();
+    const account = usePanelAccount();
+    // Suspended or closed: neither the wallet nor the bell opens (D147, D148).
+    const restricted = Boolean(usePage().props.panelRestriction);
 
     return (
         <AppFrame
             breadcrumbs={breadcrumbs}
             mainId="main-content"
             skipLabel={t('common.nav.skip')}
-            home={dashboard()}
+            home={restricted ? accountStatus() : dashboard()}
             groups={sidebarGroups}
             footer={sidebarFooter}
             searchGroups={searchGroups}
@@ -57,7 +61,11 @@ export default function AppSidebarLayout({
                           {
                               title: t('nav.tab_bar.home'),
                               icon: House,
-                              pages: [dashboard(), onboardingStatus()],
+                              pages: [
+                                  dashboard(),
+                                  onboardingStatus(),
+                                  accountStatus(),
+                              ],
                           },
                           {
                               title: t('nav.sections.orders'),
@@ -99,8 +107,8 @@ export default function AppSidebarLayout({
                       ]
             }
             accountCard={account ? <AccountBadge /> : null}
-            tools={<PartnerHeaderTools />}
-            notifications={<NotificationMenu />}
+            tools={restricted ? null : <PartnerHeaderTools />}
+            notifications={restricted ? null : <NotificationMenu />}
             accountMenu={<HeaderUserMenu />}
         >
             {children}

@@ -1,4 +1,5 @@
 import { Form } from '@inertiajs/react';
+import FormField from '@/components/forms/form-field';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import {
@@ -9,6 +10,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
@@ -22,6 +24,9 @@ import type { ReasonContext } from '@/lib/reasons';
  * Distinct from `ConfirmDialog`, which never collects input: this submits a
  * real form, because the server records the reason in the audit trail
  * rather than merely asking "are you sure".
+ *
+ * `note` adds one optional line for the person it is about, sent as they read
+ * it; the reason itself is never theirs to see.
  */
 export default function ReasonDialog({
     open,
@@ -32,6 +37,7 @@ export default function ReasonDialog({
     confirmLabel,
     destructive = false,
     context = 'generic',
+    note,
 }: {
     open: boolean;
     onClose: () => void;
@@ -46,6 +52,8 @@ export default function ReasonDialog({
     destructive?: boolean;
     /** Which ready-made reasons fit this action. */
     context?: ReasonContext;
+    /** What the route calls the line for them, and how it is asked for. */
+    note?: { name: string; label: string };
 }) {
     const { t } = useTranslation();
 
@@ -81,6 +89,21 @@ export default function ReasonDialog({
                                 />
                                 <InputError message={errors.reason} />
                             </div>
+
+                            {note && (
+                                <FormField
+                                    label={note.label}
+                                    error={errors[note.name]}
+                                >
+                                    {(field) => (
+                                        <Input
+                                            {...field}
+                                            name={note.name}
+                                            maxLength={1000}
+                                        />
+                                    )}
+                                </FormField>
+                            )}
 
                             <DialogFooter className="gap-2 sm:gap-2">
                                 <Button

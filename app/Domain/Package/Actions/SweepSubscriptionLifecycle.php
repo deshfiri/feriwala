@@ -2,6 +2,7 @@
 
 namespace App\Domain\Package\Actions;
 
+use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Package\Entitlements;
 use App\Domain\Package\Enums\UserPackageStatus;
@@ -207,6 +208,8 @@ class SweepSubscriptionLifecycle
         BusinessAccount::query()
             ->with('owner')
             ->whereKey($term->business_account_id)
+            // A closed account cannot renew, so it is not asked to (D148).
+            ->where('status', '!=', AccountStatus::Closed->value)
             ->first()
             ?->owner
             ?->notify($notification);

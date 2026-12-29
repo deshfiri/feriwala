@@ -6,6 +6,8 @@ use App\Concerns\HasPublicId;
 use App\Concerns\HasReference;
 use App\Concerns\HasStateMachine;
 use App\Concerns\RecordsStatusHistory;
+use App\Concerns\ReopensWhenClosed;
+use App\Concerns\SuspendsForAPeriod;
 use App\Domain\Account\BusinessIds\BusinessIds;
 use App\Domain\Restriction\Models\FeatureRestriction;
 use App\Domain\Supplier\Enums\SupplierStatus;
@@ -106,7 +108,7 @@ use RuntimeException;
 class Supplier extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<SupplierFactory> */
-    use HasApiTokens, HasFactory, HasPublicId, HasReference, HasStateMachine, Notifiable, PasskeyAuthenticatable, RecordsStatusHistory;
+    use HasApiTokens, HasFactory, HasPublicId, HasReference, HasStateMachine, Notifiable, PasskeyAuthenticatable, RecordsStatusHistory, ReopensWhenClosed, SuspendsForAPeriod;
 
     protected $guarded = [];
 

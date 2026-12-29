@@ -197,6 +197,8 @@ enum PlatformRole: string
                     ...$manage, ...$review,
                     Action::Suspend, Action::Reactivate, Action::Restrict, Action::ManageSettings,
                     Action::SendVerificationCode, Action::VerifyMobile, Action::VerifyEmail,
+                    // Closing and reopening, together for the same reason (D148).
+                    Action::Deactivate, Action::Reopen,
                 ],
                 Module::Package->value => $manage,
                 Module::Coupon->value => [Action::View, Action::Create, Action::Edit, Action::Archive, Action::Assign],
@@ -243,7 +245,7 @@ enum PlatformRole: string
                 // for the same reason Admin holds no Payment permission at
                 // all: approving Suppliers and reviewing listings is
                 // operational; setting a confidential rate is not.
-                Module::Supplier->value => [Action::View, Action::Delete, Action::Deactivate],
+                Module::Supplier->value => [Action::View, Action::Delete, Action::Deactivate, Action::Reopen],
                 Module::SupplierListing->value => [Action::View],
                 Module::SourcingGroup->value => [Action::View],
 
@@ -449,8 +451,8 @@ enum PlatformRole: string
                 Module::Supplier->value => [
                     Action::View, Action::Approve, Action::Suspend, Action::Restrict,
                     Action::Create, Action::Edit, Action::Verify,
-                    // Staff-run onboarding. Deactivating (closing for good)
-                    // stays with administrators.
+                    // Staff-run onboarding. Closing an account, and reopening
+                    // one, stay with administrators.
                     Action::Reject, Action::ManageCredentials, Action::SendVerificationCode,
                     Action::VerifyMobile, Action::VerifyEmail,
                 ],

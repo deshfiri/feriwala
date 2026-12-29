@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Domain\Access\Enums\PermissionModule;
+use App\Domain\Account\Actions\ChangeSuspensionEnd;
 use App\Domain\Account\ContactVerification\ContactVerificationLog;
 use App\Domain\Account\ContactVerification\ContactVerifications;
 use App\Domain\Account\ContactVerification\ManualCheckMethod;
@@ -39,9 +40,11 @@ use App\Domain\Supplier\Models\SupplierKycDocument;
 use App\Domain\Supplier\Models\SupplierKycSubmission;
 use App\Domain\Supplier\Models\SupplierNote;
 use App\Domain\Supplier\Queries\SupplierDocumentStatuses;
+use App\Domain\Supplier\Queries\VendorSettlement;
 use App\Domain\Supplier\SupplierKycDocumentStore;
 use App\Domain\Supplier\SupplierPlaces;
 use App\Domain\Supplier\SupplierProfile;
+use App\Http\Controllers\Admin\Concerns\ReadsSuspensionPeriod;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Notifications\Supplier\SupplierKycCorrectionRequested;
@@ -70,6 +73,8 @@ use InvalidArgumentException;
  */
 class SupplierController extends Controller
 {
+    use ReadsSuspensionPeriod;
+
     protected const SORTABLE = ['submitted_at', 'created_at'];
 
     /** A status filter of its own: Under review and Awaiting approval together. */
@@ -301,6 +306,7 @@ class SupplierController extends Controller
                 'can_verify_email' => Gate::allows('verifyChannel', [$supplier, 'email']),
                 'can_verify_mobile' => Gate::allows('verifyChannel', [$supplier, 'mobile']),
                 'can_deactivate' => $supplier->status !== SupplierStatus::Closed && Gate::allows('deactivate', $supplier),
+                'can_reopen' => $supplier->status === SupplierStatus::Closed && Gate::allows('reopen', $supplier),
                 'can_reject' => $round !== null && self::roundAwaitsDecision($supplier, $round) && Gate::allows('reject', Supplier::class),
                 'can_upload_kyc_document' => Gate::allows('uploadKycDocument', $supplier),
                 'can_verify_contact' => Gate::allows('verify', $supplier),
@@ -310,8 +316,15 @@ class SupplierController extends Controller
                 'can_complete' => CompleteSupplierManually::eligible($supplier) && Gate::allows('decide', Supplier::class),
                 'can_suspend' => $supplier->status === SupplierStatus::Approved && Gate::allows('suspend', $supplier),
                 'can_reactivate' => $supplier->status === SupplierStatus::Suspended && Gate::allows('reactivate', $supplier),
+                'can_change_suspension' => $supplier->isSuspended() && Gate::allows('suspend', $supplier),
                 'can_restrict' => Gate::allows('restrictFeatures', $supplier),
             ],
+            // Until when it is suspended, and the lengths to choose from (D149).
+            'suspension' => $this->suspensionProps($supplier),
+            // What has to be settled before it may be closed (D148); empty when nothing has.
+            'unsettled' => $supplier->status !== SupplierStatus::Closed && Gate::allows('deactivate', $supplier)
+                ? app(VendorSettlement::class)->forStaff($supplier, $reviewer)
+                : [],
             // A round waiting for a decision, so the KYC tab can say so.
             'kyc_awaits_decision' => $round !== null && self::roundAwaitsDecision($supplier, $round) && Gate::allows('decide', Supplier::class),
             'contact' => app(ContactVerificationState::class)->for($supplier),
@@ -784,15 +797,39 @@ class SupplierController extends Controller
         $validated = $request->validate([
             'reason' => ['required', 'string', 'max:1000'],
             'note' => ['nullable', 'string', 'max:1000'],
+            ...$this->suspensionPeriodRules(),
         ]);
 
         try {
-            $action->handle($supplier, $reviewer->id, $validated['reason'], $validated['note'] ?? null);
+            $action->handle($supplier, $reviewer->id, $validated['reason'], $validated['note'] ?? null, $this->suspensionEnd($validated));
         } catch (InvalidArgumentException $e) {
             throw ValidationException::withMessages(['reason' => $e->getMessage()]);
         }
 
         return back()->with('success', 'Vendor suspended.');
+    }
+
+    /** Give a suspension in force another end (D149), as for a partner. */
+    public function changeSuspension(Request $request, Supplier $supplier, ChangeSuspensionEnd $action): RedirectResponse
+    {
+        Gate::authorize('suspend', $supplier);
+
+        /** @var User $reviewer */
+        $reviewer = $request->user();
+
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'max:1000'],
+            'note' => ['nullable', 'string', 'max:1000'],
+            ...$this->suspensionPeriodRules(),
+        ]);
+
+        try {
+            $action->handle($supplier, $reviewer->id, $this->suspensionEnd($validated), $validated['reason'], $validated['note'] ?? null);
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['reason' => $e->getMessage()]);
+        }
+
+        return back()->with('success', __('account.suspension.changed'));
     }
 
     public function reactivate(Request $request, Supplier $supplier, ReactivateSupplier $action): RedirectResponse

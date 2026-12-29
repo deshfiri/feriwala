@@ -180,6 +180,7 @@ return [
         'appeal_accepted' => 'The account holder\'s appeal was accepted.',
         'verification_completed' => 'The outstanding verification is now complete.',
         'suspended_by_mistake' => 'It was suspended by mistake.',
+        'closed_by_mistake' => 'It was closed by mistake.',
         'awaiting_payment_confirmation' => 'Waiting for the payment to be confirmed.',
         'documents_under_review' => 'The documents are still being reviewed.',
         'suspicious_signup' => 'The sign-up looks suspicious and needs checking.',

@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/tooltip';
 import { useTranslation } from '@/hooks/use-translation';
 import BalancePill from '@/components/wallet/balance-pill';
-import { useWorkingAccount } from '@/hooks/use-working-account';
+import { usePanelAccount } from '@/hooks/use-working-account';
 import { cn } from '@/lib/utils';
 import { show as cartShow } from '@/routes/wholesale/cart';
 import { quickView, show as walletShow } from '@/routes/wallet';
@@ -24,7 +24,7 @@ import { quickView, show as walletShow } from '@/routes/wallet';
  * account to, and each only where that facility is real for the account.
  */
 export default function PartnerHeaderTools() {
-    const account = useWorkingAccount();
+    const account = usePanelAccount();
 
     if (!account) {
         return null;
@@ -63,7 +63,7 @@ export default function PartnerHeaderTools() {
  */
 function CartShortcut() {
     const { t } = useTranslation();
-    const account = useWorkingAccount();
+    const account = usePanelAccount();
     const lines = account?.wholesaleCartLines ?? 0;
     const label =
         lines > 0

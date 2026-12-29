@@ -44,7 +44,7 @@ return [
     ],
 
     'auth' => [
-        'deactivated' => 'This Vendor account has been deactivated. Contact Banij support if you think this is a mistake.',
+        'deactivated' => 'This Vendor account is closed. Contact Banij support if you think this is a mistake.',
         'registration_closed' => 'Access denied. Vendor accounts are opened by Banij administrators only.',
         'register_title' => 'Apply as a Vendor',
         'register_description' => 'A Vendor account is separate from a Partner account. It gives access only to the Vendor portal.',
@@ -1159,17 +1159,12 @@ return [
         'note_saved' => 'Note added.',
         'no_notes' => 'No notes yet.',
         'no_audit' => 'Nothing recorded yet.',
-        'deactivate_title' => 'Deactivate account',
-        'deactivate_help' => 'Closes the account for good: the Vendor can no longer sign in. This cannot be undone; use suspension for a temporary stop.',
-        'deactivate' => 'Deactivate account',
-        'deactivated' => 'Vendor account deactivated.',
         'note_to_supplier' => 'Note to the Vendor (optional)',
         'errors' => [
             'phone' => 'This is not a valid mobile number for the chosen country.',
             'same_mobile' => 'The alternative number must be different from the main one.',
             'mobile_taken' => 'Another Vendor already uses this mobile number.',
             'email_taken' => 'Another Vendor already uses this email address.',
-            'already_deactivated' => 'This account is already deactivated.',
         ],
     ],
 

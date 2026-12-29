@@ -70,9 +70,10 @@ class SubmitSupplierKyc
             $isResubmission = $submission->status === SupplierKycStatus::CorrectionRequired;
 
             // Asked to verify again while active (D114): the Vendor keeps trading,
-            // so only the round moves.
+            // so only the round moves. One suspended since, for missing the
+            // deadline, still sends it: that is how the suspension ends (§7.4).
             if ($submission->isReverification()) {
-                if ($locked->status !== SupplierStatus::Approved) {
+                if (! in_array($locked->status, [SupplierStatus::Approved, SupplierStatus::Suspended], true)) {
                     throw new InvalidArgumentException('The Vendor is not in a state that allows KYC submission.');
                 }
 

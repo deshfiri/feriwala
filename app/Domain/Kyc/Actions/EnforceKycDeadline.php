@@ -3,6 +3,7 @@
 namespace App\Domain\Kyc\Actions;
 
 use App\Domain\Account\Actions\ChangeAccountStatus;
+use App\Domain\Account\Actions\ChangeSuspensionEnd;
 use App\Domain\Account\Actions\SuspendAccount;
 use App\Domain\Account\Data\AccountStatusChange;
 use App\Domain\Account\Enums\AccountStatus;
@@ -48,6 +49,7 @@ class EnforceKycDeadline
         protected KycDeadlines $deadlines,
         protected ChangeAccountStatus $changeStatus,
         protected SuspendAccount $suspendAccount,
+        protected ChangeSuspensionEnd $changeSuspensionEnd,
         protected RecordAuditLog $audit,
         protected SmsProvider $sms,
         protected Translator $translator,
@@ -181,17 +183,33 @@ class EnforceKycDeadline
     {
         $account = $submission->businessAccount?->fresh();
 
-        if ($account === null || ! $account->canTransitionTo(AccountStatus::Suspended)) {
+        if ($account === null) {
+            return;
+        }
+
+        $reason = 'The KYC re-verification deadline passed without the requested documents (§7.4).';
+
+        // Suspended for a period already (D149): it no longer ends by itself,
+        // or the time running out would undo what this deadline asks for.
+        $isTimed = $account->suspensionEndsAt() !== null;
+
+        if (! $isTimed && ! $account->canTransitionTo(AccountStatus::Suspended)) {
             return;
         }
 
         try {
+            if ($isTimed) {
+                $this->changeSuspensionEnd->handle($account, null, null, $reason);
+
+                return;
+            }
+
             $this->suspendAccount->handle(
                 account: $account,
                 // No person decided this; the deadline did. `SuspendAccount`
                 // takes a nullable actor for exactly this case.
                 decidedBy: null,
-                reason: 'The KYC re-verification deadline passed without the requested documents (§7.4).',
+                reason: $reason,
                 userVisibleNote: __('Your account has been suspended because the verification we asked for was not completed in time.'),
             );
         } catch (Throwable $throwable) {

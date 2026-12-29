@@ -149,6 +149,31 @@ class BusinessAccountPolicy
     }
 
     /**
+     * Closing a partner's account (D148). Never one's own business.
+     */
+    public function close(User $user, BusinessAccount $account): bool
+    {
+        if ($user->belongsToAccount($account)) {
+            return false;
+        }
+
+        return $user->can($this->permission(PermissionAction::Deactivate));
+    }
+
+    /**
+     * Opening a closed one again (D148): its own permission, so a role may be
+     * given the closing without the undoing. The default roles hold both.
+     */
+    public function reopen(User $user, BusinessAccount $account): bool
+    {
+        if ($user->belongsToAccount($account)) {
+            return false;
+        }
+
+        return $user->can($this->permission(PermissionAction::Reopen));
+    }
+
+    /**
      * Opening an account on someone's behalf.
      */
     public function create(User $user): bool

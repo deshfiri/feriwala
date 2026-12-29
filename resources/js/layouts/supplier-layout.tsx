@@ -6,6 +6,7 @@ import {
     LayoutGrid,
     LifeBuoy,
     Settings,
+    ShieldAlert,
     ShieldCheck,
     ShoppingBag,
     Wallet,
@@ -19,7 +20,7 @@ import BalancePill from '@/components/wallet/balance-pill';
 import { useTranslation } from '@/hooks/use-translation';
 import { AppFrame } from '@/layouts/app/app-frame';
 import { lockRestrictedEntries } from '@/lib/restrictions';
-import { dashboard } from '@/routes/supplier';
+import { dashboard, restricted as accountStatus } from '@/routes/supplier';
 import { index as addresses } from '@/routes/supplier/addresses';
 import { index as allocations } from '@/routes/supplier/allocations';
 import { index as fulfilment } from '@/routes/supplier/fulfilment';
@@ -84,6 +85,10 @@ export default function SupplierLayout({
     const page = usePage<{ supplierAccount?: SupplierAccount | null }>();
     const account = page.props.supplierAccount ?? null;
 
+    // Suspended or closed: an applicant's menu, headed by the account's own
+    // status. Every page but support leads there (D147, D148).
+    const restricted = Boolean(page.props.panelRestriction);
+
     const unreadNotifications = account?.unread_notifications ?? 0;
 
     const operational = account?.operational === true;
@@ -128,7 +133,17 @@ export default function SupplierLayout({
         {
             label: t('nav.groups.overview'),
             items: [
-                entry(t('supplier.nav.dashboard'), dashboard(), LayoutGrid),
+                restricted
+                    ? entry(
+                          t('account.panel_restricted.menu'),
+                          accountStatus(),
+                          ShieldAlert,
+                      )
+                    : entry(
+                          t('supplier.nav.dashboard'),
+                          dashboard(),
+                          LayoutGrid,
+                      ),
             ],
         },
         {
@@ -202,7 +217,7 @@ export default function SupplierLayout({
 
     const footer: NavItem[] = [
         // Videos from Banij for vendors, once approved (D112).
-        ...(operational
+        ...(operational || restricted
             ? [entry(t('supplier.nav.learning'), learning(), GraduationCap)]
             : []),
         ...section(t('nav.groups.settings'), Settings, [
@@ -222,10 +237,10 @@ export default function SupplierLayout({
         [stock().url, ['stock_management']],
         [withdrawals().url, ['withdrawal_requests']],
     ];
-    const restricted = account?.restrictions ?? [];
+    const lockedFeatures = account?.restrictions ?? [];
     const lockedGroups: NavGroup[] = groups.map((group) => ({
         ...group,
-        items: lockRestrictedEntries(group.items, restricted, lockRules),
+        items: lockRestrictedEntries(group.items, lockedFeatures, lockRules),
     }));
 
     // Search finds the pinned entries too, under the group they belong to.
@@ -244,7 +259,7 @@ export default function SupplierLayout({
             breadcrumbs={breadcrumbs}
             mainId="supplier-main"
             skipLabel={t('supplier.nav.skip')}
-            home={dashboard()}
+            home={restricted ? accountStatus() : dashboard()}
             groups={lockedGroups}
             footer={footer}
             searchGroups={searchGroups}
@@ -252,7 +267,7 @@ export default function SupplierLayout({
                 {
                     title: t('nav.tab_bar.home'),
                     icon: House,
-                    pages: [dashboard()],
+                    pages: [dashboard(), accountStatus()],
                 },
                 {
                     title: t('nav.groups.orders'),
@@ -284,10 +299,12 @@ export default function SupplierLayout({
                 ) : null
             }
             notifications={
-                <NotificationLink
-                    href={notifications()}
-                    unread={unreadNotifications}
-                />
+                restricted ? null : (
+                    <NotificationLink
+                        href={notifications()}
+                        unread={unreadNotifications}
+                    />
+                )
             }
             accountMenu={<SupplierAccountMenu account={account} />}
         >

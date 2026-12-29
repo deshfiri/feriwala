@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\Errors\ErrorKind;
 use App\Support\Errors\RestrictedAccess;
 use App\Support\Navigation\HomeRoute;
+use App\Support\Navigation\RestrictedPanel;
 use App\Support\Security\SignInPortal;
 use Closure;
 use Illuminate\Http\Request;
@@ -29,6 +30,9 @@ use Symfony\Component\HttpFoundation\Response;
  * Applies to owner and invited staff alike. An invited member has no onboarding
  * of their own, so the account's status is the only thing that can answer for
  * them — and when the account is suspended, its members lose the ERP with it.
+ * A suspended or closed account is not half-way through anything, so it does not
+ * get the onboarding areas below either: {@see RestrictedPanel} says what is left
+ * (D147, D148).
  *
  * An allow-list, not a block-list. A new ERP route is closed to an unactivated
  * account by default: forgetting to list a route locks it down, where
@@ -103,6 +107,7 @@ class EnsureBusinessAccountIsActivated
 
     public function __construct(
         protected HomeRoute $home,
+        protected RestrictedPanel $restricted,
     ) {}
 
     public function handle(Request $request, Closure $next): Response
@@ -115,6 +120,12 @@ class EnsureBusinessAccountIsActivated
 
         if ($user->hasActivatedBusinessAccount()) {
             return $next($request);
+        }
+
+        if ($this->restricted->for($user) !== null) {
+            return $this->restricted->opens($request, $user)
+                ? $next($request)
+                : $this->restricted->turnAway($request, $user);
         }
 
         if ($this->isAllowed($request)) {

@@ -36,6 +36,7 @@ class SyncWebsiteInventory
         $sent = 0;
 
         Website::query()
+            ->ofOpenAccounts()
             ->whereIn('id', WebsiteWebhookEndpoint::query()->where('is_active', true)->select('website_id'))
             ->with('businessAccount')
             ->chunkById(50, function (Collection $websites) use (&$sent) {

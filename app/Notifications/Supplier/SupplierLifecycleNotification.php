@@ -2,6 +2,7 @@
 
 namespace App\Notifications\Supplier;
 
+use App\Domain\Account\SuspensionNotice;
 use App\Domain\Supplier\SupplierNotificationLink;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -101,6 +102,12 @@ abstract class SupplierLifecycleNotification extends Notification implements Sho
      */
     public static function description(string $event, array $data): string
     {
+        $opensAt = SuspensionNotice::opensAt($data);
+
+        if ($opensAt !== null) {
+            return $opensAt;
+        }
+
         $amount = is_array($data['amount'] ?? null) ? ($data['amount']['formatted'] ?? null) : null;
 
         if (is_string($amount)) {

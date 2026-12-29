@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Domain\Account\Actions\ChangeSuspensionEnd;
+use App\Domain\Account\Actions\CloseAccount;
 use App\Domain\Account\Actions\CompleteAccountManually;
 use App\Domain\Account\Actions\ReactivateAccount;
+use App\Domain\Account\Actions\ReopenAccount;
 use App\Domain\Account\Actions\SuspendAccount;
 use App\Domain\Account\ActivationRequirements;
 use App\Domain\Account\ContactVerification\ContactVerificationLog;
@@ -20,6 +23,7 @@ use App\Domain\Account\Queries\AccountDirectory;
 use App\Domain\Account\Queries\AccountDossier;
 use App\Domain\Account\Queries\ContactVerificationState;
 use App\Domain\Account\Queries\PartnerSearch;
+use App\Domain\Account\Queries\PartnerSettlement;
 use App\Domain\Kyc\Actions\CaptureRoundRequirements;
 use App\Domain\Kyc\Models\KycBatch;
 use App\Domain\Kyc\Models\KycSubmission;
@@ -31,6 +35,7 @@ use App\Domain\Package\Models\Package;
 use App\Domain\Package\Models\UserPackage;
 use App\Domain\Restriction\Queries\RestrictionPanel;
 use App\Domain\Website\Models\Website;
+use App\Http\Controllers\Admin\Concerns\ReadsSuspensionPeriod;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Localization\Countries;
@@ -56,6 +61,8 @@ use InvalidArgumentException;
  */
 class AccountController extends Controller
 {
+    use ReadsSuspensionPeriod;
+
     /** Columns the directory may sort by. A whitelist, not the parameter. */
     protected const SORTABLE = ['name', 'created_at', 'activated_at', 'status'];
 
@@ -231,6 +238,14 @@ class AccountController extends Controller
             'kyc_batches' => $requestOptions['batches'],
             'can_choose_kyc_batch' => $requestOptions['can_choose_batch'],
 
+            // Until when it is suspended, and the lengths to choose from (D149).
+            'suspension' => $this->suspensionProps($account),
+
+            // What has to be settled before it may be closed (D148); empty when nothing has.
+            'unsettled' => ! $account->isClosed() && Gate::allows('close', $account)
+                ? app(PartnerSettlement::class)->forStaff($account, $viewer)
+                : [],
+
             'can' => [
                 /*
                  * Permission **and** the invariant together. Super Admin passes
@@ -263,6 +278,12 @@ class AccountController extends Controller
                     : Gate::allows('suspendTrading', $account),
                 'reactivate' => $account->status === AccountStatus::Suspended
                     && Gate::allows('reactivate', $account),
+                // Another end for the suspension it is under (D149).
+                'change_suspension' => $account->isSuspended()
+                    && Gate::allows('suspendTrading', $account),
+                // Closing it, or opening a closed one again (D148).
+                'close' => ! $account->isClosed() && Gate::allows('close', $account),
+                'reopen' => $account->isClosed() && Gate::allows('reopen', $account),
                 // Stopping single features, changing or ending that (D137).
                 'restrict' => Gate::allows('restrictFeatures', $account),
 
@@ -494,6 +515,7 @@ class AccountController extends Controller
             'reason' => ['required', 'string', 'max:1000'],
             'feedback' => ['nullable', 'string', 'max:1000'],
             'internal_note' => ['nullable', 'string', 'max:2000'],
+            ...$this->suspensionPeriodRules(),
         ]);
 
         try {
@@ -503,12 +525,38 @@ class AccountController extends Controller
                 reason: $validated['reason'],
                 userVisibleNote: $validated['feedback'] ?? null,
                 internalNote: $validated['internal_note'] ?? null,
+                until: $this->suspensionEnd($validated),
             );
         } catch (InvalidArgumentException|IllegalStateTransition $refused) {
             throw ValidationException::withMessages(['reason' => $refused->getMessage()]);
         }
 
         return back()->with('success', __('Account suspended.'));
+    }
+
+    /**
+     * Give a suspension in force another end (D149): later, sooner, or none.
+     */
+    public function changeSuspension(Request $request, BusinessAccount $account, ChangeSuspensionEnd $action): RedirectResponse
+    {
+        Gate::authorize('suspendTrading', $account);
+
+        /** @var User $staff */
+        $staff = $request->user();
+
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'max:1000'],
+            'feedback' => ['nullable', 'string', 'max:1000'],
+            ...$this->suspensionPeriodRules(),
+        ]);
+
+        try {
+            $action->handle($account, $staff->id, $this->suspensionEnd($validated), $validated['reason'], $validated['feedback'] ?? null);
+        } catch (InvalidArgumentException $refused) {
+            throw ValidationException::withMessages(['reason' => $refused->getMessage()]);
+        }
+
+        return back()->with('success', __('account.suspension.changed'));
     }
 
     /**
@@ -543,6 +591,57 @@ class AccountController extends Controller
         }
 
         return back()->with('success', __('Account reactivated.'));
+    }
+
+    /**
+     * Close a partner's account (D148): everything in it stops, nothing is deleted.
+     */
+    public function close(Request $request, BusinessAccount $account, CloseAccount $action): RedirectResponse
+    {
+        Gate::authorize('close', $account);
+
+        /** @var User $staff */
+        $staff = $request->user();
+        $validated = $this->validateClosure($request);
+
+        try {
+            $action->handle($account, $staff->id, $validated['reason'], $validated['feedback'] ?? null);
+        } catch (InvalidArgumentException|IllegalStateTransition $refused) {
+            throw ValidationException::withMessages(['reason' => $refused->getMessage()]);
+        }
+
+        return back()->with('success', __('account.closure.closed'));
+    }
+
+    /**
+     * Open a closed account again (D148), at the status it was closed from.
+     */
+    public function reopen(Request $request, BusinessAccount $account, ReopenAccount $action): RedirectResponse
+    {
+        Gate::authorize('reopen', $account);
+
+        /** @var User $staff */
+        $staff = $request->user();
+        $validated = $this->validateClosure($request);
+
+        try {
+            $change = $action->handle($account, $staff->id, $validated['reason'], $validated['feedback'] ?? null);
+        } catch (InvalidArgumentException|IllegalStateTransition $refused) {
+            throw ValidationException::withMessages(['reason' => $refused->getMessage()]);
+        }
+
+        return back()->with('success', __('account.closure.reopened', ['status' => $change->to_status->label()]));
+    }
+
+    /**
+     * @return array{reason: string, feedback?: string|null}
+     */
+    protected function validateClosure(Request $request): array
+    {
+        return $request->validate([
+            'reason' => ['required', 'string', 'max:1000'],
+            'feedback' => ['nullable', 'string', 'max:1000'],
+        ]);
     }
 
     /**

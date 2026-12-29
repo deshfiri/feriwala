@@ -8,6 +8,7 @@ use App\Http\Controllers\DirectUploadController;
 use App\Http\Controllers\EmailFontController;
 use App\Http\Controllers\Erp\BusinessEmailConfirmationController;
 use App\Http\Controllers\Erp\NotificationController;
+use App\Http\Controllers\Erp\RestrictedAccountController;
 use App\Http\Controllers\Erp\StaffInvitationController;
 use App\Http\Controllers\Erp\SupportTicketController as PartnerSupportTicketController;
 use App\Http\Controllers\InterfaceLinesController;
@@ -142,12 +143,14 @@ Route::middleware(['auth', 'noindex'])->group(function () {
      * person and decided by the evidence policy, because both a Partner and staff
      * open it. A file is never at a URL of its own: it is reached through a signed,
      * short-lived link to this route, and opening it checks the person's right to
-     * the case again. Attaching and taking back a draft are a Partner's.
+     * the case again. Attaching and taking back a draft are a Partner's, while
+     * their account is neither suspended nor closed (`panel.open`).
      */
     Route::post('cases/evidence', [CaseEvidenceController::class, 'store'])
-        ->middleware(['throttle:store-actions', 'direct-uploads:10,1,file'])
+        ->middleware(['panel.open', 'throttle:store-actions', 'direct-uploads:10,1,file'])
         ->name('cases.evidence.store');
     Route::delete('cases/evidence/{evidence}', [CaseEvidenceController::class, 'destroy'])
+        ->middleware('panel.open')
         ->name('cases.evidence.destroy');
     Route::get('cases/evidence/{evidence}', [CaseEvidenceController::class, 'show'])
         ->middleware('signed')
@@ -184,6 +187,15 @@ Route::middleware(['auth', 'business.activated'])->prefix('support')->name('supp
     Route::post('{ticket}/rating', [PartnerSupportTicketController::class, 'rate'])->name('rating.store');
     Route::get('{ticket}/attachments/{attachment}', [PartnerSupportTicketController::class, 'attachment'])->name('attachments.show');
 });
+
+/*
+ * All a suspended or closed partner sees (D147, D148). Outside
+ * `business.activated`, which is what sends them here, and outside `verified`:
+ * it only says what happened.
+ */
+Route::get('account-status', RestrictedAccountController::class)
+    ->middleware(['auth', 'noindex'])
+    ->name('account.restricted');
 
 Route::middleware(['auth', 'business.activated'])->group(function () {
     /*

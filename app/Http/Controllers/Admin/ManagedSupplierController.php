@@ -13,6 +13,7 @@ use App\Domain\Kyc\Exceptions\KycUploadRefused;
 use App\Domain\Kyc\Queries\SubmittedKyc;
 use App\Domain\Supplier\Actions\CreateManagedSupplier;
 use App\Domain\Supplier\Actions\DeactivateSupplier;
+use App\Domain\Supplier\Actions\ReopenSupplier;
 use App\Domain\Supplier\Actions\SetSupplierPasswordByStaff;
 use App\Domain\Supplier\Actions\UpdateSupplierProfileByStaff;
 use App\Domain\Supplier\Enums\SupplierBusinessType;
@@ -229,7 +230,28 @@ class ManagedSupplierController extends Controller
 
         $this->guard(fn () => $deactivate->handle($supplier, $this->actor($request)->id, $validated['reason'], $validated['note'] ?? null));
 
-        return back()->with('success', __('supplier.onboarding.deactivated'));
+        return back()->with('success', __('account.closure.closed'));
+    }
+
+    /**
+     * Open a closed vendor account again (D148), at the status it was closed from.
+     */
+    public function reopen(Request $request, Supplier $supplier, ReopenSupplier $reopen): RedirectResponse
+    {
+        Gate::authorize('reopen', $supplier);
+
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'max:1000'],
+            'note' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $status = null;
+
+        $this->guard(function () use (&$status, $reopen, $supplier, $request, $validated) {
+            $status = $reopen->handle($supplier, $this->actor($request)->id, $validated['reason'], $validated['note'] ?? null)->status;
+        });
+
+        return back()->with('success', __('account.closure.reopened', ['status' => $status?->label()]));
     }
 
     public function storeNote(Request $request, Supplier $supplier): RedirectResponse

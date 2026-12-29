@@ -80,6 +80,7 @@ function accessMatrixFor(?User $user): array
             $response->getStatusCode() === 403 => 'denied',
             in_array($location, [route('login'), route('admin.login')], true) => 'guest',
             $location === route('onboarding.status') => 'funnel',
+            $location === route('account.restricted') => 'shut',
             $location !== null => 'redirected',
             $response->getStatusCode() < 400 => 'ok',
             default => 'error:'.$response->getStatusCode(),
@@ -144,13 +145,13 @@ it('sends a business asked for corrections back to the funnel', function () {
 });
 
 it('closes the business ERP to a commercially suspended business', function () {
-    // Suspending a business takes the ERP. It does not touch the login, which
-    // is why the owner still reaches the onboarding page to read why.
+    // Suspending a business takes its whole panel, setting up included. It does
+    // not touch the login, which still reaches the page that says why (D147).
     expect(accessMatrixFor(testBusinessAccount(AccountStatus::Suspended)->owner))
         ->toBe([
             'public' => 'redirected', // already signed in: sent on from the sign-in screen
-            'onboarding' => 'ok',
-            'business' => 'funnel',
+            'onboarding' => 'shut',
+            'business' => 'shut',
             'admin' => 'denied',
         ]);
 });
@@ -159,8 +160,8 @@ it('closes the business ERP to a closed business', function () {
     expect(accessMatrixFor(testBusinessAccount(AccountStatus::Closed)->owner))
         ->toBe([
             'public' => 'redirected', // already signed in: sent on from the sign-in screen
-            'onboarding' => 'ok',
-            'business' => 'funnel',
+            'onboarding' => 'shut', // the page that says it is closed (D148)
+            'business' => 'shut',
             'admin' => 'denied',
         ]);
 });

@@ -145,8 +145,17 @@ Route::post('kyc/{submission}/withdraw', KycReverificationCancellationController
  */
 Route::post('accounts/{account}/suspend', [AccountController::class, 'suspend'])
     ->name('accounts.suspend');
+// Another end for a suspension in force (D149).
+Route::put('accounts/{account}/suspension', [AccountController::class, 'changeSuspension'])
+    ->name('accounts.suspension.update');
 Route::post('accounts/{account}/reactivate', [AccountController::class, 'reactivate'])
     ->name('accounts.reactivate');
+
+// Closing a partner's account, and opening a closed one again (D148). Nothing is deleted.
+Route::post('accounts/{account}/close', [AccountController::class, 'close'])
+    ->name('accounts.close');
+Route::post('accounts/{account}/reopen', [AccountController::class, 'reopen'])
+    ->name('accounts.reopen');
 
 /*
  * Restricting single features without suspending (D137): several at once,

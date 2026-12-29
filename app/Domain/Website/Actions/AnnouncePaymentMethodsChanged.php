@@ -49,6 +49,7 @@ class AnnouncePaymentMethodsChanged
         $told = 0;
 
         Website::query()
+            ->ofOpenAccounts()
             ->whereIn('currency_code', $currencies)
             ->whereIn('status', $served)
             ->whereIn('id', WebsiteWebhookEndpoint::query()->where('is_active', true)->select('website_id'))
