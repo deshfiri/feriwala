@@ -1,11 +1,11 @@
 import { Head, Link } from '@inertiajs/react';
 import { PackageX } from 'lucide-react';
+import ListBoard, { BoardTiles } from '@/components/list-board';
 import OrderController from '@/actions/App/Http/Controllers/Admin/OrderController';
 import DataTable from '@/components/data-table/data-table';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import SectionTabs from '@/components/section-tabs';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -178,18 +178,30 @@ export default function UndeliveredOrders({
                     description={t('undelivered.queue.description')}
                 />
 
-                <SectionTabs
-                    items={STATES.map((state) => ({
-                        key: state,
-                        label: `${t(`undelivered.queue.states.${state}`)} (${counts[state] ?? 0})`,
-                    }))}
-                    active={filters.state}
-                    onChange={(state) =>
-                        setFilter('state', state === 'open' ? undefined : state)
-                    }
-                />
-
                 <DataTable
+                    board={
+                        <ListBoard>
+                            <BoardTiles
+                                label={t('undelivered.queue.title')}
+                                items={STATES.map((state) => ({
+                                    key: state,
+                                    label: t(
+                                        `undelivered.queue.states.${state}`,
+                                    ),
+                                    count: counts[state] ?? 0,
+                                    active: filters.state === state,
+                                    onSelect: () =>
+                                        setFilter(
+                                            'state',
+                                            state === 'open'
+                                                ? undefined
+                                                : state,
+                                        ),
+                                    test: `undelivered-tab-${state}`,
+                                }))}
+                            />
+                        </ListBoard>
+                    }
                     columns={columns}
                     paginator={orders}
                     rowKey={(row) => row.id}

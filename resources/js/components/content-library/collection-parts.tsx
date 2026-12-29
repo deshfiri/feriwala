@@ -2,9 +2,9 @@ import { Link } from '@inertiajs/react';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
+import { BoardTiles } from '@/components/list-board';
 import BackLink from '@/components/back-link';
 import PageHeader from '@/components/page-header';
-import { useKeepInView } from '@/components/section-tabs';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
@@ -331,8 +331,8 @@ export function byRelease<TRow extends { release: string }>(
 }
 
 /**
- * The types this product has, and how many of each: the strip the orders list
- * has over it. One row on a phone, scrolling sideways inside its own ground.
+ * The types this product has, and how many of each: thin tiles, as on the
+ * board over every list, here in the files' own row.
  */
 export function GroupTabs({
     counts,
@@ -343,50 +343,28 @@ export function GroupTabs({
     group: string;
     onChoose: (group: string) => void;
 }) {
-    const { t, locale } = useTranslation();
-    const strip = useRef<HTMLDivElement>(null);
+    const { t } = useTranslation();
     const there = CONTENT_GROUPS.filter((one) => (counts[one] ?? 0) > 0);
 
-    useKeepInView(strip, `[data-group="${group}"]`);
-
     return (
-        <div className="flex min-w-0 flex-1 basis-60">
-            <div
-                ref={strip}
-                role="group"
-                aria-label={t('content_library.filters.type')}
-                className="bg-muted inline-flex w-fit max-w-full snap-x scroll-px-1 gap-1 overflow-x-auto rounded-lg p-1 max-lg:scrollbar-none"
-            >
-                {['', ...there].map((one) => {
-                    const chosen = group === one;
-
-                    return (
-                        <button
-                            key={one}
-                            type="button"
-                            aria-pressed={chosen}
-                            data-group={one}
-                            onClick={() => onChoose(one)}
-                            className={cn(
-                                'focus-visible:ring-ring flex shrink-0 snap-start items-center gap-2 rounded-md px-3 py-1.5 text-sm whitespace-nowrap focus-visible:ring-2 focus-visible:outline-none',
-                                chosen
-                                    ? 'bg-background text-foreground font-medium shadow-sm'
-                                    : 'text-muted-foreground hover:text-foreground',
-                            )}
-                        >
-                            {t(
-                                `content_library.groups.${one === '' ? 'all' : one}`,
-                            )}
-                            <span className="bg-muted-foreground/10 rounded-full px-1.5 text-xs tabular-nums">
-                                {(one === ''
-                                    ? totalOf(counts)
-                                    : (counts[one as keyof ContentCounts] ?? 0)
-                                ).toLocaleString(locale)}
-                            </span>
-                        </button>
-                    );
-                })}
-            </div>
+        <div className="min-w-0 flex-1 basis-60">
+            <BoardTiles
+                kind="toggles"
+                label={t('content_library.filters.type')}
+                className="p-0 sm:flex sm:flex-wrap"
+                items={['', ...there].map((one) => ({
+                    key: one || 'all',
+                    label: t(
+                        `content_library.groups.${one === '' ? 'all' : one}`,
+                    ),
+                    count:
+                        one === ''
+                            ? totalOf(counts)
+                            : (counts[one as keyof ContentCounts] ?? 0),
+                    active: group === one,
+                    onSelect: () => onChoose(one),
+                }))}
+            />
         </div>
     );
 }

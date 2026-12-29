@@ -51,7 +51,7 @@ class InvoiceController extends Controller
         $filters = DocumentFilters::from($request, ['paid', 'unpaid']);
         $settled = [PaymentStatus::Paid, PaymentStatus::PartiallyRefunded];
 
-        $invoices = Invoice::query()
+        $documents = Invoice::query()
             ->where('business_account_id', $account->id)
             ->when($filters['search'], fn ($query, string $term) => Search::in($query, $term, [
                 Search::code('invoices.number'),
@@ -59,11 +59,19 @@ class InvoiceController extends Controller
                 Search::custom(word: fn ($any, string $word) => $any->orWhereIn('invoices.payment_id', Payment::query()->select('payments.id')
                     ->tap(fn ($payments) => Search::in($payments, $word, [Search::code('payments.reference')])))),
             ]))
-            // Paid is the payment's word, as the list's own pill reads it.
-            ->when($filters['status'] === 'paid', fn ($query) => $query->whereHas('payment', fn ($payment) => $payment->whereIn('status', $settled)))
-            ->when($filters['status'] === 'unpaid', fn ($query) => $query->whereDoesntHave('payment', fn ($payment) => $payment->whereIn('status', $settled)))
             ->when($filters['from'], fn ($query, string $day) => $query->whereDate('issued_at', '>=', $day))
-            ->when($filters['to'], fn ($query, string $day) => $query->whereDate('issued_at', '<=', $day))
+            ->when($filters['to'], fn ($query, string $day) => $query->whereDate('issued_at', '<=', $day));
+
+        // Paid is the payment's word, as the list's own pill reads it.
+        $paid = fn () => (clone $documents)->whereHas('payment', fn ($payment) => $payment->whereIn('status', $settled));
+        $unpaid = fn () => (clone $documents)->whereDoesntHave('payment', fn ($payment) => $payment->whereIn('status', $settled));
+        $counts = ['all' => (clone $documents)->count(), 'paid' => $paid()->count(), 'unpaid' => $unpaid()->count()];
+
+        $invoices = (match ($filters['status']) {
+            'paid' => $paid(),
+            'unpaid' => $unpaid(),
+            default => clone $documents,
+        })
             ->with('payment')
             ->orderByDesc('issued_at')
             // A stable tie-break: several invoices can be issued in the same
@@ -85,6 +93,8 @@ class InvoiceController extends Controller
                 'total' => $invoices->total(),
             ],
             'filters' => $filters,
+            // How many each tile would show under the other filters.
+            'counts' => $counts,
             'figures' => app(BillingFigures::class)->forAccount($account),
         ]);
     }

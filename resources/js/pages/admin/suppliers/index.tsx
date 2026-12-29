@@ -10,7 +10,10 @@ import {
     Store,
     Users,
 } from 'lucide-react';
+import ListBoard, { BoardTiles } from '@/components/list-board';
 import ConfirmButton from '@/components/confirm/confirm-button';
+import MoreFilters from '@/components/data-table/more-filters';
+import { TOOLBAR_SELECT } from '@/components/data-table/toolbar-select';
 import DateField from '@/components/forms/date-field';
 import StatCard, { StatCardGrid } from '@/components/stat-card';
 import ManagedSupplierController from '@/actions/App/Http/Controllers/Admin/ManagedSupplierController';
@@ -171,7 +174,7 @@ export default function AdminSuppliersIndex({
         label: string,
         options: Option[],
         allLabel: string,
-        width = 'w-44',
+        width = TOOLBAR_SELECT,
     ) => (
         <Select
             value={getFilter(key) ?? ALL}
@@ -292,6 +295,30 @@ export default function AdminSuppliersIndex({
         },
     ];
 
+    // Only while there are drafts to choose; at the top of the list's own card.
+    const board = (drafts.length > 0 || showingDrafts) && (
+        <ListBoard framed={showingDrafts}>
+            <BoardTiles
+                label={t('supplier.admin.suppliers.title')}
+                items={[
+                    {
+                        key: 'all',
+                        label: t('supplier.dashboard_admin.all_suppliers'),
+                        active: !showingDrafts,
+                        onSelect: () => setFilter('view', undefined),
+                    },
+                    {
+                        key: 'drafts',
+                        label: t('supplier.dashboard_admin.drafts'),
+                        count: drafts.length,
+                        active: showingDrafts,
+                        onSelect: () => setFilter('view', 'drafts'),
+                    },
+                ]}
+            />
+        </ListBoard>
+    );
+
     return (
         <>
             <Head title={t('supplier.admin.suppliers.title')} />
@@ -336,35 +363,14 @@ export default function AdminSuppliersIndex({
                     </StatCardGrid>
                 )}
 
-                {(drafts.length > 0 || showingDrafts) && (
-                    <div className="flex gap-2 sm:mb-4" role="tablist">
-                        <Button
-                            role="tab"
-                            aria-selected={!showingDrafts}
-                            variant={showingDrafts ? 'ghost' : 'secondary'}
-                            size="sm"
-                            onClick={() => setFilter('view', undefined)}
-                        >
-                            {t('supplier.dashboard_admin.all_suppliers')}
-                        </Button>
-                        <Button
-                            role="tab"
-                            aria-selected={showingDrafts}
-                            variant={showingDrafts ? 'secondary' : 'ghost'}
-                            size="sm"
-                            onClick={() => setFilter('view', 'drafts')}
-                        >
-                            {t('supplier.dashboard_admin.drafts', {
-                                count: drafts.length,
-                            })}
-                        </Button>
-                    </div>
-                )}
-
                 {showingDrafts ? (
-                    <DraftList drafts={drafts} />
+                    <>
+                        {board}
+                        <DraftList drafts={drafts} />
+                    </>
                 ) : (
                     <DataTable
+                        board={board}
                         columns={columns}
                         paginator={suppliers}
                         rowKey={(row) => row.id}
@@ -385,8 +391,9 @@ export default function AdminSuppliersIndex({
                             ].filter((key) => getFilter(key) !== undefined)
                                 .length
                         }
+                        inlineFilters
                         filters={
-                            <div className="flex flex-wrap items-center gap-2">
+                            <>
                                 <Select
                                     value={getFilter('status') ?? ALL}
                                     onValueChange={(value) =>
@@ -398,7 +405,7 @@ export default function AdminSuppliersIndex({
                                 >
                                     <SelectTrigger
                                         size="sm"
-                                        className="w-44"
+                                        className={TOOLBAR_SELECT}
                                         aria-label={t(
                                             'supplier.admin.suppliers.columns.status',
                                         )}
@@ -435,20 +442,6 @@ export default function AdminSuppliersIndex({
                                     ],
                                     t('supplier.dashboard_admin.any_kyc'),
                                 )}
-                                {filterSelect(
-                                    'mobile_verified',
-                                    t('supplier.dashboard_admin.mobile'),
-                                    yesNo,
-                                    t('supplier.dashboard_admin.any_mobile'),
-                                    'w-48',
-                                )}
-                                {filterSelect(
-                                    'email_verified',
-                                    t('supplier.dashboard_admin.email'),
-                                    yesNo,
-                                    t('supplier.dashboard_admin.any_email'),
-                                    'w-48',
-                                )}
                                 {business_types.length > 0 &&
                                     filterSelect(
                                         'business_type',
@@ -458,45 +451,79 @@ export default function AdminSuppliersIndex({
                                         business_types,
                                         t('supplier.dashboard_admin.any_type'),
                                     )}
-                                <label className="grid gap-1.5 text-sm md:flex md:items-center md:gap-1">
-                                    <span className="text-muted-foreground">
-                                        {t('cases.filters.from')}
-                                    </span>
-                                    <DateField
-                                        size="sm"
-                                        className="w-full md:w-40"
-                                        aria-label={t(
-                                            'supplier.dashboard_admin.registered_from',
-                                        )}
-                                        value={getFilter('created_from') ?? ''}
-                                        onChange={(value) =>
-                                            setFilter(
-                                                'created_from',
-                                                value || undefined,
-                                            )
-                                        }
-                                    />
-                                </label>
-                                <label className="grid gap-1.5 text-sm md:flex md:items-center md:gap-1">
-                                    <span className="text-muted-foreground">
-                                        {t('cases.filters.to')}
-                                    </span>
-                                    <DateField
-                                        size="sm"
-                                        className="w-full md:w-40"
-                                        aria-label={t(
-                                            'supplier.dashboard_admin.registered_to',
-                                        )}
-                                        value={getFilter('created_to') ?? ''}
-                                        onChange={(value) =>
-                                            setFilter(
-                                                'created_to',
-                                                value || undefined,
-                                            )
-                                        }
-                                    />
-                                </label>
-                            </div>
+                                <MoreFilters
+                                    active={
+                                        [
+                                            'mobile_verified',
+                                            'email_verified',
+                                            'created_from',
+                                            'created_to',
+                                        ].filter(
+                                            (key) =>
+                                                getFilter(key) !== undefined,
+                                        ).length
+                                    }
+                                >
+                                    {filterSelect(
+                                        'mobile_verified',
+                                        t('supplier.dashboard_admin.mobile'),
+                                        yesNo,
+                                        t(
+                                            'supplier.dashboard_admin.any_mobile',
+                                        ),
+                                        'w-48',
+                                    )}
+                                    {filterSelect(
+                                        'email_verified',
+                                        t('supplier.dashboard_admin.email'),
+                                        yesNo,
+                                        t('supplier.dashboard_admin.any_email'),
+                                        'w-48',
+                                    )}
+                                    <label className="grid gap-1.5 text-sm md:flex md:items-center md:gap-1">
+                                        <span className="text-muted-foreground">
+                                            {t('cases.filters.from')}
+                                        </span>
+                                        <DateField
+                                            size="sm"
+                                            className="w-full md:w-40"
+                                            aria-label={t(
+                                                'supplier.dashboard_admin.registered_from',
+                                            )}
+                                            value={
+                                                getFilter('created_from') ?? ''
+                                            }
+                                            onChange={(value) =>
+                                                setFilter(
+                                                    'created_from',
+                                                    value || undefined,
+                                                )
+                                            }
+                                        />
+                                    </label>
+                                    <label className="grid gap-1.5 text-sm md:flex md:items-center md:gap-1">
+                                        <span className="text-muted-foreground">
+                                            {t('cases.filters.to')}
+                                        </span>
+                                        <DateField
+                                            size="sm"
+                                            className="w-full md:w-40"
+                                            aria-label={t(
+                                                'supplier.dashboard_admin.registered_to',
+                                            )}
+                                            value={
+                                                getFilter('created_to') ?? ''
+                                            }
+                                            onChange={(value) =>
+                                                setFilter(
+                                                    'created_to',
+                                                    value || undefined,
+                                                )
+                                            }
+                                        />
+                                    </label>
+                                </MoreFilters>
+                            </>
                         }
                         emptyState={
                             <EmptyState

@@ -1,14 +1,17 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { Download, Eye, PackageOpen, Plus, ShoppingBag } from 'lucide-react';
-import { useRef } from 'react';
 import DataTable from '@/components/data-table/data-table';
+import MoreFilters from '@/components/data-table/more-filters';
+import { TOOLBAR_SELECT } from '@/components/data-table/toolbar-select';
 import DateField from '@/components/forms/date-field';
 import NativeSelect from '@/components/forms/native-select';
 import MoneyAmount from '@/components/money-amount';
+import OrderStageBoard, {
+    type OrderStageTab,
+} from '@/components/orders/order-stage-board';
 import PartnerOrderQuickView from '@/components/orders/partner-order-quick-view';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import { useKeepInView } from '@/components/section-tabs';
 import EmptyState from '@/components/states/empty-state';
 import PaymentCell from '@/components/orders/payment-cell';
 import SuccessRateCell from '@/components/orders/success-rate-cell';
@@ -21,7 +24,6 @@ import { Button } from '@/components/ui/button';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
 import { useUrlView } from '@/hooks/use-url-view';
-import { cn } from '@/lib/utils';
 import {
     exportMethod as ordersExport,
     index,
@@ -49,6 +51,9 @@ type Filters = {
 
 type Section = 'store' | 'wholesale';
 
+/** On the narrowest phones (320px) the header's buttons drop their icons, so all three fit one row. */
+const NARROW_WORDS_ONLY = 'max-[359px]:[&_svg]:hidden';
+
 const SECTIONS: (Section | null)[] = [null, 'store', 'wholesale'];
 
 /** `?view=` names the order open in the drawer by its kind and id. */
@@ -65,6 +70,9 @@ type Props = {
     filters: Filters;
     /** How many orders each tab would show under the other filters. */
     section_counts: { all: number; store: number; wholesale: number };
+    /** One tile per stage, and how many orders each would show. */
+    tabs: OrderStageTab[];
+    counts: Record<string, number>;
     options: {
         sources: Option[];
         stores: Option[];
@@ -89,6 +97,8 @@ export default function OrdersIndex({
     orders,
     filters,
     section_counts,
+    tabs,
+    counts,
     options,
     create_urls,
 }: Props) {
@@ -100,7 +110,7 @@ export default function OrdersIndex({
         ? { kind: drawerKind as BusinessOrderRow['kind'], id: drawerId }
         : null;
     const { setFilter } = useTableQuery({
-        only: ['orders', 'filters', 'section_counts'],
+        only: ['orders', 'filters', 'section_counts', 'counts'],
     });
     const wholesale = filters.section === 'wholesale';
     // Each list has its own address. The other filters come along; a
@@ -134,8 +144,11 @@ export default function OrdersIndex({
     // Named as its menu item and its tab: "All orders", or the section open.
     const title = t(`orders.unified.list_sections.${filters.section ?? 'all'}`);
 
-    const sectionRow = useRef<HTMLDivElement>(null);
-    useKeepInView(sectionRow, `[data-section="${filters.section ?? 'all'}"]`);
+    // The board has every stage of Banij's; what is left for a menu are the
+    // connected stores' own statuses, when an order has one.
+    const storeStatuses = options.statuses.filter(
+        ({ value }) => !tabs.some((tab) => tab.value === value),
+    );
 
     const when = (value: string) => new Date(value).toLocaleString(locale);
     const filtered = [
@@ -151,7 +164,9 @@ export default function OrdersIndex({
     const activeFilters = [
         filters.source,
         filters.store,
-        filters.status,
+        storeStatuses.some(({ value }) => value === filters.status)
+            ? filters.status
+            : null,
         filters.payment,
         filters.from,
         filters.to,
@@ -176,7 +191,7 @@ export default function OrdersIndex({
             onChange={(event) =>
                 setFilter(key, event.target.value || undefined)
             }
-            className="w-44"
+            className={TOOLBAR_SELECT}
         >
             <option value="">{all}</option>
             {choices.map((choice) => (
@@ -363,7 +378,11 @@ export default function OrdersIndex({
                     actions={
                         <>
                             {!wholesale && (
-                                <Button asChild size="sm">
+                                <Button
+                                    asChild
+                                    size="sm"
+                                    className={NARROW_WORDS_ONLY}
+                                >
                                     <NewOrderLink
                                         href={create_urls.create}
                                         data-test="new-store-order"
@@ -378,6 +397,7 @@ export default function OrdersIndex({
                                     <Button
                                         asChild
                                         size="sm"
+                                        className={NARROW_WORDS_ONLY}
                                         variant={
                                             wholesale ? 'default' : 'outline'
                                         }
@@ -392,12 +412,13 @@ export default function OrdersIndex({
                                     </Button>
                                 )}
                             {/* A phone has room for the two ways of adding an
-                                order and the export as an icon beside them. */}
+                                order and the export as an icon beside them, their
+                                height (`size-8`: 36px on a phone too). */}
                             <Button
                                 variant="outline"
                                 size="icon"
                                 asChild
-                                className="sm:hidden"
+                                className="size-8 sm:hidden"
                             >
                                 <a
                                     href={
@@ -427,44 +448,38 @@ export default function OrdersIndex({
                     }
                 />
 
-                {/* One row that scrolls sideways on a phone rather than
-                    breaking into two, the open list kept in view. */}
-                <div
-                    ref={sectionRow}
-                    role="tablist"
-                    aria-label={t('orders.unified.list_sections.label')}
-                    className="bg-muted inline-flex w-fit max-w-full snap-x gap-1 overflow-x-auto rounded-lg p-1 max-lg:scrollbar-none"
-                >
-                    {SECTIONS.map((section) => {
-                        const key = section ?? 'all';
-                        const selected = (filters.section ?? null) === section;
-
-                        return (
-                            <button
-                                key={key}
-                                type="button"
-                                role="tab"
-                                aria-selected={selected}
-                                data-test={`order-section-${key}`}
-                                data-section={key}
-                                onClick={() => openSection(section)}
-                                className={cn(
-                                    'focus-visible:ring-ring flex shrink-0 snap-start items-center gap-2 rounded-md px-3 py-1.5 text-sm whitespace-nowrap focus-visible:ring-2 focus-visible:outline-none',
-                                    selected
-                                        ? 'bg-background text-foreground font-medium shadow-sm'
-                                        : 'text-muted-foreground hover:text-foreground',
-                                )}
-                            >
-                                {t(`orders.unified.list_sections.${key}`)}
-                                <span className="bg-muted-foreground/10 rounded-full px-1.5 text-xs tabular-nums">
-                                    {section_counts[key].toLocaleString(locale)}
-                                </span>
-                            </button>
-                        );
-                    })}
-                </div>
-
                 <DataTable
+                    board={
+                        <OrderStageBoard
+                            sectionsLabel={t(
+                                'orders.unified.list_sections.label',
+                            )}
+                            sections={SECTIONS.map((section) => {
+                                const key = section ?? 'all';
+
+                                return {
+                                    key,
+                                    label: t(
+                                        `orders.unified.list_sections.short.${key}`,
+                                    ),
+                                    count: section_counts[key],
+                                    active:
+                                        (filters.section ?? null) === section,
+                                    onSelect: () => openSection(section),
+                                    test: `order-section-${key}`,
+                                };
+                            })}
+                            stages={tabs}
+                            counts={counts}
+                            active={filters.status ?? 'all'}
+                            onOpen={(stage) =>
+                                setFilter(
+                                    'status',
+                                    stage === 'all' ? undefined : stage,
+                                )
+                            }
+                        />
+                    }
                     columns={columns}
                     paginator={orders}
                     rowKey={(row) => `${row.kind}-${row.id}`}
@@ -474,10 +489,16 @@ export default function OrdersIndex({
                             ? t('orders.unified.search_wholesale')
                             : t('orders.unified.search')
                     }
-                    onlyReload={['orders', 'filters', 'section_counts']}
+                    onlyReload={[
+                        'orders',
+                        'filters',
+                        'section_counts',
+                        'counts',
+                    ]}
                     activeFilters={activeFilters}
+                    inlineFilters
                     filters={
-                        <div className="flex flex-wrap items-center gap-2">
+                        <>
                             {sectionSources.length > 1 &&
                                 select(
                                     'source',
@@ -493,12 +514,13 @@ export default function OrdersIndex({
                                     t('orders.unified.all_stores'),
                                     options.stores,
                                 )}
-                            {select(
-                                'status',
-                                t('orders.unified.columns.status'),
-                                t('orders.unified.all_statuses'),
-                                options.statuses,
-                            )}
+                            {storeStatuses.length > 0 &&
+                                select(
+                                    'status',
+                                    t('orders.unified.columns.status'),
+                                    t('orders.unified.all_statuses'),
+                                    storeStatuses,
+                                )}
                             {options.payments.length > 0 &&
                                 select(
                                     'payment',
@@ -506,33 +528,43 @@ export default function OrdersIndex({
                                     t('orders.unified.all_payments'),
                                     options.payments,
                                 )}
-                            <label className="grid gap-1.5 text-sm md:flex md:items-center md:gap-1">
-                                <span className="text-muted-foreground">
-                                    {t('orders.unified.from')}
-                                </span>
-                                <DateField
-                                    size="sm"
-                                    className="w-full md:w-40"
-                                    value={filters.from ?? ''}
-                                    onChange={(value) =>
-                                        setFilter('from', value || undefined)
-                                    }
-                                />
-                            </label>
-                            <label className="grid gap-1.5 text-sm md:flex md:items-center md:gap-1">
-                                <span className="text-muted-foreground">
-                                    {t('orders.unified.to')}
-                                </span>
-                                <DateField
-                                    size="sm"
-                                    className="w-full md:w-40"
-                                    value={filters.to ?? ''}
-                                    onChange={(value) =>
-                                        setFilter('to', value || undefined)
-                                    }
-                                />
-                            </label>
-                        </div>
+                            <MoreFilters
+                                active={
+                                    [filters.from, filters.to].filter(Boolean)
+                                        .length
+                                }
+                            >
+                                <label className="grid gap-1.5 text-sm md:flex md:items-center md:gap-1">
+                                    <span className="text-muted-foreground">
+                                        {t('orders.unified.from')}
+                                    </span>
+                                    <DateField
+                                        size="sm"
+                                        className="w-full md:w-40"
+                                        value={filters.from ?? ''}
+                                        onChange={(value) =>
+                                            setFilter(
+                                                'from',
+                                                value || undefined,
+                                            )
+                                        }
+                                    />
+                                </label>
+                                <label className="grid gap-1.5 text-sm md:flex md:items-center md:gap-1">
+                                    <span className="text-muted-foreground">
+                                        {t('orders.unified.to')}
+                                    </span>
+                                    <DateField
+                                        size="sm"
+                                        className="w-full md:w-40"
+                                        value={filters.to ?? ''}
+                                        onChange={(value) =>
+                                            setFilter('to', value || undefined)
+                                        }
+                                    />
+                                </label>
+                            </MoreFilters>
+                        </>
                     }
                     renderCard={(row) => (
                         <div className="space-y-2">

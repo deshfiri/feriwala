@@ -1,6 +1,7 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { GraduationCap, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import ListBoard, { BoardTiles } from '@/components/list-board';
 import Traced from '@/components/skeleton/traced';
 import NativeSelect from '@/components/forms/native-select';
 import VideoCard, {
@@ -12,13 +13,11 @@ import { timeAgo } from '@/components/learning/format';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import { useKeepInView } from '@/components/section-tabs';
 import EmptyState from '@/components/states/empty-state';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/hooks/use-translation';
 import { useWaitingRows } from '@/hooks/use-waiting-rows';
-import { cn } from '@/lib/utils';
 import { index as learningIndex } from '@/routes/learning';
 import type {
     LearningCategoryOption,
@@ -71,10 +70,8 @@ export default function LearningCenter({
     const [loadingMore, setLoadingMore] = useState(false);
     const [moreFailed, setMoreFailed] = useState(false);
     const first = useRef(true);
-    const tabs = useRef<HTMLDivElement>(null);
 
     // On a phone the filters scroll sideways; the chosen one stays in view.
-    useKeepInView(tabs, `[data-filter="${filters.learning}"]`);
 
     // A new first page from the server replaces what was loaded.
     useEffect(() => {
@@ -239,33 +236,18 @@ export default function LearningCenter({
                         </div>
                     </div>
 
-                    <div
-                        ref={tabs}
-                        role="tablist"
-                        aria-label={t('learning.filter.label')}
-                        // On a phone the bar runs on to the screen's edge, so an
-                        // option past it shows that the row scrolls.
-                        className="bg-muted inline-flex max-w-full snap-x scroll-px-1 scrollbar-none overflow-x-auto rounded-lg p-1 max-sm:-mr-4 max-sm:max-w-[calc(100%+1rem)] max-sm:rounded-r-none max-sm:pr-4"
-                    >
-                        {LEARNING.map((learning) => (
-                            <button
-                                key={learning}
-                                type="button"
-                                role="tab"
-                                data-filter={learning}
-                                aria-selected={filters.learning === learning}
-                                onClick={() => apply({ learning })}
-                                className={cn(
-                                    'shrink-0 snap-start rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors',
-                                    filters.learning === learning
-                                        ? 'bg-background text-foreground shadow-xs'
-                                        : 'text-muted-foreground hover:text-foreground',
-                                )}
-                            >
-                                {t(`learning.filter.${learning}`)}
-                            </button>
-                        ))}
-                    </div>
+                    <ListBoard framed>
+                        <BoardTiles
+                            label={t('learning.filter.label')}
+                            items={LEARNING.map((learning) => ({
+                                key: learning,
+                                label: t(`learning.filter.${learning}`),
+                                active: filters.learning === learning,
+                                onSelect: () => apply({ learning }),
+                                test: `learning-filter-${learning}`,
+                            }))}
+                        />
+                    </ListBoard>
                 </div>
 
                 {error ? (

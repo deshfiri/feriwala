@@ -8,7 +8,6 @@ import {
     type BillingFigures,
     type DocumentFilters,
 } from '@/components/finance-documents';
-import NativeSelect from '@/components/forms/native-select';
 import MoneyAmount from '@/components/money-amount';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
@@ -38,6 +37,8 @@ export type InvoiceRow = {
 type Props = {
     invoices: Paginator<InvoiceRow>;
     filters: DocumentFilters;
+    /** How many each state holds under the other filters. */
+    counts: Record<string, number>;
     figures: BillingFigures;
 };
 
@@ -49,9 +50,16 @@ type Props = {
  * the pill carries its own label. Whether an invoice has been paid comes from
  * its payment on the server, so the list cannot disagree with the money.
  */
-export default function Invoices({ invoices, filters, figures }: Props) {
+export default function Invoices({
+    invoices,
+    filters,
+    counts,
+    figures,
+}: Props) {
     const { t, locale } = useTranslation();
-    const { setFilter } = useTableQuery({ only: ['invoices', 'filters'] });
+    const { setFilter } = useTableQuery({
+        only: ['invoices', 'filters', 'counts'],
+    });
     const date = (value: string) => new Date(value).toLocaleDateString(locale);
     const filtered = Object.values(filters).some(Boolean);
 
@@ -129,87 +137,78 @@ export default function Invoices({ invoices, filters, figures }: Props) {
         <>
             <Head title={t('package.invoices.title')} />
 
-            <FinanceDocumentsFrame current="invoices" figures={figures}>
-                <DataTable
-                    columns={columns}
-                    paginator={invoices}
-                    rowKey={(invoice) => invoice.id}
-                    caption={t('package.invoices.title')}
-                    searchPlaceholder={t('package.documents.search_invoices')}
-                    onlyReload={['invoices', 'filters']}
-                    activeFilters={
-                        [filters.status, filters.from, filters.to].filter(
-                            Boolean,
-                        ).length
-                    }
-                    filters={
-                        <>
-                            <NativeSelect
-                                size="sm"
-                                aria-label={t('package.invoices.status')}
-                                value={filters.status ?? ''}
-                                onChange={(event) =>
-                                    setFilter(
-                                        'status',
-                                        event.target.value || undefined,
-                                    )
-                                }
-                                className="w-auto min-w-36"
-                                data-test="invoice-status-filter"
-                            >
-                                <option value="">
-                                    {t('package.documents.all')}
-                                </option>
-                                <option value="paid">
-                                    {t('package.invoices.paid')}
-                                </option>
-                                <option value="unpaid">
-                                    {t('package.invoices.unpaid')}
-                                </option>
-                            </NativeSelect>
-                            <DocumentDateRange
-                                filters={filters}
-                                setFilter={setFilter}
+            <FinanceDocumentsFrame
+                current="invoices"
+                figures={figures}
+                states={[
+                    { value: 'paid', label: t('package.invoices.paid') },
+                    { value: 'unpaid', label: t('package.invoices.unpaid') },
+                ]}
+                counts={counts}
+                status={filters.status}
+                onStatus={(status) => setFilter('status', status)}
+            >
+                {(board) => (
+                    <DataTable
+                        board={board}
+                        columns={columns}
+                        paginator={invoices}
+                        rowKey={(invoice) => invoice.id}
+                        caption={t('package.invoices.title')}
+                        searchPlaceholder={t(
+                            'package.documents.search_invoices',
+                        )}
+                        onlyReload={['invoices', 'filters', 'counts']}
+                        activeFilters={
+                            [filters.from, filters.to].filter(Boolean).length
+                        }
+                        inlineFilters
+                        filters={
+                            <>
+                                <DocumentDateRange
+                                    filters={filters}
+                                    setFilter={setFilter}
+                                />
+                            </>
+                        }
+                        renderCard={(invoice) => (
+                            <div className="space-y-2">
+                                <div className="flex items-start justify-between gap-2">
+                                    <Link
+                                        href={invoiceShow(invoice.id)}
+                                        className="font-medium"
+                                    >
+                                        {invoice.number}
+                                    </Link>
+                                    {paid(invoice)}
+                                </div>
+                                <p className="text-muted-foreground text-sm">
+                                    {invoice.purpose_label} ·{' '}
+                                    {date(invoice.issued_at)}
+                                </p>
+                                <div className="flex items-center justify-between gap-2">
+                                    <MoneyAmount amount={invoice.total} />
+                                    {actions(invoice)}
+                                </div>
+                            </div>
+                        )}
+                        emptyState={
+                            <EmptyState
+                                icon={ReceiptText}
+                                title={t(
+                                    filtered
+                                        ? 'package.documents.no_match'
+                                        : 'package.invoices.empty_title',
+                                )}
+                                description={t(
+                                    filtered
+                                        ? 'common.table.no_results'
+                                        : 'package.invoices.empty_description',
+                                )}
                             />
-                        </>
-                    }
-                    renderCard={(invoice) => (
-                        <div className="space-y-2">
-                            <div className="flex items-start justify-between gap-2">
-                                <Link
-                                    href={invoiceShow(invoice.id)}
-                                    className="font-medium"
-                                >
-                                    {invoice.number}
-                                </Link>
-                                {paid(invoice)}
-                            </div>
-                            <p className="text-muted-foreground text-sm">
-                                {invoice.purpose_label} ·{' '}
-                                {date(invoice.issued_at)}
-                            </p>
-                            <div className="flex items-center justify-between gap-2">
-                                <MoneyAmount amount={invoice.total} />
-                                {actions(invoice)}
-                            </div>
-                        </div>
-                    )}
-                    emptyState={
-                        <EmptyState
-                            icon={ReceiptText}
-                            title={t(
-                                filtered
-                                    ? 'package.documents.no_match'
-                                    : 'package.invoices.empty_title',
-                            )}
-                            description={t(
-                                filtered
-                                    ? 'common.table.no_results'
-                                    : 'package.invoices.empty_description',
-                            )}
-                        />
-                    }
-                />
+                        }
+                    />
+                )}
             </FinanceDocumentsFrame>
         </>
     );

@@ -4,6 +4,7 @@ namespace App\Domain\Order\Queries;
 
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\ExternalStore\ExternalOrderStatusDisplay;
+use App\Domain\Order\Enums\AdminOrderTab;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use App\Domain\Order\Enums\OrderPaymentState;
@@ -95,6 +96,24 @@ class BusinessOrderIndex
             'store' => (int) $byKind->only(self::SECTIONS['store'])->sum(),
             'wholesale' => (int) $byKind->only(self::SECTIONS['wholesale'])->sum(),
         ];
+    }
+
+    /**
+     * How many orders stand at each stage under the other filters, for the
+     * same tabs Banij staff have. "All" counts every order, a connected
+     * store's own statuses included.
+     *
+     * @param  array{search: string|null, source: string|null, store: string|null, status: string|null, payment: string|null, from: string|null, to: string|null, sort: string, direction: string, section?: string|null}  $filters
+     * @return array<string, int>
+     */
+    public function stageCounts(BusinessAccount $account, array $filters): array
+    {
+        return AdminOrderTab::countsFrom($this->filtered($account, [...$filters, 'status' => null])
+            ->reorder()
+            ->selectRaw('stage_key, count(*) as aggregate')
+            ->groupBy('stage_key')
+            ->pluck('aggregate', 'stage_key')
+            ->map(fn (mixed $count) => (int) $count));
     }
 
     /**

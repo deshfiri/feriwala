@@ -1,6 +1,5 @@
-import { Link } from '@inertiajs/react';
-import { useCallback, useRef } from 'react';
-import { useKeepInView } from '@/components/section-tabs';
+import { useCallback } from 'react';
+import ListBoard, { BoardTiles } from '@/components/list-board';
 import { useInitials } from '@/hooks/use-initials';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
@@ -83,11 +82,8 @@ export type TicketStatItem = {
 };
 
 /**
- * The ticket counts at the top of both support lists, as a row of tabs like the
- * orders list's: one per status (and, for staff, their own queues), the count
- * beside each name. They replaced a grid of count cards that pushed the tickets
- * themselves below the fold on a phone (2026-12-17). On a phone the row
- * scrolls sideways, keeping the chosen tab in view.
+ * The ticket counts at the top of both support lists' own card, on the board every list
+ * has: a thin tile per status (and, for staff, their own queues).
  */
 export function TicketTabs({
     items,
@@ -96,62 +92,17 @@ export function TicketTabs({
     items: TicketStatItem[];
     label: string;
 }) {
-    const { locale } = useTranslation();
-    const list = useRef<HTMLDivElement>(null);
-
-    useKeepInView(list, '[aria-selected="true"]');
-
     return (
-        <div
-            ref={list}
-            role="tablist"
-            aria-label={label}
-            className="max-sm:edge-fade-x -mx-4 flex snap-x scroll-px-4 gap-1 overflow-x-auto border-b px-4 max-lg:scrollbar-none sm:mx-0 sm:scroll-px-0 sm:px-0"
-            data-test="ticket-tabs"
-        >
-            {items.map((item) => {
-                const className = cn(
-                    'focus-visible:ring-ring -mb-px flex shrink-0 snap-start items-center gap-2 border-b-2 px-3 py-2 text-sm whitespace-nowrap focus-visible:ring-2 focus-visible:outline-none',
-                    item.active
-                        ? 'border-primary text-foreground font-medium'
-                        : 'text-muted-foreground hover:text-foreground border-transparent',
-                );
-                const inner = (
-                    <>
-                        {item.label}
-                        <span className="bg-muted rounded-full px-1.5 text-xs tabular-nums">
-                            {item.count.toLocaleString(locale)}
-                        </span>
-                    </>
-                );
-
-                return item.href ? (
-                    <Link
-                        key={item.key}
-                        href={item.href}
-                        preserveScroll
-                        role="tab"
-                        aria-selected={item.active}
-                        className={className}
-                        data-test={`ticket-tab-${item.key}`}
-                    >
-                        {inner}
-                    </Link>
-                ) : (
-                    <button
-                        key={item.key}
-                        type="button"
-                        role="tab"
-                        aria-selected={item.active}
-                        onClick={item.onSelect}
-                        className={className}
-                        data-test={`ticket-tab-${item.key}`}
-                    >
-                        {inner}
-                    </button>
-                );
-            })}
-        </div>
+        <ListBoard>
+            <BoardTiles
+                label={label}
+                items={items.map((item) => ({
+                    ...item,
+                    test: `ticket-tab-${item.key}`,
+                }))}
+                data-test="ticket-tabs"
+            />
+        </ListBoard>
     );
 }
 

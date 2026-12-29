@@ -8,6 +8,7 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\ExternalStore\ExternalOrderStatusDisplay;
 use App\Domain\ExternalStore\Models\ExternalOrder;
 use App\Domain\ExternalStore\Models\ExternalOrderItem;
+use App\Domain\Order\Enums\AdminOrderTab;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Queries\BusinessOrderIndex;
@@ -96,6 +97,9 @@ class OrderController extends Controller
             'filters' => $filters,
             // All orders and each list, with how many each would show under the other filters.
             'section_counts' => $this->orders->sectionCounts($account, $filters),
+            // One tile per stage (D50), as Banij staff's list has, with how many each would show.
+            'tabs' => AdminOrderTab::board(),
+            'counts' => $this->orders->stageCounts($account, $filters),
             'options' => [
                 ...$this->orders->options($account),
                 'sources' => array_map(fn (string $source) => [

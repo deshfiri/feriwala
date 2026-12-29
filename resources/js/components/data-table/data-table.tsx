@@ -92,6 +92,7 @@ export default function DataTable<T>({
     paginator,
     rowKey,
     state = 'ready',
+    board,
     searchable = true,
     searchPlaceholder,
     onSearchEnter,
@@ -116,6 +117,12 @@ export default function DataTable<T>({
     paginator: Paginator<T>;
     rowKey: (row: T) => string | number;
     state?: TableState;
+    /**
+     * Which part of the list is shown (a `ListBoard`): the top of the list's
+     * own card, over the search and the filters, never a card apart from it
+     * (owner, 2026-12-29).
+     */
+    board?: ReactNode;
     searchable?: boolean;
     searchPlaceholder?: string;
     /**
@@ -639,6 +646,7 @@ export default function DataTable<T>({
                     {t('common.table.loading')}
                 </p>
             )}
+            {board}
             <div
                 data-slot="data-table-toolbar"
                 className={cn(
@@ -780,7 +788,11 @@ export default function DataTable<T>({
                             {/* A card shows what it shows; the menu is for the table. */}
                             {!tiled && cardMode !== true && (
                                 <ColumnVisibilityMenu
-                                    className="max-md:hidden"
+                                    className={cn(
+                                        'max-md:hidden',
+                                        // One height with the board over it.
+                                        board && 'h-9',
+                                    )}
                                     columns={columns}
                                     hidden={hidden}
                                     onToggle={toggleColumn}

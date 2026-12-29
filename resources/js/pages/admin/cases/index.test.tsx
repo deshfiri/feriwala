@@ -163,6 +163,9 @@ describe('the returns, exchanges and damages queue', () => {
             expect.anything(),
         );
 
+        await user.click(
+            screen.getByRole('button', { name: 'common.table.more_filters' }),
+        );
         await user.selectOptions(
             screen.getByLabelText('cases.filters.responsibility'),
             'banij',

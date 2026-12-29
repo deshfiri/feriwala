@@ -1,6 +1,8 @@
 import { Head, Link } from '@inertiajs/react';
 import { LifeBuoy, Plus } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
+import MoreFilters from '@/components/data-table/more-filters';
+import { TOOLBAR_SELECT } from '@/components/data-table/toolbar-select';
 import DateField from '@/components/forms/date-field';
 import NativeSelect from '@/components/forms/native-select';
 import PageContainer from '@/components/page-container';
@@ -16,6 +18,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
+import { cn } from '@/lib/utils';
 import { useSupportPaths } from '@/lib/support-paths';
 import { index } from '@/routes/support';
 import type { Column, Paginator } from '@/types';
@@ -77,7 +80,8 @@ export default function SupportIndex({
             onChange={(event) =>
                 setFilter(key, event.target.value || undefined)
             }
-            className="w-auto min-w-36"
+            // "All categories" needs a little more than the others.
+            className={cn(TOOLBAR_SELECT, key === 'category' && 'md:min-w-35')}
             data-test={`support-filter-${key}`}
         >
             <option value="">{all}</option>
@@ -183,30 +187,33 @@ export default function SupportIndex({
                     }
                 />
 
-                <TicketTabs
-                    label={t('support.columns.status')}
-                    items={[
-                        {
-                            key: 'all',
-                            label: t('support.tabs.all'),
-                            count: Object.values(counts).reduce(
-                                (sum, count) => sum + count,
-                                0,
-                            ),
-                            active: !filters.status,
-                            onSelect: () => setFilter('status', undefined),
-                        },
-                        ...statuses.map((status) => ({
-                            key: status.value,
-                            label: status.label,
-                            count: counts[status.value] ?? 0,
-                            active: filters.status === status.value,
-                            onSelect: () => setFilter('status', status.value),
-                        })),
-                    ]}
-                />
-
                 <DataTable
+                    board={
+                        <TicketTabs
+                            label={t('support.columns.status')}
+                            items={[
+                                {
+                                    key: 'all',
+                                    label: t('support.tabs.all'),
+                                    count: Object.values(counts).reduce(
+                                        (sum, count) => sum + count,
+                                        0,
+                                    ),
+                                    active: !filters.status,
+                                    onSelect: () =>
+                                        setFilter('status', undefined),
+                                },
+                                ...statuses.map((status) => ({
+                                    key: status.value,
+                                    label: status.label,
+                                    count: counts[status.value] ?? 0,
+                                    active: filters.status === status.value,
+                                    onSelect: () =>
+                                        setFilter('status', status.value),
+                                })),
+                            ]}
+                        />
+                    }
                     columns={columns}
                     paginator={tickets}
                     rowKey={(row) => row.id}
@@ -223,6 +230,7 @@ export default function SupportIndex({
                             filters.to,
                         ].filter(Boolean).length
                     }
+                    inlineFilters
                     filters={
                         <>
                             <NativeSelect
@@ -235,7 +243,7 @@ export default function SupportIndex({
                                         event.target.value || undefined,
                                     )
                                 }
-                                className="sm:w-48"
+                                className={TOOLBAR_SELECT}
                             >
                                 <option value="">
                                     {t('support.all_statuses')}
@@ -264,25 +272,7 @@ export default function SupportIndex({
                                 categories,
                                 t('support.all_categories'),
                             )}
-                            {(['from', 'to'] as const).map((key) => (
-                                <label
-                                    key={key}
-                                    className="grid gap-1.5 text-sm md:flex md:items-center md:gap-1"
-                                >
-                                    <span className="text-muted-foreground">
-                                        {t(`support.${key}`)}
-                                    </span>
-                                    <DateField
-                                        className="w-full md:w-40"
-                                        value={filters[key] ?? ''}
-                                        onChange={(value) =>
-                                            setFilter(key, value || undefined)
-                                        }
-                                        data-test={`support-filter-${key}`}
-                                    />
-                                </label>
-                            ))}
-                            <label className="flex items-center gap-2 text-sm">
+                            <label className="flex items-center gap-2 text-sm whitespace-nowrap">
                                 <input
                                     type="checkbox"
                                     checked={filters.unread ?? false}
@@ -299,6 +289,34 @@ export default function SupportIndex({
                                 />
                                 {t('support.unread_only')}
                             </label>
+                            <MoreFilters
+                                active={
+                                    [filters.from, filters.to].filter(Boolean)
+                                        .length
+                                }
+                            >
+                                {(['from', 'to'] as const).map((key) => (
+                                    <label
+                                        key={key}
+                                        className="grid gap-1.5 text-sm md:flex md:items-center md:gap-1"
+                                    >
+                                        <span className="text-muted-foreground">
+                                            {t(`support.${key}`)}
+                                        </span>
+                                        <DateField
+                                            className="w-full md:w-40"
+                                            value={filters[key] ?? ''}
+                                            onChange={(value) =>
+                                                setFilter(
+                                                    key,
+                                                    value || undefined,
+                                                )
+                                            }
+                                            data-test={`support-filter-${key}`}
+                                        />
+                                    </label>
+                                ))}
+                            </MoreFilters>
                         </>
                     }
                     renderCard={(row) => (

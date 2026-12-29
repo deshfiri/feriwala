@@ -331,35 +331,72 @@ describe('the admin order list', () => {
         vi.unstubAllGlobals();
     });
 
-    it('shows every tab with its count, and a tab click clears the single status', () => {
-        render(<AdminOrders {...props()} />);
+    const hook = (name: string) =>
+        document.querySelector(`[data-test="${name}"]`) as HTMLElement;
+    const stagesShown = () =>
+        [...document.querySelectorAll('[data-test^="order-tab-"]')].map(
+            (tile) => tile.getAttribute('data-test'),
+        );
 
-        const onHold = document.querySelector(
-            '[data-test="order-tab-on_hold"]',
-        ) as HTMLElement;
+    it('shows every stage with its count, and choosing one clears the single status', () => {
+        const page = props();
+        render(<AdminOrders {...page} />);
 
-        expect(onHold.textContent).toContain('2');
-        expect(
-            (
-                document.querySelector(
-                    '[data-test="order-tab-all"]',
-                ) as HTMLElement
-            ).textContent,
-        ).toContain('7');
-        expect(
-            (
-                document.querySelector(
-                    '[data-test="order-tab-all"]',
-                ) as HTMLElement
-            ).getAttribute('aria-selected'),
-        ).toBe('true');
+        // The steps in order, then the exceptions on the line under them.
+        expect(stagesShown()).toEqual(
+            page.tabs.map((tab) => `order-tab-${tab.value}`),
+        );
+        expect(hook('order-tab-all').textContent).toContain('7');
+        expect(hook('order-tab-all').getAttribute('aria-selected')).toBe(
+            'true',
+        );
+        expect(hook('order-tab-on_hold').textContent).toContain('2');
 
-        fireEvent.click(onHold);
-
+        fireEvent.click(hook('order-tab-on_hold'));
         expect(setFilters).toHaveBeenCalledWith({
             tab: 'on_hold',
             status: undefined,
         });
+    });
+
+    it("opens and closes the phone's exceptions, open from the start on one of them", () => {
+        const page = props();
+        const toggle = () => hook('order-exceptions-toggle');
+        const { unmount } = render(<AdminOrders {...page} />);
+
+        expect(toggle().getAttribute('aria-expanded')).toBe('false');
+        fireEvent.click(toggle());
+        expect(toggle().getAttribute('aria-expanded')).toBe('true');
+        unmount();
+
+        render(
+            <AdminOrders
+                {...page}
+                filters={{ ...page.filters, tab: 'on_hold' }}
+            />,
+        );
+        expect(toggle().getAttribute('aria-expanded')).toBe('true');
+        expect(hook('order-tab-on_hold').getAttribute('aria-selected')).toBe(
+            'true',
+        );
+    });
+
+    it('shortens a count from ten thousand up, and keeps the exact one to hand', () => {
+        const page = props();
+        render(
+            <AdminOrders
+                {...page}
+                counts={{ ...page.counts, all: 1_234_567, on_hold: 9_999 }}
+            />,
+        );
+
+        expect(
+            hook('order-tab-all').querySelector('[aria-hidden]')?.textContent,
+        ).toBe('1.23M');
+        expect(
+            hook('order-tab-all').querySelector('[title="1,234,567"]'),
+        ).not.toBeNull();
+        expect(hook('order-tab-on_hold').textContent).toContain('9,999');
     });
 
     it('offers only the statuses the tab has: grouped by tab on "All", none when there is one', () => {

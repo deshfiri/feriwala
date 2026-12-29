@@ -1,9 +1,12 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ClipboardList, Eye, SlidersHorizontal, TimerOff } from 'lucide-react';
-import { Fragment, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
+import OrderStageBoard, {
+    type OrderStageTab,
+} from '@/components/orders/order-stage-board';
 import DataTable from '@/components/data-table/data-table';
-import { useCardMode } from '@/components/data-table/use-card-mode';
+import { TOOLBAR_SELECT } from '@/components/data-table/toolbar-select';
 import DateField from '@/components/forms/date-field';
 import NativeSelect from '@/components/forms/native-select';
 import MoneyAmount from '@/components/money-amount';
@@ -12,7 +15,6 @@ import PageHeader from '@/components/page-header';
 import EmptyState from '@/components/states/empty-state';
 import PaymentCell from '@/components/orders/payment-cell';
 import SuccessRateCell from '@/components/orders/success-rate-cell';
-import { useKeepInView } from '@/components/section-tabs';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -20,7 +22,6 @@ import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import type { StatusTone } from '@/lib/status';
-import { cn } from '@/lib/utils';
 import OrderBulkActions from '@/pages/admin/orders/order-bulk-actions';
 import type { BulkDeliveryOptions } from '@/pages/admin/orders/bulk-delivery-outcome-dialog';
 import OrderQuickView from '@/pages/admin/orders/order-quick-view';
@@ -118,7 +119,7 @@ type Props = {
     /** How many orders each section would show under the other filters. */
     section_counts: { all: number; store: number; wholesale: number };
     /** "All", then one tab per stage: the steps in order, then the exceptions. */
-    tabs: { value: string; kind: 'all' | 'step' | 'exception' }[];
+    tabs: OrderStageTab[];
     /**
      * Only the statuses the open tab's orders have now, with how many, each
      * under its home tab: grouped by it on "All".
@@ -235,17 +236,6 @@ export default function AdminOrders({
             filters.partner,
             filters.stuck,
         ].filter(Boolean).length + advancedOn;
-    // On a phone the filters are a sheet, and "More filters" opens inside it,
-    // under its button, rather than behind the sheet on the page.
-    const cards = useCardMode();
-    const sectionRef = useRef<HTMLDivElement>(null);
-    const tabsRef = useRef<HTMLDivElement>(null);
-
-    useKeepInView(
-        sectionRef,
-        `[data-section-key="${filters.section ?? 'all'}"]`,
-    );
-    useKeepInView(tabsRef, `[data-tab-key="${filters.tab}"]`);
     const storefrontOrders =
         filters.source === 'website' || filters.section === 'store';
     // A section narrows the sources it offers: a store order is always a storefront's.
@@ -563,103 +553,33 @@ export default function AdminOrders({
         );
     };
 
-    // One row on a phone, scrolling sideways inside its own rounded ground
-    // rather than breaking onto a second line.
-    const sectionStrip = (
-        <div
-            ref={sectionRef}
-            role="tablist"
-            aria-label={t('orders.admin.list_sections.label')}
-            className="bg-muted inline-flex w-fit max-w-full snap-x scroll-px-1 gap-1 overflow-x-auto rounded-lg p-1 max-lg:scrollbar-none"
-        >
-            {SECTIONS.map((section) => {
+    // A tab is a stage: leaving it leaves the detailed status too.
+    const openTab = (value: string) =>
+        setFilters({
+            tab: value === 'all' ? undefined : value,
+            status: undefined,
+        });
+
+    const board = (
+        <OrderStageBoard
+            sectionsLabel={t('orders.admin.list_sections.label')}
+            sections={SECTIONS.map((section) => {
                 const key = section ?? 'all';
-                const selected = (filters.section ?? null) === section;
 
-                return (
-                    <button
-                        key={key}
-                        type="button"
-                        role="tab"
-                        aria-selected={selected}
-                        data-test={`order-section-${key}`}
-                        data-section-key={key}
-                        onClick={() => openSection(section)}
-                        className={cn(
-                            'focus-visible:ring-ring flex shrink-0 snap-start items-center gap-2 rounded-md px-3 py-1.5 text-sm whitespace-nowrap focus-visible:ring-2 focus-visible:outline-none',
-                            selected
-                                ? 'bg-background text-foreground font-medium shadow-sm'
-                                : 'text-muted-foreground hover:text-foreground',
-                        )}
-                    >
-                        {t(`orders.admin.list_sections.${key}`)}
-                        <span className="bg-muted-foreground/10 rounded-full px-1.5 text-xs tabular-nums">
-                            {section_counts[key].toLocaleString(locale)}
-                        </span>
-                    </button>
-                );
+                return {
+                    key,
+                    label: t(`orders.admin.list_sections.short.${key}`),
+                    count: section_counts[key],
+                    active: (filters.section ?? null) === section,
+                    onSelect: () => openSection(section),
+                    test: `order-section-${key}`,
+                };
             })}
-        </div>
-    );
-
-    const tabStrip = (
-        <div
-            ref={tabsRef}
-            role="tablist"
-            aria-label={t('orders.admin.tabs.label')}
-            className="max-sm:edge-fade-x -mx-4 flex snap-x scroll-px-4 gap-1 overflow-x-auto border-b px-4 max-lg:scrollbar-none sm:mx-0 sm:scroll-px-0 sm:px-0"
-        >
-            {tabs.map((tab, index) => {
-                const selected = filters.tab === tab.value;
-                // The exceptions sit apart from the steps.
-                const firstException =
-                    tab.kind === 'exception' &&
-                    tabs[index - 1]?.kind !== 'exception';
-
-                return (
-                    <Fragment key={tab.value}>
-                        {/* The exceptions sit apart from the steps: a divider of its own, never part of a tab. */}
-                        {firstException && (
-                            <span
-                                aria-hidden="true"
-                                className="bg-border mx-1 my-2 w-px shrink-0 self-stretch"
-                                data-test="order-tabs-divider"
-                            />
-                        )}
-                        <button
-                            type="button"
-                            role="tab"
-                            aria-selected={selected}
-                            data-test={`order-tab-${tab.value}`}
-                            data-tab-key={tab.value}
-                            onClick={() =>
-                                // A tab is a stage: leaving it leaves the detailed status too.
-                                setFilters({
-                                    tab:
-                                        tab.value === 'all'
-                                            ? undefined
-                                            : tab.value,
-                                    status: undefined,
-                                })
-                            }
-                            className={cn(
-                                'focus-visible:ring-ring -mb-px flex shrink-0 snap-start items-center gap-2 border-b-2 px-3 py-2 text-sm whitespace-nowrap focus-visible:ring-2 focus-visible:outline-none',
-                                selected
-                                    ? 'border-primary text-foreground font-medium'
-                                    : 'text-muted-foreground hover:text-foreground border-transparent',
-                            )}
-                        >
-                            {t(`orders.admin.tabs.${tab.value}`)}
-                            <span className="bg-muted rounded-full px-1.5 text-xs tabular-nums">
-                                {(counts[tab.value] ?? 0).toLocaleString(
-                                    locale,
-                                )}
-                            </span>
-                        </button>
-                    </Fragment>
-                );
-            })}
-        </div>
+            stages={tabs}
+            counts={counts}
+            active={filters.tab}
+            onOpen={openTab}
+        />
     );
 
     const select = (
@@ -667,9 +587,11 @@ export default function AdminOrders({
         label: string,
         anyLabel: string,
         options: Option[],
+        className?: string,
     ) => (
         <NativeSelect
             size="sm"
+            className={className}
             aria-label={label}
             value={filters[key] ?? ''}
             onChange={(event) =>
@@ -695,11 +617,8 @@ export default function AdminOrders({
     const advancedPanel = showAdvanced && (
         <div
             id="order-advanced-filters"
-            className={cn(
-                'bg-muted/40 grid gap-3 rounded-lg border p-3 sm:grid-cols-2 lg:grid-cols-4',
-                // On the page (a tablet or a computer) only: a phone shows it in the filter sheet.
-                cards !== true && 'max-md:hidden',
-            )}
+            // A line of its own under the search; a phone shows it in the filter sheet.
+            className="bg-muted/40 order-last grid basis-full gap-3 rounded-lg border p-3 sm:grid-cols-2 lg:grid-cols-4"
         >
             <Field label={t('orders.admin.filters.payment')}>
                 {select(
@@ -822,19 +741,15 @@ export default function AdminOrders({
             <PageContainer>
                 <PageHeader title={heading} />
 
-                {sectionStrip}
-
-                {tabStrip}
-
-                {cards !== true && advancedPanel}
-
                 <DataTable
+                    board={board}
                     columns={columns}
                     paginator={orders}
                     rowKey={(row) => row.id}
                     caption={t('orders.admin.caption')}
                     searchPlaceholder={t('orders.admin.search')}
                     onSearchEnter={scanned}
+                    inlineFilters
                     onlyReload={[
                         'orders',
                         'filters',
@@ -872,6 +787,7 @@ export default function AdminOrders({
                             {(statuses.length > 1 || filters.status) && (
                                 <NativeSelect
                                     size="sm"
+                                    className={TOOLBAR_SELECT}
                                     aria-label={t('orders.admin.filter_status')}
                                     data-test="order-status-filter"
                                     value={filters.status ?? ''}
@@ -915,6 +831,7 @@ export default function AdminOrders({
                                             `orders.admin.sources.${value}`,
                                         ),
                                     })),
+                                    TOOLBAR_SELECT,
                                 )}
                             {storefrontOrders && (
                                 <>
@@ -923,12 +840,14 @@ export default function AdminOrders({
                                         t('orders.admin.filter_partner'),
                                         t('orders.admin.all_partners'),
                                         partners,
+                                        TOOLBAR_SELECT,
                                     )}
                                     {select(
                                         'website',
                                         t('orders.admin.filter_storefront'),
                                         t('orders.admin.all_storefronts'),
                                         storefronts,
+                                        TOOLBAR_SELECT,
                                     )}
                                 </>
                             )}
@@ -977,7 +896,7 @@ export default function AdminOrders({
                                     </span>
                                 )}
                             </Button>
-                            {cards === true && advancedPanel}
+                            {advancedPanel}
                         </>
                     }
                     activeFilters={activeFilters}

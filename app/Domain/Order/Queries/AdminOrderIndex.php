@@ -169,14 +169,7 @@ class AdminOrderIndex
             ->pluck('aggregate', 'stage')
             ->map(fn (mixed $count) => (int) $count);
 
-        $counts = [];
-
-        foreach (AdminOrderTab::cases() as $tab) {
-            $stage = $tab->stage();
-            $counts[$tab->value] = $stage === null ? (int) $byStage->sum() : (int) ($byStage[$stage->value] ?? 0);
-        }
-
-        return $counts;
+        return AdminOrderTab::countsFrom($byStage);
     }
 
     /**

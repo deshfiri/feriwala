@@ -1,12 +1,6 @@
-import { Link } from '@inertiajs/react';
-import {
-    CircleCheck,
-    Clock,
-    FileText,
-    Receipt,
-    ReceiptText,
-} from 'lucide-react';
+import { CircleCheck, Clock, FileText } from 'lucide-react';
 import type { ReactNode } from 'react';
+import ListBoard, { BoardSections, BoardTiles } from '@/components/list-board';
 import DateField from '@/components/forms/date-field';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
@@ -15,7 +9,6 @@ import StatCard, { StatCardGrid } from '@/components/stat-card';
 import { useOpeningPath } from '@/hooks/use-opening-path';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
-import { cn } from '@/lib/utils';
 import { index as invoices } from '@/routes/subscription/invoices';
 import { index as receipts } from '@/routes/subscription/receipts';
 
@@ -43,17 +36,28 @@ export type BillingFigures = {
 export function FinanceDocumentsFrame({
     current,
     figures,
+    states,
+    counts,
+    status,
+    onStatus,
     children,
 }: {
     current: 'invoices' | 'receipts';
     figures: BillingFigures;
-    children: ReactNode;
+    /** What this list can be narrowed to, after "All": each state and its name. */
+    states: { value: string; label: string }[];
+    /** How many documents each holds under the other filters, `all` included. */
+    counts: Record<string, number>;
+    status: string | null;
+    onStatus: (status: string | undefined) => void;
+    /** The list itself, with the tabs and states at the top of its card. */
+    children: (board: ReactNode) => ReactNode;
 }) {
     const { t, locale } = useTranslation();
     const opening = useOpeningPath();
     const tabs = [
-        { key: 'invoices', href: invoices.url(), icon: Receipt },
-        { key: 'receipts', href: receipts.url(), icon: ReceiptText },
+        { key: 'invoices', href: invoices.url() },
+        { key: 'receipts', href: receipts.url() },
     ] as const;
     const lit = tabs.find(({ href }) => href === opening)?.key ?? current;
 
@@ -88,33 +92,38 @@ export function FinanceDocumentsFrame({
                 />
             </StatCardGrid>
 
-            <nav
-                data-stays="documents-tabs"
-                aria-label={t('package.documents.title')}
-                className="bg-muted inline-flex w-fit flex-wrap gap-1 rounded-lg p-1"
-            >
-                {tabs.map(({ key, href, icon: Icon }) => (
-                    <Link
-                        key={key}
-                        href={href}
-                        prefetch
-                        cacheFor="5s"
-                        aria-current={key === lit ? 'page' : undefined}
-                        data-test={`documents-tab-${key}`}
-                        className={cn(
-                            'focus-visible:ring-ring flex items-center gap-2 rounded-md px-3 py-1.5 text-sm whitespace-nowrap focus-visible:ring-2 focus-visible:outline-none',
-                            key === lit
-                                ? 'bg-background text-foreground font-medium shadow-sm'
-                                : 'text-muted-foreground hover:text-foreground',
-                        )}
-                    >
-                        <Icon aria-hidden="true" className="size-4" />
-                        {t(`package.documents.tabs.${key}`)}
-                    </Link>
-                ))}
-            </nav>
-
-            {children}
+            {children(
+                <ListBoard>
+                    <BoardSections
+                        data-stays="documents-tabs"
+                        kind="nav"
+                        label={t('package.documents.title')}
+                        items={tabs.map(({ key, href }) => ({
+                            key,
+                            label: t(`package.documents.tabs.${key}`),
+                            active: key === lit,
+                            href,
+                            prefetch: true,
+                            test: `documents-tab-${key}`,
+                        }))}
+                    />
+                    <BoardTiles
+                        label={t('package.invoices.status')}
+                        items={[
+                            { value: 'all', label: t('package.documents.all') },
+                            ...states,
+                        ].map(({ value, label }) => ({
+                            key: value,
+                            label,
+                            count: counts[value] ?? 0,
+                            active: value === (status ?? 'all'),
+                            onSelect: () =>
+                                onStatus(value === 'all' ? undefined : value),
+                            test: `documents-state-${value}`,
+                        }))}
+                    />
+                </ListBoard>,
+            )}
         </PageContainer>
     );
 }

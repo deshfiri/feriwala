@@ -94,7 +94,7 @@ export default function AdminSupportIndex({
         choices: SupportOption[],
         allLabel: string,
         extra: SupportOption[] = [],
-        width = 'sm:w-32',
+        width = 'md:max-w-36 md:min-w-28 md:flex-1',
     ) => (
         <NativeSelect
             size="sm"
@@ -302,33 +302,38 @@ export default function AdminSupportIndex({
                     }
                 />
 
-                <TicketTabs
-                    label={t('support.columns.status')}
-                    items={[
-                        {
-                            key: 'all',
-                            label: t('support.tabs.all'),
-                            count: options.statuses.reduce(
-                                (sum, status) =>
-                                    sum + (counts[status.value] ?? 0),
-                                0,
-                            ),
-                            active: !filters.status && !filters.assignee,
-                            href: index().url,
-                        },
-                        ...summary.map((item) => ({
-                            key: item.key,
-                            label: item.label,
-                            count: counts[item.key] ?? 0,
-                            active: isActive(item.filter),
-                            href: index({
-                                query: item.filter as Record<string, string>,
-                            }).url,
-                        })),
-                    ]}
-                />
-
                 <DataTable
+                    board={
+                        <TicketTabs
+                            label={t('support.columns.status')}
+                            items={[
+                                {
+                                    key: 'all',
+                                    label: t('support.tabs.all'),
+                                    count: options.statuses.reduce(
+                                        (sum, status) =>
+                                            sum + (counts[status.value] ?? 0),
+                                        0,
+                                    ),
+                                    active:
+                                        !filters.status && !filters.assignee,
+                                    href: index().url,
+                                },
+                                ...summary.map((item) => ({
+                                    key: item.key,
+                                    label: item.label,
+                                    count: counts[item.key] ?? 0,
+                                    active: isActive(item.filter),
+                                    href: index({
+                                        query: item.filter as Record<
+                                            string,
+                                            string
+                                        >,
+                                    }).url,
+                                })),
+                            ]}
+                        />
+                    }
                     columns={columns}
                     paginator={tickets}
                     rowKey={(row) => row.id}
@@ -369,7 +374,7 @@ export default function AdminSupportIndex({
                                         label: t('support.active'),
                                     },
                                 ],
-                                'sm:w-28',
+                                'md:max-w-32 md:min-w-23.5 md:flex-1',
                             )}
                             {select(
                                 'priority',
@@ -377,7 +382,7 @@ export default function AdminSupportIndex({
                                 options.priorities,
                                 t('support.filter.priority'),
                                 [],
-                                'sm:w-24',
+                                'md:max-w-32 md:min-w-24.5 md:flex-1',
                             )}
                             {select(
                                 'category',
@@ -385,7 +390,7 @@ export default function AdminSupportIndex({
                                 options.categories,
                                 t('support.filter.category'),
                                 [],
-                                'sm:w-32',
+                                'md:max-w-36 md:min-w-29 md:flex-1',
                             )}
                             {select(
                                 'department',
@@ -398,7 +403,7 @@ export default function AdminSupportIndex({
                                         label: t('support.no_department'),
                                     },
                                 ],
-                                'sm:w-36',
+                                'md:max-w-40 md:min-w-34 md:flex-1',
                             )}
                             {select(
                                 'assignee',
@@ -415,7 +420,7 @@ export default function AdminSupportIndex({
                                         label: t('support.unassigned'),
                                     },
                                 ],
-                                'sm:w-24',
+                                'md:max-w-28 md:min-w-23 md:flex-1',
                             )}
                             <label className="flex items-center gap-2 text-sm whitespace-nowrap">
                                 <input
@@ -435,7 +440,7 @@ export default function AdminSupportIndex({
                             </label>
                             <NativeSelect
                                 size="sm"
-                                className="sm:w-28"
+                                className="md:max-w-32 md:min-w-24.5 md:flex-1"
                                 aria-label={t('support.sort')}
                                 value={filters.sort}
                                 onChange={(event) =>

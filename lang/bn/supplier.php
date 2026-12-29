@@ -1057,7 +1057,7 @@ return [
             'expiring_documents' => 'মেয়াদ শেষ হচ্ছে এমন ডকুমেন্ট',
         ],
         'all_suppliers' => 'সব ভেন্ডর',
-        'drafts' => 'খসড়া (:count)',
+        'drafts' => 'খসড়া',
         'no_drafts' => 'কোনো খসড়া নেই',
         'no_drafts_help' => 'খসড়া হিসেবে রাখা নিবন্ধন পরে শেষ করার জন্য এখানে থাকে।',
         'untitled_draft' => 'নামহীন খসড়া',
