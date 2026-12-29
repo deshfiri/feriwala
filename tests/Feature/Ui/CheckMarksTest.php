@@ -23,8 +23,17 @@ it('draws every radio button and tick box itself, in the brand colour', function
 
     expect($css)
         ->toContain("input:where([type='radio'], [type='checkbox']):not(.sr-only) {\n        appearance: none;")
-        ->toMatch('/:checked,\s*:indeterminate\s*\)\s*\{\s*border-color: var\(--brand\);\s*background-color: var\(--brand\);/')
+        ->toMatch('/:checked,\s*\[type=\'checkbox\'\]:indeterminate\s*\)\s*\{\s*border-color: var\(--brand\);\s*background-color: var\(--brand\);/')
         ->toContain('color: var(--brand-foreground);');
+});
+
+it('never draws a radio group with nothing chosen yet as chosen', function () {
+    // To a browser each radio of such a group is `:indeterminate`: "Paid" and
+    // "Not paid" both looked selected (owner, 2026-12-30).
+    $css = (string) preg_replace('#/\*.*?\*/#s', '', checkMarksStylesheet());
+
+    expect(preg_match_all('/:indeterminate/', $css))->toBeGreaterThan(0)
+        ->and(preg_match_all("/(?<!\[type='checkbox'\])(?<!\[type='checkbox'\]:not\(\.sr-only\)):indeterminate/", $css))->toBe(0);
 });
 
 it('fills a part-ticked Checkbox like a ticked one, never an ink tick on white', function () {

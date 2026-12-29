@@ -747,7 +747,8 @@ export default function AdminOrders({
                     paginator={orders}
                     rowKey={(row) => row.id}
                     caption={t('orders.admin.caption')}
-                    searchPlaceholder={t('orders.admin.search')}
+                    searchPlaceholder={t('common.search.orders_or_scan')}
+                    searchHelp={t('orders.admin.search')}
                     onSearchEnter={scanned}
                     inlineFilters
                     onlyReload={[

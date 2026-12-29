@@ -148,7 +148,8 @@ export default function AdminStockAllocations({
                     paginator={allocations}
                     rowKey={(row) => row.id}
                     caption={t('inventory.allocations.caption')}
-                    searchPlaceholder={t('inventory.allocations.search')}
+                    searchPlaceholder={t('common.search.allocations')}
+                    searchHelp={t('inventory.allocations.search')}
                     onlyReload={['allocations', 'filters']}
                     selection={
                         can.release

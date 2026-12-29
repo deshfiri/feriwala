@@ -129,7 +129,7 @@ return [
         'customer_search' => 'আগের গ্রাহক খুঁজুন',
         'customer_search_placeholder' => 'নাম বা মোবাইল নম্বর লিখুন',
         'customer_search_none' => 'এই স্টোরফ্রন্টের কোনো আগের গ্রাহক মেলেনি।',
-        'customer_search_pick_store' => 'আগের গ্রাহক খুঁজতে একটি স্টোরফ্রন্ট বেছে নিন।',
+        'customer_search_pick_store' => 'আগে একটি স্টোরফ্রন্ট বাছুন',
         'customer_last_order' => 'শেষ অর্ডার :date',
         'customer_filled' => ':name-এর শেষ অর্ডার থেকে পূরণ করা হয়েছে। যা আলাদা তা বদলে নিন।',
         'customer_or_new' => 'অথবা নতুন গ্রাহকের তথ্য লিখুন',

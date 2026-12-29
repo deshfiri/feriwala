@@ -2,11 +2,16 @@
 
 namespace App\Http\Controllers\Supplier;
 
+use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderItem;
 use App\Domain\Supplier\Actions\WithdrawSupplierCommitment;
 use App\Domain\Supplier\Models\Supplier;
+use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
+use App\Domain\Supplier\Models\SupplierOffer;
 use App\Domain\Supplier\Models\SupplierPayable;
 use App\Domain\Supplier\Queries\SupplierPayableBreakdowns;
 use App\Http\Controllers\Controller;
+use App\Support\Search\Search;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -32,6 +37,14 @@ class PayableController extends Controller
             ->where('supplier_id', $supplier->id)
             ->with(['order:id,reference', 'orderItem:id,product_name,variant_label', 'stockOrder:id,reference', 'offer.product', 'offer.variant.values'])
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->toString()))
+            ->tap(fn ($query) => Search::in($query, $request->string('search')->toString(), [
+                Search::code('supplier_payables.reference'),
+                Search::code('supplier_payables.settlement_reference'),
+                Search::related('supplier_payables.order_id', Order::query()->select('orders.id'), [Search::code('orders.reference')]),
+                Search::related('supplier_payables.supplier_fulfilment_commitment_id', SupplierFulfilmentCommitment::query()->select('supplier_fulfilment_commitments.id'), [Search::code('supplier_fulfilment_commitments.reference')]),
+                Search::related('supplier_payables.order_item_id', OrderItem::query()->select('order_items.id'), [Search::text('order_items.product_name'), Search::text('order_items.variant_label')]),
+                Search::related('supplier_payables.supplier_offer_id', SupplierOffer::query()->select('supplier_offers.id'), [Search::product('supplier_offers.product_id')]),
+            ]))
             ->orderByDesc('id')
             ->paginate(20)
             ->withQueryString();

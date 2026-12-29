@@ -21,6 +21,7 @@ use App\Models\User;
 use App\Support\Feedback\BulkActionToast;
 use App\Support\Money\DecimalAmount;
 use App\Support\Money\Rules\DecimalAmountRule;
+use App\Support\Search\Search;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -55,6 +56,11 @@ class SupplierListingLotReviewController extends Controller
             ->withCount('items')
             ->when(LotStatus::tryFrom($status) !== null, fn ($q) => $q->where('status', $status))
             ->where('status', '!=', LotStatus::Draft->value)
+            ->tap(fn ($query) => Search::in($query, $request->string('search')->toString(), [
+                Search::code('supplier_product_listing_lots.reference'),
+                Search::text('supplier_product_listing_lots.title'),
+                Search::vendor('supplier_product_listing_lots.supplier_id'),
+            ]))
             ->orderBy('submitted_at')
             ->paginate(25)
             ->withQueryString()

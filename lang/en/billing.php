@@ -289,7 +289,6 @@ return [
             'button' => 'Give to partners',
             'title' => 'Give :code to partners',
             'partners' => 'Partners',
-            'pick' => 'Search a partner by name or Partner ID',
             'uses_allowed' => 'Uses for each partner',
             'expires_at' => 'Ends',
             'note' => 'Note',

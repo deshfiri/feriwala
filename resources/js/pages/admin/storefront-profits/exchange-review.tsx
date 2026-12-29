@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { CircleHelp, Coins, ShoppingBag, Undo2 } from 'lucide-react';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import ReasonTextarea from '@/components/forms/reason-textarea';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
@@ -11,7 +12,6 @@ import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatCard, { StatCardGrid } from '@/components/stat-card';
-import EmptyState from '@/components/states/empty-state';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
@@ -261,6 +261,8 @@ export default function ExchangeReview({
                 )}
 
                 <DataTable
+                    searchPlaceholder={t('common.search.exchanges')}
+                    searchHelp={t('storefront_profit.exchange_review.search')}
                     columns={columns}
                     paginator={rows}
                     rowKey={(row) => row.id}
@@ -288,7 +290,7 @@ export default function ExchangeReview({
                         </div>
                     )}
                     emptyState={
-                        <EmptyState
+                        <ListEmptyState
                             icon={Coins}
                             title={t('storefront_profit.exchange_review.empty')}
                         />

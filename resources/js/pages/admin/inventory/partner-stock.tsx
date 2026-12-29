@@ -167,7 +167,8 @@ export default function AdminPartnerStock({
                     paginator={items}
                     rowKey={(row) => row.id}
                     caption={t('inventory.partner_stock.caption')}
-                    searchPlaceholder={t('inventory.partner_stock.search')}
+                    searchPlaceholder={t('common.search.stock')}
+                    searchHelp={t('inventory.partner_stock.search')}
                     onlyReload={['items', 'filters']}
                     filters={
                         <>

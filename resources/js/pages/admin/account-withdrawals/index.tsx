@@ -1,11 +1,11 @@
 import { Head, Link } from '@inertiajs/react';
 import { Banknote } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import DateField from '@/components/forms/date-field';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -108,6 +108,8 @@ export default function AdminAccountWithdrawalsIndex({
                 />
 
                 <DataTable
+                    searchPlaceholder={t('common.search.withdrawals')}
+                    searchHelp={t('withdrawal.admin.search')}
                     columns={columns}
                     paginator={withdrawals}
                     rowKey={(row) => row.id}
@@ -197,7 +199,7 @@ export default function AdminAccountWithdrawalsIndex({
                         </div>
                     }
                     emptyState={
-                        <EmptyState
+                        <ListEmptyState
                             icon={Banknote}
                             title={t('withdrawal.admin.empty_title')}
                             description={t(

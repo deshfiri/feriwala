@@ -45,7 +45,6 @@ return [
         'exchange' => 'বদল',
         'damage' => 'ক্ষতি',
         'courier_return' => 'কুরিয়ার থেকে ফেরত',
-        'waiting' => ':count টি অপেক্ষায়',
     ],
 
     'columns' => [

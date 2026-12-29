@@ -349,7 +349,8 @@ export default function AdminSupportIndex({
                         />
                     )}
                     caption={t('nav.support_tickets')}
-                    searchPlaceholder={t('support.filter.search')}
+                    searchPlaceholder={t('common.search.tickets')}
+                    searchHelp={t('support.admin_search')}
                     onlyReload={['tickets', 'filters', 'counts']}
                     activeFilters={
                         [

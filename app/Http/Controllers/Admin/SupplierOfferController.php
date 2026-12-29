@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Domain\Access\Enums\PermissionAction;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
+use App\Domain\Catalog\Models\ProductVariant;
 use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Supplier\Actions\ActivateSupplierOffer;
 use App\Domain\Supplier\Actions\DecideOfferAvailabilityRequest;
@@ -17,6 +18,7 @@ use App\Models\User;
 use App\Support\Money\Currency;
 use App\Support\Money\DecimalAmount;
 use App\Support\Money\Rules\DecimalAmountRule;
+use App\Support\Search\Search;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -39,6 +41,12 @@ class SupplierOfferController extends Controller
             ->with(['supplier:id,public_id,business_name', 'product:id,public_id,name', 'variant:id,public_id,sku', 'stock'])
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->toString()))
             ->when($request->filled('supplier'), fn ($q) => $q->whereHas('supplier', fn ($s) => $s->where('public_id', $request->string('supplier')->toString())))
+            ->tap(fn ($query) => Search::in($query, $request->string('search')->toString(), [
+                Search::code('supplier_offers.reference'),
+                Search::product('supplier_offers.product_id'),
+                Search::related('supplier_offers.product_variant_id', ProductVariant::query()->select('product_variants.id'), [Search::code('product_variants.sku')]),
+                Search::vendor('supplier_offers.supplier_id'),
+            ]))
             ->orderByDesc('id')
             ->paginate(25)
             ->withQueryString()

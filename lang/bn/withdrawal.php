@@ -5,6 +5,7 @@ return [
      * A Client/Partner `BusinessAccount`'s own withdrawal requests (§27).
      */
     'erp' => [
+        'search' => 'উত্তোলন নম্বর বা পরিশোধ পদ্ধতি দিয়ে খুঁজুন',
         'figures' => [
             'withdrawable' => 'উত্তোলনযোগ্য ব্যালেন্স',
             'in_progress' => 'চলমান উত্তোলন',
@@ -43,6 +44,7 @@ return [
      * The staff withdrawal queue and its decisions.
      */
     'admin' => [
+        'search' => 'উত্তোলন নম্বর বা পার্টনার দিয়ে খুঁজুন',
         'title' => 'পার্টনার উত্তোলন',
         'description' => 'একটি ব্যবসায়িক অ্যাকাউন্টের ওয়ালেট থেকে উত্তোলনের অনুরোধ ও সেগুলোর সিদ্ধান্ত।',
         'empty_title' => 'কোনো উত্তোলন নেই',

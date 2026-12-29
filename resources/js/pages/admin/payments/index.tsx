@@ -184,7 +184,8 @@ export default function AdminPaymentsIndex({
                     paginator={payments}
                     rowKey={(row) => row.id}
                     caption={t('payments.caption')}
-                    searchPlaceholder={t('payments.search_placeholder')}
+                    searchPlaceholder={t('common.search.payments')}
+                    searchHelp={t('payments.search_placeholder')}
                     onlyReload={['payments', 'filters']}
                     activeFilters={
                         [filters.status, filters.gateway].filter(Boolean).length

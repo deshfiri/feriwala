@@ -1538,7 +1538,7 @@ body:has([data-slot='sheet-content'][data-full-phone][data-state='open'])
             [data-slot='data-table-filters'][data-inline]
         )
         [data-slot='data-table-search'] {
-        min-width: 9rem;
+        min-width: 9.5rem;
     }
 
     /* A page may keep them beside the search instead (data-inline). */
@@ -1554,6 +1554,18 @@ body:has([data-slot='sheet-content'][data-full-phone][data-state='open'])
         gap: 0.5rem;
         order: 9;
     }
+}
+
+/*
+ * A hint in an empty box ends in "…" where it has no room, never mid-letter,
+ * and the button that clears a search takes no room until there is one.
+ */
+input:placeholder-shown {
+    text-overflow: ellipsis;
+}
+
+input[type='search']:placeholder-shown::-webkit-search-cancel-button {
+    display: none;
 }
 
 /* A shade shows on the side of a wide table that has hidden columns. */
@@ -1878,6 +1890,10 @@ select.rounded-md:not([data-slot]) {
  * One rule here, so no screen has to remember a class. Layered as `base`, so
  * a screen's own `size-*` or `mt-*` still wins. Inputs hidden behind their
  * own drawn mark (`sr-only`, as in `ChoiceGroup`) are left alone.
+ *
+ * Only a tick box is ever drawn part-chosen. To a browser, every radio of a
+ * group with nothing chosen yet is `:indeterminate` too, and drawing that as
+ * chosen showed "Paid" and "Not paid" both selected (owner, 2026-12-30).
  */
 @layer base {
     input:where([type='radio'], [type='checkbox']):not(.sr-only) {
@@ -1933,7 +1949,7 @@ select.rounded-md:not([data-slot]) {
 
     input:where([type='radio'], [type='checkbox']):not(.sr-only):is(
             :checked,
-            :indeterminate
+            [type='checkbox']:indeterminate
         ) {
         border-color: var(--brand);
         background-color: var(--brand);
@@ -1941,7 +1957,7 @@ select.rounded-md:not([data-slot]) {
 
     input:where([type='radio'], [type='checkbox']):not(.sr-only):is(
             :checked,
-            :indeterminate
+            [type='checkbox']:indeterminate
         )::before {
         transform: scale(1);
     }
@@ -1949,7 +1965,7 @@ select.rounded-md:not([data-slot]) {
     input:where([type='radio'], [type='checkbox']):not(.sr-only):hover:not(
             :disabled,
             :checked,
-            :indeterminate
+            [type='checkbox']:indeterminate
         ) {
         border-color: var(--brand-border);
     }

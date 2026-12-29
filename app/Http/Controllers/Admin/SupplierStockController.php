@@ -12,6 +12,7 @@ use App\Domain\Supplier\Models\SupplierOffer;
 use App\Domain\Supplier\Models\SupplierStockUpdate;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Search\Search;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -37,8 +38,12 @@ class SupplierStockController extends Controller
         $updates = SupplierStockUpdate::query()
             ->with(['offer.supplier:id,public_id,business_name', 'offer.product:id,public_id,name', 'offer.stock'])
             ->where('status', StockUpdateStatus::Pending->value)
+            ->tap(fn ($query) => Search::in($query, $request->string('search')->toString(), [
+                Search::related('supplier_stock_updates.supplier_offer_id', SupplierOffer::query()->select('supplier_offers.id'), [Search::product('supplier_offers.product_id'), Search::vendor('supplier_offers.supplier_id')]),
+            ]))
             ->orderBy('id')
             ->paginate(25)
+            ->withQueryString()
             ->through(fn (SupplierStockUpdate $update) => [
                 'id' => $update->public_id,
                 'supplier' => $update->offer->supplier->business_name,

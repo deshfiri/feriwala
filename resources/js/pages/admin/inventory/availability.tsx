@@ -127,7 +127,8 @@ export default function AdminAvailability({ products, filters }: Props) {
                     paginator={products}
                     rowKey={(row) => row.id}
                     caption={t('inventory.availability.caption')}
-                    searchPlaceholder={t('inventory.availability.search')}
+                    searchPlaceholder={t('common.search.products')}
+                    searchHelp={t('inventory.availability.search')}
                     onlyReload={['products', 'filters']}
                     activeFilters={filters.state ? 1 : 0}
                     filters={

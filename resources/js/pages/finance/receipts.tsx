@@ -161,9 +161,8 @@ export default function Receipts({
                         paginator={receipts}
                         rowKey={(receipt) => receipt.id}
                         caption={t('package.receipts.title')}
-                        searchPlaceholder={t(
-                            'package.documents.search_receipts',
-                        )}
+                        searchPlaceholder={t('common.search.receipts')}
+                        searchHelp={t('package.documents.search_receipts')}
                         onlyReload={['receipts', 'filters', 'counts']}
                         activeFilters={
                             [filters.from, filters.to].filter(Boolean).length

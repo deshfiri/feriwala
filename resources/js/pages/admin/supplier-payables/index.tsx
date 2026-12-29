@@ -2,11 +2,11 @@ import { Head, Link, router } from '@inertiajs/react';
 import { Coins } from 'lucide-react';
 import { useState } from 'react';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import DateField from '@/components/forms/date-field';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import {
@@ -139,9 +139,8 @@ export default function AdminSupplierPayablesIndex({
                     paginator={payables}
                     rowKey={(row) => row.id}
                     caption={t('supplier.admin.payables.title')}
-                    searchPlaceholder={t(
-                        'supplier.admin.allocations.search_placeholder',
-                    )}
+                    searchPlaceholder={t('common.search.payables')}
+                    searchHelp={t('supplier.search.payables')}
                     onlyReload={RELOAD_PROPS}
                     selection={
                         can.settle
@@ -272,7 +271,7 @@ export default function AdminSupplierPayablesIndex({
                         </div>
                     }
                     emptyState={
-                        <EmptyState
+                        <ListEmptyState
                             icon={Coins}
                             title={t('supplier.admin.payables.empty_title')}
                             description={t(

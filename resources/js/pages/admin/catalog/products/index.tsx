@@ -243,7 +243,8 @@ export default function AdminProducts({
                     paginator={products}
                     rowKey={(row) => row.id}
                     caption={t('catalog.products.caption')}
-                    searchPlaceholder={t('catalog.products.search')}
+                    searchPlaceholder={t('common.search.products')}
+                    searchHelp={t('catalog.products.search')}
                     onlyReload={['products', 'filters']}
                     selection={
                         offersBulk

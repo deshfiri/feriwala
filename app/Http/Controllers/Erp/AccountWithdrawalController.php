@@ -21,6 +21,7 @@ use App\Support\Money\Currency;
 use App\Support\Money\DecimalAmount;
 use App\Support\Money\Money;
 use App\Support\Money\Rules\DecimalAmountRule;
+use App\Support\Search\Search;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -53,6 +54,12 @@ class AccountWithdrawalController extends Controller
         $withdrawals = AccountWithdrawal::query()
             ->where('business_account_id', $account->id)
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->toString()))
+            ->tap(fn ($query) => Search::in($query, $request->string('search')->toString(), [
+                Search::code('account_withdrawals.reference'),
+                Search::text('account_withdrawals.payout_snapshot->type_label'),
+                Search::text('account_withdrawals.payout_snapshot->label'),
+                Search::code("account_withdrawals.payout_snapshot->>'masked_number'"),
+            ]))
             ->orderByDesc('id')
             ->paginate(20)
             ->withQueryString()

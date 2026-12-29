@@ -1,10 +1,10 @@
 import { Head, Link } from '@inertiajs/react';
 import { PackagePlus } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import SupplierPageTabs from '@/components/suppliers/supplier-page-tabs';
 import { Button } from '@/components/ui/button';
@@ -118,13 +118,15 @@ export default function AdminSupplierStockOrdersIndex({
                 <SupplierPageTabs set="products" />
 
                 <DataTable
+                    searchPlaceholder={t('common.search.orders')}
+                    searchHelp={t('supplier.search.stock_orders')}
                     columns={columns}
                     paginator={orders}
                     rowKey={(row) => row.id}
                     caption={t('supplier.admin.stock_orders.title')}
                     onlyReload={['orders']}
                     emptyState={
-                        <EmptyState
+                        <ListEmptyState
                             icon={PackagePlus}
                             title={t('supplier.admin.stock_orders.empty_title')}
                             description={t(

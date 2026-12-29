@@ -3,10 +3,13 @@
 namespace App\Domain\Supplier\Queries;
 
 use App\Domain\Order\Actions\AllocateOrderLineSource;
+use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderItemAllocation;
 use App\Domain\Supplier\Data\SupplierAllocatedLine;
 use App\Domain\Supplier\Models\Supplier;
+use App\Domain\Supplier\Models\SupplierPayable;
+use App\Support\Search\Search;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -35,14 +38,20 @@ class SupplierAllocatedLines
 
     /**
      * Newest first, each line presented as this Supplier's share of it.
+     * Searched by the order, the product, or this Supplier's own payable.
      *
      * @return LengthAwarePaginator<int, SupplierAllocatedLine>
      */
-    public function paginate(Supplier $supplier): LengthAwarePaginator
+    public function paginate(Supplier $supplier, ?string $search = null): LengthAwarePaginator
     {
         return $this->query($supplier, withReversals: false)
             // As the order stands: a line a change replaced is nothing to supply (D71).
             ->whereNull('superseded_by_revision_id')
+            ->tap(fn (Builder $query) => Search::in($query, $search, [
+                Search::related('order_items.order_id', Order::query()->select('orders.id'), [Search::code('orders.reference')]),
+                Search::text('order_items.product_name'),
+                Search::related('order_items.id', SupplierPayable::query()->where('supplier_payables.supplier_id', $supplier->id)->select('supplier_payables.order_item_id'), [Search::code('supplier_payables.reference')]),
+            ]))
             ->orderByDesc('id')
             ->paginate(self::PER_PAGE)
             ->withQueryString()

@@ -11,9 +11,11 @@ use App\Domain\Order\Actions\CorrectCodCollection;
 use App\Domain\Order\Actions\CorrectExchangeProfits;
 use App\Domain\Order\Actions\CorrectStorefrontProfitCost;
 use App\Domain\Order\Actions\SettleStorefrontProfit;
+use App\Domain\Order\Enums\ReturnCaseType;
 use App\Domain\Order\Enums\StorefrontProfitStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
+use App\Domain\Order\Models\OrderReturn;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
 use App\Domain\Order\Models\PartnerStorefrontProfitLine;
 use App\Domain\Order\Models\PartnerStorefrontProfitReversal;
@@ -32,6 +34,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -72,8 +75,11 @@ class StorefrontProfitController extends Controller
         $user = $this->person($request);
         $canCorrect = $user->can(PermissionCatalogue::name(PermissionModule::Wallet, PermissionAction::AdjustWallet));
 
+        // A search narrows the list only: the figures are what an approval gives back, which is all of it.
+        $listed = $this->searchedExchangeRows($rows, $request->string('search')->toString());
+
         return Inertia::render('admin/storefront-profits/exchange-review', [
-            'rows' => new LengthAwarePaginator($rows->forPage($page, 25)->values(), $rows->count(), 25, $page, ['path' => $request->url(), 'query' => $request->query()]),
+            'rows' => new LengthAwarePaginator($listed->forPage($page, 25)->values(), $listed->count(), 25, $page, ['path' => $request->url(), 'query' => $request->query()]),
             'summary' => [
                 'orders' => $rows->count(),
                 'unproven' => $rows->whereNull('give_back')->count(),
@@ -84,6 +90,34 @@ class StorefrontProfitController extends Controller
             'can_correct' => $canCorrect,
             'give_back_url' => $canCorrect ? route('admin.storefront-profits.exchange-review.give-back') : null,
         ]);
+    }
+
+    /**
+     * The rows of the review found by their order, their exchange or their partner.
+     *
+     * @param  Collection<int, array<string, mixed>>  $rows
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function searchedExchangeRows(Collection $rows, string $search): Collection
+    {
+        if (Search::clean($search) === '') {
+            return $rows;
+        }
+
+        $found = PartnerStorefrontProfit::query()
+            ->whereIn('public_id', $rows->pluck('id'))
+            ->tap(fn ($query) => Search::in($query, $search, [
+                Search::related('partner_storefront_profits.order_id', Order::query()->select('orders.id'), [Search::code('orders.reference')]),
+                Search::related(
+                    'partner_storefront_profits.order_id',
+                    OrderReturn::query()->where('order_returns.case_type', ReturnCaseType::Exchange->value)->select('order_returns.order_id'),
+                    [Search::code('order_returns.exchange_number')],
+                ),
+                Search::partner('partner_storefront_profits.business_account_id'),
+            ]))
+            ->pluck('public_id');
+
+        return $rows->whereIn('id', $found)->values();
     }
 
     /**

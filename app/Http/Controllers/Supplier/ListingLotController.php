@@ -15,6 +15,7 @@ use App\Domain\Supplier\Models\SupplierProductListing;
 use App\Domain\Supplier\Models\SupplierProductListingItem;
 use App\Domain\Supplier\Models\SupplierProductListingLot;
 use App\Http\Controllers\Controller;
+use App\Support\Search\Search;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -46,6 +47,10 @@ class ListingLotController extends Controller
                 LotStatus::tryFrom($status) !== null,
                 fn ($query) => $query->where('status', $status),
             )
+            ->tap(fn ($query) => Search::in($query, $request->string('search')->toString(), [
+                Search::code('supplier_product_listing_lots.reference'),
+                Search::text('supplier_product_listing_lots.title'),
+            ]))
             ->withCount('items')
             ->orderByDesc('updated_at')
             ->paginate(15)

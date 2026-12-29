@@ -184,7 +184,8 @@ export default function SupplierAddressesIndex({
                     }}
                     rowKey={(address) => address.id}
                     caption={t('address.supplier.title')}
-                    searchPlaceholder={t('address.client.search')}
+                    searchPlaceholder={t('common.search.addresses')}
+                    searchHelp={t('address.client.search')}
                     onlyReload={['addresses', 'filters']}
                     activeFilters={filters.type ? 1 : 0}
                     filters={

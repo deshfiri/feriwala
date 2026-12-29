@@ -181,7 +181,8 @@ export default function ProductPickerSheet({
                             type="search"
                             value={query}
                             onChange={(event) => setQuery(event.target.value)}
-                            placeholder={t('product_links.search.placeholder')}
+                            placeholder={t('common.search.products')}
+                            title={t('product_links.search.placeholder')}
                             aria-label={t('product_links.search.placeholder')}
                             className="pl-9"
                             autoFocus

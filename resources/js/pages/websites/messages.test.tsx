@@ -123,7 +123,7 @@ describe('contact messages', () => {
         expect(screen.getByText('website.messages.empty')).toBeInTheDocument();
         // The search and the read filter stay on screen.
         expect(
-            screen.getByPlaceholderText('website.messages.search'),
+            screen.getByPlaceholderText('common.search.messages'),
         ).toBeInTheDocument();
         expect(
             document.querySelector('[data-test="message-status-filter"]'),

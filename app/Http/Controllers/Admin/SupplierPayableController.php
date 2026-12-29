@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Domain\Access\Enums\PermissionAction;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
+use App\Domain\Order\Models\Order;
 use App\Domain\Supplier\Actions\BulkSettleSupplierPayables;
 use App\Domain\Supplier\Actions\CancelSupplierPayableByStaff;
 use App\Domain\Supplier\Actions\ClaimBackFromSupplierPayable;
@@ -12,6 +13,7 @@ use App\Domain\Supplier\Actions\SettleSupplierPayable;
 use App\Domain\Supplier\Actions\WithdrawSupplierCommitment;
 use App\Domain\Supplier\Enums\PayableStatus;
 use App\Domain\Supplier\Exceptions\SupplierPayableSettlementRefused;
+use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
 use App\Domain\Supplier\Models\SupplierPayable;
 use App\Domain\Supplier\Queries\SupplierPayableBreakdowns;
 use App\Http\Controllers\Controller;
@@ -55,6 +57,13 @@ class SupplierPayableController extends Controller
             ->when($request->filled('currency'), fn ($q) => $q->where('currency_code', $request->string('currency')->toString()))
             ->when($request->filled('date_from'), fn ($q) => $q->where('created_at', '>=', $request->date('date_from')))
             ->when($request->filled('date_to'), fn ($q) => $q->where('created_at', '<=', $request->date('date_to')?->endOfDay()))
+            ->tap(fn ($query) => Search::in($query, $request->string('search')->toString(), [
+                Search::code('supplier_payables.reference'),
+                Search::code('supplier_payables.settlement_reference'),
+                Search::related('supplier_payables.order_id', Order::query()->select('orders.id'), [Search::code('orders.reference')]),
+                Search::related('supplier_payables.supplier_fulfilment_commitment_id', SupplierFulfilmentCommitment::query()->select('supplier_fulfilment_commitments.id'), [Search::code('supplier_fulfilment_commitments.reference')]),
+                Search::vendor('supplier_payables.supplier_id'),
+            ]))
             ->orderByDesc('id')
             ->paginate(25)
             ->withQueryString();

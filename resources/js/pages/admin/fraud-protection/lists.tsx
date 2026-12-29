@@ -224,7 +224,8 @@ export default function Lists({
                 paginator={entries}
                 rowKey={(row) => row.id}
                 caption={t('fraud.tabs.lists')}
-                searchPlaceholder={t('fraud.lists.search')}
+                searchPlaceholder={t('common.search.lists')}
+                searchHelp={t('fraud.lists.search')}
                 onlyReload={['entries', 'search']}
                 renderCard={(row) => (
                     <div className="space-y-2">

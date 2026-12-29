@@ -457,7 +457,8 @@ export default function UnfinishedOrders({
                     paginator={orders}
                     rowKey={(row) => row.id}
                     caption={t('unfinished_orders.caption')}
-                    searchPlaceholder={t('unfinished_orders.search')}
+                    searchPlaceholder={t('common.search.orders')}
+                    searchHelp={t('unfinished_orders.search')}
                     onlyReload={['orders', 'filters']}
                     activeFilters={
                         [filters.show !== 'open', filters.storefront].filter(

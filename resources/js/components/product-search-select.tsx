@@ -241,7 +241,8 @@ export default function ProductSearchSelect({
                 aria-label={ariaLabel}
                 autoComplete="off"
                 className="h-10 pl-9"
-                placeholder={t('store_orders.create.product_search')}
+                placeholder={t('common.search.products')}
+                title={t('store_orders.create.product_search')}
                 value={term}
                 disabled={disabled}
                 onChange={(event) => {

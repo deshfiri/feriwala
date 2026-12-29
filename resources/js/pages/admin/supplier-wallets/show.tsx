@@ -12,12 +12,12 @@ import {
 import { useState } from 'react';
 import SupplierWalletAdjustmentController from '@/actions/App/Http/Controllers/Admin/SupplierWalletAdjustmentController';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatCard, { StatCardGrid } from '@/components/stat-card';
-import EmptyState from '@/components/states/empty-state';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
@@ -276,13 +276,15 @@ export default function AdminSupplierWalletShow({
                     contentClassName="px-0 py-0"
                 >
                     <DataTable
+                        searchPlaceholder={t('common.search.transactions')}
+                        searchHelp={t('supplier.search.entries')}
                         columns={columns}
                         paginator={entries}
                         rowKey={(row) => row.id}
                         caption={t('supplier.admin.wallets.ledger')}
                         onlyReload={['entries']}
                         emptyState={
-                            <EmptyState
+                            <ListEmptyState
                                 icon={Receipt}
                                 title={t('supplier.transactions.empty_title')}
                                 description={t(

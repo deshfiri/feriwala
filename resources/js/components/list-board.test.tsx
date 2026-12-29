@@ -115,27 +115,6 @@ describe('the board over a list', () => {
         expect(screen.getByText('9,999')).toBeTruthy();
     });
 
-    it('says in words what stands out in a tile', () => {
-        render(
-            <BoardTiles
-                label="Kind"
-                items={[
-                    {
-                        key: 'return',
-                        label: 'Returns',
-                        count: 5,
-                        active: false,
-                        badge: { count: 2, label: '2 waiting for you' },
-                    },
-                ]}
-            />,
-        );
-
-        expect(
-            screen.getByRole('tab', { name: /Returns.*5.*2 waiting for you/ }),
-        ).toBeTruthy();
-    });
-
     it('is a set of links where each part is a page of its own', () => {
         render(
             <BoardSections

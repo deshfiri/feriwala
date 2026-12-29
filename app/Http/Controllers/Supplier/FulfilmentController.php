@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Supplier;
 
+use App\Domain\Catalog\Models\ProductVariant;
+use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderItem;
 use App\Domain\Supplier\Actions\AdvanceSupplierFulfilmentCommitment;
 use App\Domain\Supplier\Actions\HandOverSupplierGoods;
 use App\Domain\Supplier\Actions\ReleaseSupplierCommitment;
@@ -11,8 +14,10 @@ use App\Domain\Supplier\Enums\SupplierStatusChangeSource;
 use App\Domain\Supplier\Enums\SupplyMode;
 use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
+use App\Domain\Supplier\Models\SupplierOffer;
 use App\Domain\Supplier\Queries\SupplierPayableBreakdowns;
 use App\Http\Controllers\Controller;
+use App\Support\Search\Search;
 use App\Support\StateMachine\Exceptions\IllegalStateTransition;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -55,6 +60,19 @@ class FulfilmentController extends Controller
         $commitments = SupplierFulfilmentCommitment::query()
             ->whereHas('offer', fn ($query) => $query->where('supplier_id', $supplier->id))
             ->with(['offer.product', 'offer.variant.values', 'allocation', 'orderItem.order', 'receipt', 'stockOrderPayable'])
+            ->tap(fn ($query) => Search::in($query, $request->string('search')->toString(), [
+                Search::code('supplier_fulfilment_commitments.reference'),
+                Search::related('supplier_fulfilment_commitments.order_item_id', OrderItem::query()->select('order_items.id'), [
+                    Search::text('order_items.product_name'),
+                    Search::text('order_items.variant_label'),
+                    Search::code('order_items.sku'),
+                    Search::related('order_items.order_id', Order::query()->select('orders.id'), [Search::code('orders.reference')]),
+                ]),
+                Search::related('supplier_fulfilment_commitments.supplier_offer_id', SupplierOffer::query()->select('supplier_offers.id'), [
+                    Search::product('supplier_offers.product_id'),
+                    Search::related('supplier_offers.product_variant_id', ProductVariant::query()->select('product_variants.id'), [Search::code('product_variants.sku')]),
+                ]),
+            ]))
             ->orderByDesc('id')
             ->paginate(self::PER_PAGE)
             ->withQueryString()

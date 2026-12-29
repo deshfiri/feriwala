@@ -488,9 +488,8 @@ function ProductSearch({
                 <Input
                     type="search"
                     value={value}
-                    placeholder={t(
-                        'website_home.ui.sections.search_placeholder',
-                    )}
+                    placeholder={t('common.search.products')}
+                    title={t('website_home.ui.sections.search_placeholder')}
                     aria-label={t(
                         'website_home.ui.sections.search_placeholder',
                     )}

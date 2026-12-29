@@ -1,9 +1,9 @@
 import { Head, Link } from '@inertiajs/react';
 import { ClipboardCheck } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
@@ -115,13 +115,15 @@ export default function SupplierFulfilmentIndex({
                 />
 
                 <DataTable
+                    searchPlaceholder={t('common.search.orders')}
+                    searchHelp={t('supplier.search.own_orders')}
                     columns={columns}
                     paginator={commitments}
                     rowKey={(row) => row.id}
                     caption={t('supplier.fulfilment.title')}
                     onlyReload={['commitments']}
                     emptyState={
-                        <EmptyState
+                        <ListEmptyState
                             icon={ClipboardCheck}
                             title={t('supplier.fulfilment.empty_title')}
                             description={t(

@@ -375,7 +375,8 @@ export default function AdminSuppliersIndex({
                         paginator={suppliers}
                         rowKey={(row) => row.id}
                         caption={t('supplier.admin.suppliers.title')}
-                        searchPlaceholder={t(
+                        searchPlaceholder={t('common.search.vendors')}
+                        searchHelp={t(
                             'supplier.admin.suppliers.search_placeholder',
                         )}
                         onlyReload={RELOAD_PROPS}

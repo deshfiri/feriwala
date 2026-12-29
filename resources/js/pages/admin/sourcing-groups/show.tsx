@@ -385,9 +385,8 @@ export default function SourcingGroupShow({
                                     aria-label={t(
                                         'sourcing.products.search_label',
                                     )}
-                                    placeholder={t(
-                                        'sourcing.products.search_label',
-                                    )}
+                                    placeholder={t('common.search.products')}
+                                    title={t('sourcing.products.search_label')}
                                     onChange={(event) =>
                                         search(event.target.value.trim())
                                     }

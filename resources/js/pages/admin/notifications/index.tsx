@@ -143,7 +143,8 @@ export default function NotificationsIndex({
                     paginator={items}
                     rowKey={(row) => row.id}
                     caption={t(`announcements.panels.${panel}.title`)}
-                    searchPlaceholder={t('announcements.search')}
+                    searchPlaceholder={t('common.search.notifications')}
+                    searchHelp={t('announcements.search')}
                     onlyReload={['items', 'filters']}
                     activeFilters={
                         (filters.status !== null ? 1 : 0) +

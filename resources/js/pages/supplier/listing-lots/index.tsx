@@ -3,9 +3,9 @@ import { RestrictionNotices } from '@/components/restrictions/restricted-state';
 import { Head, Link } from '@inertiajs/react';
 import { Layers, Lock, Plus } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
@@ -116,13 +116,15 @@ export default function SupplierListingLotsIndex({
                 />
 
                 <DataTable
+                    searchPlaceholder={t('common.search.batches')}
+                    searchHelp={t('supplier.search.own_lots')}
                     columns={columns}
                     paginator={lots}
                     rowKey={(row) => row.id}
                     caption={t('supplier.listing_lots.title')}
                     onlyReload={['lots']}
                     emptyState={
-                        <EmptyState
+                        <ListEmptyState
                             icon={Layers}
                             title={t('supplier.listing_lots.empty_title')}
                             description={t(

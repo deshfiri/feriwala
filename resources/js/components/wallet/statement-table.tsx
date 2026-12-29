@@ -190,7 +190,8 @@ export default function WalletStatementTable({
             paginator={transactions}
             rowKey={(row) => row.id}
             caption={caption ?? t('wallet.statement.caption')}
-            searchPlaceholder={t('wallet.statement.search_placeholder')}
+            searchPlaceholder={t('common.search.transactions')}
+            searchHelp={t('wallet.statement.search_placeholder')}
             onlyReload={['transactions', 'filters']}
             activeFilters={
                 [

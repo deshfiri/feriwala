@@ -664,7 +664,7 @@ return [
         ],
         'more_picked' => '+:count more',
         'choose' => ['products' => 'Choose products', 'categories' => 'Choose categories', 'brands' => 'Choose brands'],
-        'search_in' => ['products' => 'Search products by name or BPC', 'categories' => 'Search categories', 'brands' => 'Search brands'],
+        'search_in' => ['products' => 'Search products', 'categories' => 'Search categories', 'brands' => 'Search brands'],
         'none_found' => 'Nothing found.',
         'no_categories' => 'Your website has no categories yet.',
         'no_brands' => 'Your website sells no branded products yet.',

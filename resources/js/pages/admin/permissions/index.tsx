@@ -186,9 +186,8 @@ export default function PermissionsIndex({ permissions, modules, can }: Props) {
                     paginator={permissions}
                     rowKey={(row) => row.name}
                     caption={t('access.permissions.title')}
-                    searchPlaceholder={t(
-                        'access.permissions.search_placeholder',
-                    )}
+                    searchPlaceholder={t('common.search.permissions')}
+                    searchHelp={t('access.permissions.search_placeholder')}
                     onlyReload={RELOAD_PROPS}
                     activeFilters={
                         ['module', 'type'].filter(

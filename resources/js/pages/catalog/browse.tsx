@@ -117,7 +117,8 @@ export default function BrowseCatalogue({
                             type="search"
                             value={search}
                             onChange={(event) => setSearch(event.target.value)}
-                            placeholder={t('catalog.browse.search')}
+                            placeholder={t('common.search.products')}
+                            title={t('catalog.browse.search')}
                             aria-label={t('catalog.browse.search')}
                             className="pl-8"
                         />

@@ -12,6 +12,7 @@ use App\Domain\Supplier\Models\SupplierPurchaseInvoice;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Supplier\PurchaseInvoiceController;
 use App\Models\User;
+use App\Support\Search\Search;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -36,6 +37,12 @@ class SupplierPurchaseInvoiceController extends Controller
         $invoices = SupplierPurchaseInvoice::query()
             ->with('supplier:id,business_name')
             ->when($request->filled('supplier'), fn ($q) => $q->whereHas('supplier', fn ($s) => $s->where('public_id', $request->string('supplier')->toString())))
+            ->tap(fn ($query) => Search::in($query, $request->string('search')->toString(), [
+                Search::code('supplier_purchase_invoices.number'),
+                Search::text('supplier_purchase_invoices.product_name'),
+                Search::text('supplier_purchase_invoices.variant_label'),
+                Search::vendor('supplier_purchase_invoices.supplier_id'),
+            ]))
             ->orderByDesc('issued_at')
             ->orderByDesc('id')
             ->paginate(25)

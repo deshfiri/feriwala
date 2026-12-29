@@ -1635,6 +1635,17 @@ describe('the review of exchanges settled before the sale stood (decided 2026-12
                 ->where('summary.orders', 1)
                 ->where('summary.give_back.amount', '100.00'));
 
+        // Found by its order, its exchange or its partner. The figures stay the whole review's: they are what an approval gives back.
+        foreach ([[$order->reference, 1], [strtolower($exchange->exchange_number), 1], [$this->account->name, 1], ['zzqxw', 0]] as [$typed, $found]) {
+            $this->actingAs($this->manager)
+                ->get(route('admin.storefront-profits.exchange-review', ['search' => $typed]))
+                ->assertInertia(fn (Assert $page) => $page
+                    ->has('rows.data', $found)
+                    ->where('rows.total', $found)
+                    ->where('summary.orders', 1)
+                    ->where('summary.give_back.amount', '100.00'));
+        }
+
         $this->actingAs($this->account->owner)
             ->get(route('admin.storefront-profits.exchange-review'))
             ->assertForbidden();

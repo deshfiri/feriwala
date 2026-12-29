@@ -1,10 +1,10 @@
 import { Head, Link } from '@inertiajs/react';
 import { Receipt } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import EmptyState from '@/components/states/empty-state';
 import {
     Select,
     SelectContent,
@@ -129,6 +129,8 @@ export default function SupplierWalletTransactions({
                 />
 
                 <DataTable
+                    searchPlaceholder={t('common.search.transactions')}
+                    searchHelp={t('supplier.search.own_entries')}
                     columns={columns}
                     paginator={entries}
                     rowKey={(row) => row.id}
@@ -168,7 +170,7 @@ export default function SupplierWalletTransactions({
                         </Select>
                     }
                     emptyState={
-                        <EmptyState
+                        <ListEmptyState
                             icon={Receipt}
                             title={t('supplier.transactions.empty_title')}
                             description={t(

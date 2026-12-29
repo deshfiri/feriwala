@@ -220,7 +220,8 @@ export default function StorefrontProfits({
                     paginator={profits}
                     rowKey={(row) => row.id}
                     caption={t('storefront_profit.admin_title')}
-                    searchPlaceholder={t('storefront_profit.fields.order')}
+                    searchPlaceholder={t('common.search.profits')}
+                    searchHelp={t('storefront_profit.search')}
                     onlyReload={['profits', 'filters']}
                     activeFilters={
                         [filters.status, filters.reason].filter(Boolean).length

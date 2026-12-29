@@ -118,9 +118,8 @@ export default function TrackStockDialog({
                                     type="search"
                                     autoComplete="off"
                                     value={search}
-                                    placeholder={t(
-                                        'inventory.stock.unit_search',
-                                    )}
+                                    placeholder={t('common.search.products')}
+                                    title={t('inventory.stock.unit_search')}
                                     onChange={(event) =>
                                         setSearch(event.target.value)
                                     }

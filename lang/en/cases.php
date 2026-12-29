@@ -51,7 +51,6 @@ return [
         'exchange' => 'Exchanges',
         'damage' => 'Damages',
         'courier_return' => 'Back from courier',
-        'waiting' => ':count waiting',
     ],
 
     'columns' => [

@@ -471,6 +471,37 @@ describe('DataTable column choices', () => {
     });
 });
 
+describe('the hint in the search box', () => {
+    it('is the box’s name, and says the rest on hover where there is more', () => {
+        const list = (searchHelp?: string) => (
+            <DataTable
+                columns={columns}
+                paginator={paginator()}
+                rowKey={(row) => row.id}
+                searchPlaceholder="Order or customer"
+                searchHelp={searchHelp}
+            />
+        );
+        const { rerender } = render(list());
+
+        const box = screen.getByRole('searchbox', {
+            name: 'Order or customer',
+        });
+        expect(box).not.toHaveAttribute('title');
+
+        rerender(list('Order, store reference, customer or phone'));
+
+        expect(box).toHaveAttribute('placeholder', 'Order or customer');
+        expect(box).toHaveAttribute(
+            'title',
+            'Order, store reference, customer or phone',
+        );
+        expect(box).toHaveAccessibleName(
+            'Order, store reference, customer or phone',
+        );
+    });
+});
+
 describe('the board of a list', () => {
     it('is the top of the list’s own card, over the search', () => {
         const { container } = render(

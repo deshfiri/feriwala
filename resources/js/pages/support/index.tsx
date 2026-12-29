@@ -218,7 +218,8 @@ export default function SupportIndex({
                     paginator={tickets}
                     rowKey={(row) => row.id}
                     caption={t('support.title')}
-                    searchPlaceholder={t('support.search')}
+                    searchPlaceholder={t('common.search.tickets')}
+                    searchHelp={t('support.search')}
                     onlyReload={['tickets', 'filters']}
                     activeFilters={
                         [

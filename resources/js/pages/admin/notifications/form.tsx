@@ -310,6 +310,9 @@ export default function NotificationForm({
                                             setSearch(event.target.value)
                                         }
                                         placeholder={t(
+                                            `common.search.${panel}`,
+                                        )}
+                                        title={t(
                                             `announcements.panels.${panel}.search`,
                                         )}
                                         aria-label={t(

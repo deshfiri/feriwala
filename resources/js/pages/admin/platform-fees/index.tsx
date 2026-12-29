@@ -358,7 +358,8 @@ export default function PlatformFees({
                     paginator={records}
                     rowKey={(row) => row.id}
                     caption={word('records')}
-                    searchPlaceholder={word('search')}
+                    searchPlaceholder={t('common.search.records')}
+                    searchHelp={word('search')}
                     onlyReload={RELOAD_LIST}
                     actions={
                         <NativeSelect

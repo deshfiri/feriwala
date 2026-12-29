@@ -168,7 +168,8 @@ export default function PartnerCases({ cases, filters }: Props) {
                     paginator={cases}
                     rowKey={(row) => row.id}
                     caption={t('cases.partner.caption')}
-                    searchPlaceholder={t('cases.partner.search')}
+                    searchPlaceholder={t('common.search.cases')}
+                    searchHelp={t('cases.partner.search')}
                     onlyReload={['cases', 'filters']}
                     activeFilters={filters.type ? 1 : 0}
                     filters={

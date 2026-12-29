@@ -143,7 +143,8 @@ export default function AdminKycIndex({
                     paginator={submissions}
                     rowKey={(row) => row.id}
                     caption={t('kyc.queue.caption')}
-                    searchPlaceholder={t('kyc.queue.search_placeholder')}
+                    searchPlaceholder={t('common.search.partners')}
+                    searchHelp={t('kyc.queue.search_placeholder')}
                     onlyReload={RELOAD_PROPS}
                     activeFilters={getFilter('status') !== undefined ? 1 : 0}
                     filters={

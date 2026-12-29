@@ -166,7 +166,8 @@ export default function AdminStock({
                     paginator={items}
                     rowKey={(row) => row.id}
                     caption={t('inventory.stock.caption')}
-                    searchPlaceholder={t('inventory.stock.search')}
+                    searchPlaceholder={t('common.search.stock')}
+                    searchHelp={t('inventory.stock.search')}
                     onlyReload={['items', 'filters']}
                     activeFilters={
                         [filters.warehouse, filters.state].filter(Boolean)

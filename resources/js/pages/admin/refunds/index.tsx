@@ -167,7 +167,8 @@ export default function AdminRefunds({
                     paginator={refunds}
                     rowKey={(row) => row.id}
                     caption={t('refunds.title')}
-                    searchPlaceholder={t('refunds.search')}
+                    searchPlaceholder={t('common.search.refunds')}
+                    searchHelp={t('refunds.search')}
                     onlyReload={RELOAD}
                     activeFilters={filters.status === null ? 0 : 1}
                     filters={

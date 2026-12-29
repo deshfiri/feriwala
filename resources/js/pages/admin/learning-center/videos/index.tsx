@@ -422,7 +422,8 @@ export default function LearningVideos({
                     paginator={videos}
                     rowKey={(row) => row.id}
                     caption={t('learning.admin.videos.title')}
-                    searchPlaceholder={t('learning.admin.videos.search')}
+                    searchPlaceholder={t('common.search.videos')}
+                    searchHelp={t('learning.admin.videos.search')}
                     onlyReload={['videos', 'filters']}
                     activeFilters={
                         [

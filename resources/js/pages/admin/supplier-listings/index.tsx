@@ -1,10 +1,10 @@
 import { Head, Link } from '@inertiajs/react';
 import { ClipboardList } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import DateField from '@/components/forms/date-field';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import {
@@ -118,6 +118,8 @@ export default function AdminSupplierListingsIndex({
                 <SupplierPageTabs set="products" />
 
                 <DataTable
+                    searchPlaceholder={t('common.search.requests')}
+                    searchHelp={t('supplier.search.listings')}
                     columns={columns}
                     paginator={listings}
                     rowKey={(row) => row.id}
@@ -186,7 +188,7 @@ export default function AdminSupplierListingsIndex({
                         </div>
                     }
                     emptyState={
-                        <EmptyState
+                        <ListEmptyState
                             icon={ClipboardList}
                             title={t('supplier.admin.listings.empty_title')}
                             description={t(

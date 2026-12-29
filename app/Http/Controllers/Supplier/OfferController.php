@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Supplier;
 
 use App\Domain\Catalog\Models\ProductMedia;
+use App\Domain\Catalog\Models\ProductVariant;
 use App\Domain\Catalog\ProductMediaStore;
 use App\Domain\Supplier\Actions\ChangeOwnSupplierRate;
 use App\Domain\Supplier\Actions\SetOwnOfferAvailability;
@@ -12,6 +13,7 @@ use App\Http\Controllers\Controller;
 use App\Support\Money\Currency;
 use App\Support\Money\DecimalAmount;
 use App\Support\Money\Rules\DecimalAmountRule;
+use App\Support\Search\Search;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -44,6 +46,11 @@ class OfferController extends Controller
 
         $offers = $supplier->offers()
             ->with(['product:id,public_id,name,slug,sku', 'variant.values', 'stock'])
+            ->tap(fn ($query) => Search::in($query, $request->string('search')->toString(), [
+                Search::code('supplier_offers.reference'),
+                Search::product('supplier_offers.product_id'),
+                Search::related('supplier_offers.product_variant_id', ProductVariant::query()->select('product_variants.id'), [Search::code('product_variants.sku')]),
+            ]))
             ->orderByDesc('updated_at')
             ->orderByDesc('id')
             ->paginate(15)

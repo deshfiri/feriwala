@@ -34,7 +34,7 @@ class AllocationController extends Controller
         /** @var Supplier $supplier */
         $supplier = $request->user('supplier');
 
-        $lines = $this->lines->paginate($supplier);
+        $lines = $this->lines->paginate($supplier, $request->string('search')->toString());
         $this->breakdowns->prepare(array_map(fn (SupplierAllocatedLine $line) => $line->payable, $lines->items()));
 
         return Inertia::render('supplier/allocations/index', [

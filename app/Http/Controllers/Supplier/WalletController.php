@@ -5,11 +5,14 @@ namespace App\Http\Controllers\Supplier;
 use App\Domain\Supplier\Enums\SupplierLedgerEntryType;
 use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Supplier\Models\SupplierLedgerEntry;
+use App\Domain\Supplier\Models\SupplierPayable;
 use App\Domain\Supplier\Models\SupplierWallet;
+use App\Domain\Supplier\Models\SupplierWithdrawal;
 use App\Domain\Supplier\Queries\SupplierEarnings;
 use App\Http\Controllers\Controller;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
+use App\Support\Search\Search;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -71,6 +74,13 @@ class WalletController extends Controller
                 ->when($request->filled('type'), fn ($q) => $q->where('type', $request->string('type')->toString()))
                 ->when($request->filled('date_from'), fn ($q) => $q->where('created_at', '>=', $request->date('date_from')))
                 ->when($request->filled('date_to'), fn ($q) => $q->where('created_at', '<=', $request->date('date_to')?->endOfDay()))
+                // Never the internal note: the vendor is not shown it.
+                ->tap(fn ($query) => Search::in($query, $request->string('search')->toString(), [
+                    Search::code('supplier_ledger_entries.reference'),
+                    Search::text('supplier_ledger_entries.description'),
+                    Search::related('supplier_ledger_entries.supplier_payable_id', SupplierPayable::query()->select('supplier_payables.id'), [Search::code('supplier_payables.reference')]),
+                    Search::related('supplier_ledger_entries.supplier_withdrawal_id', SupplierWithdrawal::query()->select('supplier_withdrawals.id'), [Search::code('supplier_withdrawals.reference')]),
+                ]))
                 ->paginate(25);
 
         return Inertia::render('supplier/wallet/transactions', [

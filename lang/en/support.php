@@ -316,7 +316,7 @@ return [
         'description_placeholder' => 'What this team handles (optional)',
         'members' => 'Members',
         'no_members' => 'Nobody yet. Tickets for this department wait unassigned.',
-        'add_member' => 'Add a member: type a name, email or role…',
+        'add_member' => 'Add a member',
         'remove_member' => 'Remove :name',
         'no_agents' => 'No staff can work support tickets yet. Give a role the Support tickets permissions first.',
         'active' => 'Active',

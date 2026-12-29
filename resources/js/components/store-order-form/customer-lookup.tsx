@@ -160,10 +160,9 @@ export default function CustomerLookup({
                             ? t(
                                   'store_orders.create.customer_search_pick_store',
                               )
-                            : t(
-                                  'store_orders.create.customer_search_placeholder',
-                              )
+                            : t('common.search.customers')
                     }
+                    title={t('store_orders.create.customer_search_placeholder')}
                     value={term}
                     disabled={disabled}
                     onChange={(event) => {

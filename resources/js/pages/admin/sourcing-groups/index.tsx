@@ -145,7 +145,8 @@ export default function SourcingGroupsIndex({
                     paginator={groups}
                     rowKey={(row) => row.id}
                     caption={t('sourcing.title')}
-                    searchPlaceholder={t('sourcing.search_placeholder')}
+                    searchPlaceholder={t('common.search.groups')}
+                    searchHelp={t('sourcing.search_placeholder')}
                     onlyReload={RELOAD_PROPS}
                     emptyState={
                         <EmptyState

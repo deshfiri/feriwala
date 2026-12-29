@@ -6,11 +6,14 @@ use App\Domain\Access\Enums\PermissionAction;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Supplier\Models\SupplierLedgerEntry;
+use App\Domain\Supplier\Models\SupplierPayable;
 use App\Domain\Supplier\Models\SupplierWallet;
+use App\Domain\Supplier\Models\SupplierWithdrawal;
 use App\Domain\Supplier\SupplierWalletService;
 use App\Domain\Wallet\Policies\WalletPolicy;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Search\Search;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -36,6 +39,9 @@ class SupplierWalletController extends Controller
             ->with('supplier:id,public_id,business_name')
             ->when($request->filled('supplier'), fn ($q) => $q->whereHas('supplier', fn ($s) => $s->where('public_id', $request->string('supplier')->toString())))
             ->when($request->filled('currency'), fn ($q) => $q->where('currency_code', $request->string('currency')->toString()))
+            ->tap(fn ($query) => Search::in($query, $request->string('search')->toString(), [
+                Search::vendor('supplier_wallets.supplier_id'),
+            ]))
             ->orderByDesc('id')
             ->paginate(25)
             ->withQueryString()
@@ -64,6 +70,13 @@ class SupplierWalletController extends Controller
 
         $entries = $wallet->ledgerEntries()
             ->with(['payable:id,public_id,reference', 'withdrawal:id,public_id,reference'])
+            ->tap(fn ($query) => Search::in($query, $request->string('search')->toString(), [
+                Search::code('supplier_ledger_entries.reference'),
+                Search::text('supplier_ledger_entries.description'),
+                Search::text('supplier_ledger_entries.internal_note'),
+                Search::related('supplier_ledger_entries.supplier_payable_id', SupplierPayable::query()->select('supplier_payables.id'), [Search::code('supplier_payables.reference')]),
+                Search::related('supplier_ledger_entries.supplier_withdrawal_id', SupplierWithdrawal::query()->select('supplier_withdrawals.id'), [Search::code('supplier_withdrawals.reference')]),
+            ]))
             ->paginate(25)
             ->withQueryString()
             ->through(fn (SupplierLedgerEntry $entry) => [

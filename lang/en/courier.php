@@ -52,6 +52,7 @@ return [
     ],
 
     'admin' => [
+        'search' => 'Search by shipment, order or tracking number, or courier',
         'title' => 'Shipments',
         'description' => 'Every shipment raised for an order, and the courier carrying it.',
         'caption' => 'Shipments',
