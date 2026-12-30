@@ -32,6 +32,12 @@ describe("Banij's icons", () => {
         );
     });
 
+    it('are never squeezed by the words beside them', () => {
+        expect(readFileSync('resources/css/app.css', 'utf8')).toMatch(
+            /\.lucide\s*\{\s*flex-shrink: 0;/,
+        );
+    });
+
     it('are the only ones a screen shows: none takes an icon from lucide-react', () => {
         const root = 'resources/js';
         const allowed = /^components\/(ui\/|icons\.(ts|test\.tsx)$)/;

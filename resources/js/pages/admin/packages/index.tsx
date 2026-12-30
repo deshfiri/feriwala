@@ -270,7 +270,7 @@ function PackageCard({
                     />
                 )}
 
-                <div className="flex items-center gap-1.5 max-sm:-mx-1 max-sm:grid max-sm:basis-full max-sm:auto-cols-fr max-sm:grid-flow-col sm:contents">
+                <div className="flex items-center gap-1.5 max-sm:-mx-1 max-sm:basis-full max-sm:flex-wrap max-sm:*:grow sm:contents">
                     {row.can.update && onEdit && (
                         <Button
                             variant="ghost"

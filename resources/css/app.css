@@ -474,6 +474,11 @@ html:not(.dark) {
         stroke-width: 1.75;
     }
 
+    /* An icon beside long words keeps its size: the words wrap, it is never squeezed. */
+    .lucide {
+        flex-shrink: 0;
+    }
+
     /*
      * Native controls — date pickers, select menus, scrollbars — follow the
      * theme before React has hydrated, not only after the hook runs.
