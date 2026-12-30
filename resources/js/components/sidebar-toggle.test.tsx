@@ -41,7 +41,7 @@ describe("the top bar's menu button", () => {
 
     it('folds the rail and opens it again, its arrow pointing the way it will go', () => {
         show();
-        expect(drawn('panel-left-close')).toHaveClass('size-5');
+        expect(drawn('panel-left-close')).toHaveClass('size-5', 'lg:size-4.5');
         expect(drawn('panel-left-open')).toBeNull();
 
         fireEvent.click(button());

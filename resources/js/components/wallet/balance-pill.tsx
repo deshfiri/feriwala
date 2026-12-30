@@ -6,6 +6,7 @@ import {
     useRef,
     useState,
 } from 'react';
+import { headerIcon } from '@/components/header/header-bar';
 import { Pointer } from '@/components/icons';
 import Bar from '@/components/skeleton/bar';
 import { useTranslation } from '@/hooks/use-translation';
@@ -236,7 +237,12 @@ export default function BalancePill({
                             aria-hidden="true"
                             className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white text-(--brand-base) shadow-xs"
                         >
-                            <Pointer className="size-4 transition-transform group-active:scale-90" />
+                            <Pointer
+                                className={cn(
+                                    headerIcon,
+                                    'transition-transform group-active:scale-90',
+                                )}
+                            />
                         </span>
                         <span className="text-sm font-semibold whitespace-nowrap">
                             {t('header.wallet.check')}
