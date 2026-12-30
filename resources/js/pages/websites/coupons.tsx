@@ -234,7 +234,6 @@ export default function WebsiteCoupons({
             <WebsiteWorkspace website={website} scope={scope} current="coupons">
                 <PageHeader
                     title={t('website.coupons.title')}
-                    description={t('website.coupons.subtitle')}
                     actions={
                         <Button size="sm" onClick={() => drawer.show('new')}>
                             <Plus aria-hidden="true" />
@@ -308,7 +307,6 @@ export default function WebsiteCoupons({
                             <EmptyState
                                 icon={TicketPercent}
                                 title={t('website.coupons.empty')}
-                                description={t('website.coupons.empty_help')}
                                 action={
                                     <Button onClick={() => drawer.show('new')}>
                                         <Plus aria-hidden="true" />

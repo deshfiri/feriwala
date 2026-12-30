@@ -12,9 +12,8 @@ return [
             'paid' => 'Paid out',
         ],
         'title' => 'Withdrawals',
-        'description' => 'Requests to withdraw from your available balance.',
         'empty_title' => 'No withdrawals yet',
-        'empty_description' => 'Request a withdrawal from your wallet once you have a payout method saved.',
+        'empty_description' => 'Save a payout method, then request one.',
         'request' => 'Request withdrawal',
         'amount' => 'Amount',
         'currency' => 'Currency',
@@ -46,9 +45,7 @@ return [
     'admin' => [
         'search' => 'Search by withdrawal number or partner',
         'title' => 'Partner withdrawals',
-        'description' => 'Requests to withdraw from a business account\'s wallet, and their decisions.',
         'empty_title' => 'No withdrawals',
-        'empty_description' => 'A withdrawal appears once a business account requests one.',
         'columns' => [
             'reference' => 'Reference',
             'account' => 'Account',
@@ -89,7 +86,6 @@ return [
 
         'limits' => [
             'title' => 'Withdrawal limits',
-            'description' => 'The platform default withdrawal minimum and maximum, and any account or Vendor that needs its own.',
             'account_section' => 'Partner defaults',
             'supplier_section' => 'Vendor defaults',
             'override_section' => 'Set an override',

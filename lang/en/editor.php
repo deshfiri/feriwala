@@ -20,7 +20,7 @@ return [
     'align_right' => 'Align right',
     'align_justify' => 'Justify',
     'link' => 'Link',
-    'link_help' => 'Add a web address, an email (mailto:) or a phone number (tel:). Leave it empty to remove the link.',
+    'link_help' => 'A web address, mailto: or tel:. Empty removes the link.',
     'link_address' => 'Address',
     'link_save' => 'Save link',
     'link_invalid' => 'Use a web address (https://…), mailto: or tel:.',

@@ -42,7 +42,6 @@ export default function NewStoreOrder({
                     <PageContainer>
                         <PageHeader
                             title={t('store_orders.create.page_title')}
-                            description={t('store_orders.create.description')}
                             actions={
                                 <>
                                     <Button asChild variant="outline" size="sm">

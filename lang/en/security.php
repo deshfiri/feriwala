@@ -123,7 +123,7 @@ return [
 
     'lock' => [
         'title' => 'Sign-in access',
-        'description' => 'Whether these people can sign in at all. Separate from whether the business can trade.',
+        'description' => 'Whether they can sign in at all. Trading is separate.',
         'lock' => 'Lock sign-in',
         'unlock' => 'Restore sign-in',
         'lock_title' => 'Lock :name out of Banij?',
@@ -131,7 +131,7 @@ return [
         'unlock_title' => 'Restore sign-in for :name?',
         'unlock_description' => 'They will be able to sign in again straight away.',
         'reason' => 'Reason',
-        'reason_help' => 'Recorded in the audit trail. Not shown to the person.',
+        'reason_help' => 'Not shown to the person.',
         'reason_required' => 'A reason is required.',
         'owner' => 'Owner',
         'locked_because' => 'Locked :when',

@@ -419,9 +419,6 @@ export default function ProductForm({
                                         title={t(
                                             'catalog.products.sections.identity',
                                         )}
-                                        description={t(
-                                            'catalog.products.sections.identity_help',
-                                        )}
                                     >
                                         <div className="grid gap-4 sm:grid-cols-2">
                                             <FormField
@@ -521,7 +518,7 @@ export default function ProductForm({
                                                 label={t(
                                                     'catalog.products.fields.slug',
                                                 )}
-                                                hint={t(
+                                                info={t(
                                                     'catalog.products.fields.slug_help',
                                                 )}
                                                 error={formErrors.slug}
@@ -547,9 +544,6 @@ export default function ProductForm({
                                     <SectionCard
                                         title={t(
                                             'catalog.products.sections.content',
-                                        )}
-                                        description={t(
-                                            'catalog.products.sections.content_help',
                                         )}
                                     >
                                         <div className="grid gap-4">
@@ -581,9 +575,6 @@ export default function ProductForm({
                                             <FormField
                                                 label={t(
                                                     'catalog.products.fields.description',
-                                                )}
-                                                description={t(
-                                                    'catalog.products.fields.description_help',
                                                 )}
                                                 error={formErrors.description}
                                             >
@@ -617,9 +608,6 @@ export default function ProductForm({
                                     <SectionCard
                                         title={t(
                                             'catalog.products.sections.placement',
-                                        )}
-                                        description={t(
-                                            'catalog.products.sections.placement_help',
                                         )}
                                     >
                                         <div className="grid gap-4 sm:grid-cols-2">
@@ -714,9 +702,6 @@ export default function ProductForm({
                                         title={t(
                                             'catalog.products.sections.bounds',
                                         )}
-                                        description={t(
-                                            'catalog.products.sections.bounds_help',
-                                        )}
                                     >
                                         <div className="grid gap-4 sm:grid-cols-2">
                                             <FormField
@@ -787,9 +772,6 @@ export default function ProductForm({
                                         title={t(
                                             'catalog.products.sections.pricing',
                                         )}
-                                        description={t(
-                                            'catalog.products.sections.pricing_help',
-                                        )}
                                     >
                                         <div className="grid gap-4 sm:grid-cols-2">
                                             <WholesalePricingFields
@@ -854,7 +836,7 @@ export default function ProductForm({
                                         title={t(
                                             'catalog.products.sections.selling_guidance',
                                         )}
-                                        description={t(
+                                        info={t(
                                             'catalog.products.sections.selling_guidance_help',
                                         )}
                                     >
@@ -945,7 +927,7 @@ export default function ProductForm({
                                     >
                                         <SectionCard
                                             title={t('catalog.tiers.title')}
-                                            description={t(
+                                            info={t(
                                                 'catalog.tiers.description',
                                             )}
                                         >
@@ -978,7 +960,7 @@ export default function ProductForm({
                                             title={t(
                                                 'catalog.variants.new_title',
                                             )}
-                                            description={t(
+                                            info={t(
                                                 'catalog.variants.new_help',
                                             )}
                                         >

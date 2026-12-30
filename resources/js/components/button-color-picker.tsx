@@ -43,7 +43,7 @@ export default function ButtonColorPicker({
     return (
         <EditCard
             title={t(`branding.${kind}.title`)}
-            description={t(`branding.${kind}.description`)}
+            info={t(`branding.${kind}.description`)}
             summary={[
                 {
                     value: (
@@ -169,8 +169,8 @@ function ColorForm({
                     </fieldset>
 
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-                        <div className="grid gap-2">
-                            <span className="text-sm font-medium">
+                        <div className="grid content-start gap-2">
+                            <span className="text-sm leading-none font-medium">
                                 {t('branding.accent.custom')}
                             </span>
                             <input

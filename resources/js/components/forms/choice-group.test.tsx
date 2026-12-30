@@ -48,4 +48,52 @@ describe('a choice between cards', () => {
             expect(radio.closest('label')).toHaveClass('relative');
         }
     });
+
+    it('is sent with the form under its own name', () => {
+        const { container } = render(
+            <form>
+                <ChoiceGroup
+                    name="password_mode"
+                    label="First password"
+                    choices={[
+                        { value: 'link', label: 'Email a setup link' },
+                        { value: 'set', label: 'Set a password now' },
+                    ]}
+                    value="set"
+                    onChange={vi.fn()}
+                />
+            </form>,
+        );
+
+        expect(
+            new FormData(container.querySelector('form')!).getAll(
+                'password_mode',
+            ),
+        ).toEqual(['set']);
+    });
+
+    it('starts every label at the top once any card has a line under it, so they stay level', () => {
+        const cards = (hint?: string) => {
+            const { container, unmount } = render(
+                <ChoiceGroup
+                    name="payer"
+                    label="Who pays the charges"
+                    choices={[choices[0], { ...choices[1], hint }]}
+                    value="partner"
+                    onChange={vi.fn()}
+                />,
+            );
+            const classes = [...container.querySelectorAll('label')].map(
+                (card) => [...card.classList],
+            );
+            unmount();
+
+            return classes;
+        };
+
+        cards('Out of its own profit').forEach((card) =>
+            expect(card).toContain('items-start'),
+        );
+        cards().forEach((card) => expect(card).toContain('items-center'));
+    });
 });

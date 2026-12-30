@@ -198,7 +198,9 @@ describe('referral settings', () => {
 
         act(() => {
             fireEvent.change(
-                screen.getByLabelText(/referral\.settings\.max_depth/),
+                screen.getByLabelText(/referral\.settings\.max_depth/, {
+                    selector: 'input',
+                }),
                 { target: { value: '5' } },
             );
         });

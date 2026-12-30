@@ -3,7 +3,6 @@
 // Connecting a partner's own stores on other platforms (D29).
 return [
     'title' => 'Connected stores',
-    'description' => 'Your own online stores on other platforms. Their orders come into Banij so you can follow everything in one place.',
     'connect' => 'Connect store',
     'empty' => 'No stores connected yet',
     'empty_help' => 'Connect your DFCOMMERCE store to see its orders beside your Banij orders.',
@@ -12,7 +11,7 @@ return [
     'allowance' => ':used of :limit stores connected',
     'allowance_unlimited' => ':used stores connected',
     'never' => 'Never',
-    'retired_notice' => 'Stores are no longer connected here. Your websites are managed under My websites; orders these stores brought in stay in All orders and Customers.',
+    'retired_notice' => 'Stores are no longer connected here. Their orders stay in All orders and Customers.',
 
     'columns' => [
         'name' => 'Store',

@@ -2,13 +2,12 @@
 
 return [
     'title' => 'Payments',
-    'description' => 'Every payment and every exchange with a gateway behind it.',
     'nav' => 'Payments',
     'caption' => 'Payments, newest first',
     'search_placeholder' => 'Reference, gateway transaction, or account',
 
     'needs_attention' => ':count payment needs reconciliation|:count payments need reconciliation',
-    'needs_attention_help' => 'Money arrived for a purchase that had already closed. Nothing was activated and nothing was refunded — these are waiting on a person.',
+    'needs_attention_help' => 'Money arrived for a purchase that had already closed. Nothing was activated or refunded.',
     'only_reconciliation' => 'Needs reconciliation',
     'all_statuses' => 'Any status',
     'all_gateways' => 'Any gateway',
@@ -25,7 +24,6 @@ return [
     ],
 
     'empty_title' => 'No payments yet',
-    'empty_description' => 'They appear here as soon as somebody starts a checkout.',
 
     'open' => 'Open',
     'back' => 'Back to payments',
@@ -67,9 +65,9 @@ return [
 
     'manual' => [
         'title' => 'Mark as paid',
-        'help' => 'Use this when the customer paid at the gateway but the payment still reads failed, cancelled or stuck here. The gateway is asked to confirm the transaction first. Everything the payment unlocks then happens exactly as if the gateway had confirmed it, and your name and reason are recorded. Money for an order that was cancelled goes back instead.',
+        'help' => 'For a customer who paid while this still reads failed, cancelled or stuck. The gateway is asked first, then what it pays for is unlocked. Money for a cancelled order goes back.',
         'reference' => 'Gateway transaction ID',
-        'reference_hint' => 'The provider\'s own transaction or validation ID, from the gateway dashboard or the customer\'s receipt.',
+        'reference_hint' => 'The provider\'s own transaction ID',
         'reason' => 'Why you are marking it paid',
         'override' => 'The gateway could not confirm it, but I have seen the money arrive another way. Mark it paid anyway.',
         'confirm_box' => 'I confirm this money has really been received.',
@@ -83,7 +81,7 @@ return [
 
     'log' => [
         'title' => 'Gateway trail',
-        'description' => 'Redacted before it was stored, and again before it was sent here: no credentials, no signatures, no unmasked personal data.',
+        'description' => 'Credentials, signatures and personal data are masked.',
         'empty' => 'Nothing has been exchanged with a gateway for this payment.',
         'inbound' => 'Received',
         'outbound' => 'Sent',
@@ -101,26 +99,26 @@ return [
      */
     'gateway_fee' => [
         'title' => 'Payment gateway fee',
-        'description' => 'Charged on money paid through Banij\'s payment gateway: storefront orders paid online and wallet top-ups.',
+        'description' => 'On storefront orders paid online and wallet top-ups.',
         'percent' => 'Fee (%)',
         'topup' => 'Wallet top-ups',
         'topup_partner' => 'Partner pays',
-        'topup_partner_help' => 'The :percent% fee is added on top: a :amount top-up costs :total, and :amount is credited.',
+        'topup_partner_help' => 'A :amount top-up costs :total.',
         'topup_banij' => 'Banij pays (bonus)',
-        'topup_banij_help' => 'Banij covers the :fee fee as a benefit: the partner pays :amount and is credited :amount.',
+        'topup_banij_help' => 'The partner pays :amount. Banij covers the :fee fee.',
         'storefront' => 'Storefront online orders',
         'storefront_note' => 'Each partner chooses for their own storefront. By default the partner pays it from the order\'s settlement.',
         'website_title' => 'Payment gateway fee',
-        'website_description' => 'Orders paid online carry a :percent% payment gateway fee. Choose who covers it.',
+        'website_description' => 'Orders paid online carry a :percent% fee.',
         'website_label' => 'Who pays',
         'website_off' => 'You pay it from the order\'s settlement (:percent%)',
         'website_on' => 'Your customer pays it, included in their total (:percent%)',
         'website_switch' => 'Customer pays the payment gateway fee',
-        'website_switch_help' => 'On: :percent% is added to what the customer pays online (shown as part of the total, not as a separate fee). Off: the customer pays the order total and :percent% is taken from your settlement.',
+        'website_switch_help' => 'On: :percent% is added to the total the customer pays online. Off: :percent% is taken from your settlement.',
         'website_partner_pays' => 'You pay (default)',
-        'website_partner_pays_help' => 'Taken from the order\'s settlement. On a :amount order: your customer pays :customer, you receive :partner.',
+        'website_partner_pays_help' => 'Taken from your settlement. On :amount, your customer pays :customer and you receive :partner.',
         'website_customer_pays' => 'Customer pays',
-        'website_customer_pays_help' => 'Added to your customer\'s total, never shown as a separate fee. On a :amount order: your customer pays :customer, you receive :partner.',
+        'website_customer_pays_help' => 'Added to the total. On :amount, your customer pays :customer and you receive :partner.',
         'website_saved' => 'Payment gateway fee setting saved. New online orders use it.',
         'saved' => 'Payment gateway fee saved. New orders and top-ups use it from now on.',
     ],

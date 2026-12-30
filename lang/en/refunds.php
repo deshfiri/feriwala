@@ -2,7 +2,6 @@
 
 return [
     'title' => 'Refunds',
-    'description' => 'Approve or reject each refund, then give the money back.',
     'nav' => 'Refunds',
     'back' => 'All refunds',
     'view' => 'View',
@@ -11,7 +10,6 @@ return [
     'to_send' => 'To be sent',
     'in_flight' => 'With the gateway',
     'empty' => 'No refunds yet',
-    'empty_body' => 'A refund appears here when an order paid online has to be given money back.',
     'empty_filtered' => 'No refund matches',
 
     'totals' => [
@@ -71,8 +69,8 @@ return [
     ],
 
     'decide' => [
-        'help' => 'Approving moves no money yet: it is given back in the next step. Until then it can still be rejected.',
-        'withdraw_help' => 'Not to be given back after all? It can still be rejected, because no money has moved.',
+        'help' => 'Approving moves no money yet. It is given back in the next step.',
+        'withdraw_help' => 'No money has moved, so it can still be rejected.',
         'approve' => 'Approve',
         'reject' => 'Reject',
         'approve_title' => 'Approve this refund?',
@@ -123,7 +121,7 @@ return [
 
     'reopen' => [
         'title' => 'Refund it after all',
-        'help' => 'This order was cancelled and the customer was told they would be refunded. Nothing is open for it now.',
+        'help' => 'The customer was told they would be refunded, but no refund is open.',
         'button' => 'Open a new refund',
     ],
 

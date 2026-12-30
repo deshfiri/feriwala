@@ -146,10 +146,7 @@ export default function PartnerProducts({
 
             <PageContainer>
                 {/* All products and My Products are separate pages, each in the main menu. */}
-                <PageHeader
-                    title={pageTitle}
-                    description={t('partner_products.description')}
-                />
+                <PageHeader title={pageTitle} />
 
                 <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-7">
                     <div className="relative sm:col-span-2 xl:col-span-2">
@@ -302,13 +299,11 @@ export default function PartnerProducts({
                                   ? 'partner_products.mine_empty_title'
                                   : 'catalog.browse.empty',
                         )}
-                        description={t(
-                            filtered
-                                ? 'catalog.browse.no_matches_help'
-                                : filters.scope === 'mine'
-                                  ? 'partner_products.mine_empty_help'
-                                  : 'catalog.browse.empty_help',
-                        )}
+                        description={
+                            !filtered && filters.scope === 'mine'
+                                ? t('partner_products.mine_empty_help')
+                                : undefined
+                        }
                     />
                 ) : (
                     <div className="space-y-4">

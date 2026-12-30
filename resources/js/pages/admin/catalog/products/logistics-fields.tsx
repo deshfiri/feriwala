@@ -142,7 +142,7 @@ export default function LogisticsFields({
 
                 <FormField
                     label={t('catalog.logistics.ships_by_box')}
-                    hint={t('catalog.logistics.ships_by_box_help')}
+                    info={t('catalog.logistics.ships_by_box_help')}
                     error={errors.ships_by_box}
                 >
                     {(field) => (

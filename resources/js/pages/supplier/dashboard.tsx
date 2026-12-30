@@ -189,11 +189,11 @@ export default function SupplierDashboard({
                     thing to do about it when there is something to do. */}
                 <GreetingCard
                     greeting={greeting}
-                    subtitle={t(
+                    subtitle={
                         isOperational
-                            ? 'supplier.dashboard.subtitle'
-                            : 'supplier.dashboard.subtitle_pending',
-                    )}
+                            ? undefined
+                            : t('supplier.dashboard.subtitle_pending')
+                    }
                     aside={
                         <>
                             <StatusPill

@@ -273,10 +273,7 @@ export default function PlatformFees({
 
             <PageContainer>
                 <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-                    <PageHeader
-                        title={word('title')}
-                        description={word('description')}
-                    />
+                    <PageHeader title={word('title')} />
                     {/* The period's panel opens under these, at their right. */}
                     <div className="relative grid min-w-0 shrink-0 grid-cols-[minmax(0,1fr)_auto] gap-2 md:block [&>button]:h-10!">
                         <PeriodPicker
@@ -443,9 +440,6 @@ export default function PlatformFees({
                         <EmptyState
                             icon={Percent}
                             title={word(filtered ? 'empty_filtered' : 'empty')}
-                            description={
-                                filtered ? undefined : word('empty_body')
-                            }
                         />
                     }
                 />

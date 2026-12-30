@@ -165,7 +165,6 @@ export function SettingsFrame({
             <PageHeader
                 stays="settings-heading"
                 title={t('common.settings.title')}
-                description={t('common.settings.description')}
             />
 
             <div className="flex flex-col gap-4 sm:gap-6 xl:flex-row xl:items-start xl:gap-8">

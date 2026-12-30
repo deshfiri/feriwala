@@ -59,9 +59,6 @@ export default function CompleteAccountDialog({
                         <>
                             <FormField
                                 label={t('account.complete_manually.reason')}
-                                description={t(
-                                    'account.complete_manually.reason_help',
-                                )}
                                 error={errors.reason}
                                 required
                             >

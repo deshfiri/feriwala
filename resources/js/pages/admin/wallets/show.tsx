@@ -109,7 +109,6 @@ export default function AdminWalletShow({
                     title={t('wallet.admin.wallet_of', {
                         account: wallet.account ?? wallet.id,
                     })}
-                    description={t('wallet.admin.description')}
                     actions={
                         <>
                             {/* Just the arrow below xl: on a phone three
@@ -165,7 +164,7 @@ export default function AdminWalletShow({
 
                 <SectionCard
                     title={t('wallet.obligation.title')}
-                    description={t('wallet.obligation.description')}
+                    info={t('wallet.obligation.description')}
                 >
                     {obligation === null ? (
                         <p className="text-muted-foreground text-sm">

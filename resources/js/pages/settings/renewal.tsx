@@ -83,11 +83,7 @@ export default function Renewal({
             <h1 className="sr-only">{t('package.renewal.title')}</h1>
 
             <div className="space-y-4 sm:space-y-6">
-                <Heading
-                    variant="small"
-                    title={t('package.renewal.title')}
-                    description={t('package.renewal.description')}
-                />
+                <Heading variant="small" title={t('package.renewal.title')} />
 
                 <section className="bg-card space-y-3 rounded-xl border p-4">
                     <h2 className="text-sm font-medium">

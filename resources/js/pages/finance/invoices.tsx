@@ -199,11 +199,6 @@ export default function Invoices({
                                         ? 'package.documents.no_match'
                                         : 'package.invoices.empty_title',
                                 )}
-                                description={t(
-                                    filtered
-                                        ? 'common.table.no_results'
-                                        : 'package.invoices.empty_description',
-                                )}
                             />
                         }
                     />

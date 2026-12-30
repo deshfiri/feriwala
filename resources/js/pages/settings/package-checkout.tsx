@@ -71,11 +71,7 @@ export default function PackageCheckout({
             <h1 className="sr-only">{title}</h1>
 
             <div className="space-y-4 sm:space-y-6">
-                <Heading
-                    variant="small"
-                    title={title}
-                    description={t('package.change.checkout_description')}
-                />
+                <Heading variant="small" title={title} />
 
                 <PackageOrderCard
                     name={pkg.name}

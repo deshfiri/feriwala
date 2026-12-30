@@ -100,7 +100,7 @@ export default function MerchandisingSection({
     return (
         <SectionCard
             title={t('catalog.related.title')}
-            description={t('catalog.related.description')}
+            info={t('catalog.related.description')}
         >
             <div className="space-y-6">
                 <div className="flex flex-wrap items-center gap-3">

@@ -110,7 +110,7 @@ export default function WholesalePricingFields({
             <FormField
                 label={labels.baseCost}
                 description={labels.baseCostHelp}
-                hint={
+                info={
                     scope === 'variant' && percentage
                         ? t('catalog.pricing.variant_base_cost_help')
                         : labels.baseCostHint
@@ -130,7 +130,7 @@ export default function WholesalePricingFields({
 
             <FormField
                 label={t('catalog.pricing.method')}
-                description={t('catalog.pricing.method_help')}
+                info={t('catalog.pricing.method_help')}
                 error={errors.wholesale_pricing_method}
             >
                 {(field) => (
@@ -193,7 +193,7 @@ export default function WholesalePricingFields({
             {percentage ? (
                 <FormField
                     label={t('catalog.pricing.calculated')}
-                    description={t('catalog.pricing.calculated_help')}
+                    info={t('catalog.pricing.calculated_help')}
                     error={errors.wholesale_price}
                 >
                     {(field) => (

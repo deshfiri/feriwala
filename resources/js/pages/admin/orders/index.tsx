@@ -938,11 +938,6 @@ export default function AdminOrders({
                                     ? 'orders.admin.no_matches'
                                     : 'orders.admin.empty',
                             )}
-                            description={t(
-                                filtered
-                                    ? 'orders.admin.no_matches_help'
-                                    : 'orders.admin.empty_help',
-                            )}
                         />
                     }
                 />

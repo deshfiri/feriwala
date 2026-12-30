@@ -197,7 +197,6 @@ export default function WebsiteNotificationsCard({
                 </div>
             }
             title={t('messaging.website.title')}
-            description={t('messaging.website.description')}
         >
             <EditForm
                 {...form}

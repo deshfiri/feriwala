@@ -66,7 +66,6 @@ export function FinanceDocumentsFrame({
             <PageHeader
                 stays="documents-heading"
                 title={t('package.documents.title')}
-                description={t('package.documents.description')}
             />
 
             <StatCardGrid className="lg:grid-cols-3">

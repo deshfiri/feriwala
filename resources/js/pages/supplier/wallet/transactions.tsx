@@ -121,7 +121,6 @@ export default function SupplierWalletTransactions({
             <PageContainer>
                 <PageHeader
                     title={t('supplier.transactions.title')}
-                    description={t('supplier.transactions.description')}
                     back={{
                         href: wallet(),
                         label: t('supplier.nav.wallet'),
@@ -173,9 +172,6 @@ export default function SupplierWalletTransactions({
                         <ListEmptyState
                             icon={Receipt}
                             title={t('supplier.transactions.empty_title')}
-                            description={t(
-                                'supplier.transactions.empty_description',
-                            )}
                         />
                     }
                 />

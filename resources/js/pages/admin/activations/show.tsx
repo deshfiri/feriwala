@@ -186,12 +186,7 @@ export default function AdminActivationsShow({
                         before the history. */}
                     <aside className="lg:col-span-1 lg:row-span-2">
                         <div className="space-y-4 lg:sticky lg:top-20">
-                            <SectionCard
-                                title={t('activation.decision.title')}
-                                description={t(
-                                    'activation.decision.description',
-                                )}
-                            >
+                            <SectionCard title={t('activation.decision.title')}>
                                 <div className="space-y-4">
                                     {!account.is_ready && (
                                         <Notice

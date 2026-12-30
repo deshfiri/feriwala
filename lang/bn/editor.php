@@ -20,7 +20,7 @@ return [
     'align_right' => 'ডানে সাজান',
     'align_justify' => 'দুই পাশে সমান',
     'link' => 'লিংক',
-    'link_help' => 'ওয়েব ঠিকানা, ইমেইল (mailto:) বা ফোন নম্বর (tel:) দিন। লিংক সরাতে ঘরটি খালি রাখুন।',
+    'link_help' => 'ওয়েব ঠিকানা, mailto: বা tel:। খালি রাখলে লিংক সরে যায়।',
     'link_address' => 'ঠিকানা',
     'link_save' => 'লিংক সংরক্ষণ',
     'link_invalid' => 'ওয়েব ঠিকানা (https://…), mailto: বা tel: ব্যবহার করুন।',

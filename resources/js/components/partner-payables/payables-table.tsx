@@ -338,9 +338,6 @@ export default function PayablesTable({
                                 ? t('payables.empty_filtered')
                                 : t('payables.empty')
                         }
-                        description={
-                            filtered ? undefined : t('payables.empty_body')
-                        }
                     />
                 }
             />

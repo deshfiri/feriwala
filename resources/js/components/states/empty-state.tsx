@@ -9,6 +9,10 @@ import { useTranslation } from '@/hooks/use-translation';
  * Distinct from the error state because the two call for different words and
  * different actions: an empty list invites the user to create something, a
  * failed list invites them to retry.
+ *
+ * The title says it. `description` is only for a next step the title and the
+ * action do not give, never "they appear here once there are some" (owner,
+ * 2026-12-30).
  */
 export default function EmptyState({
     title,
@@ -29,7 +33,7 @@ export default function EmptyState({
         <StateShell
             icon={icon}
             title={title ?? t('common.states.empty_title')}
-            description={description ?? t('common.states.empty_description')}
+            description={description}
             action={action}
             className={className}
         />

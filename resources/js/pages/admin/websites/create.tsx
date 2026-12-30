@@ -59,7 +59,7 @@ export default function AdminWebsiteCreate({ accounts }: Props) {
                     }
                 />
 
-                <SectionCard title={t('website.admin.create_title')}>
+                <SectionCard>
                     <Form
                         {...WebsiteController.store.form()}
                         className="space-y-4"

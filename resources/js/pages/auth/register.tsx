@@ -103,7 +103,7 @@ export default function Register({
                             the fields of the other. */}
                         <div className="grid grid-cols-1 items-start gap-x-10 gap-y-5 md:grid-cols-2">
                             <div className="grid gap-5">
-                                <div className="grid gap-2">
+                                <div className="grid content-start gap-2">
                                     <Label htmlFor="name">
                                         {t('auth.register.name')}
                                     </Label>
@@ -121,7 +121,7 @@ export default function Register({
                                     <InputError message={errors.name} />
                                 </div>
 
-                                <div className="grid gap-2">
+                                <div className="grid content-start gap-2">
                                     <Label htmlFor="country">
                                         {t('auth.register.country')}
                                     </Label>
@@ -139,7 +139,7 @@ export default function Register({
                                     <InputError message={errors.country} />
                                 </div>
 
-                                <div className="grid gap-2">
+                                <div className="grid content-start gap-2">
                                     <Label htmlFor="email">
                                         {t('auth.register.email')}
                                     </Label>
@@ -154,7 +154,7 @@ export default function Register({
                                     <InputError message={errors.email} />
                                 </div>
 
-                                <div className="grid gap-2">
+                                <div className="grid content-start gap-2">
                                     <Label htmlFor="mobile">
                                         {t('auth.register.mobile')}
                                     </Label>

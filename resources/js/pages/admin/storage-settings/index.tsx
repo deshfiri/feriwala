@@ -128,7 +128,7 @@ export default function StorageSettingsIndex({ settings, files, can }: Props) {
             <PageContainer width="narrow">
                 <PageHeader
                     title={t('storage_settings.title')}
-                    description={t('storage_settings.description')}
+                    info={t('storage_settings.description')}
                 />
 
                 <SectionCard
@@ -266,9 +266,7 @@ export default function StorageSettingsIndex({ settings, files, can }: Props) {
                             },
                         ]}
                         title={t('storage_settings.credentials_title')}
-                        description={t(
-                            'storage_settings.credentials_description',
-                        )}
+                        info={t('storage_settings.credentials_description')}
                     >
                         <EditForm
                             {...StorageSettingsController.update.form()}
@@ -446,7 +444,7 @@ export default function StorageSettingsIndex({ settings, files, can }: Props) {
                                             label={t(
                                                 'storage_settings.fields.public_domain',
                                             )}
-                                            hint={t(
+                                            info={t(
                                                 'storage_settings.public_domain_help',
                                             )}
                                             error={errors.public_domain}
@@ -508,7 +506,7 @@ export default function StorageSettingsIndex({ settings, files, can }: Props) {
                                         label={t(
                                             'storage_settings.fields.signed_url_expiry_minutes',
                                         )}
-                                        hint={t(
+                                        info={t(
                                             'storage_settings.signed_url_expiry_help',
                                         )}
                                         error={errors.signed_url_expiry_minutes}

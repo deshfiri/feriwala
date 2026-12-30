@@ -578,7 +578,6 @@ export default function PartnerEditDialog({
                 onOpenChange(next);
             }}
             title={t(`account.profile_edit.parts.${part}.title`)}
-            description={t(`account.profile_edit.parts.${part}.description`)}
             form={AccountProfileController.update.form(accountId)}
             sections={sections}
             fields={fields}

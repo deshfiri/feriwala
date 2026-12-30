@@ -160,7 +160,6 @@ export default function ErpAddressesIndex({
             <PageContainer>
                 <PageHeader
                     title={t('address.client.title')}
-                    description={t('address.client.description')}
                     actions={
                         can.create && (
                             <Button size="sm" onClick={() => setCreating(true)}>
@@ -229,11 +228,6 @@ export default function ErpAddressesIndex({
                                 filtered
                                     ? 'address.client.no_match'
                                     : 'address.client.empty_title',
-                            )}
-                            description={t(
-                                filtered
-                                    ? 'common.table.no_results'
-                                    : 'address.client.empty_description',
                             )}
                             action={
                                 !filtered && can.create ? (

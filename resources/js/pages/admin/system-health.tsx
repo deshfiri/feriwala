@@ -82,7 +82,7 @@ export default function SystemHealth({ health, limits }: Props) {
             <PageContainer>
                 <PageHeader
                     title={t('health.title')}
-                    description={t('health.intro')}
+                    info={t('health.intro')}
                 />
 
                 {health.problems.length === 0 ? (

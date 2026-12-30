@@ -115,12 +115,8 @@ export default function AdminAvailability({ products, filters }: Props) {
             <PageContainer>
                 <PageHeader
                     title={t('inventory.availability.title')}
-                    description={t('inventory.availability.description')}
+                    info={t('inventory.availability.description')}
                 />
-
-                <p className="text-muted-foreground text-sm">
-                    {t('inventory.availability.advisory')}
-                </p>
 
                 <DataTable
                     columns={columns}
@@ -177,11 +173,6 @@ export default function AdminAvailability({ products, filters }: Props) {
                                 filtered
                                     ? 'inventory.availability.no_matches'
                                     : 'inventory.availability.empty',
-                            )}
-                            description={t(
-                                filtered
-                                    ? 'inventory.availability.no_matches_help'
-                                    : 'inventory.availability.empty_help',
                             )}
                         />
                     }

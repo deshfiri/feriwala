@@ -209,7 +209,6 @@ export default function AdminProducts({
             <PageContainer>
                 <PageHeader
                     title={t('catalog.products.title')}
-                    description={t('catalog.products.description')}
                     actions={
                         <>
                             {can.delete && (
@@ -573,13 +572,6 @@ export default function AdminProducts({
                                     ? 'catalog.products.no_matches'
                                     : 'catalog.products.empty',
                             )}
-                            description={t(
-                                filtered
-                                    ? 'catalog.products.no_matches_help'
-                                    : can.create
-                                      ? 'catalog.products.empty_help'
-                                      : 'catalog.products.empty_help_read_only',
-                            )}
                         />
                     }
                 />
@@ -809,7 +801,6 @@ function BulkConfirmDialog({
                     {choice.action === 'transition' && (
                         <FormField
                             label={t('catalog.products.bulk.reason')}
-                            hint={t('catalog.products.bulk.reason_help')}
                             required={reasonRequired}
                             error={errors.reason}
                         >

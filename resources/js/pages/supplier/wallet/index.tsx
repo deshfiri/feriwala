@@ -66,10 +66,7 @@ export default function SupplierWalletIndex({
             <Head title={t('supplier.wallet.title')} />
 
             <PageContainer>
-                <PageHeader
-                    title={t('supplier.wallet.title')}
-                    description={t('supplier.wallet.description')}
-                />
+                <PageHeader title={t('supplier.wallet.title')} />
 
                 {wallet === null ? (
                     <EmptyState
@@ -124,9 +121,6 @@ export default function SupplierWalletIndex({
 
                         <SectionCard
                             title={t('supplier.wallet.details_title')}
-                            description={t(
-                                'supplier.wallet.details_description',
-                            )}
                             headingLevel="h2"
                         >
                             <dl className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2 xl:grid-cols-4">

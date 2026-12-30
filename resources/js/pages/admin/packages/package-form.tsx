@@ -211,7 +211,6 @@ export default function PackageForm({
             submitLabel={t(
                 row ? 'package.actions.save' : 'package.form.create',
             )}
-            description={row?.name ?? t('package.form.panel_description')}
             dirty={form.isDirty}
             processing={processing}
             errors={fieldErrors}
@@ -341,7 +340,7 @@ export default function PackageForm({
 
                 <FormField
                     label={t('package.form.builds_on')}
-                    description={t('package.form.builds_on_help')}
+                    info={t('package.form.builds_on_help')}
                     error={errors.builds_on}
                     className="@min-[30rem]:col-span-2"
                 >
@@ -385,7 +384,7 @@ export default function PackageForm({
 
                 <FormField
                     label={t('package.form.terms')}
-                    description={t('package.form.terms_help')}
+                    info={t('package.form.terms_help')}
                     error={errors.description}
                     className="@min-[30rem]:col-span-2"
                 >
@@ -511,9 +510,6 @@ export default function PackageForm({
                     <h3 className="text-foreground text-base font-semibold">
                         {t('package.form.section_includes')}
                     </h3>
-                    <p className="text-muted-foreground text-sm">
-                        {t('package.form.section_includes_help')}
-                    </p>
                 </div>
                 <div className="grid grid-cols-1 items-start gap-4 @min-[30rem]:grid-cols-2">
                     {features.map((feature) => {
@@ -601,9 +597,6 @@ export default function PackageForm({
 
             <CouponFormSection title={t('package.form.charges')} optional>
                 <div className="@min-[30rem]:col-span-2">
-                    <p className="text-muted-foreground mb-3 text-sm">
-                        {t('package.form.charges_help')}
-                    </p>
                     <ChargeEditor
                         charges={data.charges}
                         onChange={(charges) => setData('charges', charges)}

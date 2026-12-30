@@ -105,7 +105,6 @@ export default function ProductTrash({ products, can }: Props) {
             <PageContainer>
                 <PageHeader
                     title={t('catalog.products.trash.title')}
-                    description={t('catalog.products.trash.description')}
                     back={{
                         href: productsIndex(),
                         label: t('catalog.products.trash.back'),
@@ -129,13 +128,6 @@ export default function ProductTrash({ products, can }: Props) {
                                 search !== ''
                                     ? t('catalog.products.trash.no_matches')
                                     : t('catalog.products.trash.empty')
-                            }
-                            description={
-                                search !== ''
-                                    ? t(
-                                          'catalog.products.trash.no_matches_help',
-                                      )
-                                    : t('catalog.products.trash.empty_help')
                             }
                         />
                     }

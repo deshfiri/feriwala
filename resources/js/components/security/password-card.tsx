@@ -30,7 +30,7 @@ export default function PasswordCard({
         <EditCard
             title={t('security.password.row_title')}
             editLabel={t('security.password.change')}
-            description={t('security.password.description')}
+            info={t('security.password.description')}
             defaultOpen={open}
             summary={[
                 { label: t('security.password.row_title'), value: '••••••••' },

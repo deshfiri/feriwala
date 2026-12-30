@@ -165,14 +165,7 @@ function WebsiteSettingsPage({
             <Head title={t(`website.menu.${section}`)} />
 
             <WebsiteWorkspace website={website} scope={scope} current={section}>
-                <PageHeader
-                    title={t(`website.menu.${section}`)}
-                    description={t(
-                        section === 'design'
-                            ? 'website.design.subtitle'
-                            : `website.pages.${section}`,
-                    )}
-                />
+                <PageHeader title={t(`website.menu.${section}`)} />
 
                 {section === 'design' && (
                     <>
@@ -556,7 +549,7 @@ function WebsiteSettingsPage({
                             value: website.social_links?.[network],
                         }))}
                         title={t('website.settings.social_title')}
-                        description={t('website.settings.social_hint')}
+                        info={t('website.settings.social_hint')}
                     >
                         <EditForm
                             {...settings.updateSocial.form(website.id)}
@@ -852,7 +845,7 @@ function WebsiteSettingsPage({
                                 },
                             ]}
                             title={t('website.settings.sms_title')}
-                            description={t('website.settings.sms_hint')}
+                            info={t('website.settings.sms_hint')}
                         >
                             <EditForm
                                 {...settings.updateSmsVerification.form(

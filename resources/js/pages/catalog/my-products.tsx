@@ -131,10 +131,7 @@ export default function MyProducts({ products, filters, send }: Props) {
             <Head title={t('partner_products.my_products.title')} />
 
             <PageContainer>
-                <PageHeader
-                    title={t('partner_products.my_products.title')}
-                    description={t('partner_products.my_products.description')}
-                />
+                <PageHeader title={t('partner_products.my_products.title')} />
                 <RestrictionNotices features={['my_products']} />
 
                 <DataTable
@@ -223,11 +220,6 @@ export default function MyProducts({ products, filters, send }: Props) {
                                               'partner_products.my_products.no_matches_filters',
                                           )
                                 }
-                                description={t(
-                                    filters.search !== ''
-                                        ? 'partner_products.my_products.no_matches_help'
-                                        : 'partner_products.my_products.no_matches_filters_help',
-                                )}
                                 action={
                                     <Button
                                         variant="outline"
@@ -374,11 +366,6 @@ function ProductCard({
                 <p className="text-sm font-medium">
                     {t('partner_products.my_products.sell')}
                 </p>
-                {product.can_sell && product.storefronts.length > 0 && (
-                    <p className="text-muted-foreground mt-0.5 mb-3 text-xs">
-                        {t('partner_products.my_products.sell_help')}
-                    </p>
-                )}
                 {!product.can_sell ? (
                     <p className="text-muted-foreground mt-1 text-sm">
                         {t('partner_products.my_products.not_on_offer')}

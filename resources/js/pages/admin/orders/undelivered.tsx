@@ -173,10 +173,7 @@ export default function UndeliveredOrders({
             <Head title={t('undelivered.queue.title')} />
 
             <PageContainer>
-                <PageHeader
-                    title={t('undelivered.queue.title')}
-                    description={t('undelivered.queue.description')}
-                />
+                <PageHeader title={t('undelivered.queue.title')} />
 
                 <DataTable
                     board={
@@ -213,9 +210,6 @@ export default function UndeliveredOrders({
                         <ListEmptyState
                             icon={PackageX}
                             title={t('undelivered.queue.empty_title')}
-                            description={t(
-                                'undelivered.queue.empty_description',
-                            )}
                         />
                     }
                 />

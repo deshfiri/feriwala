@@ -106,7 +106,6 @@ export default function StoreVersionCard({
     return (
         <SectionCard
             title={t('store_updates.partner.title')}
-            description={t('store_updates.partner.description')}
             actions={
                 store.version &&
                 !store.update_available &&

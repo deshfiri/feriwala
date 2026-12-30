@@ -40,7 +40,7 @@ export default function StorefrontPolicies({
             <PageContainer width="narrow">
                 <PageHeader
                     title={t('website.storefront_policies.title')}
-                    description={t('website.storefront_policies.subtitle')}
+                    info={t('website.storefront_policies.subtitle')}
                 />
 
                 <p className="text-muted-foreground text-sm">

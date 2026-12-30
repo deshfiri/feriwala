@@ -4,13 +4,12 @@ return [
     'title' => 'Sourcing groups',
     'description' => 'The older way of grouping catalogue products that can fulfil the same order. Kept as history.',
     'legacy_notice_title' => 'No longer used for allocation',
-    'legacy_notice' => 'Order allocation now follows Same Product links, set from a Product\'s Linked Products tab. Groups already here were converted into links and are kept only as a record.',
+    'legacy_notice' => 'Kept as a record. Allocation now follows Same Product links.',
     'search_placeholder' => 'Search by code or name',
     'all_statuses' => 'All statuses',
     'create' => 'New group',
     'open' => 'Open',
     'empty_title' => 'No sourcing groups yet',
-    'empty_description' => 'Create a group, then add the products that can fulfil one another.',
 
     'status' => ['active' => 'Active', 'inactive' => 'Inactive'],
 
@@ -23,7 +22,7 @@ return [
 
     'form' => [
         'code' => 'Code',
-        'code_help' => 'Lowercase letters, numbers, dashes and underscores. Cannot be changed later.',
+        'code_help' => 'Lowercase letters, numbers, - and _. Cannot be changed later.',
         'name_en' => 'Name (English)',
         'name_bn' => 'Name (Bangla)',
         'description' => 'Description',
@@ -46,7 +45,7 @@ return [
         'canonical_help' => 'Its variations define what an order requires.',
         'add_heading' => 'Add a product',
         'search_label' => 'Search products by name or BPC',
-        'search_hint' => 'Type at least two letters. Products already in a group are not listed.',
+        'search_hint' => 'Type at least two letters.',
         'no_matches' => 'No ungrouped product matches.',
         'add' => 'Add',
         'remove' => 'Remove',
@@ -55,7 +54,7 @@ return [
     ],
 
     'mappings' => [
-        'help' => 'A variation only fulfils a canonical variation through an explicit mapping. Black / M never matches Blue / L by label.',
+        'help' => 'A variation is only used where you match it here. Labels are never matched by themselves.',
         'product' => 'Member product',
         'variant' => 'Variation',
         'canonical_variant' => 'Fulfils canonical variation',

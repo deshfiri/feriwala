@@ -158,7 +158,7 @@ function DashboardHeader({
             subtitle={
                 standing.needsAttention
                     ? t('dashboard.hero.needs_attention')
-                    : t('dashboard.partner.subtitle')
+                    : undefined
             }
             aside={
                 <>

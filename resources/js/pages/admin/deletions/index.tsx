@@ -111,7 +111,7 @@ export default function AdminDeletionsIndex({
             <PageContainer>
                 <PageHeader
                     title={t('deletion.admin.title')}
-                    description={t('deletion.admin.description')}
+                    info={t('deletion.admin.description')}
                 />
 
                 <DataTable
@@ -159,7 +159,6 @@ export default function AdminDeletionsIndex({
                         <ListEmptyState
                             icon={UserX}
                             title={t('deletion.admin.empty_title')}
-                            description={t('deletion.admin.empty_description')}
                         />
                     }
                 />

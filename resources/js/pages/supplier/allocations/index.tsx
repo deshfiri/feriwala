@@ -115,10 +115,7 @@ export default function SupplierAllocationsIndex({
             <Head title={t('supplier.allocations.title')} />
 
             <PageContainer>
-                <PageHeader
-                    title={t('supplier.allocations.title')}
-                    description={t('supplier.allocations.description')}
-                />
+                <PageHeader title={t('supplier.allocations.title')} />
 
                 <DataTable
                     searchPlaceholder={t('common.search.orders')}
@@ -132,9 +129,6 @@ export default function SupplierAllocationsIndex({
                         <ListEmptyState
                             icon={ClipboardList}
                             title={t('supplier.allocations.empty_title')}
-                            description={t(
-                                'supplier.allocations.empty_description',
-                            )}
                         />
                     }
                 />

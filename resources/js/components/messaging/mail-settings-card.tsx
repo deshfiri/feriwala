@@ -150,7 +150,7 @@ export default function MailSettingsCard({
                     ? 'messaging.mail.storefront_title'
                     : 'messaging.mail.title',
             )}
-            description={t(
+            info={t(
                 server === 'storefront'
                     ? 'messaging.mail.storefront_description'
                     : 'messaging.mail.description',

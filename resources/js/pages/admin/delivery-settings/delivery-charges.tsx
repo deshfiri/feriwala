@@ -86,9 +86,11 @@ export default function DeliveryCharges({
             <EditCard
                 key={rate.key}
                 title={t(`delivery_charges.rates.${rate.key}.title`)}
-                description={t(
-                    `delivery_charges.rates.${rate.key}.description`,
-                )}
+                info={
+                    rate.key === 'wholesale'
+                        ? t('delivery_charges.rates.wholesale.description')
+                        : undefined
+                }
                 canEdit={canManage}
                 badge={
                     rule === null ? (
@@ -165,7 +167,6 @@ export default function DeliveryCharges({
 
                             <FormField
                                 label={t('delivery_charges.form.note')}
-                                hint={t('delivery_charges.form.note_help')}
                                 error={errors.note}
                             >
                                 {(field) => (
@@ -220,7 +221,7 @@ export default function DeliveryCharges({
 
             <EditCard
                 title={t('delivery_zones.weight.title')}
-                description={t('delivery_zones.weight.description')}
+                info={t('delivery_zones.weight.description')}
                 canEdit={canManage}
                 badge={
                     <StatusPill

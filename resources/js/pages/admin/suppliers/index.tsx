@@ -338,7 +338,6 @@ export default function AdminSuppliersIndex({
             <PageContainer>
                 <PageHeader
                     title={t('supplier.admin.suppliers.title')}
-                    description={t('supplier.admin.suppliers.description')}
                     actions={
                         can_create || permissions['supplier.create'] ? (
                             <Button asChild>
@@ -544,9 +543,6 @@ export default function AdminSuppliersIndex({
                                 title={t(
                                     'supplier.admin.suppliers.empty_title',
                                 )}
-                                description={t(
-                                    'supplier.admin.suppliers.empty_description',
-                                )}
                             />
                         }
                     />
@@ -565,7 +561,6 @@ function DraftList({ drafts }: { drafts: Draft[] }) {
             <EmptyState
                 icon={FileText}
                 title={t('supplier.dashboard_admin.no_drafts')}
-                description={t('supplier.dashboard_admin.no_drafts_help')}
             />
         );
     }

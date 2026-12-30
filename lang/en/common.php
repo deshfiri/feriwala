@@ -63,7 +63,6 @@ return [
     'states' => [
         'loading' => 'Loading…',
         'empty_title' => 'Nothing here yet',
-        'empty_description' => 'When there is something to show, it will appear here.',
         'error_title' => 'Something went wrong',
         'error_description' => 'We could not load this. Try again, and contact support if it keeps happening.',
         'forbidden_title' => 'You do not have access to this',
@@ -129,7 +128,7 @@ return [
         'rows_selected' => ':count selected',
         'no_results' => 'No results match your filters.',
         'nothing_found' => 'Nothing found',
-        'nothing_found_help' => 'Nothing here matches “:search”. Check the spelling, or type only part of it.',
+        'nothing_found_help' => 'Nothing matches “:search”.',
         'showing' => 'Showing :from to :to of :total',
         'per_page' => 'Per page',
         'loading' => 'Loading',
@@ -151,8 +150,7 @@ return [
     'verify_email' => [
         'title' => 'Confirm your email address',
         'description' => 'We sent a link to :email. Open it to finish setting up your account.',
-        'why' => 'Until it is confirmed we cannot reach you about payments, verification or your orders.',
-        'not_arrived' => 'Nothing arrived? Check your spam folder, then send it again.',
+        'not_arrived' => 'Nothing arrived? Check spam, then send it again.',
         'resend' => 'Send it again',
         'sending' => 'Sending…',
         'sent' => 'Sent. Check your inbox for the new link.',
@@ -192,7 +190,6 @@ return [
 
         'billing_address' => [
             'title' => 'Billing address',
-            'description' => 'Every online payment is made with this address.',
             'incomplete' => 'Your billing address is not complete yet. Online payments will ask for it until it is.',
             'not_set' => 'Not added yet',
             'save' => 'Save billing address',
@@ -275,7 +272,7 @@ return [
             'only_person_description' => 'Invite someone to work in this account with you.',
             'invite' => 'Invite',
             'invite_title' => 'Invite someone',
-            'invite_description' => 'They receive an email with a link. Only the address you enter here can use it.',
+            'invite_description' => 'They get a link by email. Only this address can use it.',
             'email_address' => 'Email address',
             'permissions' => 'Permissions',
             'send_invitation' => 'Send invitation',

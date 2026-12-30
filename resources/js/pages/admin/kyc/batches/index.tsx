@@ -87,7 +87,6 @@ export default function KycBatchTemplates({
             <PageContainer>
                 <PageHeader
                     title={t('kyc.builder.list_title')}
-                    description={t('kyc.builder.list_help')}
                     actions={
                         can.create && (
                             <Button onClick={() => setCreating(true)}>
@@ -118,10 +117,7 @@ export default function KycBatchTemplates({
                 )}
 
                 {batches.length === 0 ? (
-                    <EmptyState
-                        title={t('kyc.builder.empty_title')}
-                        description={t('kyc.builder.empty_description')}
-                    />
+                    <EmptyState title={t('kyc.builder.empty_title')} />
                 ) : (
                     <ul className="space-y-3">
                         {batches.map((batch) => (
@@ -384,7 +380,7 @@ export default function KycBatchTemplates({
                         <DialogTitle>
                             {t('kyc.builder.create_title')}
                         </DialogTitle>
-                        <DialogDescription>
+                        <DialogDescription className="sr-only">
                             {t('kyc.builder.create_help')}
                         </DialogDescription>
                     </DialogHeader>

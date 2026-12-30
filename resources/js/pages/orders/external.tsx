@@ -247,10 +247,7 @@ export default function ExternalOrder({ order, timeline }: Props) {
                             </div>
                         </SectionCard>
 
-                        <SectionCard
-                            title={t('orders.timeline.title')}
-                            description={t('orders.timeline.description')}
-                        >
+                        <SectionCard title={t('orders.timeline.title')}>
                             <OrderTimeline entries={timeline} />
                         </SectionCard>
                     </div>

@@ -54,7 +54,7 @@ export default function StatusPanel({
     return (
         <SectionCard
             title={t('catalog.products.lifecycle.title')}
-            description={t('catalog.products.lifecycle.description')}
+            info={t('catalog.products.lifecycle.description')}
         >
             <div className="space-y-4">
                 <div className="flex flex-wrap items-center gap-2">

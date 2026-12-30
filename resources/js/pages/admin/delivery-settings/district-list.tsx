@@ -81,7 +81,7 @@ export default function DistrictList({
     return (
         <SectionCard
             title={t('delivery_zones.districts.title')}
-            description={t('delivery_zones.districts.description')}
+            info={t('delivery_zones.districts.description')}
             contentClassName="p-0"
         >
             <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-[1fr_14rem] sm:p-5">

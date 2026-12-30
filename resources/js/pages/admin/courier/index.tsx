@@ -91,10 +91,7 @@ export default function Couriers({
             <Head title={t('courier.accounts.title')} />
 
             <PageContainer width="narrow">
-                <PageHeader
-                    title={t('courier.accounts.title')}
-                    description={t('courier.accounts.subtitle')}
-                />
+                <PageHeader title={t('courier.accounts.title')} />
 
                 <DefaultCourier chosen={chosen} couriers={couriers} />
 

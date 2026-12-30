@@ -140,7 +140,7 @@ export default function AdminStockAllocations({
             <PageContainer>
                 <PageHeader
                     title={t('inventory.allocations.title')}
-                    description={t('inventory.allocations.description')}
+                    info={t('inventory.allocations.description')}
                 />
 
                 <DataTable
@@ -251,11 +251,6 @@ export default function AdminStockAllocations({
                                 filtered
                                     ? 'inventory.allocations.no_matches'
                                     : 'inventory.allocations.empty',
-                            )}
-                            description={t(
-                                filtered
-                                    ? 'inventory.allocations.no_matches_help'
-                                    : 'inventory.allocations.empty_help',
                             )}
                         />
                     }

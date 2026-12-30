@@ -2,7 +2,7 @@
 
 return [
     'title' => 'System health',
-    'intro' => 'Banij checks this itself every minute and tells you in the bell when something is stuck. This page refreshes while it is open.',
+    'intro' => 'Checked every minute. The bell tells you when something is stuck.',
     'all_good' => 'Background work is running normally.',
     'refreshed' => 'Checked :when',
     'never' => 'never',

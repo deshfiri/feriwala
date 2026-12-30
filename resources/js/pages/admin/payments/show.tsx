@@ -336,7 +336,7 @@ export default function AdminPaymentShow({ payment, logs, manual }: Props) {
 
                 <SectionCard
                     title={t('payments.log.title')}
-                    description={t('payments.log.description')}
+                    info={t('payments.log.description')}
                     contentClassName="p-0"
                 >
                     {logs.length === 0 ? (

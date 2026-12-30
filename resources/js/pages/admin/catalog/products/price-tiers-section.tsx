@@ -83,7 +83,7 @@ export default function PriceTiersSection({ product, scopes, canEdit }: Props) {
     return (
         <SectionCard
             title={t('catalog.tiers.title')}
-            description={t('catalog.tiers.description')}
+            info={t('catalog.tiers.description')}
         >
             <div className="space-y-4">
                 {scopes.length > 1 && (

@@ -37,7 +37,7 @@ return [
 
     'section' => [
         'title' => 'Vendors',
-        'description' => 'The Vendors that hold this Product and what each is paid per unit. Prices, stock and approval are the Vendor offer\'s own; the Product\'s platform prices are not changed here.',
+        'description' => 'The Vendors that hold this Product, and what each is paid per unit. Platform prices are not changed here.',
         'assign' => 'Assign to Vendor',
         'none' => 'No Vendor holds this Product yet.',
         'view' => 'View vendor',
@@ -54,13 +54,13 @@ return [
         'choose' => 'Choose vendor',
         'use_supplier' => 'Use this vendor',
         'pick_variant' => 'Choose a variation',
-        'price_help' => 'Payable to the Vendor per unit, in Taka. A price above the Product\'s wholesale price is allowed, with a margin warning.',
+        'price_help' => 'Per unit, in Taka',
         'confirm' => 'Assign',
     ],
 
     'price_dialog' => [
         'title' => 'Change Vendor Base Price',
-        'description' => 'A new price version is recorded. Allocations and payables already made keep the price they were made at.',
+        'description' => 'Allocations and payables already made keep their price.',
         'confirm' => 'Save price',
     ],
 
@@ -86,7 +86,6 @@ return [
 
     'supplier_section' => [
         'title' => 'Products',
-        'description' => 'The Products this Vendor holds, from approved listings and from assignment.',
         'none' => 'This Vendor holds no Product yet.',
     ],
 ];

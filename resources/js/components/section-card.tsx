@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { TitleWithInfo } from '@/components/info-tip';
 import {
     Card,
     CardContent,
@@ -32,10 +33,15 @@ import { cn } from '@/lib/utils';
  * `actionsInline` the actions keep the title's row on a phone too, and a long
  * title takes a second line instead — for a card whose one button always
  * fits ({@see EditCard}).
+ *
+ * `description` is one short line, and only for what the title cannot say. A
+ * rule worth knowing once goes in `info` instead, behind a mark beside the
+ * title ({@see InfoTip}), so cards side by side keep one height.
  */
 export default function SectionCard({
     title,
     description,
+    info,
     badge,
     actions,
     actionsInline = false,
@@ -49,6 +55,8 @@ export default function SectionCard({
 }: {
     title?: string;
     description?: string;
+    /** A rule of this section, shown on hover, focus or tap. */
+    info?: string;
     /** Where the section stands, in a word or two, right after its title. */
     badge?: ReactNode;
     /** Controls belonging to this section, shown beside its title. */
@@ -65,7 +73,7 @@ export default function SectionCard({
     children: ReactNode;
 }) {
     const hasHeader = Boolean(
-        title || description || badge || actions || leading,
+        title || description || info || badge || actions || leading,
     );
 
     return (
@@ -102,24 +110,30 @@ export default function SectionCard({
                             !actionsInline && 'max-sm:basis-auto',
                         )}
                     >
-                        {(title || badge) && (
+                        {(title || info || badge) && (
                             <div
                                 className={cn(
-                                    badge &&
+                                    (info || badge) &&
                                         'flex flex-wrap items-center gap-x-2.5 gap-y-1.5',
                                 )}
                             >
-                                {title && (
-                                    <Heading
-                                        className={cn(
-                                            'text-base leading-6 font-semibold tracking-tight',
-                                            tone === 'destructive' &&
-                                                'text-danger',
-                                        )}
-                                    >
-                                        {title}
-                                    </Heading>
-                                )}
+                                <TitleWithInfo
+                                    info={info}
+                                    className="leading-6"
+                                >
+                                    {title && (
+                                        <Heading
+                                            className={cn(
+                                                'text-base leading-6 font-semibold tracking-tight',
+                                                info && 'inline',
+                                                tone === 'destructive' &&
+                                                    'text-danger',
+                                            )}
+                                        >
+                                            {title}
+                                        </Heading>
+                                    )}
+                                </TitleWithInfo>
                                 {badge}
                             </div>
                         )}

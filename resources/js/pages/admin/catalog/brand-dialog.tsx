@@ -46,7 +46,7 @@ export default function BrandDialog({ open, onClose, brand, limits }: Props) {
                                 : 'catalog.brands.create_title',
                         )}
                     </DialogTitle>
-                    <DialogDescription>
+                    <DialogDescription className="sr-only">
                         {t('catalog.brands.dialog_description')}
                     </DialogDescription>
                 </DialogHeader>

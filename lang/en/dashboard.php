@@ -80,7 +80,7 @@ return [
 
         'overview' => 'Business overview',
         'overview_description' => 'Overall figures unless you choose a shorter period. Every card follows the filters below.',
-        'areas_description' => 'Each area at a glance. "Now" is the current state; "In this period" follows the date filter.',
+        'areas_description' => '"Now" is the current state. "In this period" follows the date filter.',
         'activity' => 'Leaders and recent activity',
         'groups' => [
             'now' => 'Now',
@@ -91,7 +91,7 @@ return [
         'areas' => 'By area',
         'open' => 'Open',
         'unavailable' => 'Not available',
-        'widget_error' => 'This part of the dashboard could not be loaded. The rest is unaffected; try again shortly.',
+        'widget_error' => 'This part could not be loaded. Try again shortly.',
         'previous' => 'Previous period: :value',
         'rate_of' => ':numerator of :denominator',
         'system' => 'System',
@@ -155,7 +155,7 @@ return [
         ],
         'revenue' => [
             'title' => 'Banij revenue, piece by piece',
-            'description' => 'Gross revenue as defined for this dashboard: fees partners pay, Platform fees less what was given back, Banij\'s margins on delivered orders, COD fees on older orders and SMS charges collected. No costs are deducted.',
+            'description' => 'Partner fees, Platform fees less refunds, margins on delivered orders, older COD fees and SMS charges. Costs are not deducted.',
             'fees' => 'Package and website fees',
             'platform_fees' => 'Platform fees',
             'supplier_margin' => 'Margin on vendor-sourced lines',
@@ -177,14 +177,14 @@ return [
             'gmv' => 'GMV',
             'orders' => 'Orders',
             'title' => 'Sales trend',
-            'by_day' => 'GMV and orders placed, by day.',
-            'by_week' => 'GMV and orders placed, by week.',
-            'by_month' => 'GMV and orders placed, by month.',
+            'by_day' => 'By day',
+            'by_week' => 'By week',
+            'by_month' => 'By month',
             'empty' => 'No orders in this period.',
         ],
         'stages' => [
             'title' => 'Orders by stage',
-            'description' => ':count orders placed in the period, where they stand now.',
+            'description' => ':count orders in this period',
             'empty' => 'No orders in this period.',
             'delivery_success' => 'Delivery success',
             'delivery_success_basis' => ':numerator delivered of :denominator finished deliveries',
@@ -195,9 +195,9 @@ return [
         ],
         'lists' => [
             'top_partners' => 'Top partners',
-            'top_partners_basis' => 'By GMV of orders placed in the period.',
+            'top_partners_basis' => 'By GMV',
             'best_sellers' => 'Best-selling products',
-            'best_sellers_basis' => 'By units ordered in the period, cancelled orders left out.',
+            'best_sellers_basis' => 'By units ordered, without cancelled orders',
             'recent_orders' => 'Recent orders',
             'recent_payments' => 'Recent payments',
             'empty' => 'Nothing in this period.',
@@ -254,7 +254,6 @@ return [
 
     // A partner's own business at a glance, below their standing.
     'partner' => [
-        'subtitle' => 'Here is how your business is doing.',
         'overview' => 'Your business at a glance',
         'overview_description' => 'Overall figures for your business unless you choose a shorter period. Narrow to one website with the filter.',
         'activity' => 'What is selling, and what came in',
@@ -282,9 +281,9 @@ return [
             'activity' => 'What you bought, and your latest orders',
             'trend_title' => 'Purchases trend',
             'amount' => 'Amount',
-            'by_day' => 'Wholesale purchases and orders placed, by day.',
-            'by_week' => 'Wholesale purchases and orders placed, by week.',
-            'by_month' => 'Wholesale purchases and orders placed, by month.',
+            'by_day' => 'By day',
+            'by_week' => 'By week',
+            'by_month' => 'By month',
             'most_bought' => 'Most bought products',
             'recent_orders' => 'Recent wholesale orders',
         ],

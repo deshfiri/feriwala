@@ -1,6 +1,7 @@
 import { Form, Head } from '@inertiajs/react';
 import { useState } from 'react';
 import ManagedAccountController from '@/actions/App/Http/Controllers/Admin/ManagedAccountController';
+import ChoiceGroup from '@/components/forms/choice-group';
 import CountryPicker from '@/components/forms/country-picker';
 import FormField from '@/components/forms/form-field';
 import PasswordGeneratorField from '@/components/forms/password-generator-field';
@@ -44,12 +45,9 @@ export default function CreateAccount({
             <Head title={t('managed_accounts.partner.title')} />
 
             <PageContainer width="narrow">
-                <PageHeader
-                    title={t('managed_accounts.partner.title')}
-                    description={t('managed_accounts.partner.description')}
-                />
+                <PageHeader title={t('managed_accounts.partner.title')} />
 
-                <SectionCard title={t('managed_accounts.partner.title')}>
+                <SectionCard>
                     <Form
                         {...ManagedAccountController.store.form()}
                         className="grid grid-cols-1 gap-4 sm:grid-cols-2"
@@ -153,9 +151,6 @@ export default function CreateAccount({
                                     label={t(
                                         'managed_accounts.fields.referral_code',
                                     )}
-                                    description={t(
-                                        'managed_accounts.fields.referral_help',
-                                    )}
                                     error={errors.referral_code}
                                 >
                                     {(field) => (
@@ -168,9 +163,6 @@ export default function CreateAccount({
                                 </FormField>
                                 <FormField
                                     label={t('managed_accounts.fields.reason')}
-                                    description={t(
-                                        'managed_accounts.fields.reason_help',
-                                    )}
                                     error={errors.reason}
                                     className="sm:col-span-2"
                                     required
@@ -185,67 +177,29 @@ export default function CreateAccount({
                                     )}
                                 </FormField>
 
-                                <fieldset className="space-y-3 sm:col-span-2">
-                                    <legend className="mb-2 text-sm font-medium">
-                                        {t(
-                                            'managed_accounts.password_mode.title',
-                                        )}
-                                    </legend>
-                                    <input
-                                        type="hidden"
+                                <div className="space-y-3 sm:col-span-2">
+                                    <ChoiceGroup
                                         name="password_mode"
-                                        value={passwordMode}
-                                    />
-                                    <div
-                                        className="grid grid-cols-1 gap-2 sm:grid-cols-2"
-                                        role="radiogroup"
-                                        aria-label={t(
+                                        label={t(
                                             'managed_accounts.password_mode.title',
                                         )}
-                                    >
-                                        {(['link', 'set'] as const).map(
-                                            (option) => (
-                                                <button
-                                                    key={option}
-                                                    type="button"
-                                                    role="radio"
-                                                    aria-checked={
-                                                        passwordMode === option
-                                                    }
-                                                    onClick={() =>
-                                                        setPasswordMode(option)
-                                                    }
-                                                    data-test={`password-mode-${option}`}
-                                                    className={`rounded-lg border p-3 text-left text-sm transition ${
-                                                        passwordMode === option
-                                                            ? 'border-brand bg-brand/5 ring-brand/30 ring-2'
-                                                            : 'hover:bg-muted/50'
-                                                    }`}
-                                                >
-                                                    <span className="font-medium">
-                                                        {t(
-                                                            `managed_accounts.password_mode.${option}`,
-                                                        )}
-                                                    </span>
-                                                    <span className="text-muted-foreground mt-1 block text-xs">
-                                                        {t(
-                                                            `managed_accounts.password_mode.${option}_help`,
-                                                        )}
-                                                    </span>
-                                                </button>
-                                            ),
+                                        value={passwordMode}
+                                        onChange={setPasswordMode}
+                                        choices={(['link', 'set'] as const).map(
+                                            (option) => ({
+                                                value: option,
+                                                label: t(
+                                                    `managed_accounts.password_mode.${option}`,
+                                                ),
+                                            }),
                                         )}
-                                    </div>
+                                    />
                                     {passwordMode === 'set' && (
                                         <PasswordGeneratorField
                                             errors={errors}
                                         />
                                     )}
-                                </fieldset>
-
-                                <p className="text-muted-foreground text-sm sm:col-span-2">
-                                    {t('managed_accounts.notice')}
-                                </p>
+                                </div>
 
                                 <div className="sm:col-span-2">
                                     <SubmitButton processing={processing}>

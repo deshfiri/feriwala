@@ -47,9 +47,6 @@ export default function VerifyEmail({ email, status }: Props) {
                             email: email ?? '',
                         })}
                     </p>
-                    <p className="text-muted-foreground text-sm">
-                        {t('common.verify_email.why')}
-                    </p>
                 </div>
 
                 {justSent && (

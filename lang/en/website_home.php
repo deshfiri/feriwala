@@ -46,7 +46,7 @@ return [
     'ui' => [
         'sections' => [
             'title' => 'Home page sections',
-            'description' => 'Which product rows your home page shows, in what order, and what goes in them. Each shows up to 12 products: two rows of six on a computer.',
+            'description' => 'Each row shows up to 12 products: two rows of six on a computer.',
             'show' => 'Show on the home page',
             'hidden' => 'Hidden',
             'title_label' => 'Title',
@@ -55,7 +55,7 @@ return [
             'move_down' => 'Move :title down',
             'picked_products' => 'Picked products',
             'picked_categories' => 'Picked categories',
-            'products_hint' => 'Your picks show first, in this order. The rest fill in from products labelled :labels, then automatically.',
+            'products_hint' => 'Your picks first, then products labelled :labels, then automatic ones.',
             'categories_hint' => 'Shown in this order. With none picked, your top categories show.',
             'search_placeholder' => 'Search your products by name or BPC',
             'search' => 'Search',
@@ -69,7 +69,7 @@ return [
         ],
         'labels' => [
             'title' => 'Product labels',
-            'description' => 'Small tags on product cards, like "New Arrival" or "Sale". Put them on products from your Products page. Products with a section\'s label fill that section.',
+            'description' => 'Small tags on product cards, like "New Arrival" or "Sale". A section fills with the products that carry its label.',
             'built_in' => 'Built-in',
             'add_title' => 'New label',
             'name' => 'Name',
@@ -89,7 +89,7 @@ return [
         'assign' => [
             'button' => 'Labels',
             'title' => 'Labels on :product',
-            'hint' => 'Up to :most labels. Make your own under Settings → Home page.',
+            'hint' => 'Up to :most labels',
             'save' => 'Save labels',
             'none' => 'No labels yet.',
         ],

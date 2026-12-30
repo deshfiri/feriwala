@@ -102,10 +102,7 @@ export default function BrowseCatalogue({
             <Head title={title} />
 
             <PageContainer>
-                <PageHeader
-                    title={title}
-                    description={t(`catalog.browse.${channel}_description`)}
-                />
+                <PageHeader title={title} />
 
                 <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                     <div className="relative sm:w-72">
@@ -246,11 +243,6 @@ export default function BrowseCatalogue({
                             filtered
                                 ? 'catalog.browse.no_matches'
                                 : 'catalog.browse.empty',
-                        )}
-                        description={t(
-                            filtered
-                                ? 'catalog.browse.no_matches_help'
-                                : 'catalog.browse.empty_help',
                         )}
                     />
                 ) : (

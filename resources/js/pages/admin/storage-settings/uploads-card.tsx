@@ -55,7 +55,7 @@ export default function UploadsCard({
     return (
         <SectionCard
             title={t('uploads.settings.title')}
-            description={t('uploads.settings.never_kept')}
+            info={t('uploads.settings.never_kept')}
             actions={
                 <StatusPill
                     tone={uploads.straight ? 'success' : 'warning'}

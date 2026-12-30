@@ -881,7 +881,7 @@ export default function OrderEditorDialog({
                         <DialogTitle className="text-lg break-words">
                             {t('orders.amend.title', { reference })}
                         </DialogTitle>
-                        <DialogDescription>
+                        <DialogDescription className="sr-only">
                             {description ?? t('orders.amend.description')}
                         </DialogDescription>
                     </DialogHeader>
@@ -948,7 +948,7 @@ export default function OrderEditorDialog({
                                                 customerText(field),
                                             )}
                                     </div>
-                                    <div className="grid gap-1.5">
+                                    <div className="grid content-start gap-2">
                                         <Label htmlFor="amend-note">
                                             {t('orders.revision.customer_note')}
                                         </Label>
@@ -1091,9 +1091,6 @@ export default function OrderEditorDialog({
                                                     onClear={() => undefined}
                                                     inline
                                                 />
-                                                <p className="text-muted-foreground text-xs">
-                                                    {t('orders.amend.add_hint')}
-                                                </p>
                                             </div>
                                         )}
                                     </SectionTabPanel>
@@ -1257,11 +1254,6 @@ export default function OrderEditorDialog({
                                                 {amend.fulfilment.delivery}
                                             </Fact>
                                         </dl>
-                                        <p className="text-muted-foreground text-sm">
-                                            {t(
-                                                'orders.amend.fulfilment.no_status',
-                                            )}
-                                        </p>
                                     </SectionTabPanel>
                                 )}
                             </div>
@@ -1326,7 +1318,7 @@ export default function OrderEditorDialog({
 
                         <div className="space-y-3 border-t px-4 py-4 sm:px-6">
                             <div className="grid gap-3 md:grid-cols-2">
-                                <div className="grid gap-1.5">
+                                <div className="grid content-start gap-2">
                                     <Label htmlFor="amend-reason">
                                         {t('orders.amend.reason')}
                                     </Label>

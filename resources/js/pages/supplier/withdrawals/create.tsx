@@ -63,7 +63,6 @@ function SupplierWithdrawalCreatePage({
             <PageContainer width="narrow">
                 <PageHeader
                     title={t('supplier.withdrawals.request')}
-                    description={t('supplier.withdrawals.description')}
                     back={{
                         href: index(),
                         label: t('supplier.nav.withdrawals'),
@@ -109,7 +108,7 @@ function SupplierWithdrawalCreatePage({
                         </Button>
                     </SectionCard>
                 ) : (
-                    <SectionCard title={t('supplier.withdrawals.request')}>
+                    <SectionCard>
                         <Form
                             {...WithdrawalController.store.form()}
                             options={{ preserveScroll: true }}

@@ -1,6 +1,7 @@
 import { Form, Head } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 import ManagedSupplierController from '@/actions/App/Http/Controllers/Admin/ManagedSupplierController';
+import ChoiceGroup from '@/components/forms/choice-group';
 import FormField from '@/components/forms/form-field';
 import PasswordGeneratorField from '@/components/forms/password-generator-field';
 import ReasonTextarea from '@/components/forms/reason-textarea';
@@ -58,7 +59,6 @@ export default function CreateSupplier({
             <PageContainer width="narrow">
                 <PageHeader
                     title={t('supplier.onboarding.create_title')}
-                    description={t('supplier.onboarding.create_description')}
                     back={{
                         href: suppliersIndex(),
                         label: t('supplier.admin.suppliers.back'),
@@ -115,52 +115,25 @@ export default function CreateSupplier({
                                 title={t(
                                     'supplier.onboarding.sections.credentials',
                                 )}
-                                description={t(
-                                    'supplier.onboarding.credentials_help',
-                                )}
+                                info={`${t('supplier.onboarding.login_with')} ${t('supplier.onboarding.starts_as')}`}
                             >
                                 <div className="space-y-4">
-                                    <input
-                                        type="hidden"
+                                    <ChoiceGroup
                                         name="password_mode"
-                                        value={mode}
-                                    />
-                                    <div
-                                        className="grid gap-2 sm:grid-cols-2"
-                                        role="radiogroup"
-                                    >
-                                        {(['set', 'link'] as const).map(
-                                            (option) => (
-                                                <button
-                                                    key={option}
-                                                    type="button"
-                                                    role="radio"
-                                                    aria-checked={
-                                                        mode === option
-                                                    }
-                                                    onClick={() =>
-                                                        setMode(option)
-                                                    }
-                                                    className={`rounded-lg border p-3 text-left text-sm transition ${
-                                                        mode === option
-                                                            ? 'border-brand bg-brand/5 ring-brand/30 ring-2'
-                                                            : 'hover:bg-muted/50'
-                                                    }`}
-                                                >
-                                                    <span className="font-medium">
-                                                        {t(
-                                                            `supplier.onboarding.password_modes.${option}`,
-                                                        )}
-                                                    </span>
-                                                    <span className="text-muted-foreground mt-1 block text-xs">
-                                                        {t(
-                                                            `supplier.onboarding.password_modes.${option}_help`,
-                                                        )}
-                                                    </span>
-                                                </button>
-                                            ),
+                                        label={t(
+                                            'managed_accounts.password_mode.title',
                                         )}
-                                    </div>
+                                        value={mode}
+                                        onChange={setMode}
+                                        choices={(['set', 'link'] as const).map(
+                                            (option) => ({
+                                                value: option,
+                                                label: t(
+                                                    `supplier.onboarding.password_modes.${option}`,
+                                                ),
+                                            }),
+                                        )}
+                                    />
 
                                     {mode === 'set' && (
                                         <div className="space-y-3">
@@ -190,13 +163,6 @@ export default function CreateSupplier({
                                             </p>
                                         </div>
                                     )}
-
-                                    <p className="text-muted-foreground text-xs">
-                                        {t('supplier.onboarding.login_with')}
-                                    </p>
-                                    <p className="text-muted-foreground text-xs">
-                                        {t('supplier.onboarding.starts_as')}
-                                    </p>
                                 </div>
                             </SectionCard>
 
@@ -205,9 +171,6 @@ export default function CreateSupplier({
                                     <FormField
                                         label={t(
                                             'managed_accounts.fields.reason',
-                                        )}
-                                        description={t(
-                                            'managed_accounts.fields.reason_help',
                                         )}
                                         error={errors.reason}
                                         required

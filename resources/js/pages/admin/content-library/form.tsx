@@ -650,10 +650,7 @@ function Editor({
                             {t('content_library.form.more')}
                         </CollapsibleTrigger>
                         <CollapsibleContent className="grid gap-4 pt-4 md:grid-cols-2">
-                            <FormField
-                                label={t('content_library.form.notes')}
-                                hint={t('content_library.form.notes_hint')}
-                            >
+                            <FormField label={t('content_library.form.notes')}>
                                 {(field) => (
                                     <Textarea
                                         {...field}

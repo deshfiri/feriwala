@@ -77,7 +77,7 @@ export default function PasswordGeneratorField({
 
     return (
         <div className="space-y-3" data-test="password-generator">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2">
                 <FormField
                     label={t('common.password_generator.password')}
                     error={errors.password}

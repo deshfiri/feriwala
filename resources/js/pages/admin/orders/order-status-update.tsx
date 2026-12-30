@@ -164,10 +164,7 @@ export default function OrderStatusUpdate({
     };
 
     return (
-        <SectionCard
-            title={t('orders.admin.status_update.title')}
-            description={t('orders.admin.status_update.description')}
-        >
+        <SectionCard title={t('orders.admin.status_update.title')}>
             <div className="space-y-5">
                 <div
                     role="group"
@@ -380,11 +377,6 @@ export default function OrderStatusUpdate({
                             <FormField
                                 label={t('orders.admin.status_update.note')}
                                 required={needsNote}
-                                description={t(
-                                    needsNote
-                                        ? 'orders.admin.status_update.note_help_required'
-                                        : 'orders.admin.status_update.note_help_optional',
-                                )}
                                 error={errors.reason}
                             >
                                 {(field) => (

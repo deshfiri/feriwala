@@ -276,9 +276,6 @@ export default function LearningVideoForm({
                         <>
                             <SectionCard
                                 title={t('learning.admin.form.sections.video')}
-                                description={t(
-                                    'learning.admin.form.sections.video_description',
-                                )}
                             >
                                 <div className="grid gap-4">
                                     <FormField
@@ -314,7 +311,7 @@ export default function LearningVideoForm({
                                         label={t(
                                             `learning.admin.form.url.${source}`,
                                         )}
-                                        description={t(
+                                        info={t(
                                             `learning.admin.form.url_help.${source}`,
                                         )}
                                         error={errors.url}

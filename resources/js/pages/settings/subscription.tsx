@@ -373,10 +373,6 @@ function CancelTerm() {
                                     required
                                 />
 
-                                <p className="text-muted-foreground text-xs">
-                                    {t('package.cancel.reason_help')}
-                                </p>
-
                                 <InputError message={errors.reason} />
                             </div>
 

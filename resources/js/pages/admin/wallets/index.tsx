@@ -90,10 +90,7 @@ export default function AdminWalletsIndex({
             <Head title={t('wallet.admin.title')} />
 
             <PageContainer>
-                <PageHeader
-                    title={t('wallet.admin.title')}
-                    description={t('wallet.admin.description')}
-                />
+                <PageHeader title={t('wallet.admin.title')} />
 
                 <DataTable
                     columns={columns}
@@ -107,7 +104,6 @@ export default function AdminWalletsIndex({
                         <ListEmptyState
                             icon={WalletIcon}
                             title={t('wallet.admin.empty_title')}
-                            description={t('wallet.admin.empty_description')}
                         />
                     }
                 />

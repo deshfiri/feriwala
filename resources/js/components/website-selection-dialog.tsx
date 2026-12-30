@@ -229,7 +229,7 @@ export default function WebsiteSelectionDialog({
                                 </p>
                             </div>
                         </div>
-                        <DialogDescription>
+                        <DialogDescription className="sr-only">
                             {t('website.products.edit_description')}
                         </DialogDescription>
                     </DialogHeader>
@@ -241,7 +241,7 @@ export default function WebsiteSelectionDialog({
                     >
                         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6">
                             <div className="grid gap-4 sm:grid-cols-2">
-                                <div className="grid gap-1.5">
+                                <div className="grid content-start gap-2">
                                     <Label htmlFor={ids.price}>
                                         {t('website.products.price')}
                                     </Label>
@@ -277,7 +277,7 @@ export default function WebsiteSelectionDialog({
                                     <InputError message={form.errors.price} />
                                 </div>
 
-                                <div className="grid gap-1.5">
+                                <div className="grid content-start gap-2">
                                     <Label htmlFor={ids.promo}>
                                         {t(
                                             'website.products.promotional_price',
@@ -343,7 +343,7 @@ export default function WebsiteSelectionDialog({
                                     )}
                                 </p>
 
-                                <div className="grid gap-1.5">
+                                <div className="grid content-start gap-2">
                                     <Label htmlFor={ids.title}>
                                         {t('website.products.promo_title')}
                                     </Label>
@@ -365,7 +365,7 @@ export default function WebsiteSelectionDialog({
                                     />
                                 </div>
 
-                                <div className="grid gap-1.5">
+                                <div className="grid content-start gap-2">
                                     <Label htmlFor={ids.order}>
                                         {t('website.products.display_order')}
                                     </Label>

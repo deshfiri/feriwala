@@ -147,7 +147,7 @@ export default function SupplierPickerSheet({
                     <SheetTitle>
                         {t('product_suppliers.picker.title')}
                     </SheetTitle>
-                    <SheetDescription>
+                    <SheetDescription className="sr-only">
                         {t('product_suppliers.picker.description')}
                     </SheetDescription>
                 </SheetHeader>

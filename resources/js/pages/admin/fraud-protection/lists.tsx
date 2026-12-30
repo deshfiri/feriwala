@@ -120,7 +120,7 @@ export default function Lists({
                 <EditCard
                     adding
                     title={t('fraud.lists.add')}
-                    description={t('fraud.lists.add_hint')}
+                    info={t('fraud.lists.add_hint')}
                 >
                     <EditForm
                         {...store.form()}

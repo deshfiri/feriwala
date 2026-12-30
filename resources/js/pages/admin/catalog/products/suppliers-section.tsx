@@ -43,7 +43,7 @@ export default function SuppliersSection({ product, suppliers }: Props) {
     return (
         <SectionCard
             title={t('product_suppliers.section.title')}
-            description={t('product_suppliers.section.description')}
+            info={t('product_suppliers.section.description')}
             actions={
                 suppliers.can.assign && (
                     <Button

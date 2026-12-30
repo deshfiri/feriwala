@@ -302,7 +302,6 @@ export default function WalletStatementTable({
                 <ListEmptyState
                     icon={Receipt}
                     title={t('wallet.statement.empty_title')}
-                    description={t('wallet.statement.empty_description')}
                 />
             }
         />

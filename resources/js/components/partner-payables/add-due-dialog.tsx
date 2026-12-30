@@ -155,9 +155,6 @@ export default function AddDueButton({
                                             'payables.manual.staff_reference',
                                         )}
                                         error={errors.staff_reference}
-                                        hint={t(
-                                            'payables.manual.staff_reference_help',
-                                        )}
                                     >
                                         {(field) => (
                                             <Input

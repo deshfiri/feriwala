@@ -145,10 +145,7 @@ export default function Referrals({
             <Head title={t('referral.mine.title')} />
 
             <PageContainer>
-                <PageHeader
-                    title={t('referral.mine.title')}
-                    description={t('referral.mine.description')}
-                />
+                <PageHeader title={t('referral.mine.title')} />
 
                 <SectionCard title={t('referral.mine.code')}>
                     {code && link ? (
@@ -255,7 +252,6 @@ export default function Referrals({
                         <EmptyState
                             icon={Users}
                             title={t('referral.mine.no_earnings')}
-                            description={t('referral.mine.no_earnings_help')}
                         />
                     ) : (
                         <>

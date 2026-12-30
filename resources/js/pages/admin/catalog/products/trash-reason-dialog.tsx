@@ -83,10 +83,7 @@ export default function TrashReasonDialog({
 
                 {error && <AlertError errors={[error]} />}
 
-                <FormField
-                    label={t('catalog.products.trash.reason_label')}
-                    hint={t('catalog.products.trash.reason_help')}
-                >
+                <FormField label={t('catalog.products.trash.reason_label')}>
                     {(field) => (
                         <ReasonTextarea
                             context="product_trash"

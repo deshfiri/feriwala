@@ -64,7 +64,7 @@ export default function CaseActionDialog({
             <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
                 <DialogHeader>
                     <DialogTitle>{action.label}</DialogTitle>
-                    <DialogDescription>
+                    <DialogDescription className="sr-only">
                         {t('cases.dialog.description')}
                     </DialogDescription>
                 </DialogHeader>
@@ -117,12 +117,6 @@ export default function CaseActionDialog({
                     {c.shows_disposition && (
                         <p className="text-muted-foreground text-xs">
                             {t(`cases.dialog.stock.${action.key}`)}
-                        </p>
-                    )}
-
-                    {c.reason_required && (
-                        <p className="text-muted-foreground text-xs">
-                            {t('cases.dialog.reason_required')}
                         </p>
                     )}
                 </section>
@@ -405,7 +399,7 @@ function SettlementFields({ errors }: { errors: Record<string, string> }) {
         <div className="grid gap-3">
             <FormField
                 label={t('cases.fields.adjustment')}
-                description={t('cases.fields.adjustment_help')}
+                info={t('cases.fields.adjustment_help')}
                 error={errors.adjustment}
             >
                 {(field) => <MoneyField {...field} name="adjustment" />}
@@ -777,7 +771,7 @@ function LiabilityFields({
 
             <FormField
                 label={t('cases.fields.write_off_reason')}
-                description={t('cases.fields.write_off_help')}
+                info={t('cases.fields.write_off_help')}
                 error={errors.write_off_reason}
             >
                 {(field) => (

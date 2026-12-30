@@ -1,3 +1,4 @@
+import ChoiceGroup from '@/components/forms/choice-group';
 import PhoneFormInput from '@/components/forms/phone-form-input';
 import type { DiallingCode } from '@/components/forms/phone-field';
 import { Form, Head } from '@inertiajs/react';
@@ -57,7 +58,6 @@ export default function PlatformStaffCreate({
             <PageContainer width="narrow">
                 <PageHeader
                     title={t('access.staff.invite')}
-                    description={t('access.staff.invite_description')}
                     back={{
                         href: staffIndex(),
                         label: t('access.staff.back'),
@@ -116,7 +116,7 @@ export default function PlatformStaffCreate({
                                 </div>
 
                                 <fieldset className="grid gap-2 max-sm:gap-0">
-                                    <legend className="text-xs font-medium">
+                                    <legend className="mb-2 text-sm font-medium">
                                         {t('access.staff.roles')}
                                     </legend>
                                     {roles.map((role) => (
@@ -136,47 +136,21 @@ export default function PlatformStaffCreate({
                                     <InputError message={errors.roles} />
                                 </fieldset>
 
-                                <fieldset className="grid gap-2">
-                                    <legend className="text-xs font-medium">
-                                        {t('access.staff.sign_in_method')}
-                                    </legend>
-                                    {(
+                                <ChoiceGroup
+                                    name="sign_in"
+                                    label={t('access.staff.sign_in_method')}
+                                    value={signIn}
+                                    onChange={setSignIn}
+                                    choices={(
                                         [
                                             ['invite', 'sign_in_invite'],
                                             ['password', 'sign_in_password'],
                                         ] as const
-                                    ).map(([method, line]) => (
-                                        <label
-                                            key={method}
-                                            className="flex items-start gap-2 text-sm"
-                                        >
-                                            <input
-                                                type="radio"
-                                                name="sign_in"
-                                                value={method}
-                                                checked={signIn === method}
-                                                onChange={() =>
-                                                    setSignIn(method)
-                                                }
-                                                className="accent-brand mt-1"
-                                            />
-                                            <span className="grid gap-0.5">
-                                                <span>
-                                                    {t(`access.staff.${line}`)}
-                                                </span>
-                                                <span className="text-muted-foreground text-xs">
-                                                    {t(
-                                                        `access.staff.${line}_help`,
-                                                        {
-                                                            address:
-                                                                sign_in_address,
-                                                        },
-                                                    )}
-                                                </span>
-                                            </span>
-                                        </label>
-                                    ))}
-                                </fieldset>
+                                    ).map(([method, line]) => ({
+                                        value: method,
+                                        label: t(`access.staff.${line}`),
+                                    }))}
+                                />
 
                                 {signIn === 'password' && (
                                     <>
@@ -190,6 +164,15 @@ export default function PlatformStaffCreate({
                                                 required
                                                 autoComplete="new-password"
                                             />
+                                            <p className="text-muted-foreground text-xs break-words">
+                                                {t(
+                                                    'access.staff.sign_in_password_help',
+                                                    {
+                                                        address:
+                                                            sign_in_address,
+                                                    },
+                                                )}
+                                            </p>
                                             <InputError
                                                 message={errors.password}
                                             />

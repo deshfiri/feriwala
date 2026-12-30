@@ -122,10 +122,7 @@ function WebsiteMarketingPage({
                 scope={scope}
                 current="marketing"
             >
-                <PageHeader
-                    title={t('website.menu.marketing')}
-                    description={t('website.pages.marketing')}
-                />
+                <PageHeader title={t('website.menu.marketing')} />
 
                 {platforms.map((card) => (
                     <PlatformSection
@@ -157,7 +154,6 @@ function WebsiteMarketingPage({
                         },
                     ]}
                     title={t('tracking.options.title')}
-                    description={t('tracking.options.description')}
                 >
                     <EditForm
                         {...api.options.form(website.id)}

@@ -425,9 +425,6 @@ export default function SupplierKycReview({
                         {decisionsOpen && round && (
                             <SectionCard
                                 title={t('supplier.admin.suppliers.decision')}
-                                description={t(
-                                    'supplier.admin.suppliers.decision_help',
-                                )}
                             >
                                 <div
                                     className="space-y-4"

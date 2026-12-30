@@ -98,7 +98,7 @@ export default function WarehouseDialog({
                     {({ errors, processing }) => (
                         <>
                             <div className="grid gap-4 sm:grid-cols-3">
-                                <div className="grid gap-2">
+                                <div className="grid content-start gap-2">
                                     <Label htmlFor="warehouse-code">
                                         {t('inventory.warehouses.code')}
                                     </Label>
@@ -189,7 +189,7 @@ export default function WarehouseDialog({
                                         maxLength={120}
                                         error={errors.courier_contact_name}
                                     />
-                                    <div className="grid gap-2">
+                                    <div className="grid content-start gap-2">
                                         <Label htmlFor="warehouse-courier-phone">
                                             {t(
                                                 'inventory.warehouses.courier.phone',

@@ -85,7 +85,6 @@ export default function ContentLibraryIndex({
             <PageContainer>
                 <PageHeader
                     title={t('content_library.title')}
-                    description={t('content_library.description')}
                     actions={
                         can.publish && (
                             <Button size="sm" asChild>
@@ -126,13 +125,6 @@ export default function ContentLibraryIndex({
                                 narrowed
                                     ? 'content_library.no_matches'
                                     : 'content_library.admin.empty',
-                            )}
-                            description={t(
-                                narrowed
-                                    ? 'content_library.no_matches_help'
-                                    : can.publish
-                                      ? 'content_library.admin.empty_help'
-                                      : 'content_library.admin.empty_read_only',
                             )}
                             action={
                                 !narrowed && can.publish ? (

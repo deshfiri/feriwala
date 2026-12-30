@@ -311,7 +311,6 @@ export default function AdminAccountsIndex({
             <PageContainer>
                 <PageHeader
                     title={t('accounts.title')}
-                    description={t('accounts.description')}
                     actions={
                         permissions['account.create'] ? (
                             <Button asChild>
@@ -459,7 +458,6 @@ export default function AdminAccountsIndex({
                         <ListEmptyState
                             icon={Building2}
                             title={t('accounts.empty_title')}
-                            description={t('accounts.empty_description')}
                         />
                     }
                 />

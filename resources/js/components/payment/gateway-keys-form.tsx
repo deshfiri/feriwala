@@ -50,7 +50,7 @@ export default function GatewayKeysForm({
                         />
 
                         <div className="grid gap-4 sm:grid-cols-2">
-                            <div className="grid gap-2">
+                            <div className="grid content-start gap-2">
                                 <Label htmlFor={`${gateway.name}-mode`}>
                                     {t('gateways.mode.label')}
                                 </Label>

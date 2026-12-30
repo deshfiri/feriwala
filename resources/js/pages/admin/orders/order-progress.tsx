@@ -32,10 +32,7 @@ export default function OrderProgress({
     const attention = axesNeedingAttention(lifecycle);
 
     return (
-        <SectionCard
-            title={t('orders.admin.progress.title')}
-            description={t('orders.admin.progress.description')}
-        >
+        <SectionCard title={t('orders.admin.progress.title')}>
             <div className="space-y-5">
                 {attention.length > 0 && (
                     <Notice

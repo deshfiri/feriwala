@@ -91,11 +91,11 @@ return [
 
     'groups' => [
         'refuse' => 'Block the order',
-        'refuse_hint' => 'The order is not taken and the customer sees why.',
+        'refuse_hint' => 'The customer sees why.',
         'add' => 'Add to the risk score',
-        'add_hint' => 'Each sign found adds its points.',
+        'add_hint' => 'Each sign adds its points.',
         'reduce' => 'Lower the risk score',
-        'reduce_hint' => 'Good signs take points away.',
+        'reduce_hint' => 'Each sign takes points away.',
         'columns' => ['rule' => 'Rule', 'on' => 'On', 'limit' => 'Limit', 'window' => 'Within', 'points' => 'Points'],
         'on_count' => ':on of :all on',
     ],
