@@ -227,6 +227,7 @@ describe('deciding who bears a case', () => {
         const reason = screen.getByRole('textbox');
         expect(reason).toBeRequired();
         expect(reason).toHaveAttribute('minlength', '10');
-        expect(screen.getByText('cases.dialog.reason_required')).toBeVisible();
+        // The label carries the required mark; no sentence repeats it.
+        expect(screen.getByText('(required)')).toBeInTheDocument();
     });
 });

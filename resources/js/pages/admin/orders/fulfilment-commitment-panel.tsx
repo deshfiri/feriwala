@@ -298,7 +298,7 @@ export default function FulfilmentCommitmentPanel({
                                     `orders.admin.fulfilment_commitment.actions.${pendingAction}`,
                                 )}
                         </DialogTitle>
-                        <DialogDescription>
+                        <DialogDescription className="sr-only">
                             {t(
                                 'orders.admin.fulfilment_commitment.reason_description',
                             )}
@@ -424,6 +424,7 @@ function CheckGoodsDialog({
                                         form.setData('received', e.target.value)
                                     }
                                     required
+                                    placeholder="0"
                                 />
                             )}
                         </FormField>
@@ -445,6 +446,7 @@ function CheckGoodsDialog({
                                         form.setData('approved', e.target.value)
                                     }
                                     required
+                                    placeholder="0"
                                 />
                             )}
                         </FormField>
@@ -492,6 +494,7 @@ function CheckGoodsDialog({
                                 onChange={(e) =>
                                     form.setData('note', e.target.value)
                                 }
+                                placeholder={t('placeholder.note')}
                             />
                         )}
                     </FormField>
@@ -564,6 +567,7 @@ function PickupDialog({
                                         e.target.value,
                                     )
                                 }
+                                placeholder={t('placeholder.pickup')}
                             />
                         )}
                     </FormField>

@@ -108,7 +108,6 @@ return [
     'all_kinds' => 'All kinds',
     'search' => 'Search by subject or SMS text',
     'empty' => 'No notifications yet.',
-    'empty_help' => 'Write one with "New notification".',
     'no_matches' => 'No notification matches.',
     'untitled' => 'Untitled draft',
     'moments' => [

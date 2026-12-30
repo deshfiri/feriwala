@@ -31,6 +31,11 @@ vi.mock('@inertiajs/react', async () => {
 const { default: OrderStatusUpdate } = await import('./order-status-update');
 
 /** Writes a reason of one's own: "Other" in the list, then the text. */
+/** The note, whichever control it is showing: the ready reasons or a text box. */
+function noteField() {
+    return screen.getByLabelText(/^orders\.admin\.status_update\.note/);
+}
+
 function writeReason(text: string) {
     const list = screen.queryByDisplayValue('reasons.choose');
 
@@ -230,9 +235,9 @@ describe('saving', () => {
 
         choose('on_hold');
 
-        expect(
-            screen.getByText('orders.admin.status_update.note_help_required'),
-        ).toBeInTheDocument();
+        // The label carries the required mark; no sentence repeats it.
+        expect(noteField()).toBeInTheDocument();
+        expect(screen.getByText('(required)')).toBeInTheDocument();
         expect(save()).toBeDisabled();
 
         writeReason('   ');
@@ -288,9 +293,8 @@ describe('saving', () => {
 
         choose('packing');
 
-        expect(
-            screen.getByText('orders.admin.status_update.note_help_optional'),
-        ).toBeInTheDocument();
+        expect(noteField()).toBeInTheDocument();
+        expect(screen.queryByText('(required)')).toBeNull();
         expect(save()).toBeEnabled();
     });
 

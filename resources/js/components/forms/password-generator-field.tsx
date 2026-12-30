@@ -77,7 +77,7 @@ export default function PasswordGeneratorField({
 
     return (
         <div className="space-y-3" data-test="password-generator">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2">
                 <FormField
                     label={t('common.password_generator.password')}
                     error={errors.password}
@@ -105,6 +105,7 @@ export default function PasswordGeneratorField({
                             className="font-mono"
                             required={required}
                             data-test="password-input"
+                            placeholder={t('placeholder.password_new')}
                         />
                     )}
                 </FormField>
@@ -133,6 +134,7 @@ export default function PasswordGeneratorField({
                             className="font-mono"
                             required={required}
                             data-test="password-confirmation-input"
+                            placeholder={t('placeholder.password_again')}
                         />
                     )}
                 </FormField>

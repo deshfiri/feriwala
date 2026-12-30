@@ -151,10 +151,7 @@ export default function AdminPaymentsIndex({
             <Head title={t('payments.title')} />
 
             <PageContainer>
-                <PageHeader
-                    title={t('payments.title')}
-                    description={t('payments.description')}
-                />
+                <PageHeader title={t('payments.title')} />
 
                 {needsReconciliation > 0 && (
                     <Notice
@@ -239,7 +236,6 @@ export default function AdminPaymentsIndex({
                         <ListEmptyState
                             icon={CreditCard}
                             title={t('payments.empty_title')}
-                            description={t('payments.empty_description')}
                         />
                     }
                 />

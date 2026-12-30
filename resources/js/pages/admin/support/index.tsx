@@ -277,7 +277,6 @@ export default function AdminSupportIndex({
             <PageContainer>
                 <PageHeader
                     title={t('nav.support_tickets')}
-                    description={t('support.admin_description')}
                     actions={
                         (can.signature || can.settings) && (
                             <>
@@ -501,7 +500,6 @@ export default function AdminSupportIndex({
                         <ListEmptyState
                             icon={LifeBuoy}
                             title={t('support.admin_empty')}
-                            description={t('support.admin_empty_help')}
                         />
                     }
                 />

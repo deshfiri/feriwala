@@ -166,7 +166,7 @@ export default function ProductPickerSheet({
                     <SheetTitle>
                         {title ?? t('content_library.picker.title')}
                     </SheetTitle>
-                    <SheetDescription>
+                    <SheetDescription className="sr-only">
                         {description ?? t('content_library.picker.description')}
                     </SheetDescription>
                 </SheetHeader>

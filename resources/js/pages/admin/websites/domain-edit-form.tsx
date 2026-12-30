@@ -64,6 +64,7 @@ export default function DomainEditForm({
                                     defaultValue={domain.domain}
                                     maxLength={253}
                                     required
+                                    placeholder="myshop.com"
                                 />
                             )}
                         </FormField>
@@ -78,6 +79,9 @@ export default function DomainEditForm({
                                     name="registrar"
                                     defaultValue={domain.registrar ?? ''}
                                     maxLength={120}
+                                    placeholder={t('placeholder.example', {
+                                        value: 'Namecheap',
+                                    })}
                                 />
                             )}
                         </FormField>

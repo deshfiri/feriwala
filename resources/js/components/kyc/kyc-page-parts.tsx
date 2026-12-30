@@ -40,8 +40,8 @@ export function KycHeader({
     back,
 }: {
     title: string;
-    /** What it is for; for staff, the account's number and the due date. */
-    description: ReactNode;
+    /** Only what the title cannot say; for staff, the account's number and the due date. */
+    description?: ReactNode;
     /** Where the verification stands: a status pill, and for staff the account's. */
     status: ReactNode;
     /** At the end of the line: the applicant's history, or staff's way to the review. */

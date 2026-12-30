@@ -49,7 +49,7 @@ export default function SupplierVerificationNotice({
                     description={t('supplier.verification.description')}
                 />
 
-                <SectionCard title={t('supplier.verification.title')}>
+                <SectionCard>
                     <ul className="divide-border divide-y">
                         {rows.map((row) => (
                             <li

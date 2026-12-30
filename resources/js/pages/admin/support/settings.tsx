@@ -108,7 +108,6 @@ export default function SupportSettings({
             <PageContainer width="narrow">
                 <PageHeader
                     title={t('nav.support_settings')}
-                    description={t('support.settings.description')}
                     back={{
                         href: supportIndex(),
                         label: t('support.back_queue'),
@@ -120,10 +119,7 @@ export default function SupportSettings({
                     agents={agents}
                 />
 
-                <SectionCard
-                    title={t('support.notifications.title')}
-                    description={t('support.notifications.help')}
-                >
+                <SectionCard title={t('support.notifications.title')}>
                     <ul className="divide-y rounded-lg border">
                         {/* On a phone the words keep the row's width and the status goes under them. */}
                         <li className="flex items-start gap-3 p-4 max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:gap-y-2 sm:gap-4">
@@ -188,7 +184,7 @@ export default function SupportSettings({
 
                 <SectionCard
                     title={t('support.signatures.title')}
-                    description={t('support.signatures.help')}
+                    info={t('support.signatures.help')}
                 >
                     <div className="grid gap-4 sm:gap-6">
                         <Form
@@ -198,7 +194,7 @@ export default function SupportSettings({
                         >
                             {({ errors, processing }) => (
                                 <>
-                                    <div className="grid gap-1.5">
+                                    <div className="grid content-start gap-2">
                                         <Label htmlFor="company-signature">
                                             {t('support.signatures.company')}
                                         </Label>
@@ -244,9 +240,6 @@ export default function SupportSettings({
                                 <h3 className="text-sm font-medium">
                                     {t('support.signatures.agents')}
                                 </h3>
-                                <p className="text-muted-foreground text-xs">
-                                    {t('support.signatures.agents_help')}
-                                </p>
                             </div>
                             <ul className="divide-y rounded-lg border">
                                 {signatures.agents.map((agent) => {
@@ -323,7 +316,7 @@ export default function SupportSettings({
 
                 <SectionCard
                     title={t('support.settings.departments')}
-                    description={t('support.settings.departments_help')}
+                    info={t('support.settings.departments_help')}
                 >
                     <div className="grid gap-4 sm:gap-6">
                         {departments.map((department) => (
@@ -346,6 +339,9 @@ export default function SupportSettings({
                                                 )}
                                                 maxLength={120}
                                                 required
+                                                placeholder={t(
+                                                    'support.signatures.department_placeholder',
+                                                )}
                                             />
                                             {!department.is_active && (
                                                 <StatusPill
@@ -430,6 +426,9 @@ export default function SupportSettings({
                                             name="name"
                                             maxLength={120}
                                             required
+                                            placeholder={t(
+                                                'support.signatures.department_placeholder',
+                                            )}
                                         />
                                         <Button
                                             type="submit"
@@ -448,7 +447,7 @@ export default function SupportSettings({
 
                 <SectionCard
                     title={t('support.settings.categories')}
-                    description={t('support.settings.categories_help')}
+                    info={t('support.settings.categories_help')}
                 >
                     <div className="grid gap-4">
                         {categories.map((category) => (
@@ -471,6 +470,9 @@ export default function SupportSettings({
                                                 )}
                                                 maxLength={120}
                                                 required
+                                                placeholder={t(
+                                                    'placeholder.support_category',
+                                                )}
                                             />
                                             <Input
                                                 name="name_bn"
@@ -610,7 +612,7 @@ function AutomaticAssignment({
     return (
         <SectionCard
             title={t('support.assignment.settings_title')}
-            description={t('support.assignment.settings_help')}
+            info={t('support.assignment.settings_help')}
         >
             <div className="grid gap-4">
                 <div className="flex items-start gap-3 rounded-lg border p-4 sm:gap-4">

@@ -593,6 +593,7 @@ function CorrectionForm({
                                     ),
                                 }))
                             }
+                            placeholder="0"
                         />
                     </div>
                 ))}
@@ -669,6 +670,7 @@ function CorrectionForm({
                     onChange={(event) =>
                         form.setData('reference', event.target.value)
                     }
+                    placeholder={t('placeholder.reference')}
                 />
                 <InputError message={form.errors.reference} />
             </div>

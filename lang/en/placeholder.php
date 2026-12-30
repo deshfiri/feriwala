@@ -1,0 +1,148 @@
+<?php
+
+/*
+ * What an empty box says (owner, 2026-12-31): an example of what goes in it, or
+ * a few words on what to write. It never repeats the label, and is short enough
+ * for a box half a phone wide. Formats that are the same in every language
+ * ("email@example.com", "0.00") are written on the screen itself.
+ */
+
+return [
+    // Any figure or code, where the value itself is the example.
+    'example' => 'e.g. :value',
+
+    // People, businesses and places.
+    'person' => 'e.g. Rahim Uddin',
+    'legal_name' => 'Full name, as on the ID',
+    'business' => 'e.g. Rahim Traders',
+    'business_about' => 'What the business sells',
+    'as_on_document' => 'As printed on the document',
+    'website' => 'e.g. Rahim Fashion',
+    'tagline' => 'e.g. Fashion for every day',
+    'about_shop' => 'Tell customers about your shop',
+    'landmark' => 'e.g. Beside the post office',
+    'area' => 'e.g. Mirpur',
+    'area_bn' => 'e.g. মিরপুর',
+    'district' => 'e.g. Dhaka',
+    'warehouse' => 'e.g. Mirpur Warehouse',
+
+    // Accounts, codes and passwords.
+    'password_new' => 'Choose a strong password',
+    'password_again' => 'Type it again',
+    'mail_password' => 'From your email provider',
+    'code' => 'The code you received',
+    'account' => 'Account name or ID',
+    'public_id' => '26 letters and digits',
+    'paste' => 'Paste it here',
+    'cloudflare' => 'Copy it from Cloudflare',
+    'courier_panel' => 'From the courier\'s panel',
+
+    // Notes and reasons.
+    'note' => 'Write a short note',
+    'their_note' => 'What they should know',
+    'customer_note' => 'e.g. Please call before delivery',
+    'shop_message' => 'e.g. We are back tomorrow at 10 AM',
+    'inspection' => 'What you found when checking it',
+    'remarks' => 'e.g. Customer did not answer the phone',
+    'less_collected' => 'e.g. Customer was given a discount',
+    'resolution' => 'How it was solved',
+    'given_back' => 'How and where the money was sent',
+    'upload_again' => 'What to upload again, and why',
+    'problem' => 'What is wrong, and with which items',
+    'happened' => 'What happened, and what you expected',
+    'subject' => 'e.g. My payment is not showing',
+    'damage' => 'What is damaged, and how it happened',
+    'evidence' => 'What this file shows',
+    'reviewer_note' => 'What the reviewer should know',
+
+    // Money and delivery.
+    'transaction' => 'e.g. bKash or bank transaction ID',
+    'reference' => 'e.g. Memo or invoice number',
+    'tracking' => 'Number from the courier',
+    'extra_charge' => 'e.g. Gift wrapping',
+    'pickup' => 'e.g. Main gate, after 2 PM',
+    'tax_name' => 'e.g. VAT 15%',
+    'payout_label' => 'e.g. My bKash',
+    'account_holder' => 'Name on the account',
+    'bank_account' => 'As on your cheque book',
+    'account_again' => 'Type it again',
+
+    // What an empty box means, where empty is an answer.
+    'no_limit' => 'No limit',
+    'no_deadline' => 'No deadline',
+    'no_alert' => 'No alert',
+    'always' => 'Always',
+    'every_entry' => 'Every entry',
+    'every_product' => 'Every product',
+    'everything' => 'Everything',
+    'any' => 'Any',
+    'pick' => 'Pick',
+    'global_fee' => 'The usual fee',
+    'from_product' => 'Same as the product',
+
+    // Products and shops.
+    'price_from' => 'From ৳',
+    'price_to' => 'To ৳',
+    'product' => 'e.g. Cotton panjabi for men',
+    'short_description' => 'One or two lines about it',
+    'product_description' => 'Material, size, features and care',
+    'marketing' => 'Why customers should buy it',
+    'headline' => 'e.g. Eid collection is here',
+    'social_text' => 'Text to post with it',
+    'picture' => 'e.g. Red cotton saree, front view',
+    'logo' => 'e.g. Walton logo',
+    'brand' => 'e.g. Walton',
+    'brand_about' => 'What the brand is known for',
+    'category' => 'e.g. Women\'s clothing',
+    'category_about' => 'What customers find in it',
+    'label' => 'e.g. New Arrival',
+    'seo_title' => 'Title shown on Google',
+    'seo_description' => 'Short summary shown on Google',
+    'keywords' => 'e.g. saree, cotton, eid',
+    'variation' => 'e.g. Red, XL',
+    'warranty' => 'e.g. 6 months',
+    'return_terms' => 'e.g. Unused, within 7 days',
+    'batch' => 'e.g. Winter jackets, December',
+
+    // What staff set up.
+    'purpose' => 'What it is for',
+    'purpose_bn' => 'এটি কীসের জন্য',
+    'permission_about' => 'What it lets staff do',
+    'credential' => 'e.g. Main shop',
+    'group' => 'e.g. Eid clothing',
+    'group_bn' => 'e.g. ঈদের পোশাক',
+    'release_notes' => 'What is new in it',
+    'saved_reply' => 'e.g. Order is on the way',
+    'support_category' => 'e.g. Payment problem',
+    'signature' => 'Write your own signature',
+    'learning_category' => 'e.g. Getting started',
+    'learning_category_bn' => 'e.g. শুরু করা',
+    'video' => 'e.g. How to place your first order',
+    'lesson_notes' => 'What the video teaches',
+    'video_keywords' => 'e.g. order, payment, delivery',
+    'email_subject' => 'e.g. Delivery times this Eid',
+    'message' => 'Write your message',
+    'policy' => 'Write the policy here',
+    'document_note' => 'e.g. Thank you for your business',
+    'package' => 'e.g. Business',
+    'package_about' => 'e.g. For shops just starting out',
+    'package_about_bn' => 'e.g. নতুন দোকানের জন্য',
+    'badge' => 'e.g. Most popular',
+    'badge_bn' => 'e.g. সবচেয়ে জনপ্রিয়',
+    'package_terms' => 'What happens after the free period',
+
+    // Verification forms.
+    'kyc_set' => 'e.g. Identity verification',
+    'kyc_set_bn' => 'e.g. পরিচয় যাচাই',
+    'kyc_group' => 'e.g. Identity document',
+    'kyc_group_bn' => 'e.g. পরিচয়পত্র',
+    'kyc_choose_bn' => 'e.g. একটি ডকুমেন্ট বেছে নিন',
+    'kyc_option' => 'e.g. National ID',
+    'kyc_option_bn' => 'e.g. জাতীয় পরিচয়পত্র',
+    'kyc_how' => 'e.g. Show all corners',
+    'kyc_how_bn' => 'e.g. চার কোণাই দেখান',
+    'kyc_side' => 'e.g. Front side',
+    'kyc_side_bn' => 'e.g. সামনের দিক',
+    'kyc_typed' => 'e.g. NID number',
+    'kyc_typed_bn' => 'e.g. এনআইডি নম্বর',
+];

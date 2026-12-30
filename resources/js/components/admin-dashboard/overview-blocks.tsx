@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import AreaTrend from '@/components/charts/area-trend';
 import RadialBreakdown from '@/components/charts/radial-breakdown';
 import Panel from '@/components/dashboard/panel';
+import { TitleWithInfo } from '@/components/info-tip';
 import Notice from '@/components/notice';
 import type { Shape } from '@/components/skeleton/section-skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -34,11 +35,14 @@ import { cn } from '@/lib/utils';
 export function DashboardSection({
     title,
     description,
+    info,
     actions,
     children,
 }: {
     title: string;
     description?: string;
+    /** How to read this part, shown on hover, focus or tap. */
+    info?: string;
     actions?: ReactNode;
     children: ReactNode;
 }) {
@@ -51,9 +55,16 @@ export function DashboardSection({
                 )}
             >
                 <div className="min-w-0 space-y-1">
-                    <h2 className="text-lg leading-7 font-semibold tracking-tight">
-                        {title}
-                    </h2>
+                    <TitleWithInfo info={info} className="leading-7">
+                        <h2
+                            className={cn(
+                                'text-lg leading-7 font-semibold tracking-tight',
+                                info && 'inline',
+                            )}
+                        >
+                            {title}
+                        </h2>
+                    </TitleWithInfo>
                     {description && (
                         <p className="text-muted-foreground text-sm text-pretty">
                             {description}

@@ -176,7 +176,6 @@ export default function SupportIndex({
             <PageContainer>
                 <PageHeader
                     title={t('support.title')}
-                    description={t('support.description')}
                     actions={
                         <Button asChild>
                             <Link href={paths.create()}>
@@ -359,11 +358,6 @@ export default function SupportIndex({
                                 filtered
                                     ? 'support.no_matches'
                                     : 'support.empty',
-                            )}
-                            description={t(
-                                filtered
-                                    ? 'support.no_matches_help'
-                                    : 'support.empty_help',
                             )}
                         />
                     }

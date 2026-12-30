@@ -99,7 +99,7 @@ export default function EligibilitySection({
     return (
         <SectionCard
             title={t('catalog.eligibility.title')}
-            description={t('catalog.eligibility.description')}
+            info={t('catalog.eligibility.description')}
         >
             <fieldset disabled={!canEdit} className="space-y-6">
                 {error.length > 0 && <AlertError errors={error} />}
@@ -269,6 +269,9 @@ export default function EligibilitySection({
                                                 findAccounts();
                                             }
                                         }}
+                                        placeholder={t(
+                                            'common.search.accounts',
+                                        )}
                                     />
                                 </div>
                                 <Button

@@ -248,7 +248,6 @@ export default function WebsiteOrders({
                         <ListEmptyState
                             icon={ClipboardList}
                             title={t('website.orders.empty')}
-                            description={t('website.orders.empty_help')}
                         />
                     }
                 />

@@ -381,7 +381,6 @@ export default function WebsiteOrder({
                         {history && (
                             <SectionCard
                                 title={t('orders.timeline.title')}
-                                description={t('orders.timeline.description')}
                                 className="max-lg:order-last"
                             >
                                 <OrderTimeline entries={history} />

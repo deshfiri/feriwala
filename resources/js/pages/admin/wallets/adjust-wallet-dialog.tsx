@@ -254,6 +254,9 @@ export default function AdjustWalletDialog({
                                         name="internal_note"
                                         rows={2}
                                         className={controlClass}
+                                        placeholder={t(
+                                            'support.note_placeholder',
+                                        )}
                                     />
 
                                     <p className="text-muted-foreground text-xs">

@@ -241,6 +241,9 @@ export default function AdminPaymentShow({ payment, logs, manual }: Props) {
                                             defaultValue={
                                                 payment.gateway_reference ?? ''
                                             }
+                                            placeholder={t(
+                                                'placeholder.transaction',
+                                            )}
                                         />
                                         <p className="text-muted-foreground text-xs">
                                             {t(
@@ -336,7 +339,7 @@ export default function AdminPaymentShow({ payment, logs, manual }: Props) {
 
                 <SectionCard
                     title={t('payments.log.title')}
-                    description={t('payments.log.description')}
+                    info={t('payments.log.description')}
                     contentClassName="p-0"
                 >
                     {logs.length === 0 ? (

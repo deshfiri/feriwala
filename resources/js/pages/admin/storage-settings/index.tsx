@@ -128,7 +128,7 @@ export default function StorageSettingsIndex({ settings, files, can }: Props) {
             <PageContainer width="narrow">
                 <PageHeader
                     title={t('storage_settings.title')}
-                    description={t('storage_settings.description')}
+                    info={t('storage_settings.description')}
                 />
 
                 <SectionCard
@@ -266,9 +266,7 @@ export default function StorageSettingsIndex({ settings, files, can }: Props) {
                             },
                         ]}
                         title={t('storage_settings.credentials_title')}
-                        description={t(
-                            'storage_settings.credentials_description',
-                        )}
+                        info={t('storage_settings.credentials_description')}
                     >
                         <EditForm
                             {...StorageSettingsController.update.form()}
@@ -303,6 +301,9 @@ export default function StorageSettingsIndex({ settings, files, can }: Props) {
                                                             e.target.value,
                                                         )
                                                     }
+                                                    placeholder={t(
+                                                        'placeholder.cloudflare',
+                                                    )}
                                                 />
                                             )}
                                         </FormField>
@@ -325,6 +326,7 @@ export default function StorageSettingsIndex({ settings, files, can }: Props) {
                                                             e.target.value,
                                                         )
                                                     }
+                                                    placeholder="banij-files"
                                                 />
                                             )}
                                         </FormField>
@@ -348,7 +350,9 @@ export default function StorageSettingsIndex({ settings, files, can }: Props) {
                                                     autoComplete="new-password"
                                                     placeholder={
                                                         settings.access_key_id_masked ??
-                                                        undefined
+                                                        t(
+                                                            'placeholder.cloudflare',
+                                                        )
                                                     }
                                                     value={data.access_key_id}
                                                     onChange={(e) =>
@@ -436,6 +440,7 @@ export default function StorageSettingsIndex({ settings, files, can }: Props) {
                                                             e.target.value,
                                                         )
                                                     }
+                                                    placeholder="auto"
                                                 />
                                             )}
                                         </FormField>
@@ -446,7 +451,7 @@ export default function StorageSettingsIndex({ settings, files, can }: Props) {
                                             label={t(
                                                 'storage_settings.fields.public_domain',
                                             )}
-                                            hint={t(
+                                            info={t(
                                                 'storage_settings.public_domain_help',
                                             )}
                                             error={errors.public_domain}
@@ -462,6 +467,7 @@ export default function StorageSettingsIndex({ settings, files, can }: Props) {
                                                             e.target.value,
                                                         )
                                                     }
+                                                    placeholder="files.example.com"
                                                 />
                                             )}
                                         </FormField>
@@ -508,7 +514,7 @@ export default function StorageSettingsIndex({ settings, files, can }: Props) {
                                         label={t(
                                             'storage_settings.fields.signed_url_expiry_minutes',
                                         )}
-                                        hint={t(
+                                        info={t(
                                             'storage_settings.signed_url_expiry_help',
                                         )}
                                         error={errors.signed_url_expiry_minutes}
@@ -532,6 +538,10 @@ export default function StorageSettingsIndex({ settings, files, can }: Props) {
                                                         Number(e.target.value),
                                                     )
                                                 }
+                                                placeholder={t(
+                                                    'placeholder.example',
+                                                    { value: '60' },
+                                                )}
                                             />
                                         )}
                                     </FormField>

@@ -504,6 +504,12 @@ export default function AdminSupplierListingShow({
                                                                         .value,
                                                                 )
                                                             }
+                                                            placeholder={t(
+                                                                'placeholder.example',
+                                                                {
+                                                                    value: 'A1B2C3D4E',
+                                                                },
+                                                            )}
                                                         />
                                                     )}
                                                 </FormField>
@@ -531,7 +537,9 @@ export default function AdminSupplierListingShow({
                                                             }
                                                         >
                                                             <option value="">
-                                                                —
+                                                                {t(
+                                                                    'common.actions.select',
+                                                                )}
                                                             </option>
                                                             {options.categories.map(
                                                                 (option) => (
@@ -651,6 +659,7 @@ export default function AdminSupplierListingShow({
                                                                     )
                                                                 }
                                                                 required
+                                                                placeholder="0.00"
                                                             />
                                                         )}
                                                     </FormField>
@@ -673,7 +682,7 @@ export default function AdminSupplierListingShow({
                                                                     source
                                                                         ?.supplier_rate
                                                                         ?.amount ??
-                                                                    ''
+                                                                    '0.00'
                                                                 }
                                                                 onChange={(e) =>
                                                                     setItem(
@@ -711,6 +720,9 @@ export default function AdminSupplierListingShow({
                                                                         },
                                                                     )
                                                                 }
+                                                                placeholder={t(
+                                                                    'placeholder.public_id',
+                                                                )}
                                                             />
                                                         )}
                                                     </FormField>
@@ -820,6 +832,9 @@ export default function AdminSupplierListingShow({
                                                                         .value,
                                                                 })
                                                             }
+                                                            placeholder={t(
+                                                                'placeholder.their_note',
+                                                            )}
                                                         />
                                                     )}
                                                 </FormField>

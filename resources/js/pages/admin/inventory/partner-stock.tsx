@@ -114,7 +114,7 @@ export default function AdminPartnerStock({
             <PageContainer>
                 <PageHeader
                     title={t('inventory.partner_stock.title')}
-                    description={t('inventory.partner_stock.description')}
+                    info={t('inventory.partner_stock.description')}
                 />
 
                 <StatCardGrid className="lg:grid-cols-5">
@@ -250,11 +250,6 @@ export default function AdminPartnerStock({
                                 filtered
                                     ? 'inventory.partner_stock.no_matches'
                                     : 'inventory.partner_stock.empty',
-                            )}
-                            description={t(
-                                filtered
-                                    ? 'inventory.partner_stock.no_matches_help'
-                                    : 'inventory.partner_stock.empty_help',
                             )}
                         />
                     }

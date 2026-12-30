@@ -34,7 +34,7 @@ export default function DeliveryAttemptLimitCard({
         <EditCard
             canEdit={canManage}
             title={t('undelivered.limit.title')}
-            description={t('undelivered.limit.description')}
+            info={t('undelivered.limit.description')}
             summary={[
                 {
                     label: t('undelivered.limit.attempts'),
@@ -66,6 +66,7 @@ export default function DeliveryAttemptLimitCard({
                                 aria-invalid={
                                     errors.attempts ? true : undefined
                                 }
+                                placeholder="3"
                             />
                             <InputError message={errors.attempts} />
                         </div>

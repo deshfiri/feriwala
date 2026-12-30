@@ -91,7 +91,6 @@ export default function SupplierListingLotsIndex({
             <PageContainer>
                 <PageHeader
                     title={t('supplier.listing_lots.title')}
-                    description={t('supplier.listing_lots.description')}
                     actions={
                         submitLocked ? (
                             <Button disabled data-test="restricted-action">
@@ -127,9 +126,6 @@ export default function SupplierListingLotsIndex({
                         <ListEmptyState
                             icon={Layers}
                             title={t('supplier.listing_lots.empty_title')}
-                            description={t(
-                                'supplier.listing_lots.empty_description',
-                            )}
                         />
                     }
                 />

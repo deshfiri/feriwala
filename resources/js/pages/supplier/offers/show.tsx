@@ -165,9 +165,6 @@ export default function SupplierOfferShow({ offer }: { offer: Offer }) {
                                 amount={offer.supplier_rate}
                                 size="large"
                             />
-                            <p className="text-muted-foreground text-xs">
-                                {t('supplier.offers.rate_help')}
-                            </p>
                         </div>
                     </div>
 
@@ -322,7 +319,11 @@ function ChangePrice({ offer }: { offer: Offer }) {
                                     error={errors.note}
                                 >
                                     {(field) => (
-                                        <Input {...field} name="note" />
+                                        <Input
+                                            {...field}
+                                            name="note"
+                                            placeholder={t('placeholder.note')}
+                                        />
                                     )}
                                 </FormField>
 

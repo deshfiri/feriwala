@@ -55,7 +55,7 @@ export default function CategoryDialog({
                                 : 'catalog.categories.create_title',
                         )}
                     </DialogTitle>
-                    <DialogDescription>
+                    <DialogDescription className="sr-only">
                         {t('catalog.categories.dialog_description')}
                     </DialogDescription>
                 </DialogHeader>
@@ -81,11 +81,12 @@ export default function CategoryDialog({
                                         required
                                         maxLength={120}
                                         defaultValue={category?.name ?? ''}
+                                        placeholder={t('placeholder.category')}
                                     />
                                     <InputError message={errors.name} />
                                 </div>
 
-                                <div className="grid gap-2">
+                                <div className="grid content-start gap-2">
                                     <Label htmlFor="category-slug">
                                         {t('catalog.categories.slug')}
                                     </Label>
@@ -104,7 +105,7 @@ export default function CategoryDialog({
                                     <InputError message={errors.slug} />
                                 </div>
 
-                                <div className="grid gap-2">
+                                <div className="grid content-start gap-2">
                                     <Label htmlFor="category-parent">
                                         {t('catalog.categories.parent')}
                                     </Label>
@@ -144,6 +145,9 @@ export default function CategoryDialog({
                                             category?.description ?? ''
                                         }
                                         className="border-input bg-background focus-visible:ring-ring w-full rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
+                                        placeholder={t(
+                                            'placeholder.category_about',
+                                        )}
                                     />
                                     <InputError message={errors.description} />
                                 </div>
@@ -208,7 +212,7 @@ export default function CategoryDialog({
                                 </legend>
 
                                 <div className="grid gap-4 sm:grid-cols-2">
-                                    <div className="grid gap-2">
+                                    <div className="grid content-start gap-2">
                                         <Label htmlFor="category-meta-title">
                                             {t('catalog.categories.meta_title')}
                                         </Label>
@@ -219,13 +223,16 @@ export default function CategoryDialog({
                                             defaultValue={
                                                 category?.meta_title ?? ''
                                             }
+                                            placeholder={t(
+                                                'placeholder.seo_title',
+                                            )}
                                         />
                                         <InputError
                                             message={errors.meta_title}
                                         />
                                     </div>
 
-                                    <div className="grid gap-2">
+                                    <div className="grid content-start gap-2">
                                         <Label htmlFor="category-meta-keywords">
                                             {t(
                                                 'catalog.categories.meta_keywords',
@@ -238,6 +245,9 @@ export default function CategoryDialog({
                                             defaultValue={
                                                 category?.meta_keywords ?? ''
                                             }
+                                            placeholder={t(
+                                                'placeholder.keywords',
+                                            )}
                                         />
                                         <InputError
                                             message={errors.meta_keywords}
@@ -259,6 +269,9 @@ export default function CategoryDialog({
                                                 category?.meta_description ?? ''
                                             }
                                             className="border-input bg-background focus-visible:ring-ring w-full rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
+                                            placeholder={t(
+                                                'placeholder.seo_description',
+                                            )}
                                         />
                                         <InputError
                                             message={errors.meta_description}
@@ -276,6 +289,9 @@ export default function CategoryDialog({
                                             defaultValue={
                                                 category?.image_alt ?? ''
                                             }
+                                            placeholder={t(
+                                                'placeholder.picture',
+                                            )}
                                         />
                                         <p className="text-muted-foreground text-xs">
                                             {t(

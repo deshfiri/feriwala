@@ -722,6 +722,7 @@ function DocumentReview({
                                 onChange={(event) =>
                                     setInternalNote(event.target.value)
                                 }
+                                placeholder={t('support.note_placeholder')}
                             />
                         </label>
                     </div>

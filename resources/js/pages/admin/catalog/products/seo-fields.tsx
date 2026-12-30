@@ -30,7 +30,7 @@ export default function SeoFields({ product, media, preview, errors }: Props) {
     return (
         <SectionCard
             title={t('catalog.seo.title')}
-            description={t('catalog.seo.description')}
+            info={t('catalog.seo.description')}
         >
             <div className="space-y-6">
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -46,6 +46,7 @@ export default function SeoFields({ product, media, preview, errors }: Props) {
                                 name="meta_title"
                                 maxLength={70}
                                 defaultValue={product?.meta_title ?? ''}
+                                placeholder={t('placeholder.seo_title')}
                             />
                         )}
                     </FormField>
@@ -64,6 +65,7 @@ export default function SeoFields({ product, media, preview, errors }: Props) {
                                 maxLength={200}
                                 className={controlClass}
                                 defaultValue={product?.meta_description ?? ''}
+                                placeholder={t('placeholder.seo_description')}
                             />
                         )}
                     </FormField>
@@ -79,13 +81,14 @@ export default function SeoFields({ product, media, preview, errors }: Props) {
                                 name="meta_keywords"
                                 maxLength={255}
                                 defaultValue={product?.meta_keywords ?? ''}
+                                placeholder={t('placeholder.keywords')}
                             />
                         )}
                     </FormField>
 
                     <FormField
                         label={t('catalog.seo.mpn')}
-                        hint={t('catalog.seo.mpn_help')}
+                        info={t('catalog.seo.mpn_help')}
                         error={errors.mpn}
                     >
                         {(field) => (
@@ -95,6 +98,9 @@ export default function SeoFields({ product, media, preview, errors }: Props) {
                                 maxLength={70}
                                 className="font-mono"
                                 defaultValue={product?.mpn ?? ''}
+                                placeholder={t('placeholder.example', {
+                                    value: 'AB-1234',
+                                })}
                             />
                         )}
                     </FormField>

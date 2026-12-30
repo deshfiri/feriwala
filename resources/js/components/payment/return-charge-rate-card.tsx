@@ -48,7 +48,6 @@ export default function ReturnChargeRateCard({
         <EditCard
             canEdit={canManage}
             title={t('delivery_outcome.rate.title')}
-            description={t('delivery_outcome.rate.description')}
             summary={[
                 {
                     label: t('delivery_outcome.rate.charge'),
@@ -113,6 +112,7 @@ export default function ReturnChargeRateCard({
                                     aria-invalid={
                                         errors.percent ? true : undefined
                                     }
+                                    placeholder="50"
                                 />
                                 <InputError message={errors.percent} />
                             </div>

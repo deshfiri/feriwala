@@ -6,9 +6,7 @@ return [
     'password_mode' => [
         'title' => 'First password',
         'link' => 'Email a setup link',
-        'link_help' => 'The owner chooses their own password from an expiring, single-use link.',
         'set' => 'Set a password now',
-        'set_help' => 'Type or generate one and hand it to the owner. No link is sent.',
     ],
     'link_sent' => 'A new password-setup link was sent. Any earlier link no longer works.',
     'link_revoked' => 'The password-setup link was revoked.',
@@ -23,7 +21,6 @@ return [
 
     'partner' => [
         'title' => 'Add Partner',
-        'description' => 'Register an account on someone\'s behalf. The owner sets their own password from an emailed link. If they cannot, you can set one for them from the account page.',
     ],
     'supplier' => [
         'title' => 'Add Vendor',
@@ -55,11 +52,11 @@ return [
         'not_verified' => 'Not verified',
         'confirm' => 'Confirm manually',
         'confirm_title' => 'Confirm on their behalf',
-        'confirm_help' => 'Use this to clear an onboarding lockout (a code that never arrives, a filtered link). It is recorded as staff-verified, with your name and reason, and the person is told.',
+        'confirm_help' => 'Recorded as staff-verified with your name and reason. The person is told.',
         'setup_title' => 'Password-setup link',
         'setup_help' => 'Sending a new link makes any earlier one stop working.',
         'password_title' => 'Set a password',
-        'password_help' => 'For an owner who cannot use the setup link. Give them this password and they can sign in with it. It replaces their current password, signs out remembered browsers, and is recorded with your name and reason (never the password itself).',
+        'password_help' => 'Replaces their current password and signs out remembered browsers. Recorded with your name and reason.',
     ],
     'tabs' => [
         'overview' => 'Overview',
@@ -72,7 +69,6 @@ return [
         'access' => 'Access & security',
         'activity' => 'Activity',
     ],
-    'notice' => 'Email and mobile start unverified. Verify, collect payment and activate afterwards from the account workspace.',
     'submit' => 'Create and send setup link',
     'submit_with_password' => 'Create with this password',
     'send_link' => 'Send setup link',

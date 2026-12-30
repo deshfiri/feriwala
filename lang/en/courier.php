@@ -54,7 +54,6 @@ return [
     'admin' => [
         'search' => 'Search by shipment, order or tracking number, or courier',
         'title' => 'Shipments',
-        'description' => 'Every shipment raised for an order, and the courier carrying it.',
         'caption' => 'Shipments',
         'back' => 'Back to shipments',
         'for_order' => 'For order :reference',
@@ -95,9 +94,7 @@ return [
         'filter_status' => 'Filter by status',
         'all_statuses' => 'All statuses',
         'no_matches' => 'No shipments match',
-        'no_matches_help' => 'Try a different status filter.',
         'empty' => 'No shipments yet',
-        'empty_help' => 'Shipments created from an order\'s ready-to-dispatch lines will appear here.',
 
         'create_action' => 'Record a parcel sent another way',
         'create_title' => 'Record a parcel for :reference',
@@ -132,7 +129,7 @@ return [
 
     'references' => [
         'title' => 'Courier references missing',
-        'description' => 'Copy them exactly from the courier\'s own merchant panel. A reference recorded here cannot be edited, and the courier is not contacted.',
+        'description' => 'Copy them exactly. A saved reference cannot be edited.',
         'consignment_id' => 'Consignment ID',
         'tracking_code' => 'Tracking code',
         'reason' => 'Where you read them',
@@ -152,9 +149,8 @@ return [
     // Settings → Couriers: each courier's account and the default one.
     'accounts' => [
         'title' => 'Couriers',
-        'subtitle' => 'Your account with each courier, and which one gets your parcels.',
         'default_title' => 'Default courier',
-        'default_hint' => 'When you press "Book courier" on an order, the parcel goes to this courier. Only a courier that is switched on with all its keys saved can be chosen.',
+        'default_hint' => '"Book courier" sends the parcel here. It must be on, with its keys saved.',
         'default_save' => 'Save default courier',
         'default_saved' => ':courier is now the default courier.',
         'default_not_ready' => ':courier cannot be the default yet: switch it on and save all its keys first.',
@@ -162,9 +158,9 @@ return [
         'incomplete' => 'Fill in every key before switching it on.',
         'enabled' => 'Use this courier',
         'sandbox' => 'Use the test system (sandbox)',
-        'sandbox_hint' => 'For trying things out with test keys. No real parcel is sent. Turn it off for real parcels.',
+        'sandbox_hint' => 'Test keys only. No real parcel is sent.',
         'optional' => 'optional',
-        'saved_value' => 'Saved. Leave empty to keep it.',
+        'saved_value' => 'Saved. Empty keeps it.',
         'test' => 'Test connection',
         'test_ok' => ':courier: the keys work.',
         'test_failed' => ':courier: :reason',
@@ -212,10 +208,10 @@ return [
             'sandbox' => 'Test system',
         ],
         'hints' => [
-            'steadfast' => 'From your Steadfast merchant panel → API: the API key and secret key.',
-            'pathao' => 'From your Pathao merchant panel → Developer API: the client ID and secret, your merchant login email and password, and your store ID. The same keys are used for the customer check.',
-            'redx' => 'From your RedX merchant panel → Developer API: the access token. The pickup store ID is optional; without it RedX uses your main store.',
-            'carrybee' => 'From your Carrybee developer area → API credentials: the client ID, client secret and client context, and your store ID.',
+            'steadfast' => 'Steadfast merchant panel → API: API key and secret key.',
+            'pathao' => 'Pathao merchant panel → Developer API: client ID and secret, merchant login email and password, and store ID. Also used for the customer check.',
+            'redx' => 'RedX merchant panel → Developer API: access token. Without a pickup store ID, RedX uses your main store.',
+            'carrybee' => 'Carrybee developer area → API credentials: client ID, client secret, client context and store ID.',
         ],
         'fields' => [
             'client_id' => 'Client ID',

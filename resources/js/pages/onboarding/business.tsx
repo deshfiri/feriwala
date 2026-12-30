@@ -148,6 +148,7 @@ export default function OnboardingBusiness({
                                 <Input
                                     {...props}
                                     name="name"
+                                    placeholder={t('placeholder.website')}
                                     autoComplete="organization"
                                     value={form.data.name}
                                     onChange={(event) =>
@@ -198,6 +199,7 @@ export default function OnboardingBusiness({
                                         type="email"
                                         name="email"
                                         autoComplete="email"
+                                        placeholder="email@example.com"
                                         value={form.data.email}
                                         onChange={(event) =>
                                             form.setData(
@@ -249,6 +251,9 @@ export default function OnboardingBusiness({
                                     <Input
                                         {...props}
                                         name="detailed_address"
+                                        placeholder={t(
+                                            'address.banij.detailed_placeholder',
+                                        )}
                                         value={form.data.detailed_address}
                                         onChange={(event) =>
                                             form.setData(

@@ -143,6 +143,11 @@ export default function CustomerHistoryActions({
                     value={note}
                     onChange={(event) => setNote(event.target.value)}
                     autoFocus
+                    placeholder={t(
+                        deciding === 'release'
+                            ? 'placeholder.note'
+                            : 'reasons.write',
+                    )}
                 />
                 {error && (
                     <p role="alert" className="text-danger text-sm">

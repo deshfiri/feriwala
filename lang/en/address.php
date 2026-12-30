@@ -16,16 +16,12 @@ return [
         'all_types' => 'All types',
         'no_match' => 'No addresses match',
         'title' => 'Addresses',
-        'description' => 'Your business and operational addresses.',
         'empty_title' => 'No addresses yet',
-        'empty_description' => 'Add a business or operational address to get started.',
     ],
 
     'supplier' => [
         'title' => 'Addresses',
-        'description' => 'Your registered, pickup and return addresses.',
         'empty_title' => 'No addresses yet',
-        'empty_description' => 'Add a registered, pickup or return address to get started.',
     ],
 
     'types' => [

@@ -8,7 +8,6 @@ return [
     'title' => 'Pending payables',
     'description' => 'What you owe Banij. It is taken from your wallet as money arrives, oldest first.',
     'admin_title' => 'Partner payables',
-    'admin_description' => 'What partners owe Banij, and how much has been recovered from their wallets.',
     'nav' => 'Payables',
 
     'totals' => [
@@ -62,11 +61,10 @@ return [
     'back_to_wallet' => 'Back to wallet',
     'summary_title' => 'Summary',
     'empty' => 'Nothing owed',
-    'empty_body' => 'Anything you owe Banij is listed here.',
     'empty_filtered' => 'No records match your filters.',
 
     'reason_title' => 'Why this is owed',
-    'reason_body' => 'The order sold for less than the wholesale price that applied when its profit was due. Banij paid the difference, so it is owed back.',
+    'reason_body' => 'Sold below the wholesale price, so Banij paid the difference.',
     'breakdown' => [
         'below_wholesale' => 'Below the wholesale price',
         'fees' => 'Cash on delivery or gateway charge',
@@ -130,7 +128,7 @@ return [
 
         'add_button' => 'Add due',
         'add_title' => 'Add a due',
-        'add_description' => 'It is taken from the partner\'s wallet now if there is money, and from money that arrives later until it is paid.',
+        'add_description' => 'Taken from the partner\'s wallet now, then from later money until it is paid.',
         'partner' => 'Partner',
         'partner_placeholder' => 'Choose a partner',
         'partners_loading' => 'Loading partners',
@@ -138,7 +136,6 @@ return [
         'reason' => 'Reason',
         'reason_help' => 'The partner sees this.',
         'staff_reference' => 'Reference',
-        'staff_reference_help' => 'Optional. An invoice or case number, for example.',
         'submit' => 'Add due',
 
         'errors' => [
@@ -154,10 +151,10 @@ return [
     'adjust' => [
         'button' => 'Adjust amount',
         'title' => 'Adjust amount',
-        'description' => 'Set what this payable should be. Paying more is taken from the wallet as money arrives; anything paid above the new amount goes back to the wallet.',
+        'description' => 'More is taken as money arrives. Anything overpaid goes back to the wallet.',
         'cancel_button' => 'Cancel payable',
         'cancel_title' => 'Cancel this payable',
-        'cancel_description' => 'Everything paid goes back to the wallet, nothing more is owed, and it cannot be adjusted again.',
+        'cancel_description' => 'Everything paid goes back to the wallet. It cannot be adjusted again.',
         'cancel_submit' => 'Cancel payable',
         'submit' => 'Adjust amount',
         'confirm' => 'Set this payable to :amount?',

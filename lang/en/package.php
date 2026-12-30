@@ -2,7 +2,6 @@
 
 return [
     'title' => 'Packages',
-    'description' => 'What Banij sells, and what each plan grants.',
     'nav' => 'Packages',
 
     'empty_title' => 'No packages yet',
@@ -12,7 +11,6 @@ return [
 
     'add' => 'Add package',
     'archived_heading' => 'Archived',
-    'archived_description' => 'Withdrawn plans, kept because subscriptions, payments and invoices still name them.',
 
     'state' => [
         'active' => 'On sale',
@@ -60,10 +58,9 @@ return [
         'pricing' => 'Pricing',
         'fee' => 'Package fee',
         'registration_fee' => 'Registration fee override',
-        'registration_fee_help' => 'Leave blank to use the global registration fee.',
         'renewal_fee' => 'Renewal fee',
         'minimum_price' => 'Minimum selling price',
-        'minimum_price_help' => 'No coupon takes the package below this. Until it is set, no coupon works on the package.',
+        'minimum_price_help' => 'Coupons never go below this. Until it is set, none works.',
         'renewal_frequency' => 'Renewal frequency',
         'grace_period_days' => 'Grace period (days)',
         'validity_days' => 'Validity (days)',
@@ -82,7 +79,6 @@ return [
         'features' => 'Entitlements',
         'features_help' => 'Leave a limit blank for unlimited. Zero means none at all.',
         'charges' => 'Service charges',
-        'charges_help' => 'Website setup, maintenance, domain and hosting.',
         'add_charge' => 'Add a charge',
         'remove_charge' => 'Remove',
         'charge_type' => 'Charge',
@@ -90,20 +86,18 @@ return [
         'charge_frequency' => 'Frequency',
 
         // The editor, as a side panel with the card beside it (D136).
-        'panel_description' => 'Everything a package grants and what its card says. Prices are in Taka.',
         'create' => 'Create package',
         'section_card' => 'Package card',
         'section_card_help' => 'What partners read when they choose a package.',
         'section_price' => 'Price',
         'section_length' => 'How long it lasts',
         'section_includes' => 'What it includes',
-        'section_includes_help' => 'Only settings Banij actually checks are here.',
         'section_more' => 'More settings',
         'short_description_en' => 'Short line (English)',
         'short_description_bn' => 'Short line (Bangla)',
         'badge' => 'Badge (English)',
         'badge_bn' => 'Badge (Bangla)',
-        'badge_help' => 'A word on top of the card, such as Best value. Leave it empty for none.',
+        'badge_help' => 'For example Best value. Empty for none.',
         'badge_suggestion' => 'Best value',
         'badge_suggestion_bn' => 'সেরা মূল্য',
         'use_suggestion' => 'Use “Best value”',
@@ -111,7 +105,7 @@ return [
         'builds_on_none' => 'No other package',
         'builds_on_help' => 'The card then starts its lines with “Everything in …, plus:”.',
         'lines' => 'Card lines',
-        'lines_help' => 'One thing the customer gets on each line. With no lines, the card shows lines made from the settings below.',
+        'lines_help' => 'One per line. Empty shows lines made from the settings below.',
         'line_en' => 'Line :number in English',
         'line_bn' => 'Line :number in Bangla',
         'add_line' => 'Add a line',
@@ -120,16 +114,16 @@ return [
         'move_down' => 'Move down',
         'remove_line' => 'Remove line',
         'lifetime' => 'Lifetime',
-        'lifetime_help' => 'Paid once and never ends. No renewal, no reminders.',
+        'lifetime_help' => 'Paid once and never ends.',
         'unlimited' => 'Unlimited',
         'limit_invalid' => 'Enter a whole number, 0 for none, or choose Unlimited.',
         'limit_needs_figure' => 'Enter a figure, 0 for none.',
         'section_services' => 'What Banij does for them',
-        'section_services_help' => 'Kept by Banij staff. Every account on this package is owed these.',
+        'section_services_help' => 'Provided by Banij staff',
         'no_end' => 'Never ends',
         'months' => 'Months',
         'preview' => 'Card preview',
-        'preview_help' => 'How partners see this card. The registration fee is added at checkout.',
+        'preview_help' => 'The registration fee is added at checkout.',
         'terms' => 'Terms on the card',
         'terms_help' => 'Shown at the bottom of the card, for example what happens after the free domain and hosting end.',
         'preview_name' => 'Package name',
@@ -163,7 +157,6 @@ return [
     'choose' => [
         'page_title' => 'Choose a package',
         'title' => 'Choose your package',
-        'help' => 'Pick the package that fits your business. You can move to a bigger one later.',
         'empty' => 'No packages are available right now. Please contact support.',
         'chosen' => 'Chosen',
         'payable_today' => 'payable today',
@@ -348,12 +341,11 @@ return [
 
     'renewal' => [
         'title' => 'Renew your package',
-        'description' => 'Carry on with the same plan for another term.',
         'action' => 'Renew',
         'line' => ':package package renewal',
         'summary' => 'What you are renewing',
         'starts' => 'New term starts',
-        'starts_help' => 'Your current term runs to the end. Renewing early costs you no days.',
+        'starts_help' => 'Renewing early costs you no days.',
         'runs_for' => 'Runs for :days days',
         'pay' => 'Pay and renew',
         'total' => 'Total payable',
@@ -384,14 +376,13 @@ return [
         'wallet_short' => 'Not enough in your wallet for all of it',
         'pay_wallet' => 'Pay :amount from wallet',
         'checkout_title' => 'Upgrade to :package',
-        'checkout_description' => 'Check your order, choose how to pay, and you are taken to pay securely.',
         'checkout_from' => 'From :current · applies straight away, yours for life',
         'choose_another' => 'Choose another package',
         'continue' => 'Upgrade to :package',
         'upgrade' => 'Upgrade package',
         'billing_address_needed' => 'Add your billing address before paying for a package change: every online payment is made with it.',
         'title' => 'Upgrade your package',
-        'description' => 'Move up to a bigger package. It applies straight away, and you pay only the difference.',
+        'description' => 'Applies straight away. You pay only the difference.',
         'action' => 'Change package',
         'line' => ':package package',
         'credit' => 'Credit for your current package',
@@ -413,7 +404,7 @@ return [
 
     'assign' => [
         'title' => 'Assign a package',
-        'description' => 'Give this account a plan without a sale. No payment is created.',
+        'description' => 'No payment is created.',
         'action' => 'Assign a package',
         'package' => 'Package',
         'reason' => 'Reason',
@@ -425,7 +416,7 @@ return [
 
         // An account still being set up (D109).
         'onboarding' => [
-            'description' => 'Choose the package this partner will be activated on. They will not be asked to choose one.',
+            'description' => 'They will not be asked to choose one.',
             'payment' => 'Payment',
             'payment_due' => 'Not paid',
             'payment_due_help' => 'The partner is asked to pay before going on.',
@@ -468,7 +459,6 @@ return [
         'description' => 'Your package features stop immediately — this does not run to the end of your term.',
         'refunds' => 'Anything already paid is not refunded automatically. Contact support if you believe a refund is due.',
         'reason' => 'Why are you cancelling?',
-        'reason_help' => 'Kept with your account record.',
         'confirm' => 'Cancel package',
         'done' => 'Your package has been cancelled.',
         'nothing_to_cancel' => 'You do not have an active package to cancel.',
@@ -491,7 +481,6 @@ return [
         'view' => 'View',
         'back' => 'Back to invoices',
         'empty_title' => 'No invoices yet',
-        'empty_description' => 'They appear here as soon as you are billed for anything.',
         'unpaid_note' => 'This invoice has not been paid, so it grants nothing yet.',
         'tax_line' => ':label on :net',
         'tax_included' => 'included in the prices above',
@@ -536,7 +525,6 @@ return [
         'print' => 'Print',
         'back' => 'Back to receipts',
         'empty' => 'No receipts yet',
-        'empty_help' => 'A receipt appears here as soon as a payment is confirmed.',
     ],
 
     /*

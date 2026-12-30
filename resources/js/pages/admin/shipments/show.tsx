@@ -342,7 +342,7 @@ export default function AdminShipmentShow({
                             {pendingAction &&
                                 t(`courier.admin.actions.${pendingAction}`)}
                         </DialogTitle>
-                        <DialogDescription>
+                        <DialogDescription className="sr-only">
                             {t('courier.admin.reason_description')}
                         </DialogDescription>
                     </DialogHeader>
@@ -437,6 +437,7 @@ function CourierReferencesForm({
                                     )
                                 }
                                 autoComplete="off"
+                                placeholder={t('placeholder.tracking')}
                             />
                         )}
                     </FormField>
@@ -457,6 +458,7 @@ function CourierReferencesForm({
                                     )
                                 }
                                 autoComplete="off"
+                                placeholder={t('placeholder.tracking')}
                             />
                         )}
                     </FormField>

@@ -218,6 +218,7 @@ export default function WebsiteCouponForm({
                     value={data.value}
                     onValue={(value) => setData('value', value)}
                     inputMode="decimal"
+                    placeholder={percent ? '10' : '0.00'}
                 />
                 {percent && (
                     <TextField

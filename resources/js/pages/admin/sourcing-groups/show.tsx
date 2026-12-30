@@ -160,6 +160,9 @@ export default function SourcingGroupShow({
                                                 name="name_en"
                                                 defaultValue={group.name_en}
                                                 required
+                                                placeholder={t(
+                                                    'placeholder.group',
+                                                )}
                                             />
                                         )}
                                     </FormField>
@@ -174,6 +177,9 @@ export default function SourcingGroupShow({
                                                 name="name_bn"
                                                 defaultValue={group.name_bn}
                                                 required
+                                                placeholder={t(
+                                                    'placeholder.group_bn',
+                                                )}
                                             />
                                         )}
                                     </FormField>
@@ -189,6 +195,9 @@ export default function SourcingGroupShow({
                                                 defaultValue={
                                                     group.description ?? ''
                                                 }
+                                                placeholder={t(
+                                                    'placeholder.purpose',
+                                                )}
                                             />
                                         )}
                                     </FormField>
@@ -462,7 +471,7 @@ export default function SourcingGroupShow({
                 <SectionTabPanel tab="variants" active={tab}>
                     <SectionCard
                         title={t('sourcing.tabs.variants')}
-                        description={t('sourcing.mappings.help')}
+                        info={t('sourcing.mappings.help')}
                     >
                         {mappings.length === 0 ? (
                             <p className="text-muted-foreground text-sm">

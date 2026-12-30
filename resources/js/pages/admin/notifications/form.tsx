@@ -449,6 +449,7 @@ export default function NotificationForm({
                                             ? true
                                             : undefined
                                     }
+                                    placeholder={t('placeholder.email_subject')}
                                 />
                                 <InputError
                                     message={form.errors.email_subject}
@@ -470,6 +471,7 @@ export default function NotificationForm({
                                         onChange={(html) =>
                                             form.setData('email_body', html)
                                         }
+                                        placeholder={t('placeholder.message')}
                                     />
                                     <InputError
                                         message={form.errors.email_body}
@@ -497,6 +499,7 @@ export default function NotificationForm({
                                 aria-invalid={
                                     form.errors.sms_body ? true : undefined
                                 }
+                                placeholder={t('placeholder.message')}
                             />
                             <p className="text-muted-foreground text-sm tabular-nums">
                                 {t('announcements.sms_counter', {

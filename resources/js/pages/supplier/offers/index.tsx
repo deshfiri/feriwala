@@ -168,10 +168,7 @@ export default function SupplierOffersIndex({
             {/* The page's gutters: it had none, so on a phone the title and
                 the list ran into the screen's edges. */}
             <PageContainer>
-                <PageHeader
-                    title={t('supplier.offers.title')}
-                    description={t('supplier.offers.rates_description')}
-                />
+                <PageHeader title={t('supplier.offers.title')} />
                 <RestrictionNotices
                     features={['price_modification', 'stock_management']}
                 />
@@ -188,7 +185,6 @@ export default function SupplierOffersIndex({
                         <ListEmptyState
                             icon={BookMarked}
                             title={t('supplier.offers.empty_title')}
-                            description={t('supplier.offers.empty_description')}
                         />
                     }
                 />

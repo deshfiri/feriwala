@@ -124,7 +124,7 @@ export default function VariantsSection({
     return (
         <SectionCard
             title={t('catalog.variants.title')}
-            description={t('catalog.variants.description')}
+            info={t('catalog.variants.description')}
             actions={
                 can.create && attributes.length > 0 ? (
                     <>
@@ -159,11 +159,6 @@ export default function VariantsSection({
                 <EmptyState
                     icon={Layers}
                     title={t('catalog.variants.no_attributes')}
-                    description={t(
-                        can.create
-                            ? 'catalog.variants.no_attributes_help'
-                            : 'catalog.variants.no_attributes_help_read_only',
-                    )}
                     action={
                         <Button variant="outline" size="sm" asChild>
                             <Link href={attributesIndex()}>
@@ -173,15 +168,7 @@ export default function VariantsSection({
                     }
                 />
             ) : variants.length === 0 ? (
-                <EmptyState
-                    icon={Layers}
-                    title={t('catalog.variants.empty')}
-                    description={t(
-                        can.create
-                            ? 'catalog.variants.empty_help'
-                            : 'catalog.variants.empty_help_read_only',
-                    )}
-                />
+                <EmptyState icon={Layers} title={t('catalog.variants.empty')} />
             ) : (
                 <ul className="grid gap-3 p-5 sm:grid-cols-2 xl:grid-cols-3">
                     {variants.map((variant) => (
@@ -548,7 +535,7 @@ function VariantDialog({
                               })
                             : t('catalog.variants.add_title')}
                     </DialogTitle>
-                    <DialogDescription>
+                    <DialogDescription className="sr-only">
                         {t('catalog.variants.description')}
                     </DialogDescription>
                 </DialogHeader>
@@ -650,6 +637,10 @@ function VariantDialog({
                                             maxLength={64}
                                             className="font-mono uppercase"
                                             defaultValue={variant?.sku ?? ''}
+                                            placeholder={t(
+                                                'placeholder.example',
+                                                { value: 'A1B2C3D4E' },
+                                            )}
                                         />
                                     )}
                                 </FormField>
@@ -667,6 +658,10 @@ function VariantDialog({
                                             defaultValue={
                                                 variant?.barcode ?? ''
                                             }
+                                            placeholder={t(
+                                                'placeholder.example',
+                                                { value: '8941100500019' },
+                                            )}
                                         />
                                     )}
                                 </FormField>

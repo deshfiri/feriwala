@@ -212,14 +212,12 @@ export default function AdminReservations({
             <PageContainer>
                 <PageHeader
                     title={t('inventory.reservations.title')}
-                    description={t('inventory.reservations.description')}
+                    info={t('inventory.reservations.description')}
                 />
 
                 <SectionCard
                     title={t('inventory.reservations.windows_title')}
-                    description={t(
-                        'inventory.reservations.windows_description',
-                    )}
+                    info={t('inventory.reservations.windows_description')}
                 >
                     {can.override ? (
                         <Form
@@ -229,7 +227,7 @@ export default function AdminReservations({
                         >
                             {({ errors, processing }) => (
                                 <>
-                                    <div className="grid gap-2">
+                                    <div className="grid content-start gap-2">
                                         <Label htmlFor="window-online">
                                             {t(
                                                 'inventory.reservations.online_minutes',
@@ -246,6 +244,9 @@ export default function AdminReservations({
                                             defaultValue={
                                                 windows.online_minutes
                                             }
+                                            placeholder={windows.online_bounds.join(
+                                                '–',
+                                            )}
                                         />
                                         <p className="text-muted-foreground text-xs">
                                             {t(
@@ -265,7 +266,7 @@ export default function AdminReservations({
                                         />
                                     </div>
 
-                                    <div className="grid gap-2">
+                                    <div className="grid content-start gap-2">
                                         <Label htmlFor="window-cod">
                                             {t(
                                                 'inventory.reservations.cod_hours',
@@ -280,6 +281,9 @@ export default function AdminReservations({
                                             step={1}
                                             required
                                             defaultValue={windows.cod_hours}
+                                            placeholder={windows.cod_bounds.join(
+                                                '–',
+                                            )}
                                         />
                                         <p className="text-muted-foreground text-xs">
                                             {t(
@@ -346,7 +350,7 @@ export default function AdminReservations({
                         >
                             {({ errors, processing }) => (
                                 <>
-                                    <div className="grid gap-2">
+                                    <div className="grid content-start gap-2">
                                         <Label htmlFor="stock-enforced">
                                             {t(
                                                 'inventory.reservations.enforcement_label',
@@ -373,7 +377,7 @@ export default function AdminReservations({
                                         <InputError message={errors.enforced} />
                                     </div>
 
-                                    <div className="grid gap-2">
+                                    <div className="grid content-start gap-2">
                                         <Label htmlFor="stock-enforced-reason">
                                             {t('inventory.reservations.reason')}
                                         </Label>
@@ -513,11 +517,6 @@ export default function AdminReservations({
                                 filtered
                                     ? 'inventory.reservations.no_matches'
                                     : 'inventory.reservations.empty',
-                            )}
-                            description={t(
-                                filtered
-                                    ? 'inventory.reservations.no_matches_help'
-                                    : 'inventory.reservations.empty_help',
                             )}
                         />
                     }

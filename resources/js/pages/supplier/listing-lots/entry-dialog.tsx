@@ -218,6 +218,7 @@ export default function ListingLotEntryDialog({
                                         )
                                     }
                                     required
+                                    placeholder={t('placeholder.product')}
                                 />
                             )}
                         </FormField>
@@ -237,6 +238,9 @@ export default function ListingLotEntryDialog({
                                             e.target.value,
                                         )
                                     }
+                                    placeholder={t(
+                                        'placeholder.product_description',
+                                    )}
                                 />
                             )}
                         </FormField>
@@ -285,6 +289,7 @@ export default function ListingLotEntryDialog({
                                             e.target.value,
                                         )
                                     }
+                                    placeholder={t('placeholder.category')}
                                 />
                             )}
                         </FormField>
@@ -330,6 +335,7 @@ export default function ListingLotEntryDialog({
                                             e.target.value,
                                         )
                                     }
+                                    placeholder={t('placeholder.brand')}
                                 />
                             )}
                         </FormField>
@@ -349,6 +355,7 @@ export default function ListingLotEntryDialog({
                                             e.target.value,
                                         )
                                     }
+                                    placeholder={t('placeholder.reviewer_note')}
                                 />
                             )}
                         </FormField>
@@ -411,6 +418,9 @@ export default function ListingLotEntryDialog({
                                                         e.target.value,
                                                     )
                                                 }
+                                                placeholder={t(
+                                                    'placeholder.variation',
+                                                )}
                                             />
                                         )}
                                     </FormField>
@@ -435,6 +445,10 @@ export default function ListingLotEntryDialog({
                                                     )
                                                 }
                                                 required
+                                                placeholder={t(
+                                                    'placeholder.example',
+                                                    { value: 'PNJ-RED-XL' },
+                                                )}
                                             />
                                         )}
                                     </FormField>
@@ -460,6 +474,7 @@ export default function ListingLotEntryDialog({
                                                     )
                                                 }
                                                 required
+                                                placeholder="0.00"
                                             />
                                         )}
                                     </FormField>
@@ -528,6 +543,7 @@ export default function ListingLotEntryDialog({
                                                             e.target.value,
                                                         )
                                                     }
+                                                    placeholder="0"
                                                 />
                                             )}
                                         </FormField>
@@ -562,6 +578,9 @@ export default function ListingLotEntryDialog({
                                                                 e.target.value,
                                                             )
                                                         }
+                                                        placeholder={t(
+                                                            'placeholder.no_limit',
+                                                        )}
                                                     />
                                                 )}
                                             </FormField>
@@ -588,6 +607,10 @@ export default function ListingLotEntryDialog({
                                                                 e.target.value,
                                                             )
                                                         }
+                                                        placeholder={t(
+                                                            'placeholder.example',
+                                                            { value: '3' },
+                                                        )}
                                                     />
                                                 )}
                                             </FormField>
@@ -644,6 +667,10 @@ export default function ListingLotEntryDialog({
                                                         e.target.value,
                                                     )
                                                 }
+                                                placeholder={t(
+                                                    'placeholder.example',
+                                                    { value: '10' },
+                                                )}
                                             />
                                         )}
                                     </FormField>
@@ -664,6 +691,9 @@ export default function ListingLotEntryDialog({
                                                         e.target.value,
                                                     )
                                                 }
+                                                placeholder={t(
+                                                    'placeholder.warranty',
+                                                )}
                                             />
                                         )}
                                     </FormField>
@@ -687,6 +717,9 @@ export default function ListingLotEntryDialog({
                                                         e.target.value,
                                                     )
                                                 }
+                                                placeholder={t(
+                                                    'placeholder.return_terms',
+                                                )}
                                             />
                                         )}
                                     </FormField>

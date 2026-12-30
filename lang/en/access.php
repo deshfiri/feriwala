@@ -8,7 +8,6 @@ return [
      */
     'roles' => [
         'title' => 'Roles & permissions',
-        'intro' => 'The platform\'s fixed set of roles, plus any custom role your organisation has created.',
         'back' => 'Back to roles',
         'protected' => 'Protected',
         'custom' => 'Custom',
@@ -23,12 +22,11 @@ return [
         'manage_permissions' => 'Permission catalogue',
 
         'create' => 'Create role',
-        'create_description' => 'A custom role your organisation controls — name it, describe it, and choose which permissions it carries.',
         'name' => 'Name',
-        'name_help' => 'Lowercase letters, numbers and underscores only, e.g. "regional_manager".',
+        'name_help' => 'Lowercase letters, numbers and _ only',
         'description' => 'Description',
         'reason' => 'Reason',
-        'reason_help' => 'Recorded in the audit trail. Not shown to anyone holding the role.',
+        'reason_help' => 'Not shown to anyone holding the role.',
         'submit' => 'Save',
         'created' => 'Role created.',
         'updated' => 'Role updated.',
@@ -49,7 +47,7 @@ return [
         // A Super Admin choosing a fixed role's permissions.
         'customized_pill' => 'Customised',
         'customize_title' => 'Choose permissions',
-        'customize_description' => 'Tick what this role may do. Everyone holding it gets the change straight away. Deploys keep your choice until you reset it.',
+        'customize_description' => 'Everyone holding it gets the change straight away. Deploys keep your choice until you reset it.',
         'customize_notice' => 'This role\'s permissions were changed by a Super Admin and differ from the platform default.',
         'customize_submit' => 'Save permissions',
         'customized' => 'Role permissions saved.',
@@ -62,7 +60,7 @@ return [
         // The role page (D105): figures, the permissions as text, and the panel they are changed in.
         'edit_details' => 'Edit name and description',
         'edit_permissions_button' => 'Edit permissions',
-        'panel_description' => 'Tick what this role may do. Everyone holding it gets the change straight away.',
+        'panel_description' => 'Everyone holding it gets the change straight away.',
         'find_permission' => 'Find a permission or area',
         'show_allowed' => 'Allowed',
         'show_all' => 'All',
@@ -90,7 +88,6 @@ return [
      */
     'permissions' => [
         'title' => 'Permission catalogue',
-        'intro' => 'Every permission the platform knows about, and which roles carry it.',
         'search_placeholder' => 'Search by name or description',
         'filters' => [
             'module' => 'Module',
@@ -116,12 +113,11 @@ return [
         'roles_count' => ':count roles',
 
         'create' => 'Create permission',
-        'create_description' => 'A custom permission for future use. Creating it does not protect anything by itself — that still needs a code change.',
+        'create_description' => 'It protects nothing by itself: that needs a code change.',
         'name' => 'Name',
         'name_help' => 'Lowercase, dot-separated, e.g. "reporting.export_custom".',
         'description' => 'Description',
         'reason' => 'Reason',
-        'reason_help' => 'Recorded in the audit trail.',
         'submit' => 'Save',
         'created' => 'Permission created.',
 
@@ -135,7 +131,6 @@ return [
         'archived' => 'Permission archived.',
 
         'empty_title' => 'No permissions match',
-        'empty_description' => 'Try a different search or filter.',
     ],
 
     'staff' => [
@@ -143,7 +138,7 @@ return [
         'description' => 'Everyone who administers Banij, and the role each one holds.',
         'search_placeholder' => 'Search by name or email',
         'empty_title' => 'No platform staff yet',
-        'empty_description' => 'A platform staff login has no business account (D23).',
+        'empty_description' => 'Platform staff have no business account.',
         'columns' => [
             'name' => 'Name',
             'role' => 'Role',
@@ -166,10 +161,9 @@ return [
         'resend_invite' => 'Resend invite',
         'invite_resent' => 'Invitation resent.',
         'sign_in_method' => 'How will they sign in?',
-        'sign_in_invite' => 'Email them a link to set their own password',
-        'sign_in_invite_help' => 'Recommended. You never see their password.',
-        'sign_in_password' => 'Set a password for them now',
-        'sign_in_password_help' => 'For when email may not arrive. Give them the password privately; they sign in at :address, and can change it under Settings → Security.',
+        'sign_in_invite' => 'Email a setup link',
+        'sign_in_password' => 'Set a password now',
+        'sign_in_password_help' => 'Give it to them privately. They sign in at :address.',
         'password' => 'Password',
         'password_confirmation' => 'Confirm password',
         'create' => 'Create staff',
@@ -178,7 +172,7 @@ return [
         'manage_roles' => 'Roles',
         'roles' => 'Roles',
         'reason' => 'Reason',
-        'reason_help' => 'Recorded in the audit trail. Not shown to the person.',
+        'reason_help' => 'Not shown to the person.',
         'submit' => 'Save',
         'first_role' => 'Roles saved. This is their first staff role, so they have been signed out and now sign in at :address.',
         'roles_updated' => 'Roles updated.',
@@ -202,7 +196,7 @@ return [
         'password_hidden' => 'Set, hidden',
         'change_password' => 'Change password',
         'change_password_title' => 'Set a new password',
-        'change_password_description' => 'They are signed out everywhere and sign in again with this password. Give it to them privately; they are told by email it was changed.',
+        'change_password_description' => 'They are signed out everywhere and told by email. Give them the password privately.',
         'new_password' => 'New password',
         'delete' => 'Delete staff member',
         'delete_title' => 'Delete :name?',
@@ -237,7 +231,7 @@ return [
         'note' => 'Note (optional)',
         'reject_reason' => 'Why are you rejecting it?',
         'withdraw_reason' => 'Why are you withdrawing it?',
-        'approve_help' => 'Approving makes the change straight away. You will be asked for your password first.',
+        'approve_help' => 'Approving makes the change straight away.',
         'change' => [
             'suspend' => 'Suspend your sign-in',
             'deactivate' => 'Permanently close your sign-in',

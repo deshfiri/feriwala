@@ -343,6 +343,7 @@ export default function AdminReturn({
                                                                             line.quantity
                                                                         }
                                                                         className="w-28"
+                                                                        placeholder="0"
                                                                     />
                                                                 )}
                                                             </FormField>
@@ -509,7 +510,9 @@ export default function AdminReturn({
                                                                     value=""
                                                                     disabled
                                                                 >
-                                                                    —
+                                                                    {t(
+                                                                        'common.actions.select',
+                                                                    )}
                                                                 </option>
                                                                 {dispositions.map(
                                                                     (value) => (
@@ -547,6 +550,9 @@ export default function AdminReturn({
                                                         rows={2}
                                                         maxLength={1000}
                                                         className={controlClass}
+                                                        placeholder={t(
+                                                            'support.note_placeholder',
+                                                        )}
                                                     />
                                                 )}
                                             </FormField>
@@ -818,6 +824,9 @@ export default function AdminReturn({
                                                                     className={
                                                                         controlClass
                                                                     }
+                                                                    placeholder={t(
+                                                                        'reasons.write',
+                                                                    )}
                                                                 />
                                                             )}
                                                         </FormField>
@@ -921,6 +930,9 @@ export default function AdminReturn({
                                                             className={
                                                                 controlClass
                                                             }
+                                                            placeholder={t(
+                                                                'placeholder.given_back',
+                                                            )}
                                                         />
                                                     )}
                                                 </FormField>

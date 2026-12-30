@@ -65,9 +65,6 @@ export default function SupplierNotifications({
                         <EmptyState
                             icon={Bell}
                             title={t('supplier.notifications.empty_title')}
-                            description={t(
-                                'supplier.notifications.empty_description',
-                            )}
                         />
                     </SectionCard>
                 ) : (

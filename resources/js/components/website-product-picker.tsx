@@ -111,7 +111,7 @@ export default function WebsiteProductPicker({
                     <SheetTitle>
                         {t('website.products.picker_title')}
                     </SheetTitle>
-                    <SheetDescription>
+                    <SheetDescription className="sr-only">
                         {t('website.products.picker_hint')}
                     </SheetDescription>
                 </SheetHeader>

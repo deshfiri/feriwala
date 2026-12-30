@@ -27,7 +27,7 @@ export default function SupplierMobileVerification({
                     description={mobile}
                 />
 
-                <SectionCard title={t('supplier.verification.mobile')}>
+                <SectionCard>
                     {mobileVerified ? (
                         <p className="text-sm font-medium text-green-600">
                             {t('supplier.verification.verified')}
@@ -82,6 +82,9 @@ export default function SupplierMobileVerification({
                                                     autoComplete="one-time-code"
                                                     maxLength={6}
                                                     required
+                                                    placeholder={t(
+                                                        'placeholder.code',
+                                                    )}
                                                 />
                                             )}
                                         </FormField>

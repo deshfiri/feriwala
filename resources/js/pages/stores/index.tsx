@@ -112,10 +112,7 @@ export default function StoresIndex({ stores }: Props) {
             <Head title={t('stores.title')} />
 
             <PageContainer>
-                <PageHeader
-                    title={t('stores.title')}
-                    description={t('stores.description')}
-                />
+                <PageHeader title={t('stores.title')} />
 
                 <Notice tone="neutral">{t('stores.retired_notice')}</Notice>
 

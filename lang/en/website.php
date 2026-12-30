@@ -4,7 +4,6 @@ return [
 
     'title' => 'My websites',
     'admin_title' => 'Partner websites',
-    'admin_subtitle' => 'Every dedicated storefront on the platform.',
 
     'statuses' => [
         'setup_pending' => 'Setup pending',
@@ -53,7 +52,7 @@ return [
 
     'index' => [
         'empty_title' => 'No websites yet',
-        'empty_body' => 'A dedicated website is a public shop of your own, stocked from the Banij catalogue. Banij sets it up for you when your package includes one.',
+        'empty_body' => 'Banij sets one up when your package includes it.',
         'contact' => 'Contact',
         'setup_pending_title' => 'Website setup pending',
         'setup_pending_body' => 'Our team is setting up your website. You will be able to manage your website once the setup is complete.',
@@ -66,7 +65,7 @@ return [
         'allowance_unlimited' => ':used open',
         'outstanding' => ':count charge(s) to pay',
         'other_websites' => 'Other websites',
-        'other_websites_hint' => 'Websites on this account that are not tied to a package purchase.',
+        'other_websites_hint' => 'Not tied to a package',
     ],
 
     /*
@@ -78,7 +77,7 @@ return [
         'renew_hint' => 'Contact Banij to renew your domain and hosting before they expire.',
         'no_date' => 'Not set up yet',
         'section_title' => 'Your package websites',
-        'section_hint' => 'Every package that includes a website gives you one here. Domain and hosting time counts from the day your package purchase was confirmed.',
+        'section_hint' => 'Domain and hosting time counts from your package purchase.',
         'website_address' => 'Website address',
         'domain_name' => 'Domain name',
         'package' => 'Package',
@@ -101,7 +100,7 @@ return [
 
     'create' => [
         'name' => 'Website name',
-        'name_hint' => 'What your customers will see at the top of the shop.',
+        'name_hint' => 'Shown at the top of the shop.',
     ],
 
     'show' => [
@@ -176,7 +175,7 @@ return [
         'promotional_price' => 'Promotional price (BDT)',
         'promotion_starts_at' => 'Promotion starts',
         'promotion_ends_at' => 'Promotion ends',
-        'promotion_window_help' => 'Leave both empty to run the promotion until you remove it.',
+        'promotion_window_help' => 'Empty runs it until you remove it.',
         'promotion_scheduled' => 'Scheduled',
         'promotion_ended' => 'Ended',
         'promo_title' => 'Promotional title',
@@ -200,12 +199,12 @@ return [
 
     'pricing' => [
         'title' => 'Website pricing rules',
-        'description' => 'What partners may charge for what they sell. Rules are opened and closed, never edited.',
+        'description' => 'Rules are opened and closed, never edited.',
         'open_title' => 'Open a rule',
-        'open_hint' => 'A rule naming a product and a package wins over one naming only a product, then only a package, then the global rule.',
+        'open_hint' => 'Product with package wins, then product, then package, then the global rule.',
         'open_rule' => 'Open the rule',
         'product' => 'Product identifier',
-        'product_hint' => 'Leave empty for every product.',
+        'product_hint' => 'Empty is every product.',
         'package' => 'Package',
         'every_product' => 'Every product',
         'every_package' => 'Every package',
@@ -235,7 +234,7 @@ return [
 
     'orders' => [
         'title' => 'Website orders',
-        'description' => 'Orders customers placed on :website.',
+        'description' => ':website',
         'search' => 'Order, storefront reference or customer',
         'placed' => 'Placed',
         'reference' => 'Order',
@@ -248,7 +247,6 @@ return [
         'total' => 'Total',
         'open' => 'Open',
         'empty' => 'No orders yet',
-        'empty_help' => 'Orders your customers place on this website appear here.',
         'items' => 'What was bought',
         'stock' => 'Stock',
         'held_until' => 'held until :time',
@@ -258,7 +256,7 @@ return [
         'timeline' => 'What happened',
         'cancel' => 'Cancel this order',
         'cancel_title' => 'Cancel before payment',
-        'cancel_hint' => 'The stock held for it is released and the website is told. An order that has been paid is refunded, not cancelled.',
+        'cancel_hint' => 'Its stock is released. A paid order is refunded, not cancelled.',
         'cancel_confirm' => 'Yes, cancel it',
         'keep' => 'Keep it',
         'payment_methods' => [
@@ -272,7 +270,7 @@ return [
          */
         'confirmation' => [
             'title' => 'Customer confirmation',
-            'hint' => 'This order is paid on delivery, so the customer confirms it with a code sent to their own number. The code is not shown to anyone.',
+            'hint' => 'The customer confirms with a code sent to their number.',
             'state' => 'Confirmation',
             'expires' => 'Confirm before',
             'code' => 'Code',
@@ -377,7 +375,7 @@ return [
         'status' => 'Status',
         'request_id' => 'Request identifier',
         'webhook_title' => 'Webhook',
-        'webhook_hint' => 'Where Banij tells your storefront that products, prices or stock changed. One HTTPS address per website; every delivery is signed.',
+        'webhook_hint' => 'Where Banij tells your storefront that products, prices or stock changed. HTTPS only.',
         'webhook_url' => 'Endpoint address',
         'webhook_save' => 'Save the address',
         'generate' => 'Generate webhook secret',
@@ -420,8 +418,8 @@ return [
 
     'credentials' => [
         'title' => 'Storefront API credentials',
-        'hint' => 'Credentials this storefront uses to call the ERP. Issued here and entered into the storefront installation by hand; nothing is sent to it.',
-        'issue_hint' => 'Choose the scopes explicitly. The secret is shown once, in a dialog, and never again.',
+        'hint' => 'This storefront uses these to reach Banij. Copy them into the storefront by hand.',
+        'issue_hint' => 'The secret is shown once and never again.',
         'none_help' => 'The storefront cannot connect until a credential is issued and configured on it.',
         'presets_title' => 'Start from',
         'presets' => [
@@ -562,7 +560,6 @@ return [
 
     'design' => [
         'no_picture' => 'No picture yet',
-        'subtitle' => 'How your shop looks. Changes show on your website after you save.',
         'images' => 'Logo and icon',
         'colours' => 'Style and colours',
         'preview' => 'Preview',
@@ -571,7 +568,6 @@ return [
     ],
     'pages' => [
         'integration' => 'How your storefront is linked to the Banij hub, and its storefront version.',
-        'marketing' => 'Join your shop to Google, Meta and TikTok. Turn on only what you use.',
         'marketing_google' => 'Google Analytics, Google Ads and product listings',
         'marketing_meta' => 'Facebook and Instagram ads',
         'marketing_tiktok' => 'TikTok ads',
@@ -596,11 +592,9 @@ return [
         'all_states' => 'All statuses',
         'no_match' => 'No coupons match',
         'title' => 'Coupons',
-        'subtitle' => 'Discount codes your customers can use at your website\'s checkout.',
         'link' => 'Coupons',
         'profit_note' => 'The discount comes out of your profit. If a coupon would make a sale lose money, or go below a product\'s minimum price, the checkout does not accept it on that order.',
         'empty' => 'No coupons yet',
-        'empty_help' => 'Make your first coupon to give your customers a discount.',
         'add' => 'New coupon',
         'edit' => 'Edit coupon',
         'save' => 'Save coupon',
@@ -688,9 +682,9 @@ return [
     ],
 
     'slides' => [
-        'link_hint' => 'Where the slide goes when clicked: a page on your shop (starting with /) or an https:// address. Leave empty for a plain picture.',
+        'link_hint' => 'A page on your shop (/…) or an https:// address.',
         'title' => 'Home page slider',
-        'hint' => 'Pictures that take turns at the top of your home page, in this order. Make each one :width × :height pixels: your shop fits it to phones by itself. JPEG, PNG or WebP, up to :size MB each, :limit pictures at most.',
+        'hint' => ':width × :height px. JPEG, PNG or WebP, up to :size MB each, :limit at most.',
         'wrong_size' => 'This picture is :width × :height. Use :want_width × :want_height, or its edges will be cut off.',
         'list' => 'Slides',
         'empty' => 'No slides yet: the storefront shows its banner.',
@@ -709,7 +703,7 @@ return [
         'image' => 'Picture (:width × :height)',
         'replace_image' => 'Replace the picture (optional)',
         'caption' => 'Caption (optional)',
-        'caption_hint' => 'Not drawn on the picture: read out to customers who use a screen reader.',
+        'caption_hint' => 'Read out by screen readers.',
         'link' => 'Link (optional)',
     ],
 
@@ -717,7 +711,7 @@ return [
         'favicon' => 'Favicon',
         'favicon_alt' => 'The browser-tab icon for :website',
         'social_title' => 'Social media',
-        'social_hint' => 'Links shown as icons in your storefront\'s footer. Full https:// addresses; WhatsApp also takes a mobile number.',
+        'social_hint' => 'Icons in your storefront\'s footer. Full https:// addresses; WhatsApp also takes a mobile number.',
         'social_networks' => [
             'facebook' => 'Facebook',
             'messenger' => 'Messenger',
@@ -768,14 +762,13 @@ return [
      */
     'edit' => [
         'details_title' => 'Website details',
-        'details_hint' => 'Correct the website’s address and maintenance message.',
         'domain' => 'Domain',
-        'domain_hint' => 'The website’s own address, such as myshop.com. Leave it empty to serve only on the platform’s own address.',
+        'domain_hint' => 'Empty uses the platform\'s own address.',
         'expires_at' => 'Expires',
         'maintenance_message' => 'Maintenance message',
         'save_details' => 'Save details',
         'edit' => 'Edit',
-        'domain_warning' => 'Changing the name starts proof of ownership again and takes it off the storefront until it is verified and activated.',
+        'domain_warning' => 'A new name is off the storefront until its ownership is verified again.',
         'auto_renew' => 'Renews automatically',
         'save_domain' => 'Save domain',
         'save_hosting' => 'Save hosting',
@@ -847,11 +840,11 @@ return [
         'routing_suspend_reason' => 'Why it is being taken off',
         'new_website' => 'New website for a partner',
         'create_title' => 'New website for a partner',
-        'create_hint' => 'Created exactly as if the partner had asked: their package limit applies, and the setup, domain and hosting charges are raised against their wallet.',
+        'create_hint' => 'The package limit applies. Setup, domain and hosting are charged to the partner\'s wallet.',
         'partner' => 'Partner',
         'choose_partner' => 'Choose a partner…',
         'domain' => 'Domain',
-        'domain_field_hint' => 'The partner’s own domain, such as myshop.com. Taken as typed — nothing is checked.',
+        'domain_field_hint' => 'The partner\'s own domain, such as myshop.com. It is not checked.',
         'create_submit' => 'Create the website',
         'delete_title' => 'Delete this website',
         'delete_hint' => 'The storefront stops and its slot is freed. Orders and history are kept. This cannot be undone.',
@@ -909,7 +902,7 @@ return [
     'connect' => [
         'state_connected' => 'Connected',
         'state_not_connected' => 'Not connected',
-        'connected_hint' => 'This store is connected. Staff can issue a new token or disconnect it here.',
+        'connected_hint' => 'This store is connected.',
         'last_used' => 'Last used',
         'webhook' => 'Webhook',
         'webhook_none' => 'None registered',
@@ -923,9 +916,9 @@ return [
         'keys_title' => 'Keys and webhook',
         'advanced_hint' => 'credentials, scopes and webhook',
         'title' => 'Connect the store',
-        'hint' => 'Give the storefront\'s address. You get a Store ID and a token; put them, with the ERP address, in the storefront\'s .env and it is connected.',
+        'hint' => 'Enter the address, then put the Store ID, token and ERP address in the storefront\'s .env.',
         'address' => 'Store address',
-        'address_hint' => 'Any domain, with or without a subdomain: yourshop.com, www.yourshop.com or shop.example.com. A full URL such as https://yourshop.com/ works too. On a developer machine, a local address such as http://127.0.0.1:8001 is accepted as it is.',
+        'address_hint' => 'For example yourshop.com or shop.example.com',
         'domain_taken_by' => 'That domain is already used by the website “:website”. Remove it there first, or connect that website instead.',
         'submit' => 'Connect store',
         'done_title' => 'Store connected',
@@ -1125,10 +1118,8 @@ return [
         'column_status' => 'Status',
         'read_state' => 'Read',
         'title' => 'Customer messages',
-        'subtitle' => 'What customers sent from your storefront\'s contact page.',
         'unread' => ':count unread',
         'empty' => 'No messages yet',
-        'empty_help' => 'Messages customers send from your storefront\'s contact page appear here.',
         'from' => 'From',
         'reply' => 'Reply by email',
         'call' => 'Call',
@@ -1145,7 +1136,7 @@ return [
     'storefront_policies' => [
         'title' => 'Storefront policies',
         'subtitle' => 'One wording for every website. What you save here appears on all storefronts at once.',
-        'hint' => 'Format with the toolbar: headings, bold, lists and links. Write :shop for the shop\'s name and :contact for its email and phone — each storefront fills in its own. Leave a page empty to show the storefront\'s standard wording.',
+        'hint' => 'Write :shop for the shop\'s name and :contact for its email and phone. An empty page shows the standard wording.',
         'privacy_policy' => 'Privacy policy',
         'terms_of_service' => 'Terms of service',
         'delivery_return_policy' => 'Delivery & return policy',

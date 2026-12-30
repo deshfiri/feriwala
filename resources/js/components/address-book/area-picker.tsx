@@ -216,7 +216,9 @@ export default function AreaPicker({
                         openSignal={openDistrict}
                         loading={districts === null}
                         placeholder={
-                            compact ? undefined : t('address.select.district')
+                            compact
+                                ? t('placeholder.pick')
+                                : t('address.select.district')
                         }
                         options={(districts ?? []).map((one) => ({
                             id: one.id,
@@ -256,7 +258,7 @@ export default function AreaPicker({
                         invalid={error !== undefined}
                         placeholder={
                             compact
-                                ? undefined
+                                ? t('placeholder.pick')
                                 : t(
                                       district === ''
                                           ? 'address.select.district_first'

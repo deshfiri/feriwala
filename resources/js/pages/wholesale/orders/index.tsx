@@ -30,16 +30,12 @@ export default function WholesaleOrders({ orders }: Props) {
             <Head title={title} />
 
             <PageContainer>
-                <PageHeader
-                    title={title}
-                    description={t('orders.description')}
-                />
+                <PageHeader title={title} />
 
                 {orders.data.length === 0 ? (
                     <EmptyState
                         icon={PackageOpen}
                         title={t('orders.empty')}
-                        description={t('orders.empty_help')}
                         action={
                             <Button asChild>
                                 <Link href={wholesaleCatalogue()}>

@@ -33,6 +33,7 @@ export const useCloseCard = () => useContext(CloseContext);
 export default function EditCard({
     title,
     description,
+    info,
     badge,
     summary = [],
     canEdit = true,
@@ -49,6 +50,8 @@ export default function EditCard({
     title: string;
     /** Shown while editing only, so a saved card stays clean. */
     description?: string;
+    /** A rule of these settings, behind a mark beside the title while editing. */
+    info?: string;
     badge?: ReactNode;
     summary?: (SummaryItem | false | null | undefined)[];
     canEdit?: boolean;
@@ -93,6 +96,7 @@ export default function EditCard({
         <SectionCard
             title={title}
             description={open ? description : undefined}
+            info={open ? info : undefined}
             headingLevel={headingLevel}
             className={className}
             contentClassName={cn(!showsBody && 'hidden')}

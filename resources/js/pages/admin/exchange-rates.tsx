@@ -61,7 +61,7 @@ export default function ExchangeRates({ rates, gateways, sample, can }: Props) {
             <PageContainer width="narrow">
                 <PageHeader
                     title={t('gateways.rates.title')}
-                    description={t('gateways.rates.description')}
+                    info={t('gateways.rates.description')}
                     back={{
                         href: switches(),
                         label: t('gateways.rates.back'),
@@ -99,7 +99,7 @@ export default function ExchangeRates({ rates, gateways, sample, can }: Props) {
 
                 <SectionCard
                     title={t('gateways.rates.gateways_title')}
-                    description={t('gateways.rates.gateways_description')}
+                    info={t('gateways.rates.gateways_description')}
                     contentClassName="p-0"
                 >
                     <ul className="divide-border divide-y">
@@ -244,6 +244,7 @@ function RatesForm({ rates, sample }: Pick<Props, 'rates' | 'sample'>) {
                                             : undefined
                                     }
                                     className="tabular max-w-48"
+                                    placeholder="0.00"
                                 />
                             </div>
                             <InputError

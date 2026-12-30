@@ -216,7 +216,7 @@ return [
         'going_back' => 'Going back to :version',
         'last_update' => 'Last update',
         'auto_title' => 'Update automatically',
-        'auto_hint' => 'New versions are installed by themselves after Banij releases them, one store at a time.',
+        'auto_hint' => 'Installed by themselves after Banij releases them.',
         'confirm_auto_off' => 'Your store will not get new versions by itself. You can still update it here whenever you like.',
         'no_updater' => 'Your store needs one update by hand before it can update itself. Contact Banij support.',
         'not_connected' => 'Your store is not connected to Banij yet.',

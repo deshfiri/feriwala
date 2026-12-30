@@ -229,7 +229,7 @@ export default function WebsiteSelectionDialog({
                                 </p>
                             </div>
                         </div>
-                        <DialogDescription>
+                        <DialogDescription className="sr-only">
                             {t('website.products.edit_description')}
                         </DialogDescription>
                     </DialogHeader>
@@ -241,7 +241,7 @@ export default function WebsiteSelectionDialog({
                     >
                         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6">
                             <div className="grid gap-4 sm:grid-cols-2">
-                                <div className="grid gap-1.5">
+                                <div className="grid content-start gap-2">
                                     <Label htmlFor={ids.price}>
                                         {t('website.products.price')}
                                     </Label>
@@ -277,7 +277,7 @@ export default function WebsiteSelectionDialog({
                                     <InputError message={form.errors.price} />
                                 </div>
 
-                                <div className="grid gap-1.5">
+                                <div className="grid content-start gap-2">
                                     <Label htmlFor={ids.promo}>
                                         {t(
                                             'website.products.promotional_price',
@@ -343,7 +343,7 @@ export default function WebsiteSelectionDialog({
                                     )}
                                 </p>
 
-                                <div className="grid gap-1.5">
+                                <div className="grid content-start gap-2">
                                     <Label htmlFor={ids.title}>
                                         {t('website.products.promo_title')}
                                     </Label>
@@ -359,13 +359,14 @@ export default function WebsiteSelectionDialog({
                                         }
                                         maxLength={120}
                                         disabled={locked('promo_title')}
+                                        placeholder={t('placeholder.headline')}
                                     />
                                     <InputError
                                         message={form.errors.promo_title}
                                     />
                                 </div>
 
-                                <div className="grid gap-1.5">
+                                <div className="grid content-start gap-2">
                                     <Label htmlFor={ids.order}>
                                         {t('website.products.display_order')}
                                     </Label>
@@ -382,6 +383,7 @@ export default function WebsiteSelectionDialog({
                                             )
                                         }
                                         disabled={locked('display_order')}
+                                        placeholder="1"
                                     />
                                     <InputError
                                         message={form.errors.display_order}
@@ -425,6 +427,7 @@ export default function WebsiteSelectionDialog({
                                     }
                                     className="border-input bg-background w-full rounded-lg border px-3 py-2 text-sm disabled:opacity-50"
                                     disabled={locked('marketing_description')}
+                                    placeholder={t('placeholder.marketing')}
                                 />
                                 <InputError
                                     message={form.errors.marketing_description}

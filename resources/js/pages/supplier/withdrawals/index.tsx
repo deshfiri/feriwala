@@ -155,7 +155,6 @@ export default function SupplierWithdrawalsIndex({
             <PageContainer>
                 <PageHeader
                     title={t('supplier.withdrawals.title')}
-                    description={t('supplier.withdrawals.description')}
                     actions={
                         withdrawLocked ? (
                             <Button

@@ -161,7 +161,7 @@ export default function ReferralSettings({
             <PageContainer>
                 <PageHeader
                     title={t('referral.settings.title')}
-                    description={t('referral.settings.description')}
+                    info={t('referral.settings.description')}
                 />
 
                 {!canManage && (
@@ -183,7 +183,7 @@ export default function ReferralSettings({
                         />
                     }
                     title={t('referral.settings.switch_title')}
-                    description={t('referral.settings.switch_hint')}
+                    info={t('referral.settings.switch_hint')}
                 >
                     <div className="space-y-4">
                         <StatusPill
@@ -215,9 +215,6 @@ export default function ReferralSettings({
                                         <FormField
                                             label={t(
                                                 'referral.settings.reason',
-                                            )}
-                                            description={t(
-                                                'referral.settings.reason_hint',
                                             )}
                                             error={errors.reason}
                                         >
@@ -274,7 +271,7 @@ export default function ReferralSettings({
                     <EditCard
                         adding
                         title={t('referral.settings.open_title')}
-                        description={t('referral.settings.open_hint')}
+                        info={t('referral.settings.open_hint')}
                     >
                         <EditForm
                             {...ReferralSettingsController.store.form()}
@@ -284,7 +281,7 @@ export default function ReferralSettings({
                             {({ processing, errors }) => (
                                 <>
                                     <div className="grid gap-4 sm:grid-cols-2">
-                                        <div className="grid gap-1.5">
+                                        <div className="grid content-start gap-2">
                                             <Label htmlFor="plan-package">
                                                 {t('referral.settings.package')}
                                             </Label>
@@ -312,7 +309,7 @@ export default function ReferralSettings({
                                             />
                                         </div>
 
-                                        <div className="grid gap-1.5">
+                                        <div className="grid content-start gap-2">
                                             <Label htmlFor="plan-trigger">
                                                 {t('referral.settings.trigger')}
                                             </Label>
@@ -335,7 +332,7 @@ export default function ReferralSettings({
                                             />
                                         </div>
 
-                                        <div className="grid gap-1.5">
+                                        <div className="grid content-start gap-2">
                                             <Label htmlFor="plan-base">
                                                 {t('referral.settings.base')}
                                             </Label>
@@ -362,7 +359,7 @@ export default function ReferralSettings({
                                             label={t(
                                                 'referral.settings.max_depth',
                                             )}
-                                            description={t(
+                                            info={t(
                                                 'referral.settings.max_depth_hint',
                                             )}
                                             error={errors.max_depth}
@@ -385,6 +382,7 @@ export default function ReferralSettings({
                                                         )
                                                     }
                                                     required
+                                                    placeholder="3"
                                                 />
                                             )}
                                         </FormField>
@@ -413,7 +411,7 @@ export default function ReferralSettings({
                                                     )}
                                                 </p>
                                                 <div className="grid gap-3 sm:grid-cols-3">
-                                                    <div className="grid gap-1.5">
+                                                    <div className="grid content-start gap-2">
                                                         <Label
                                                             htmlFor={`level-${i}-type`}
                                                         >
@@ -460,7 +458,7 @@ export default function ReferralSettings({
                                                     </div>
 
                                                     {type === 'percentage' ? (
-                                                        <div className="grid gap-1.5">
+                                                        <div className="grid content-start gap-2">
                                                             <Label
                                                                 htmlFor={`level-${i}-rate`}
                                                             >
@@ -495,7 +493,7 @@ export default function ReferralSettings({
                                                         )}
                                                     />
 
-                                                    <div className="grid gap-1.5">
+                                                    <div className="grid content-start gap-2">
                                                         <Label
                                                             htmlFor={`level-${i}-direct`}
                                                         >
@@ -509,10 +507,11 @@ export default function ReferralSettings({
                                                             type="number"
                                                             min={0}
                                                             defaultValue={0}
+                                                            placeholder="0"
                                                         />
                                                     </div>
 
-                                                    <div className="grid gap-1.5 sm:col-span-2">
+                                                    <div className="grid content-start gap-2 sm:col-span-2">
                                                         <Label
                                                             htmlFor={`level-${i}-packages`}
                                                         >
@@ -620,6 +619,7 @@ export default function ReferralSettings({
                                                     name="joining_rate_percent"
                                                     inputMode="decimal"
                                                     required
+                                                    placeholder="10"
                                                 />
                                             )}
                                             {joiningType === 'fixed' && (
@@ -664,6 +664,7 @@ export default function ReferralSettings({
                                                     max={365}
                                                     defaultValue={0}
                                                     required
+                                                    placeholder="7"
                                                 />
                                             )}
                                         </FormField>
@@ -730,9 +731,6 @@ export default function ReferralSettings({
 
                                     <FormField
                                         label={t('referral.settings.reason')}
-                                        description={t(
-                                            'referral.settings.reason_hint',
-                                        )}
                                         error={errors.reason}
                                     >
                                         {(field) => (

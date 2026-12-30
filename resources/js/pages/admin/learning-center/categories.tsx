@@ -101,7 +101,6 @@ export default function LearningCategories({ categories, can }: Props) {
             <PageContainer width="narrow">
                 <PageHeader
                     title={t('learning.admin.categories.title')}
-                    description={t('learning.admin.categories.description')}
                     actions={
                         can.create ? (
                             <Button onClick={() => setEditing('new')}>
@@ -296,6 +295,9 @@ function CategoryDialog({
                                             name="name"
                                             defaultValue={existing?.name ?? ''}
                                             maxLength={120}
+                                            placeholder={t(
+                                                'placeholder.learning_category',
+                                            )}
                                         />
                                     )}
                                 </FormField>
@@ -313,6 +315,9 @@ function CategoryDialog({
                                                 existing?.name_bn ?? ''
                                             }
                                             maxLength={120}
+                                            placeholder={t(
+                                                'placeholder.learning_category_bn',
+                                            )}
                                         />
                                     )}
                                 </FormField>

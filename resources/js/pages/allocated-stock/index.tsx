@@ -43,7 +43,7 @@ export default function AllocatedStockIndex({
             <PageContainer>
                 <PageHeader
                     title={t('inventory.allocated_stock.title')}
-                    description={t('inventory.allocated_stock.description')}
+                    info={t('inventory.allocated_stock.description')}
                 />
 
                 {!can_trade && held && (
@@ -67,9 +67,6 @@ export default function AllocatedStockIndex({
                         <EmptyState
                             icon={PackageCheck}
                             title={t('inventory.allocated_stock.empty')}
-                            description={t(
-                                'inventory.allocated_stock.empty_help',
-                            )}
                         />
                     ) : (
                         <>

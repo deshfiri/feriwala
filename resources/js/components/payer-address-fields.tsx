@@ -97,6 +97,7 @@ export function PayerAddressInputs({
                     required
                     disabled={disabled}
                     maxLength={255}
+                    placeholder={t('address.banij.detailed_placeholder')}
                 />
                 <InputError message={errors['address.line_1']} />
             </div>

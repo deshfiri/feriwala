@@ -132,7 +132,6 @@ export default function SourcingGroupsIndex({
             <PageContainer>
                 <PageHeader
                     title={t('sourcing.title')}
-                    description={t('sourcing.description')}
                     actions={createButton}
                 />
 
@@ -152,7 +151,6 @@ export default function SourcingGroupsIndex({
                         <ListEmptyState
                             icon={Layers}
                             title={t('sourcing.empty_title')}
-                            description={t('sourcing.empty_description')}
                         />
                     }
                     filters={
@@ -194,7 +192,7 @@ export default function SourcingGroupsIndex({
                         <DialogTitle>
                             {t('sourcing.form.create_title')}
                         </DialogTitle>
-                        <DialogDescription>
+                        <DialogDescription className="sr-only">
                             {t('sourcing.description')}
                         </DialogDescription>
                     </DialogHeader>
@@ -217,6 +215,7 @@ export default function SourcingGroupsIndex({
                                             name="code"
                                             autoComplete="off"
                                             required
+                                            placeholder="eid-clothing"
                                         />
                                     )}
                                 </FormField>
@@ -230,6 +229,7 @@ export default function SourcingGroupsIndex({
                                             {...field}
                                             name="name_en"
                                             required
+                                            placeholder={t('placeholder.group')}
                                         />
                                     )}
                                 </FormField>
@@ -243,6 +243,9 @@ export default function SourcingGroupsIndex({
                                             {...field}
                                             name="name_bn"
                                             required
+                                            placeholder={t(
+                                                'placeholder.group_bn',
+                                            )}
                                         />
                                     )}
                                 </FormField>
@@ -251,7 +254,13 @@ export default function SourcingGroupsIndex({
                                     error={errors.description}
                                 >
                                     {(field) => (
-                                        <Input {...field} name="description" />
+                                        <Input
+                                            {...field}
+                                            name="description"
+                                            placeholder={t(
+                                                'placeholder.purpose',
+                                            )}
+                                        />
                                     )}
                                 </FormField>
                                 <SubmitButton processing={processing}>

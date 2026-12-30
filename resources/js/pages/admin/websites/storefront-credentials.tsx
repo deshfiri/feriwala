@@ -166,7 +166,7 @@ export default function StorefrontCredentials({
         <>
             <SectionCard
                 title={t('website.credentials.title')}
-                description={t('website.credentials.hint')}
+                info={t('website.credentials.hint')}
             >
                 <div className="space-y-4">
                     {!connection.origin_accepted && (
@@ -298,6 +298,7 @@ export default function StorefrontCredentials({
                                     issue.setData('name', event.target.value)
                                 }
                                 required
+                                placeholder={t('placeholder.credential')}
                             />
                         )}
                     </FormField>

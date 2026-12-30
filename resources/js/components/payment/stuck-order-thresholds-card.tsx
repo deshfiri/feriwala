@@ -42,7 +42,7 @@ export default function StuckOrderThresholdsCard({
         <EditCard
             canEdit={canManage}
             title={t('orders.stuck.settings.title')}
-            description={t('orders.stuck.settings.description')}
+            info={t('orders.stuck.settings.description')}
             summary={stages.map((stage) => ({
                 label: t(`orders.stages.${stage}`),
                 value: days(thresholds.days[stage]),
@@ -82,6 +82,7 @@ export default function StuckOrderThresholdsCard({
                                             aria-invalid={
                                                 error ? true : undefined
                                             }
+                                            placeholder="3"
                                         />
                                         <InputError message={error} />
                                     </div>

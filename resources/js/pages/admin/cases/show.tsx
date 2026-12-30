@@ -643,6 +643,7 @@ function OpenDamageDialog({
                                         minLength={10}
                                         maxLength={2000}
                                         className={controlClass}
+                                        placeholder={t('placeholder.problem')}
                                     />
                                 )}
                             </FormField>
@@ -743,7 +744,12 @@ function StaffEvidenceForm({
                         error={errors.note}
                     >
                         {(field) => (
-                            <Input {...field} name="note" maxLength={500} />
+                            <Input
+                                {...field}
+                                name="note"
+                                maxLength={500}
+                                placeholder={t('placeholder.evidence')}
+                            />
                         )}
                     </FormField>
                     {progress && (

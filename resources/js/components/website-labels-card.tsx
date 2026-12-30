@@ -44,7 +44,7 @@ export default function WebsiteLabelsCard({
     return (
         <SectionCard
             title={t('website_home.ui.labels.title')}
-            description={t('website_home.ui.labels.description')}
+            info={t('website_home.ui.labels.description')}
         >
             <ul className="divide-border divide-y rounded-lg border">
                 {labels.map((label) => (
@@ -218,6 +218,7 @@ function LabelForm({
                     onChange={(event) =>
                         setDraft({ ...draft, [field]: event.target.value })
                     }
+                    placeholder="#ca6330"
                 />
             </div>
             <InputError message={errors[field]} />
@@ -245,6 +246,7 @@ function LabelForm({
                         onChange={(event) =>
                             setDraft({ ...draft, name: event.target.value })
                         }
+                        placeholder={t('placeholder.label')}
                     />
                     <InputError message={errors.name} />
                 </div>

@@ -2,7 +2,6 @@
 
 return [
     'title' => 'Branding',
-    'description' => 'The logo, browser icon and accent colour shown across the ERP, the sign-in pages and the public site.',
 
     'logo' => [
         'title' => 'Logo',
@@ -29,7 +28,7 @@ return [
 
     'background' => [
         'title' => 'Background colour',
-        'description' => 'The page background behind the panels in the light theme, across the ERP, Admin and Vendor panels. Cards stay white. Dark mode keeps its own background.',
+        'description' => 'The page behind the cards, in light mode only.',
         'state_custom' => 'Custom',
         'state_default' => 'White',
         'preview_card' => 'A card on this background',
@@ -79,17 +78,17 @@ return [
 
     'accent' => [
         'title' => 'Accent colour',
-        'description' => 'Used for the current menu item, tabs, badges, focus rings and highlights across the ERP, Admin and Vendor panels. Buttons follow it too unless you set a button colour.',
+        'description' => 'For the current menu item, tabs, badges and highlights in every panel. Buttons follow it unless they have their own.',
         'state_custom' => 'Custom',
         'presets' => 'Presets',
         'custom' => 'Custom colour',
         'hex' => 'Hex value',
-        'hex_hint' => 'Six digits, for example #ca6330.',
+        'hex_hint' => 'For example #ca6330',
         'preview' => 'Preview',
         'preview_focus' => 'Focused field',
         'preview_nav' => 'Current menu item',
         'preview_badge' => 'New',
-        'low_contrast' => 'This colour is light: text drawn in it on a white card may be hard to read. A darker shade is easier on the eye.',
+        'low_contrast' => 'This colour is light, so text in it may be hard to read.',
         'save' => 'Save colour',
         'restore' => 'Restore the default colour',
         'restore_confirm' => 'Go back to the default accent colour?',

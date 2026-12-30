@@ -287,6 +287,7 @@ export default function Staff({
                                         type="email"
                                         required
                                         autoComplete="off"
+                                        placeholder="email@example.com"
                                     />
                                     <InputError message={errors.email} />
                                 </div>

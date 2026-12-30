@@ -108,11 +108,6 @@ export default function MediaSection({
                     <EmptyState
                         icon={ImagePlus}
                         title={t('catalog.media.empty')}
-                        description={t(
-                            canEdit
-                                ? 'catalog.media.empty_help'
-                                : 'catalog.media.empty_help_read_only',
-                        )}
                     />
                 ) : (
                     <ol className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -312,7 +307,7 @@ export default function MediaSection({
 
                                     <FormField
                                         label={t('catalog.media.alt_text')}
-                                        hint={t('catalog.media.alt_text_help')}
+                                        info={t('catalog.media.alt_text_help')}
                                         error={errors.alt_text}
                                     >
                                         {(field) => (
@@ -320,6 +315,9 @@ export default function MediaSection({
                                                 {...field}
                                                 name="alt_text"
                                                 maxLength={255}
+                                                placeholder={t(
+                                                    'placeholder.picture',
+                                                )}
                                             />
                                         )}
                                     </FormField>
@@ -394,7 +392,7 @@ export default function MediaSection({
                             <DialogTitle>
                                 {t('catalog.media.edit_title')}
                             </DialogTitle>
-                            <DialogDescription>
+                            <DialogDescription className="sr-only">
                                 {t('catalog.media.alt_text_help')}
                             </DialogDescription>
                         </DialogHeader>
@@ -422,6 +420,9 @@ export default function MediaSection({
                                                 defaultValue={
                                                     describing.alt_text ?? ''
                                                 }
+                                                placeholder={t(
+                                                    'placeholder.picture',
+                                                )}
                                             />
                                         )}
                                     </FormField>

@@ -40,7 +40,6 @@ export default function RoleCreate({ permissionGroups }: Props) {
             <PageContainer width="narrow">
                 <PageHeader
                     title={t('access.roles.create')}
-                    description={t('access.roles.create_description')}
                     back={{
                         href: rolesIndex(),
                         label: t('access.roles.back'),
@@ -64,6 +63,7 @@ export default function RoleCreate({ permissionGroups }: Props) {
                                         name="name"
                                         required
                                         autoComplete="off"
+                                        placeholder="order_manager"
                                     />
                                     <p className="text-muted-foreground text-xs">
                                         {t('access.roles.name_help')}
@@ -80,6 +80,7 @@ export default function RoleCreate({ permissionGroups }: Props) {
                                         name="description"
                                         rows={2}
                                         className={controlClass}
+                                        placeholder={t('placeholder.purpose')}
                                     />
                                     <InputError message={errors.description} />
                                 </div>

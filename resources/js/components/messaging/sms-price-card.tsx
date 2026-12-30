@@ -30,7 +30,7 @@ export default function SmsPriceCard({
                 { label: t('messaging.price.label'), value: price.formatted },
             ]}
             title={t('messaging.price.title')}
-            description={t('messaging.price.description')}
+            info={t('messaging.price.description')}
         >
             <EditForm
                 {...form}
@@ -51,6 +51,7 @@ export default function SmsPriceCard({
                                     inputMode="decimal"
                                     defaultValue={price.amount}
                                     disabled={!canManage}
+                                    placeholder="0.50"
                                 />
                             )}
                         </FormField>

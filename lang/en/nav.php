@@ -220,6 +220,5 @@ return [
         'view' => 'View',
         'mark_all_read' => 'Mark all as read',
         'empty_title' => 'You are up to date',
-        'empty_description' => 'Alerts about your verification, account, and subscription appear here.',
     ],
 ];

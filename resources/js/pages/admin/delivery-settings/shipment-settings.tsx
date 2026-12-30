@@ -152,6 +152,7 @@ export default function ShipmentSettings({
                                                 defaultValue={
                                                     settings.volumetric_divisor
                                                 }
+                                                placeholder="5000"
                                             />
                                         )}
                                     </FormField>
@@ -325,7 +326,7 @@ export default function ShipmentSettings({
 
                 <SectionCard
                     title={t('delivery_settings.admin.rules_title')}
-                    description={t('delivery_settings.admin.rules_description')}
+                    info={t('delivery_settings.admin.rules_description')}
                     actions={
                         can.edit ? (
                             <Button size="sm" onClick={() => setCreating(true)}>
@@ -468,6 +469,7 @@ export default function ShipmentSettings({
                                                 min={0}
                                                 step={1}
                                                 defaultValue={0}
+                                                placeholder="0"
                                             />
                                         )}
                                     </FormField>
@@ -488,6 +490,9 @@ export default function ShipmentSettings({
                                                 inputMode="numeric"
                                                 min={1}
                                                 step={1}
+                                                placeholder={t(
+                                                    'placeholder.no_limit',
+                                                )}
                                             />
                                         )}
                                     </FormField>
@@ -531,13 +536,19 @@ export default function ShipmentSettings({
                                         label={t(
                                             'delivery_settings.admin.area',
                                         )}
-                                        hint={t(
+                                        info={t(
                                             'delivery_settings.admin.area_help',
                                         )}
                                         error={errors.area}
                                     >
                                         {(field) => (
-                                            <Input {...field} name="area" />
+                                            <Input
+                                                {...field}
+                                                name="area"
+                                                placeholder={t(
+                                                    'placeholder.area',
+                                                )}
+                                            />
                                         )}
                                     </FormField>
                                     <FormField
@@ -597,7 +608,11 @@ export default function ShipmentSettings({
                                     error={errors.note}
                                 >
                                     {(field) => (
-                                        <Input {...field} name="note" />
+                                        <Input
+                                            {...field}
+                                            name="note"
+                                            placeholder={t('placeholder.note')}
+                                        />
                                     )}
                                 </FormField>
 

@@ -51,10 +51,7 @@ export default function SupplierStock({
             <Head title={t('supplier.stock.title')} />
 
             <PageContainer>
-                <PageHeader
-                    title={t('supplier.stock.title')}
-                    description={t('supplier.stock.description')}
-                />
+                <PageHeader title={t('supplier.stock.title')} />
                 <RestrictionNotices features={['stock_management']} />
 
                 {offers.total === 0 && (

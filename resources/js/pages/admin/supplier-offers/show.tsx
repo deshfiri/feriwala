@@ -126,7 +126,7 @@ export default function AdminSupplierOfferShow({
 
                 <div className="grid gap-6 lg:grid-cols-3">
                     <div className="space-y-6 lg:col-span-2">
-                        <SectionCard title={t('supplier.admin.offers.rates')}>
+                        <SectionCard title={t('supplier.nav.rates')}>
                             <dl className="grid gap-4 text-sm sm:grid-cols-3">
                                 <div>
                                     <dt className="text-muted-foreground text-xs">
@@ -386,6 +386,7 @@ export default function AdminSupplierOfferShow({
                                                         min={0}
                                                         name="quantity"
                                                         required
+                                                        placeholder="0"
                                                     />
                                                 )}
                                             </FormField>
@@ -498,6 +499,7 @@ function OrderStockDialog({
                                         form.setData('quantity', e.target.value)
                                     }
                                     required
+                                    placeholder="0"
                                 />
                             )}
                         </FormField>
@@ -541,6 +543,7 @@ function OrderStockDialog({
                                         e.target.value,
                                     )
                                 }
+                                placeholder={t('placeholder.pickup')}
                             />
                         )}
                     </FormField>
@@ -655,6 +658,7 @@ function AvailabilityRequestCard({ offer }: { offer: Offer }) {
                                         form.setData('reason', e.target.value)
                                     }
                                     required
+                                    placeholder={t('reasons.write')}
                                 />
                             )}
                         </FormField>

@@ -52,7 +52,7 @@ function ServiceCard({
         <EditCard
             canEdit={canEdit}
             title={t(`fraud.courier.services.${service.code}`)}
-            description={t(`fraud.courier.hints.${service.code}`)}
+            info={t(`fraud.courier.hints.${service.code}`)}
             badge={
                 <StatusPill
                     tone={

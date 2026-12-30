@@ -69,7 +69,6 @@ export default function ReferralChains({
             <PageContainer>
                 <PageHeader
                     title={t('referral.chains.title')}
-                    description={t('referral.chains.description')}
                     actions={
                         <Button
                             variant="ghost"
@@ -99,6 +98,7 @@ export default function ReferralChains({
                             name="account"
                             defaultValue={query}
                             required
+                            placeholder={t('placeholder.account')}
                         />
                     </div>
                     <Button type="submit" size="sm">
@@ -279,7 +279,7 @@ export default function ReferralChains({
                                 >
                                     {({ processing, errors }) => (
                                         <>
-                                            <div className="grid gap-1.5">
+                                            <div className="grid content-start gap-2">
                                                 <Label htmlFor="referrer-id">
                                                     {t(
                                                         'referral.chains.referrer_id',
@@ -291,12 +291,15 @@ export default function ReferralChains({
                                                     minLength={26}
                                                     maxLength={26}
                                                     required
+                                                    placeholder={t(
+                                                        'placeholder.public_id',
+                                                    )}
                                                 />
                                                 <InputError
                                                     message={errors.referrer}
                                                 />
                                             </div>
-                                            <div className="grid gap-1.5">
+                                            <div className="grid content-start gap-2">
                                                 <Label htmlFor="referrer-reason">
                                                     {t(
                                                         'referral.chains.reason',

@@ -25,7 +25,7 @@ dashboards. A 1600px-wide text input is harder to fill in than a narrow one, not
 
 ## `SectionCard` is the panel
 
-Title, optional description, optional actions and footer, on the standard card surface.
+Title, optional `info` mark, optional actions and footer, on the standard card surface.
 Use it for every grouped block on a form or detail screen rather than writing
 `bg-card border-border rounded-xl border p-5 shadow-sm` again.
 
@@ -121,3 +121,16 @@ Owner instruction (2026-12-30): every search box says "Search orders", "Search p
 
 ## Every icon comes from components/icons.ts
 Owner instruction (2026-12-30): one consistent rounded outline set, the same in the admin, partner and vendor panels. Import icons and the `LucideIcon` type from `@/components/icons`, never from `lucide-react` (only the vendored `components/ui` does; `icons.test.tsx` fails otherwise). One thing has one icon everywhere: order `ClipboardList`, product and catalogue `BookMarked`, vendor listing `Tag`, inventory `StockBoxes`, stock `Boxes`, vendor `Factory`, customer `Contact`, invoice `ReceiptText`, payable `Coins`, website `MonitorSmartphone`, delivery `PackageSend`, return `PackageReturn`, withdrawal `Banknote`, support `LifeBuoy`, Partner Network `Network`; money is `CircleTaka`, never a dollar sign. A missing icon is drawn there to the rules in its comment, or added to its Lucide list when that drawing already fits. Do not set `strokeWidth`: `app.css` gives every icon one weight.
+
+## A screen says it in a few words
+Owner instruction (2026-12-30, D151): minimal text, everywhere. Before writing a line of help, ask what is lost without it:
+
+- **Nothing: do not write it.** A subtitle that repeats the title, "Optional.", what a button plainly does, a card title that repeats the page title, a second sentence under "No orders yet".
+- **A rule needed once: `info`.** `PageHeader`, `SectionCard`, `EditCard`, `Panel` and `FormField` take it and draw `InfoTip` beside the title or label. It opens on hover, focus and tap. Never hand-roll a tooltip on an icon, and never put a warning in one.
+- **Needed while filling it in: one short line** (`description` or `hint` on `FormField`), such as a format, a limit or who sees it. It is always under the box, never between the label and the box, which pushes that box lower than the one beside it.
+- **Stays on the screen, whole:** warnings, errors, what something costs, what cannot be undone, why something is refused, and what happens next while somebody waits.
+
+A dialog whose title and fields say it all keeps its `DialogDescription` as `sr-only`: Radix needs one. Choices drawn as cards are a `ChoiceGroup`, never hand-built: one height, labels level. Two equal columns on a card are `gap-4` apart, choices included, so the right-hand column keeps one edge down the page. `HelpTextStaysShortTest` fails on a line over 100 characters in either language; a real warning is named in its list.
+
+## Every box says what goes in it
+Owner instruction (2026-12-31): no box is left blank. Each `Input`, `Textarea`, `PasswordInput`, `DescriptionEditor` and `RichTextEditor` has a `placeholder`, from the one shared set in `lang/{en,bn}/placeholder.php`: an example (`t('placeholder.person')`, "e.g. Rahim Uddin"), a few words on what to write (`t('placeholder.note')`), or what empty means where empty is an answer (`t('placeholder.no_limit')`). A figure or code is `t('placeholder.example', { value: '250' })`; a format that is the same in every language is written as it is (`email@example.com`, `01XXXXXXXXX`, `0.00`). It never repeats the label, never replaces it, and never holds a rule or a warning: those stay under the box. A saved secret shows `••••••••`. The first choice of a dropdown says "Select…" or "All …", never "—". `placeholder-everywhere.test.ts` fails on a box without one, `PlaceholdersTest` on a line that is missing in a language or too long for a narrow box.

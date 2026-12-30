@@ -215,7 +215,6 @@ export default function WebsiteMessages({
             >
                 <PageHeader
                     title={t('website.messages.title')}
-                    description={t('website.messages.subtitle')}
                     actions={
                         unread > 0 ? (
                             <StatusPill
@@ -282,11 +281,6 @@ export default function WebsiteMessages({
                                 filtered
                                     ? 'website.messages.no_match'
                                     : 'website.messages.empty',
-                            )}
-                            description={t(
-                                filtered
-                                    ? 'common.table.no_results'
-                                    : 'website.messages.empty_help',
                             )}
                         />
                     }

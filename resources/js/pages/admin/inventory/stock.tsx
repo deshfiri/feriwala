@@ -133,13 +133,6 @@ export default function AdminStock({
                         ? 'inventory.stock.no_matches'
                         : 'inventory.stock.empty',
                 )}
-                description={t(
-                    filtered
-                        ? 'inventory.stock.no_matches_help'
-                        : can.track
-                          ? 'inventory.stock.empty_help'
-                          : 'inventory.stock.empty_help_read_only',
-                )}
             />
         );
 
@@ -150,7 +143,6 @@ export default function AdminStock({
             <PageContainer>
                 <PageHeader
                     title={t('inventory.stock.title')}
-                    description={t('inventory.stock.description')}
                     actions={
                         can.track && warehouses.length > 0 ? (
                             <Button onClick={() => setTracking(true)}>

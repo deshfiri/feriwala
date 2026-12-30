@@ -37,7 +37,7 @@ export default function WalletPayables({
             <PageContainer>
                 <PageHeader
                     title={t('payables.title')}
-                    description={t('payables.description')}
+                    info={t('payables.description')}
                     back={{
                         href: wallet(),
                         label: t('payables.back_to_wallet'),

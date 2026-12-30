@@ -225,6 +225,7 @@ export default function ForceDeleteDialog({ row, open, onOpenChange }: Props) {
                                 setConfirmation(event.target.value)
                             }
                             autoComplete="off"
+                            placeholder={row.sku}
                         />
                     )}
                 </FormField>
@@ -242,6 +243,7 @@ export default function ForceDeleteDialog({ row, open, onOpenChange }: Props) {
                                 setPassword(event.target.value)
                             }
                             autoComplete="current-password"
+                            placeholder={t('auth.login.password_placeholder')}
                         />
                     )}
                 </FormField>

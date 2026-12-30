@@ -304,7 +304,16 @@ function RequirementCard({
                                 }
                                 className="flex-1"
                             >
-                                {(field) => <Input {...field} name="value" />}
+                                {(field) => (
+                                    <Input
+                                        {...field}
+                                        name="value"
+                                        placeholder={
+                                            requirement.value_preview ??
+                                            t('placeholder.as_on_document')
+                                        }
+                                    />
+                                )}
                             </FormField>
                             <SubmitButton
                                 processing={processing}

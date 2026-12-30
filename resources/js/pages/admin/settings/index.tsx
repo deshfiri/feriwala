@@ -95,10 +95,7 @@ export default function SettingsIndex({ sections }: Props) {
             <Head title={t('settings.hub.title')} />
 
             <PageContainer>
-                <PageHeader
-                    title={t('settings.hub.title')}
-                    description={t('settings.hub.description')}
-                />
+                <PageHeader title={t('settings.hub.title')} />
 
                 {sections.length === 0 ? (
                     <EmptyState

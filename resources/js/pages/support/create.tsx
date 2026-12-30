@@ -56,7 +56,6 @@ export default function SupportCreate({
             <PageContainer width="narrow">
                 <PageHeader
                     title={t('support.new_ticket')}
-                    description={t('support.create_description')}
                     back={{ href: paths.index(), label: t('support.back') }}
                 />
 
@@ -114,15 +113,16 @@ export default function SupportCreate({
                                             minLength={5}
                                             required
                                             autoComplete="off"
+                                            placeholder={t(
+                                                'placeholder.subject',
+                                            )}
                                         />
                                     )}
                                 </FormField>
 
                                 <FormField
                                     label={t('support.fields.description')}
-                                    description={t(
-                                        'support.fields.description_help',
-                                    )}
+                                    info={t('support.fields.description_help')}
                                     error={errors.description}
                                     required
                                 >
@@ -134,6 +134,9 @@ export default function SupportCreate({
                                             minLength={10}
                                             maxLength={10000}
                                             required
+                                            placeholder={t(
+                                                'placeholder.happened',
+                                            )}
                                         />
                                     )}
                                 </FormField>
@@ -235,6 +238,12 @@ export default function SupportCreate({
                                                             maxLength={80}
                                                             required
                                                             autoComplete="off"
+                                                            placeholder={t(
+                                                                'placeholder.example',
+                                                                {
+                                                                    value: 'A1B2C3D4E',
+                                                                },
+                                                            )}
                                                         />
                                                     ) : (
                                                         <NativeSelect

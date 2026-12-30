@@ -198,7 +198,6 @@ export default function CourierReturnPage({
                     title={t('cases.courier_return.title', {
                         reference: r.order.reference,
                     })}
-                    description={t('cases.courier_return.description')}
                     meta={
                         <StatusPill
                             tone={r.status_tone}
@@ -574,6 +573,9 @@ export default function CourierReturnPage({
                                                         e.target.value,
                                                     )
                                                 }
+                                                placeholder={t(
+                                                    'placeholder.inspection',
+                                                )}
                                             />
                                         )}
                                     </FormField>

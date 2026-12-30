@@ -419,9 +419,6 @@ export default function ProductForm({
                                         title={t(
                                             'catalog.products.sections.identity',
                                         )}
-                                        description={t(
-                                            'catalog.products.sections.identity_help',
-                                        )}
                                     >
                                         <div className="grid gap-4 sm:grid-cols-2">
                                             <FormField
@@ -440,6 +437,9 @@ export default function ProductForm({
                                                         defaultValue={
                                                             product?.name ?? ''
                                                         }
+                                                        placeholder={t(
+                                                            'placeholder.product',
+                                                        )}
                                                     />
                                                 )}
                                             </FormField>
@@ -462,6 +462,12 @@ export default function ProductForm({
                                                         defaultValue={
                                                             product?.sku ?? ''
                                                         }
+                                                        placeholder={t(
+                                                            'placeholder.example',
+                                                            {
+                                                                value: 'A1B2C3D4E',
+                                                            },
+                                                        )}
                                                     />
                                                 )}
                                             </FormField>
@@ -487,6 +493,12 @@ export default function ProductForm({
                                                                 product?.barcode ??
                                                                 ''
                                                             }
+                                                            placeholder={t(
+                                                                'placeholder.example',
+                                                                {
+                                                                    value: '8941100500019',
+                                                                },
+                                                            )}
                                                         />
                                                         {product?.barcode && (
                                                             <Button
@@ -521,7 +533,7 @@ export default function ProductForm({
                                                 label={t(
                                                     'catalog.products.fields.slug',
                                                 )}
-                                                hint={t(
+                                                info={t(
                                                     'catalog.products.fields.slug_help',
                                                 )}
                                                 error={formErrors.slug}
@@ -548,9 +560,6 @@ export default function ProductForm({
                                         title={t(
                                             'catalog.products.sections.content',
                                         )}
-                                        description={t(
-                                            'catalog.products.sections.content_help',
-                                        )}
                                     >
                                         <div className="grid gap-4">
                                             <FormField
@@ -574,6 +583,9 @@ export default function ProductForm({
                                                             product?.short_description ??
                                                             ''
                                                         }
+                                                        placeholder={t(
+                                                            'placeholder.short_description',
+                                                        )}
                                                     />
                                                 )}
                                             </FormField>
@@ -581,9 +593,6 @@ export default function ProductForm({
                                             <FormField
                                                 label={t(
                                                     'catalog.products.fields.description',
-                                                )}
-                                                description={t(
-                                                    'catalog.products.fields.description_help',
                                                 )}
                                                 error={formErrors.description}
                                             >
@@ -608,6 +617,9 @@ export default function ProductForm({
                                                             product?.description ??
                                                             ''
                                                         }
+                                                        placeholder={t(
+                                                            'placeholder.product_description',
+                                                        )}
                                                     />
                                                 )}
                                             </FormField>
@@ -617,9 +629,6 @@ export default function ProductForm({
                                     <SectionCard
                                         title={t(
                                             'catalog.products.sections.placement',
-                                        )}
-                                        description={t(
-                                            'catalog.products.sections.placement_help',
                                         )}
                                     >
                                         <div className="grid gap-4 sm:grid-cols-2">
@@ -714,9 +723,6 @@ export default function ProductForm({
                                         title={t(
                                             'catalog.products.sections.bounds',
                                         )}
-                                        description={t(
-                                            'catalog.products.sections.bounds_help',
-                                        )}
                                     >
                                         <div className="grid gap-4 sm:grid-cols-2">
                                             <FormField
@@ -743,6 +749,7 @@ export default function ProductForm({
                                                             product?.min_order_quantity ??
                                                             ''
                                                         }
+                                                        placeholder="1"
                                                     />
                                                 )}
                                             </FormField>
@@ -771,6 +778,9 @@ export default function ProductForm({
                                                             product?.max_order_quantity ??
                                                             ''
                                                         }
+                                                        placeholder={t(
+                                                            'placeholder.no_limit',
+                                                        )}
                                                     />
                                                 )}
                                             </FormField>
@@ -786,9 +796,6 @@ export default function ProductForm({
                                     <SectionCard
                                         title={t(
                                             'catalog.products.sections.pricing',
-                                        )}
-                                        description={t(
-                                            'catalog.products.sections.pricing_help',
                                         )}
                                     >
                                         <div className="grid gap-4 sm:grid-cols-2">
@@ -854,7 +861,7 @@ export default function ProductForm({
                                         title={t(
                                             'catalog.products.sections.selling_guidance',
                                         )}
-                                        description={t(
+                                        info={t(
                                             'catalog.products.sections.selling_guidance_help',
                                         )}
                                     >
@@ -945,7 +952,7 @@ export default function ProductForm({
                                     >
                                         <SectionCard
                                             title={t('catalog.tiers.title')}
-                                            description={t(
+                                            info={t(
                                                 'catalog.tiers.description',
                                             )}
                                         >
@@ -978,7 +985,7 @@ export default function ProductForm({
                                             title={t(
                                                 'catalog.variants.new_title',
                                             )}
-                                            description={t(
+                                            info={t(
                                                 'catalog.variants.new_help',
                                             )}
                                         >

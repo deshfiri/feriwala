@@ -311,6 +311,8 @@ export function CouponTextField({
     label: string;
     error?: string;
     unit?: '%' | '৳';
+    /** What it says while empty: an example, or what empty means. */
+    placeholder: string;
     onValue: (value: string) => void;
     /** For the field as a whole, e.g. to take the whole line. */
     fieldClassName?: string;

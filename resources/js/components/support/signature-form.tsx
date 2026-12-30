@@ -131,7 +131,7 @@ export default function SignatureForm({
                                 />
                                 <InputError message={errors.full_name} />
                             </div>
-                            <div className="grid gap-1.5">
+                            <div className="grid content-start gap-2">
                                 <Label htmlFor="signature-designation">
                                     {t('support.signatures.designation')}
                                 </Label>
@@ -145,7 +145,7 @@ export default function SignatureForm({
                                 />
                                 <InputError message={errors.designation} />
                             </div>
-                            <div className="grid gap-1.5">
+                            <div className="grid content-start gap-2">
                                 <Label htmlFor="signature-department">
                                     {t('support.signatures.department')}
                                 </Label>
@@ -160,7 +160,7 @@ export default function SignatureForm({
                                 <InputError message={errors.department} />
                             </div>
                         </div>
-                        <div className="grid gap-1.5">
+                        <div className="grid content-start gap-2">
                             <Label htmlFor="signature-custom">
                                 {t('support.signatures.custom')}
                             </Label>
@@ -168,6 +168,7 @@ export default function SignatureForm({
                                 id="signature-custom"
                                 rows={4}
                                 maxLength={1000}
+                                placeholder={t('placeholder.signature')}
                                 {...field('custom_signature')}
                             />
                             <p className="text-muted-foreground text-xs">

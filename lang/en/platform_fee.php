@@ -20,7 +20,7 @@ return [
     // Admin → Settings → Payments.
     'settings' => [
         'title' => 'Platform fee',
-        'description' => 'Worked out on products only, after discounts. A new rate also applies to orders and vendor payables not paid yet.',
+        'description' => 'On products only, after discounts. A new rate also applies to orders and vendor payables not paid yet.',
         'off' => 'Off',
         'example' => ':fee on :products of products',
         'percent' => 'Rate (%)',

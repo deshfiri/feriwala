@@ -91,10 +91,7 @@ export default function Couriers({
             <Head title={t('courier.accounts.title')} />
 
             <PageContainer width="narrow">
-                <PageHeader
-                    title={t('courier.accounts.title')}
-                    description={t('courier.accounts.subtitle')}
-                />
+                <PageHeader title={t('courier.accounts.title')} />
 
                 <DefaultCourier chosen={chosen} couriers={couriers} />
 
@@ -541,6 +538,11 @@ function AccountForm({
                                         }
                                         autoComplete="off"
                                         data-1p-ignore
+                                        placeholder={
+                                            field.secret && field.saved
+                                                ? '••••••••'
+                                                : t('placeholder.courier_panel')
+                                        }
                                     />
                                 )}
                             </FormField>

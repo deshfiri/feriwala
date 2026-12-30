@@ -34,14 +34,11 @@ export default function KycSettings({ settings, documents, can }: Props) {
             <Head title={t('kyc.expiry.page_title')} />
 
             <PageContainer width="narrow">
-                <PageHeader
-                    title={t('kyc.expiry.page_title')}
-                    description={t('kyc.expiry.page_description')}
-                />
+                <PageHeader title={t('kyc.expiry.page_title')} />
 
                 <EditCard
                     title={t('kyc.expiry.title')}
-                    description={t('kyc.expiry.description')}
+                    info={t('kyc.expiry.description')}
                     canEdit={can.manage}
                     summary={[
                         {
@@ -137,7 +134,7 @@ export default function KycSettings({ settings, documents, can }: Props) {
 
                 <EditCard
                     title={t('kyc.reverify.title')}
-                    description={t('kyc.reverify.description')}
+                    info={t('kyc.reverify.description')}
                     canEdit={can.manage}
                     summary={[
                         {

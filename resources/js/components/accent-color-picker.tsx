@@ -42,7 +42,7 @@ export default function AccentColorPicker({ accent }: { accent: AccentState }) {
     return (
         <EditCard
             title={t('branding.accent.title')}
-            description={t('branding.accent.description')}
+            info={t('branding.accent.description')}
             summary={[
                 {
                     value: (
@@ -152,8 +152,8 @@ function AccentForm({ accent }: { accent: AccentState }) {
                     </fieldset>
 
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-                        <div className="grid gap-2">
-                            <span className="text-sm font-medium">
+                        <div className="grid content-start gap-2">
+                            <span className="text-sm leading-none font-medium">
                                 {t('branding.accent.custom')}
                             </span>
                             <input
@@ -186,6 +186,7 @@ function AccentForm({ accent }: { accent: AccentState }) {
                                     autoComplete="off"
                                     className="font-mono uppercase"
                                     required
+                                    placeholder="#ca6330"
                                 />
                             )}
                         </FormField>

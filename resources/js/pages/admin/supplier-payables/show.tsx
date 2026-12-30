@@ -377,6 +377,7 @@ function ClaimBackDialog({
                                     form.setData('quantity', e.target.value)
                                 }
                                 required
+                                placeholder="0"
                             />
                         )}
                     </FormField>
@@ -394,6 +395,7 @@ function ClaimBackDialog({
                                     form.setData('reason', e.target.value)
                                 }
                                 required
+                                placeholder={t('reasons.write')}
                             />
                         )}
                     </FormField>
@@ -466,6 +468,7 @@ function CancelPayableDialog({
                                     form.setData('reason', e.target.value)
                                 }
                                 required
+                                placeholder={t('reasons.write')}
                             />
                         )}
                     </FormField>

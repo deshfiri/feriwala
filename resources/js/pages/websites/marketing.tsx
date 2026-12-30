@@ -122,10 +122,7 @@ function WebsiteMarketingPage({
                 scope={scope}
                 current="marketing"
             >
-                <PageHeader
-                    title={t('website.menu.marketing')}
-                    description={t('website.pages.marketing')}
-                />
+                <PageHeader title={t('website.menu.marketing')} />
 
                 {platforms.map((card) => (
                     <PlatformSection
@@ -157,7 +154,6 @@ function WebsiteMarketingPage({
                         },
                     ]}
                     title={t('tracking.options.title')}
-                    description={t('tracking.options.description')}
                 >
                     <EditForm
                         {...api.options.form(website.id)}
@@ -569,6 +565,10 @@ function PlatformSection({
                                         }
                                         autoComplete="off"
                                         spellCheck={false}
+                                        placeholder={
+                                            TAG_EXAMPLES[field] ??
+                                            t('placeholder.paste')
+                                        }
                                     />
                                     <FieldHint field={field} />
                                     <InputError message={errors[field]} />
@@ -591,7 +591,7 @@ function PlatformSection({
                                         placeholder={
                                             card.secrets_set[field]
                                                 ? '••••••••'
-                                                : ''
+                                                : t('placeholder.paste')
                                         }
                                     />
                                     {card.secrets_set[field] && (
@@ -653,6 +653,15 @@ function PlatformSection({
         </EditCard>
     );
 }
+
+/** What each tag's own code looks like, the same in every language. */
+const TAG_EXAMPLES: Record<string, string> = {
+    gtm_container_id: 'GTM-XXXXXXX',
+    sgtm_url: 'https://track.yourshop.com',
+    ga4_measurement_id: 'G-XXXXXXXXXX',
+    ads_conversion_id: 'AW-XXXXXXXXX',
+    test_event_code: 'TEST12345',
+};
 
 function FieldHint({ field }: { field: string }) {
     const { t } = useTranslation();

@@ -111,7 +111,6 @@ export default function PlatformStaffIndex({ staff, can }: Props) {
             <PageContainer>
                 <PageHeader
                     title={t('access.staff.title')}
-                    description={t('access.staff.description')}
                     back={{
                         href: rolesIndex(),
                         label: t('access.roles.title'),
@@ -164,7 +163,6 @@ export default function PlatformStaffIndex({ staff, can }: Props) {
                         <ListEmptyState
                             icon={UserCog}
                             title={t('access.staff.empty_title')}
-                            description={t('access.staff.empty_description')}
                         />
                     }
                 />

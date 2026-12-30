@@ -287,9 +287,6 @@ export default function AdminSupplierWalletShow({
                             <ListEmptyState
                                 icon={Receipt}
                                 title={t('supplier.transactions.empty_title')}
-                                description={t(
-                                    'supplier.transactions.empty_description',
-                                )}
                             />
                         }
                     />

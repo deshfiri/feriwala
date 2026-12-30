@@ -53,7 +53,6 @@ export default function SavedReplies({ team, mine, can }: Props) {
             <PageContainer width="narrow">
                 <PageHeader
                     title={t('support.saved_replies.title')}
-                    description={t('support.saved_replies.description')}
                     back={{
                         href: supportIndex(),
                         label: t('support.back_queue'),
@@ -270,6 +269,7 @@ function ReplyEditor({
                                     maxLength={120}
                                     defaultValue={reply?.title}
                                     required
+                                    placeholder={t('placeholder.saved_reply')}
                                 />
                             )}
                         </FormField>
@@ -297,6 +297,7 @@ function ReplyEditor({
                                         autoComplete="off"
                                         className="rounded-l-none font-mono"
                                         required
+                                        placeholder="on-the-way"
                                     />
                                 </div>
                             )}

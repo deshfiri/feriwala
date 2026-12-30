@@ -144,10 +144,7 @@ export default function CustomersIndex({ customers, filters, stores }: Props) {
             <Head title={t('orders.customers.title')} />
 
             <PageContainer>
-                <PageHeader
-                    title={t('orders.customers.title')}
-                    description={t('orders.customers.description')}
-                />
+                <PageHeader title={t('orders.customers.title')} />
 
                 <DataTable
                     columns={columns}
@@ -268,7 +265,6 @@ export default function CustomersIndex({ customers, filters, stores }: Props) {
                         <ListEmptyState
                             icon={Contact}
                             title={t('orders.customers.empty')}
-                            description={t('orders.customers.empty_help')}
                         />
                     }
                 />

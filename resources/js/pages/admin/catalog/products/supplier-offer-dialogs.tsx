@@ -56,6 +56,7 @@ function TakaInput({
                 value={value}
                 onChange={(event) => onChange(event.target.value)}
                 className="pl-7"
+                placeholder="0.00"
             />
         </div>
     );
@@ -144,7 +145,7 @@ export function AssignDialog({
                     <DialogTitle>
                         {t('product_suppliers.assign_dialog.title')}
                     </DialogTitle>
-                    <DialogDescription>
+                    <DialogDescription className="sr-only">
                         {t('product_suppliers.assign_dialog.description')}
                     </DialogDescription>
                 </DialogHeader>
@@ -213,7 +214,7 @@ export function AssignDialog({
                     </div>
 
                     <div className="grid gap-3 sm:grid-cols-2">
-                        <div className="grid gap-1.5">
+                        <div className="grid content-start gap-2">
                             <Label htmlFor="assign-mode">
                                 {t('product_suppliers.fields.supply_mode')}
                             </Label>
@@ -248,10 +249,11 @@ export function AssignDialog({
                                     onChange={(event) =>
                                         setQuantity(event.target.value)
                                     }
+                                    placeholder="0"
                                 />
                             </div>
                         )}
-                        <div className="grid gap-1.5">
+                        <div className="grid content-start gap-2">
                             <Label htmlFor="assign-capacity">
                                 {t('product_suppliers.fields.capacity_label')}
                             </Label>
@@ -262,9 +264,10 @@ export function AssignDialog({
                                 onChange={(event) =>
                                     setCapacity(event.target.value)
                                 }
+                                placeholder={t('placeholder.no_limit')}
                             />
                         </div>
-                        <div className="grid gap-1.5">
+                        <div className="grid content-start gap-2">
                             <Label htmlFor="assign-lead">
                                 {t('product_suppliers.fields.lead_time')}
                             </Label>
@@ -275,6 +278,9 @@ export function AssignDialog({
                                 onChange={(event) =>
                                     setLead(event.target.value)
                                 }
+                                placeholder={t('placeholder.example', {
+                                    value: '3',
+                                })}
                             />
                         </div>
                     </div>

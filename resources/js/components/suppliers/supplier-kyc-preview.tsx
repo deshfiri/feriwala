@@ -78,7 +78,7 @@ export default function SupplierKycPreview({
     return (
         <SectionCard
             title={t('supplier.kyc_preview.title')}
-            description={t('supplier.kyc_preview.description')}
+            info={t('supplier.kyc_preview.description')}
             actions={loading && preview ? <Spinner /> : undefined}
         >
             <div aria-live="polite" data-test="supplier-kyc-preview">
@@ -117,7 +117,7 @@ export default function SupplierKycPreview({
                                     />
                                 </div>
 
-                                <div className="grid gap-3 sm:grid-cols-2">
+                                <div className="grid gap-4 sm:grid-cols-2">
                                     {preview.groups.map((group) => (
                                         <div
                                             key={group.name}
@@ -189,10 +189,6 @@ export default function SupplierKycPreview({
                                         </div>
                                     ))}
                                 </div>
-
-                                <p className="text-muted-foreground text-xs">
-                                    {t('supplier.kyc_preview.next_steps')}
-                                </p>
                             </>
                         )}
                     </FetchedSection>

@@ -32,7 +32,6 @@ export default function SupportSignature({ agent, profile, parts }: Props) {
             <PageContainer width="narrow">
                 <PageHeader
                     title={t('support.signatures.my_title')}
-                    description={t('support.signatures.my_description')}
                     back={{
                         href: supportIndex(),
                         label: t('support.back_queue'),

@@ -7,7 +7,6 @@ return [
      */
     'hub' => [
         'title' => 'Settings',
-        'description' => 'Every platform-wide configuration screen you can reach, in one place.',
         'empty_title' => 'Nothing to configure here yet',
         'empty_description' => 'None of your roles carry a settings permission.',
 
@@ -57,13 +56,13 @@ return [
         'title' => 'Company details',
         'description' => 'The legal company behind Banij. Every invoice and receipt is issued under these details.',
         'identity' => 'Company',
-        'identity_help' => 'The registered company name heads every document, with the trading name beneath it.',
+        'identity_help' => 'The registered name heads every document; the trading name goes below it.',
         'contact' => 'Office contact',
-        'contact_help' => 'Printed under the company name so customers know where to reach you.',
+        'contact_help' => 'Printed under the company name.',
         'registration' => 'Registration numbers',
-        'registration_help' => 'Business customers need these for their own VAT and tax records. Leave a field blank to leave it off.',
+        'registration_help' => 'For business customers\' VAT and tax records. A blank field is left off.',
         'document' => 'Document note',
-        'document_help' => 'An optional note printed at the bottom of every invoice and receipt, such as payment terms or a thank-you.',
+        'document_help' => 'Printed at the bottom of every invoice and receipt.',
         'legal_name' => 'Registered company name',
         'legal_name_placeholder' => 'Winter Technologies Limited',
         'trading_name' => 'Trading name',

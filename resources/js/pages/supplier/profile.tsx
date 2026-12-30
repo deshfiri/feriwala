@@ -152,6 +152,9 @@ export default function SupplierProfile({
                                                 profile.contact_person_name
                                             }
                                             required
+                                            placeholder={t(
+                                                'placeholder.person',
+                                            )}
                                         />
                                     )}
                                 </FormField>

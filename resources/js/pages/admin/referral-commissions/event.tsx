@@ -66,7 +66,7 @@ export default function ReferralEvent({
 
     const reverseFields = (errors: Record<string, string>, id: string) => (
         <div className="grid gap-3 sm:grid-cols-2">
-            <div className="grid gap-1.5">
+            <div className="grid content-start gap-2">
                 <Label htmlFor={`cause-${id}`}>
                     {t('referral.event.cause')}
                 </Label>
@@ -83,7 +83,7 @@ export default function ReferralEvent({
                     ))}
                 </select>
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid content-start gap-2">
                 <Label htmlFor={`reason-${id}`}>
                     {t('referral.event.reason')}
                 </Label>
@@ -133,7 +133,7 @@ export default function ReferralEvent({
                     </p>
                 )}
 
-                <SectionCard title={t('referral.event.title')}>
+                <SectionCard>
                     <dl className="grid gap-3 text-sm sm:grid-cols-2">
                         <div>
                             <dt className="text-muted-foreground text-xs">

@@ -362,7 +362,6 @@ export default function LearningVideos({
             <PageContainer>
                 <PageHeader
                     title={t('learning.admin.videos.title')}
-                    description={t('learning.admin.videos.description')}
                     actions={
                         <>
                             {/*
@@ -488,9 +487,7 @@ export default function LearningVideos({
                             </NativeSelect>
                             <NativeSelect
                                 size="sm"
-                                aria-label={t(
-                                    'learning.admin.videos.columns.audience',
-                                )}
+                                aria-label={t('learning.admin.form.audience')}
                                 value={filters.audience ?? ''}
                                 onChange={(event) =>
                                     setFilter(
@@ -541,9 +538,6 @@ export default function LearningVideos({
                         <ListEmptyState
                             icon={Film}
                             title={t('learning.admin.videos.empty')}
-                            description={t(
-                                'learning.admin.videos.empty_description',
-                            )}
                             action={
                                 can.create ? (
                                     <Button asChild>

@@ -148,6 +148,7 @@ export default function WrittenDialog({
                                         onChange={(event) =>
                                             set({ label: event.target.value })
                                         }
+                                        placeholder={t('placeholder.headline')}
                                     />
                                 )}
                             </FormField>
@@ -167,6 +168,7 @@ export default function WrittenDialog({
                                                 now && { ...now, description },
                                         )
                                     }
+                                    placeholder={t('placeholder.social_text')}
                                 />
                             </div>
                         </>

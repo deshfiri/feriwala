@@ -122,7 +122,7 @@ export default function ProfitProtectionPanel({
     return (
         <SectionCard
             title={t('billing.profit_rules.title')}
-            description={t('billing.profit_rules.help')}
+            info={t('billing.profit_rules.help')}
             actions={
                 canEdit ? (
                     <Button
@@ -588,7 +588,6 @@ function RuleForm({
                       : t('billing.profit_rules.add')
             }
             submitLabel={t('billing.profit_rules.save')}
-            description={t('billing.profit_rules.help')}
             dirty={form.isDirty}
             processing={processing}
             errors={errors}

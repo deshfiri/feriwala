@@ -2,6 +2,7 @@ import { Form, Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
 import { AlertTriangle } from '@/components/icons';
 import EvidenceDraftUploader from '@/components/cases/evidence-draft-uploader';
+import ChoiceGroup from '@/components/forms/choice-group';
 import FormField from '@/components/forms/form-field';
 import QuantityStepper from '@/components/forms/quantity-stepper';
 import NativeSelect from '@/components/forms/native-select';
@@ -311,54 +312,38 @@ export default function ReportDamage({
                                                     )
                                                 }
                                                 className={controlClass}
+                                                placeholder={t(
+                                                    'placeholder.damage',
+                                                )}
                                             />
                                         )}
                                     </FormField>
 
-                                    <fieldset className="space-y-2">
-                                        <legend className="text-sm font-medium">
-                                            {t('damages.report.where')}
-                                        </legend>
-                                        {(
-                                            [
-                                                'send_back',
-                                                'stays_with_customer',
-                                            ] as const
-                                        ).map((option) => (
-                                            <label
-                                                key={option}
-                                                className="flex cursor-pointer gap-3 rounded-lg border p-3 text-sm"
-                                            >
-                                                <input
-                                                    type="radio"
-                                                    name="item_location"
-                                                    value={option}
-                                                    checked={
-                                                        location === option
-                                                    }
-                                                    onChange={() =>
-                                                        setLocation(option)
-                                                    }
-                                                    className="mt-1"
-                                                />
-                                                <span>
-                                                    <span className="block font-medium">
-                                                        {t(
-                                                            `damages.report.locations.${option}`,
-                                                        )}
-                                                    </span>
-                                                    <span className="text-muted-foreground block text-xs">
-                                                        {t(
-                                                            `damages.report.locations_help.${option}`,
-                                                        )}
-                                                    </span>
-                                                </span>
-                                            </label>
-                                        ))}
+                                    <div className="space-y-2">
+                                        <ChoiceGroup
+                                            name="item_location"
+                                            label={t('damages.report.where')}
+                                            value={location}
+                                            onChange={setLocation}
+                                            choices={(
+                                                [
+                                                    'send_back',
+                                                    'stays_with_customer',
+                                                ] as const
+                                            ).map((option) => ({
+                                                value: option,
+                                                label: t(
+                                                    `damages.report.locations.${option}`,
+                                                ),
+                                                hint: t(
+                                                    `damages.report.locations_help.${option}`,
+                                                ),
+                                            }))}
+                                        />
                                         <InputError
                                             message={errors.item_location}
                                         />
-                                    </fieldset>
+                                    </div>
                                 </div>
                             </SectionCard>
 

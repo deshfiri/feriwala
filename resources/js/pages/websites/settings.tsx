@@ -165,14 +165,7 @@ function WebsiteSettingsPage({
             <Head title={t(`website.menu.${section}`)} />
 
             <WebsiteWorkspace website={website} scope={scope} current={section}>
-                <PageHeader
-                    title={t(`website.menu.${section}`)}
-                    description={t(
-                        section === 'design'
-                            ? 'website.design.subtitle'
-                            : `website.pages.${section}`,
-                    )}
-                />
+                <PageHeader title={t(`website.menu.${section}`)} />
 
                 {section === 'design' && (
                     <>
@@ -342,6 +335,9 @@ function WebsiteSettingsPage({
                                                     defaultValue={website.name}
                                                     maxLength={120}
                                                     required
+                                                    placeholder={t(
+                                                        'placeholder.website',
+                                                    )}
                                                 />
                                             )}
                                         </FormField>
@@ -360,6 +356,9 @@ function WebsiteSettingsPage({
                                                         website.tagline ?? ''
                                                     }
                                                     maxLength={160}
+                                                    placeholder={t(
+                                                        'placeholder.tagline',
+                                                    )}
                                                 />
                                             )}
                                         </FormField>
@@ -421,6 +420,9 @@ function WebsiteSettingsPage({
                                             aria-labelledby="website-about-label"
                                             defaultValue={website.about}
                                             invalid={Boolean(errors.about)}
+                                            placeholder={t(
+                                                'placeholder.about_shop',
+                                            )}
                                         />
                                         <InputError message={errors.about} />
                                         <Button
@@ -487,6 +489,7 @@ function WebsiteSettingsPage({
                                                         ''
                                                     }
                                                     maxLength={255}
+                                                    placeholder="email@example.com"
                                                 />
                                             )}
                                         </FormField>
@@ -506,6 +509,7 @@ function WebsiteSettingsPage({
                                                         ''
                                                     }
                                                     maxLength={32}
+                                                    placeholder="01XXXXXXXXX"
                                                 />
                                             )}
                                         </FormField>
@@ -526,6 +530,9 @@ function WebsiteSettingsPage({
                                                     ''
                                                 }
                                                 className={controlClass}
+                                                placeholder={t(
+                                                    'address.banij.detailed_placeholder',
+                                                )}
                                             />
                                             <InputError
                                                 message={errors.contact_address}
@@ -556,7 +563,7 @@ function WebsiteSettingsPage({
                             value: website.social_links?.[network],
                         }))}
                         title={t('website.settings.social_title')}
-                        description={t('website.settings.social_hint')}
+                        info={t('website.settings.social_hint')}
                     >
                         <EditForm
                             {...settings.updateSocial.form(website.id)}
@@ -852,7 +859,7 @@ function WebsiteSettingsPage({
                                 },
                             ]}
                             title={t('website.settings.sms_title')}
-                            description={t('website.settings.sms_hint')}
+                            info={t('website.settings.sms_hint')}
                         >
                             <EditForm
                                 {...settings.updateSmsVerification.form(

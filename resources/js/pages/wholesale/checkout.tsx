@@ -63,10 +63,7 @@ function WholesaleCheckoutPage({ checkout }: Props) {
                     {t('wholesale.checkout.back_to_cart')}
                 </BackLink>
 
-                <PageHeader
-                    title={t('wholesale.checkout.title')}
-                    description={t('wholesale.checkout.description')}
-                />
+                <PageHeader title={t('wholesale.checkout.title')} />
 
                 <div className="grid grid-cols-1 items-start gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
                     <div className="min-w-0 space-y-4 sm:space-y-6">
@@ -146,6 +143,7 @@ function WholesaleCheckoutPage({ checkout }: Props) {
                                     rows={3}
                                     maxLength={1000}
                                     aria-label={t('orders.pay.note')}
+                                    placeholder={t('placeholder.customer_note')}
                                 />
                             </SectionCard>
                         )}
@@ -334,10 +332,7 @@ function PlaceOrderPanel({ checkout }: { checkout: CheckoutSummary }) {
         : checkout.total.formatted;
 
     return (
-        <SectionCard
-            title={t('orders.pay.title')}
-            description={t('wholesale.checkout.place.help')}
-        >
+        <SectionCard title={t('orders.pay.title')}>
             <Form
                 {...WholesaleOrderController.store.form()}
                 id={PLACE_ORDER_FORM}

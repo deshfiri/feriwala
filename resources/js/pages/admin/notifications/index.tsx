@@ -122,7 +122,6 @@ export default function NotificationsIndex({
             <PageContainer>
                 <PageHeader
                     title={t(`announcements.panels.${panel}.title`)}
-                    description={t(`announcements.panels.${panel}.description`)}
                     actions={
                         can.write && (
                             <Button size="sm" asChild>
@@ -233,11 +232,6 @@ export default function NotificationsIndex({
                                     ? 'announcements.no_matches'
                                     : 'announcements.empty',
                             )}
-                            description={
-                                !filtered && can.write
-                                    ? t('announcements.empty_help')
-                                    : undefined
-                            }
                         />
                     }
                 />

@@ -112,7 +112,7 @@ export default function AdminSupplierStockOrdersIndex({
             <PageContainer>
                 <PageHeader
                     title={t('supplier.admin.stock_orders.title')}
-                    description={t('supplier.admin.stock_orders.description')}
+                    info={t('supplier.admin.stock_orders.description')}
                 />
 
                 <SupplierPageTabs set="products" />

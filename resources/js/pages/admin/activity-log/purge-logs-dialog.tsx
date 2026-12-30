@@ -114,6 +114,7 @@ export default function PurgeLogsDialog({
                                     min={1}
                                     step={1}
                                     className="max-w-40"
+                                    placeholder={t('placeholder.every_entry')}
                                 />
                                 <p className="text-muted-foreground text-xs">
                                     {t('audit.purge.older_than_help')}
@@ -150,6 +151,9 @@ export default function PurgeLogsDialog({
                                     type="password"
                                     autoComplete="current-password"
                                     required
+                                    placeholder={t(
+                                        'auth.login.password_placeholder',
+                                    )}
                                 />
                                 <InputError message={errors.password} />
                             </div>

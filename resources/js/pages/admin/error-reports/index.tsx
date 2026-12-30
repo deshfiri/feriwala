@@ -56,10 +56,7 @@ export default function ErrorReports({ reports }: Props) {
             <Head title={t('errors.reports.title')} />
 
             <PageContainer>
-                <PageHeader
-                    title={t('errors.reports.title')}
-                    description={t('errors.reports.description')}
-                />
+                <PageHeader title={t('errors.reports.title')} />
 
                 <SectionCard contentClassName="p-0">
                     <div className="border-b p-4">

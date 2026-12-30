@@ -443,7 +443,7 @@ export default function SupplierFulfilmentShow({
                                     `supplier.fulfilment.actions.${pendingAction}`,
                                 )}
                         </DialogTitle>
-                        <DialogDescription>
+                        <DialogDescription className="sr-only">
                             {t('supplier.fulfilment.reason_description')}
                         </DialogDescription>
                     </DialogHeader>
@@ -468,11 +468,6 @@ export default function SupplierFulfilmentShow({
                                         }
                                         required
                                     />
-                                    <p className="text-muted-foreground text-xs">
-                                        {t(
-                                            'supplier.fulfilment.expected_ready_at_help',
-                                        )}
-                                    </p>
                                 </div>
                             )}
 

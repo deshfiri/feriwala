@@ -68,7 +68,7 @@ export default function StorefrontPaymentHubCard({
                 ) : null
             }
             title={t('payment_hub.title')}
-            description={t('payment_hub.description')}
+            info={t('payment_hub.description')}
             badge={
                 <StatusPill
                     tone={hub.enabled ? 'success' : 'neutral'}

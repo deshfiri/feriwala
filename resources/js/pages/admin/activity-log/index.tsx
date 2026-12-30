@@ -190,7 +190,6 @@ export default function AdminActivityLog({
             <PageContainer>
                 <PageHeader
                     title={t('audit.title')}
-                    description={t('audit.description')}
                     actions={
                         can.purge ? (
                             <Button
@@ -398,11 +397,6 @@ export default function AdminActivityLog({
                             icon={History}
                             title={t(
                                 filtered ? 'audit.no_matches' : 'audit.empty',
-                            )}
-                            description={t(
-                                filtered
-                                    ? 'audit.no_matches_help'
-                                    : 'audit.empty_help',
                             )}
                         />
                     ) : (

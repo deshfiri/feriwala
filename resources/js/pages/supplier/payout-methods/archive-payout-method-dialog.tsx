@@ -60,6 +60,9 @@ export default function ArchivePayoutMethodDialog({
                                     type="password"
                                     autoComplete="current-password"
                                     required
+                                    placeholder={t(
+                                        'auth.login.password_placeholder',
+                                    )}
                                 />
                                 <InputError message={errors.current_password} />
                             </div>

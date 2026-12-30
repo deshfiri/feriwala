@@ -215,7 +215,7 @@ export default function AdminDepositRules({
             <PageContainer>
                 <PageHeader
                     title={t('wallet.rules.title')}
-                    description={t('wallet.rules.description')}
+                    info={t('wallet.rules.description')}
                     actions={
                         can.manage && (
                             <Button size="sm" onClick={() => setCreating(true)}>
@@ -244,7 +244,7 @@ export default function AdminDepositRules({
                 {creating && can.manage && (
                     <SectionCard
                         title={t('wallet.rules.add')}
-                        description={t('wallet.rules.add_help')}
+                        info={t('wallet.rules.add_help')}
                     >
                         <Form
                             {...DepositRuleController.store.form()}
@@ -254,7 +254,7 @@ export default function AdminDepositRules({
                             {({ errors, processing }) => (
                                 <>
                                     <div className="grid gap-4 sm:grid-cols-2">
-                                        <div className="grid gap-2">
+                                        <div className="grid content-start gap-2">
                                             <Label htmlFor="rule-scope">
                                                 {t(
                                                     'wallet.rules.columns.scope',
@@ -284,7 +284,7 @@ export default function AdminDepositRules({
                                             />
                                         </div>
 
-                                        <div className="grid gap-2">
+                                        <div className="grid content-start gap-2">
                                             <Label htmlFor="rule-scope-id">
                                                 {t('wallet.rules.scope_id')}
                                             </Label>
@@ -293,6 +293,10 @@ export default function AdminDepositRules({
                                                 name="scope_id"
                                                 type="number"
                                                 min={1}
+                                                placeholder={t(
+                                                    'placeholder.example',
+                                                    { value: '12' },
+                                                )}
                                             />
                                             <p className="text-muted-foreground text-xs">
                                                 {t(
@@ -340,7 +344,7 @@ export default function AdminDepositRules({
                                             error={errors.low_threshold}
                                         />
 
-                                        <div className="grid gap-2">
+                                        <div className="grid content-start gap-2">
                                             <Label htmlFor="rule-grace">
                                                 {t(
                                                     'wallet.rules.columns.grace',
@@ -352,10 +356,14 @@ export default function AdminDepositRules({
                                                 type="number"
                                                 min={0}
                                                 max={365}
+                                                placeholder={t(
+                                                    'placeholder.example',
+                                                    { value: '7' },
+                                                )}
                                             />
                                         </div>
 
-                                        <div className="grid gap-2">
+                                        <div className="grid content-start gap-2">
                                             <Label htmlFor="rule-frequency">
                                                 {t('wallet.rules.frequency')}
                                             </Label>
@@ -377,7 +385,7 @@ export default function AdminDepositRules({
                                             </select>
                                         </div>
 
-                                        <div className="grid gap-2">
+                                        <div className="grid content-start gap-2">
                                             <Label htmlFor="rule-refundability">
                                                 {t(
                                                     'wallet.rules.columns.refundability',
@@ -403,7 +411,7 @@ export default function AdminDepositRules({
                                             </select>
                                         </div>
 
-                                        <div className="grid gap-2">
+                                        <div className="grid content-start gap-2">
                                             <Label htmlFor="rule-from">
                                                 {t('wallet.rules.from')}
                                             </Label>
@@ -420,7 +428,7 @@ export default function AdminDepositRules({
                                             />
                                         </div>
 
-                                        <div className="grid gap-2">
+                                        <div className="grid content-start gap-2">
                                             <Label htmlFor="rule-until">
                                                 {t('wallet.rules.until')}
                                             </Label>
@@ -469,9 +477,6 @@ export default function AdminDepositRules({
                                             minLength={5}
                                             className={controlClass}
                                         />
-                                        <p className="text-muted-foreground text-xs">
-                                            {t('wallet.rules.reason_help')}
-                                        </p>
                                         <InputError message={errors.reason} />
                                     </div>
 
@@ -500,10 +505,7 @@ export default function AdminDepositRules({
                     </SectionCard>
                 )}
 
-                <SectionCard
-                    title={t('wallet.rules.history')}
-                    description={t('wallet.rules.history_help')}
-                >
+                <SectionCard title={t('wallet.rules.history')}>
                     {history.length === 0 ? (
                         <p className="text-muted-foreground text-sm">
                             {t('wallet.rules.history_empty')}

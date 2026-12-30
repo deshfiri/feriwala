@@ -7,9 +7,9 @@ return [
 
     'index' => [
         'title' => 'Payout methods',
-        'description' => 'Where your withdrawals are paid. Only the last four digits are ever shown again after saving.',
+        'description' => 'Only the last four digits show after saving.',
         'empty_title' => 'No payout method yet',
-        'empty_description' => 'Add a bank account, bKash or Nagad number before requesting a withdrawal.',
+        'empty_description' => 'Add a bank account, bKash or Nagad number to withdraw.',
         'add' => 'Add payout method',
         'edit' => 'Edit',
         'archive' => 'Archive',
@@ -27,7 +27,6 @@ return [
 
     'form' => [
         'current_password' => 'Current password',
-        'current_password_help' => 'Confirms this change is really you.',
         'save' => 'Save payout method',
         'missing_fields' => 'These details are required: :fields',
         'account_number_mismatch' => 'Account number and confirmation do not match.',

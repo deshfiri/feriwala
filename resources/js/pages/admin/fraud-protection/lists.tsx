@@ -120,7 +120,7 @@ export default function Lists({
                 <EditCard
                     adding
                     title={t('fraud.lists.add')}
-                    description={t('fraud.lists.add_hint')}
+                    info={t('fraud.lists.add_hint')}
                 >
                     <EditForm
                         {...store.form()}
@@ -179,6 +179,7 @@ export default function Lists({
                                                 name="value"
                                                 maxLength={64}
                                                 autoComplete="off"
+                                                placeholder="01XXXXXXXXX"
                                             />
                                         )}
                                     </FormField>
@@ -192,6 +193,7 @@ export default function Lists({
                                                 {...field}
                                                 name="reason"
                                                 maxLength={255}
+                                                placeholder={t('reasons.write')}
                                             />
                                         )}
                                     </FormField>
@@ -206,6 +208,9 @@ export default function Lists({
                                                 type="number"
                                                 min={1}
                                                 max={3650}
+                                                placeholder={t(
+                                                    'placeholder.always',
+                                                )}
                                             />
                                         )}
                                     </FormField>

@@ -102,10 +102,7 @@ export default function BrowseCatalogue({
             <Head title={title} />
 
             <PageContainer>
-                <PageHeader
-                    title={title}
-                    description={t(`catalog.browse.${channel}_description`)}
-                />
+                <PageHeader title={title} />
 
                 <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                     <div className="relative sm:w-72">
@@ -211,7 +208,7 @@ export default function BrowseCatalogue({
                                         event.key === 'Enter' &&
                                         applyPrice('price_min', priceMin)
                                     }
-                                    placeholder={t('catalog.browse.price_min')}
+                                    placeholder={t('placeholder.price_from')}
                                     aria-label={t('catalog.browse.price_min')}
                                     className={priceClass}
                                 />
@@ -230,7 +227,7 @@ export default function BrowseCatalogue({
                                         event.key === 'Enter' &&
                                         applyPrice('price_max', priceMax)
                                     }
-                                    placeholder={t('catalog.browse.price_max')}
+                                    placeholder={t('placeholder.price_to')}
                                     aria-label={t('catalog.browse.price_max')}
                                     className={priceClass}
                                 />
@@ -246,11 +243,6 @@ export default function BrowseCatalogue({
                             filtered
                                 ? 'catalog.browse.no_matches'
                                 : 'catalog.browse.empty',
-                        )}
-                        description={t(
-                            filtered
-                                ? 'catalog.browse.no_matches_help'
-                                : 'catalog.browse.empty_help',
                         )}
                     />
                 ) : (

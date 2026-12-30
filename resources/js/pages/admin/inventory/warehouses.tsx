@@ -67,7 +67,7 @@ export default function AdminWarehouses({
             <PageContainer>
                 <PageHeader
                     title={t('inventory.warehouses.title')}
-                    description={t('inventory.warehouses.description')}
+                    info={t('inventory.warehouses.description')}
                     actions={
                         can.edit ? (
                             <Button onClick={() => setCreating(true)}>
@@ -82,11 +82,6 @@ export default function AdminWarehouses({
                     <EmptyState
                         icon={WarehouseIcon}
                         title={t('inventory.warehouses.empty')}
-                        description={t(
-                            can.edit
-                                ? 'inventory.warehouses.empty_help'
-                                : 'inventory.warehouses.empty_help_read_only',
-                        )}
                     />
                 ) : (
                     <ul

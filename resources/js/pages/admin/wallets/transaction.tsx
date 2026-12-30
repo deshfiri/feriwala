@@ -147,7 +147,7 @@ export default function AdminWalletTransaction({
                     }
                 />
 
-                <SectionCard title={t('wallet.detail.title')}>
+                <SectionCard>
                     <dl className="grid gap-3 sm:grid-cols-2">
                         {rows.map((row) => (
                             <div key={row.label} className="min-w-0 space-y-1">
@@ -176,7 +176,7 @@ export default function AdminWalletTransaction({
 
                 <SectionCard
                     title={t('wallet.detail.entries')}
-                    description={t('wallet.detail.entries_help')}
+                    info={t('wallet.detail.entries_help')}
                 >
                     {transaction.entries.length === 0 ? (
                         <p className="text-muted-foreground text-sm">

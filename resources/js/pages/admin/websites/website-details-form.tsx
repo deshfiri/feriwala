@@ -38,7 +38,6 @@ export default function WebsiteDetailsForm({
                 },
             ]}
             title={t('website.edit.details_title')}
-            description={t('website.edit.details_hint')}
         >
             <EditForm
                 {...WebsiteController.updateDetails.form(website.id)}
@@ -59,6 +58,7 @@ export default function WebsiteDetailsForm({
                                     name="domain"
                                     defaultValue={website.domain ?? ''}
                                     maxLength={253}
+                                    placeholder="myshop.com"
                                 />
                             )}
                         </FormField>
@@ -78,6 +78,7 @@ export default function WebsiteDetailsForm({
                                     }
                                     maxLength={500}
                                     rows={3}
+                                    placeholder={t('placeholder.shop_message')}
                                 />
                             )}
                         </FormField>

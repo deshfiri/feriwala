@@ -215,7 +215,6 @@ export default function AreaList({
     return (
         <SectionCard
             title={t('delivery_zones.areas.title')}
-            description={t('delivery_zones.areas.description')}
             actions={
                 canEdit ? (
                     <Button

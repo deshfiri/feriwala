@@ -111,7 +111,7 @@ export default function StorefrontWebhook({
         <>
             <EditCard
                 title={t('website.integration.webhook_title')}
-                description={t('website.integration.webhook_hint')}
+                info={t('website.integration.webhook_hint')}
                 adding={!webhook}
                 after={
                     <div className="space-y-4">

@@ -131,7 +131,6 @@ export default function Backups({
             <PageContainer>
                 <PageHeader
                     title={t('backups.title')}
-                    description={t('backups.description')}
                     actions={
                         can.manage &&
                         ready && (
@@ -199,7 +198,7 @@ export default function Backups({
 
                 <EditCard
                     title={t('backups.where.title')}
-                    description={t('backups.where.hint')}
+                    info={t('backups.where.hint')}
                     canEdit={can.manage}
                     badge={
                         settings.is_configured && (
@@ -318,6 +317,7 @@ export default function Backups({
                                                 defaultValue={
                                                     settings.bucket ?? ''
                                                 }
+                                                placeholder="banij-backups"
                                             />
                                         )}
                                     </FormField>
@@ -363,6 +363,13 @@ export default function Backups({
                                                     name={name}
                                                     type="password"
                                                     autoComplete="new-password"
+                                                    placeholder={
+                                                        settings.has_keys
+                                                            ? '••••••••'
+                                                            : t(
+                                                                  'placeholder.cloudflare',
+                                                              )
+                                                    }
                                                 />
                                             )}
                                         </FormField>
@@ -385,6 +392,13 @@ export default function Backups({
                                                 name="password"
                                                 type="password"
                                                 autoComplete="new-password"
+                                                placeholder={
+                                                    settings.has_password
+                                                        ? '••••••••'
+                                                        : t(
+                                                              'placeholder.password_new',
+                                                          )
+                                                }
                                             />
                                         )}
                                     </FormField>
@@ -401,6 +415,9 @@ export default function Backups({
                                                 name="password_confirmation"
                                                 type="password"
                                                 autoComplete="new-password"
+                                                placeholder={t(
+                                                    'placeholder.password_again',
+                                                )}
                                             />
                                         )}
                                     </FormField>
@@ -424,6 +441,7 @@ export default function Backups({
                                                 defaultValue={
                                                     settings.keep_days
                                                 }
+                                                placeholder="30"
                                             />
                                         )}
                                     </FormField>

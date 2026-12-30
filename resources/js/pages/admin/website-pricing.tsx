@@ -180,13 +180,13 @@ export default function WebsitePricing({
             <PageContainer>
                 <PageHeader
                     title={t('website.pricing.title')}
-                    description={t('website.pricing.description')}
+                    info={t('website.pricing.description')}
                 />
 
                 <EditCard
                     adding
                     title={t('website.pricing.open_title')}
-                    description={t('website.pricing.open_hint')}
+                    info={t('website.pricing.open_hint')}
                 >
                     <EditForm
                         {...WebsitePricingController.store.form()}
@@ -208,11 +208,14 @@ export default function WebsitePricing({
                                                 {...field}
                                                 name="product"
                                                 maxLength={26}
+                                                placeholder={t(
+                                                    'placeholder.every_product',
+                                                )}
                                             />
                                         )}
                                     </FormField>
 
-                                    <div className="grid gap-1.5">
+                                    <div className="grid content-start gap-2">
                                         <Label htmlFor="rule-package">
                                             {t('website.pricing.package')}
                                         </Label>
@@ -272,6 +275,10 @@ export default function WebsitePricing({
                                                 type="number"
                                                 min={0}
                                                 max={1000}
+                                                placeholder={t(
+                                                    'placeholder.example',
+                                                    { value: '20' },
+                                                )}
                                             />
                                         )}
                                     </FormField>

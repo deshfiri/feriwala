@@ -6,7 +6,6 @@
 
 return [
     'title' => 'Backups',
-    'description' => 'A locked copy of the database, made every night and kept in a bucket of its own.',
     'back_up_now' => 'Back up now',
     'under_way' => 'Backing up…',
     'turn_on' => 'Turn on',
@@ -42,12 +41,12 @@ return [
         'keys' => 'Access keys',
         'password' => 'Backup password',
         'password_again' => 'Backup password again',
-        'password_hint' => 'At least 12 characters. Keep it safe outside Banij: without it no backup can be opened.',
+        'password_hint' => 'At least 12 characters. Without it no backup can be opened.',
         'keep_days' => 'Delete copies after (days)',
         'keeps' => 'Copies are deleted after',
         'days' => ':count days',
-        'keep_hint' => 'From :min to :max. The newest :always copies always stay.',
-        'blank_keeps' => 'Leave blank to keep the saved one.',
+        'keep_hint' => 'From :min to :max. The newest :always always stay.',
+        'blank_keeps' => 'Blank keeps the saved one.',
         'set' => 'Saved',
         'save' => 'Test and save',
     ],

@@ -135,7 +135,7 @@ export default function AssignPackageDialog({
                                 </fieldset>
                             ) : (
                                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                    <div className="grid gap-2">
+                                    <div className="grid content-start gap-2">
                                         <Label htmlFor="assign-starts">
                                             {t('package.assign.starts_at')}
                                         </Label>
@@ -150,7 +150,7 @@ export default function AssignPackageDialog({
                                         />
                                     </div>
 
-                                    <div className="grid gap-2">
+                                    <div className="grid content-start gap-2">
                                         <Label htmlFor="assign-expires">
                                             {t('package.assign.expires_at')}
                                         </Label>

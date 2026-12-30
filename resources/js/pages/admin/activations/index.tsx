@@ -119,10 +119,7 @@ export default function AdminActivationsIndex({
             <Head title={t('activation.queue.title')} />
 
             <PageContainer>
-                <PageHeader
-                    title={t('activation.queue.title')}
-                    description={t('activation.queue.description')}
-                />
+                <PageHeader title={t('activation.queue.title')} />
 
                 <DataTable
                     columns={columns}
@@ -136,9 +133,6 @@ export default function AdminActivationsIndex({
                         <ListEmptyState
                             icon={UserCheck}
                             title={t('activation.queue.empty_title')}
-                            description={t(
-                                'activation.queue.empty_description',
-                            )}
                         />
                     }
                 />

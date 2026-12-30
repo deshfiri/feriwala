@@ -336,6 +336,7 @@ function CorrectCodDialog({
                                         event.target.value,
                                     )
                                 }
+                                placeholder={t('placeholder.less_collected')}
                             />
                         )}
                     </FormField>

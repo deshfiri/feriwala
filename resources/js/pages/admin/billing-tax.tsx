@@ -96,7 +96,7 @@ export default function BillingTax({
         <>
             <SectionCard
                 title={t('billing.tax.rates_title')}
-                description={t('billing.tax.rates_description')}
+                info={t('billing.tax.rates_description')}
                 actions={
                     canManage ? (
                         <Button
@@ -183,7 +183,7 @@ export default function BillingTax({
                         {({ errors, processing }) => (
                             <>
                                 <div className="grid gap-4 sm:grid-cols-2">
-                                    <div className="grid gap-2">
+                                    <div className="grid content-start gap-2">
                                         <Label htmlFor="tax-rate-code">
                                             {t('billing.tax.code')}
                                         </Label>
@@ -193,6 +193,7 @@ export default function BillingTax({
                                             required
                                             maxLength={64}
                                             className="font-mono"
+                                            placeholder="vat-standard"
                                         />
                                         <p className="text-muted-foreground text-xs">
                                             {t('billing.tax.code_help')}
@@ -200,7 +201,7 @@ export default function BillingTax({
                                         <InputError message={errors.code} />
                                     </div>
 
-                                    <div className="grid gap-2">
+                                    <div className="grid content-start gap-2">
                                         <Label htmlFor="tax-rate-name">
                                             {t('billing.tax.name')}
                                         </Label>
@@ -208,11 +209,14 @@ export default function BillingTax({
                                             id="tax-rate-name"
                                             name="name"
                                             required
+                                            placeholder={t(
+                                                'placeholder.tax_name',
+                                            )}
                                         />
                                         <InputError message={errors.name} />
                                     </div>
 
-                                    <div className="grid gap-2">
+                                    <div className="grid content-start gap-2">
                                         <Label htmlFor="tax-rate-bp">
                                             {t('billing.tax.basis_points')}
                                         </Label>
@@ -223,6 +227,7 @@ export default function BillingTax({
                                             min={0}
                                             max={10000}
                                             required
+                                            placeholder="1500"
                                         />
                                         <p className="text-muted-foreground text-xs">
                                             {t('billing.tax.basis_points_help')}
@@ -232,7 +237,7 @@ export default function BillingTax({
                                         />
                                     </div>
 
-                                    <div className="grid gap-2">
+                                    <div className="grid content-start gap-2">
                                         <Label htmlFor="tax-rate-from">
                                             {t('billing.tax.effective_from')}
                                         </Label>
@@ -246,7 +251,7 @@ export default function BillingTax({
                                         />
                                     </div>
 
-                                    <div className="grid gap-2">
+                                    <div className="grid content-start gap-2">
                                         <Label htmlFor="tax-rate-until">
                                             {t('billing.tax.effective_until')}
                                         </Label>
@@ -280,7 +285,7 @@ export default function BillingTax({
 
             <SectionCard
                 title={t('billing.tax.rules_title')}
-                description={t('billing.tax.rules_description')}
+                info={t('billing.tax.rules_description')}
                 actions={
                     canManage ? (
                         <Button
@@ -389,7 +394,7 @@ export default function BillingTax({
                         {({ errors, processing }) => (
                             <>
                                 <div className="grid gap-4 sm:grid-cols-2">
-                                    <div className="grid gap-2">
+                                    <div className="grid content-start gap-2">
                                         <Label htmlFor="tax-rule-scope">
                                             {t('billing.tax.scope')}
                                         </Label>
@@ -411,7 +416,7 @@ export default function BillingTax({
                                         <InputError message={errors.scope} />
                                     </div>
 
-                                    <div className="grid gap-2">
+                                    <div className="grid content-start gap-2">
                                         <Label htmlFor="tax-rule-value">
                                             {t('billing.tax.scope_value')}
                                         </Label>
@@ -420,7 +425,9 @@ export default function BillingTax({
                                             name="scope_value"
                                             className={selectClass}
                                         >
-                                            <option value="">—</option>
+                                            <option value="">
+                                                {t('placeholder.everything')}
+                                            </option>
                                             {taxableFees.map((option) => (
                                                 <option
                                                     key={option.value}
@@ -438,7 +445,7 @@ export default function BillingTax({
                                         />
                                     </div>
 
-                                    <div className="grid gap-2">
+                                    <div className="grid content-start gap-2">
                                         <Label htmlFor="tax-rule-code">
                                             {t('billing.tax.code')}
                                         </Label>
@@ -463,7 +470,7 @@ export default function BillingTax({
                                         <InputError message={errors.tax_code} />
                                     </div>
 
-                                    <div className="grid gap-2">
+                                    <div className="grid content-start gap-2">
                                         <Label htmlFor="tax-rule-mode">
                                             {t('billing.tax.mode')}
                                         </Label>
@@ -484,7 +491,7 @@ export default function BillingTax({
                                         </select>
                                     </div>
 
-                                    <div className="grid gap-2">
+                                    <div className="grid content-start gap-2">
                                         <Label htmlFor="tax-rule-priority">
                                             {t('billing.tax.priority')}
                                         </Label>
@@ -494,13 +501,14 @@ export default function BillingTax({
                                             type="number"
                                             min={0}
                                             defaultValue={0}
+                                            placeholder="0"
                                         />
                                         <p className="text-muted-foreground text-xs">
                                             {t('billing.tax.priority_help')}
                                         </p>
                                     </div>
 
-                                    <div className="grid gap-2">
+                                    <div className="grid content-start gap-2">
                                         <Label htmlFor="tax-rule-from">
                                             {t('billing.tax.effective_from')}
                                         </Label>
@@ -514,7 +522,7 @@ export default function BillingTax({
                                         />
                                     </div>
 
-                                    <div className="grid gap-2">
+                                    <div className="grid content-start gap-2">
                                         <Label htmlFor="tax-rule-until">
                                             {t('billing.tax.effective_until')}
                                         </Label>
@@ -527,7 +535,7 @@ export default function BillingTax({
                                         />
                                     </div>
 
-                                    <div className="grid gap-2">
+                                    <div className="grid content-start gap-2">
                                         <Label htmlFor="tax-rule-note">
                                             {t('billing.tax.note')}
                                         </Label>
@@ -535,6 +543,7 @@ export default function BillingTax({
                                             id="tax-rule-note"
                                             name="note"
                                             maxLength={191}
+                                            placeholder={t('placeholder.note')}
                                         />
                                     </div>
                                 </div>

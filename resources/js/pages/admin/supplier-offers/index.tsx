@@ -130,10 +130,7 @@ export default function AdminSupplierOffersIndex({
             <Head title={t('supplier.admin.offers.title')} />
 
             <PageContainer>
-                <PageHeader
-                    title={t('supplier.admin.offers.title')}
-                    description={t('supplier.admin.offers.description')}
-                />
+                <PageHeader title={t('supplier.admin.offers.title')} />
 
                 <SupplierPageTabs set="products" />
 
@@ -149,9 +146,6 @@ export default function AdminSupplierOffersIndex({
                         <ListEmptyState
                             icon={Coins}
                             title={t('supplier.admin.offers.empty_title')}
-                            description={t(
-                                'supplier.admin.offers.empty_description',
-                            )}
                         />
                     }
                 />

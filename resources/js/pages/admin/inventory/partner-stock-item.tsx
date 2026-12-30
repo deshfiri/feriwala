@@ -115,9 +115,7 @@ export default function AdminPartnerStockItem({
 
                 <SectionCard
                     title={t('inventory.partner_stock.item.figures')}
-                    description={t(
-                        'inventory.partner_stock.item.figures_description',
-                    )}
+                    info={t('inventory.partner_stock.item.figures_description')}
                 >
                     <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
                         {PARTNER_STOCK_BUCKETS.map((bucket) => (
@@ -154,7 +152,7 @@ export default function AdminPartnerStockItem({
 
                 <SectionCard
                     title={t('inventory.partner_stock.item.warehouses')}
-                    description={t(
+                    info={t(
                         'inventory.partner_stock.item.warehouses_description',
                     )}
                     contentClassName={
@@ -166,9 +164,6 @@ export default function AdminPartnerStockItem({
                             icon={Container}
                             title={t(
                                 'inventory.partner_stock.item.warehouses_empty',
-                            )}
-                            description={t(
-                                'inventory.partner_stock.item.warehouses_empty_help',
                             )}
                         />
                     ) : (
@@ -225,18 +220,13 @@ export default function AdminPartnerStockItem({
 
                 <SectionCard
                     title={t('inventory.partner_stock.item.lots')}
-                    description={t(
-                        'inventory.partner_stock.item.lots_description',
-                    )}
+                    info={t('inventory.partner_stock.item.lots_description')}
                     contentClassName={lots.length > 0 ? 'p-0' : undefined}
                 >
                     {lots.length === 0 ? (
                         <EmptyState
                             icon={Layers}
                             title={t('inventory.partner_stock.item.lots_empty')}
-                            description={t(
-                                'inventory.partner_stock.item.lots_empty_help',
-                            )}
                         />
                     ) : (
                         <PagedList items={lots} pageKey="lots_page">
@@ -343,9 +333,6 @@ export default function AdminPartnerStockItem({
                             icon={History}
                             title={t(
                                 'inventory.partner_stock.item.transfers_empty',
-                            )}
-                            description={t(
-                                'inventory.partner_stock.item.transfers_empty_help',
                             )}
                         />
                     ) : (

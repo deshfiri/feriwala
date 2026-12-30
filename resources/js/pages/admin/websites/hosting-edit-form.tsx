@@ -55,6 +55,9 @@ export default function HostingEditForm({
                                     defaultValue={hosting.plan}
                                     maxLength={120}
                                     required
+                                    placeholder={t('placeholder.example', {
+                                        value: 'Starter',
+                                    })}
                                 />
                             )}
                         </FormField>
@@ -69,6 +72,9 @@ export default function HostingEditForm({
                                     name="provider"
                                     defaultValue={hosting.provider ?? ''}
                                     maxLength={120}
+                                    placeholder={t('placeholder.example', {
+                                        value: 'Hostinger',
+                                    })}
                                 />
                             )}
                         </FormField>

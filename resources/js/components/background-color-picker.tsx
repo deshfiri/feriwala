@@ -46,7 +46,7 @@ export default function BackgroundColorPicker({
     return (
         <EditCard
             title={t('branding.background.title')}
-            description={t('branding.background.description')}
+            info={t('branding.background.description')}
             summary={[
                 {
                     value: (
@@ -154,8 +154,8 @@ function BackgroundForm({ background }: { background: BackgroundColorState }) {
                     </fieldset>
 
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-                        <div className="grid gap-2">
-                            <span className="text-sm font-medium">
+                        <div className="grid content-start gap-2">
+                            <span className="text-sm leading-none font-medium">
                                 {t('branding.accent.custom')}
                             </span>
                             <input
@@ -188,6 +188,7 @@ function BackgroundForm({ background }: { background: BackgroundColorState }) {
                                     autoComplete="off"
                                     className="font-mono uppercase"
                                     required
+                                    placeholder="#ca6330"
                                 />
                             )}
                         </FormField>

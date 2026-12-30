@@ -226,10 +226,7 @@ export default function AdminSms({
             <Head title={t('sms.title')} />
 
             <PageContainer width="narrow">
-                <PageHeader
-                    title={t('sms.title')}
-                    description={t('sms.description')}
-                />
+                <PageHeader title={t('sms.title')} />
 
                 {websiteSmsPrice && (
                     <SmsPriceCard
@@ -279,7 +276,6 @@ export default function AdminSms({
                             },
                     ]}
                     title={t('sms.switch.title')}
-                    description={t('sms.switch.description')}
                 >
                     {!settings.enabled && (
                         <p className="text-muted-foreground mb-4 text-sm">
@@ -375,7 +371,7 @@ export default function AdminSms({
                         },
                     ]}
                     title={t('sms.storefront_verification.title')}
-                    description={t('sms.storefront_verification.description')}
+                    info={t('sms.storefront_verification.description')}
                 >
                     <EditForm
                         action={updateStorefrontVerification.url()}
@@ -521,6 +517,7 @@ export default function AdminSms({
                                                             required
                                                             maxLength={20}
                                                             className="border-input bg-background focus-visible:ring-ring w-48 rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
+                                                            placeholder="01XXXXXXXXX"
                                                         />
                                                         <InputError
                                                             message={
@@ -623,7 +620,7 @@ export default function AdminSms({
                 */}
                 <SectionCard
                     title={t('sms.event_switch.title')}
-                    description={t('sms.event_switch.description')}
+                    info={t('sms.event_switch.description')}
                     contentClassName="p-0"
                 >
                     {(!settings.enabled || !can.manage) && (
@@ -689,7 +686,6 @@ export default function AdminSms({
                 */}
                 <SectionCard
                     title={t('sms.history.title')}
-                    description={t('sms.history.description')}
                     contentClassName="px-0 py-0"
                 >
                     <DataTable

@@ -51,6 +51,8 @@ type Props = {
     invalid?: boolean;
     'aria-labelledby'?: string;
     maxLength?: number;
+    /** Said while it is empty: what to write. */
+    placeholder?: string;
     /** Told the tidied HTML whenever it changes, for a form that is not a plain HTML form. */
     onChange?: (html: string) => void;
 };
@@ -78,12 +80,14 @@ export default function RichTextEditor({
     lang,
     invalid,
     maxLength,
+    placeholder,
     'aria-labelledby': labelledBy,
     onChange,
 }: Props) {
     const { t } = useTranslation();
     const editor = useRef<HTMLDivElement>(null);
     const [html, setHtml] = useState(defaultValue ?? '');
+    const [blank, setBlank] = useState((defaultValue ?? '') === '');
 
     useEffect(() => {
         // Enter makes a paragraph, not the `div` Chrome makes by default.
@@ -103,6 +107,11 @@ export default function RichTextEditor({
     const sync = () => {
         const next = cleanRichText(editor.current?.innerHTML ?? '');
         setHtml(next);
+        // A list or a heading just begun has no words yet, but takes the hint's room.
+        setBlank(
+            next === '' &&
+                !editor.current?.querySelector('ul, ol, blockquote, h2, h3'),
+        );
         onChange?.(next);
     };
 
@@ -196,35 +205,46 @@ export default function RichTextEditor({
                     </button>
                 ))}
             </div>
-            <div
-                ref={editor}
-                id={id}
-                role="textbox"
-                aria-multiline="true"
-                aria-labelledby={labelledBy}
-                aria-invalid={invalid || undefined}
-                lang={lang}
-                contentEditable
-                suppressContentEditableWarning
-                onInput={sync}
-                onBlur={sync}
-                onPaste={(event) => {
-                    event.preventDefault();
-                    const copied = event.clipboardData.getData('text/html');
-                    const html =
-                        (copied ? cleanRichText(copied) : '') ||
-                        textToRichText(
-                            event.clipboardData.getData('text/plain'),
-                        );
+            <div className="relative">
+                {blank && placeholder && (
+                    <p
+                        aria-hidden="true"
+                        className="text-muted-foreground pointer-events-none absolute inset-x-3 top-2 text-sm leading-relaxed"
+                    >
+                        {placeholder}
+                    </p>
+                )}
+                <div
+                    ref={editor}
+                    id={id}
+                    role="textbox"
+                    aria-multiline="true"
+                    aria-labelledby={labelledBy}
+                    aria-placeholder={placeholder}
+                    aria-invalid={invalid || undefined}
+                    lang={lang}
+                    contentEditable
+                    suppressContentEditableWarning
+                    onInput={sync}
+                    onBlur={sync}
+                    onPaste={(event) => {
+                        event.preventDefault();
+                        const copied = event.clipboardData.getData('text/html');
+                        const html =
+                            (copied ? cleanRichText(copied) : '') ||
+                            textToRichText(
+                                event.clipboardData.getData('text/plain'),
+                            );
 
-                    if (html !== '') {
-                        document.execCommand('insertHTML', false, html);
-                    }
+                        if (html !== '') {
+                            document.execCommand('insertHTML', false, html);
+                        }
 
-                    sync();
-                }}
-                className={cn(RICH_TEXT, 'min-h-40 px-3 py-2 outline-none')}
-            />
+                        sync();
+                    }}
+                    className={cn(RICH_TEXT, 'min-h-40 px-3 py-2 outline-none')}
+                />
+            </div>
             <input
                 type="hidden"
                 name={name}

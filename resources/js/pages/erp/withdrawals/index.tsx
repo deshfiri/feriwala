@@ -149,7 +149,6 @@ export default function AccountWithdrawalsIndex({
             <PageContainer>
                 <PageHeader
                     title={t('withdrawal.erp.title')}
-                    description={t('withdrawal.erp.description')}
                     actions={
                         withdrawLocked ? (
                             <Button

@@ -32,7 +32,6 @@ export default function LearningDashboardSection({
             ) : learning?.videos && learning.videos.length > 0 ? (
                 <Panel
                     title={t('learning.dashboard.title')}
-                    description={t('learning.dashboard.description')}
                     action={
                         learning.url ? (
                             <Button variant="outline" size="sm" asChild>

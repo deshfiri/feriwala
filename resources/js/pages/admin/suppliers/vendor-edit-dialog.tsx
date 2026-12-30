@@ -98,7 +98,13 @@ export default function VendorEditDialog({
     // as the hint, and typing replaces it; left empty, it stays.
     const kyc = kycFill ?? { open: false, fields: [] };
     const kycState = (key: string, now?: string | null) =>
-        kycInput(kyc, key, now, t('account.profile_edit.kyc.given'));
+        kycInput(
+            kyc,
+            key,
+            now,
+            t('account.profile_edit.kyc.given'),
+            t('placeholder.as_on_document'),
+        );
     const kycNumber = (
         key: 'bin_number',
         label: string,
@@ -218,6 +224,7 @@ export default function VendorEditDialog({
                             values={values}
                             errors={errors}
                             required
+                            placeholder={t('placeholder.legal_name')}
                         />
                         {/* The lock is said under the box, so this row's
                             boxes line up with the full name's. */}
@@ -316,6 +323,7 @@ export default function VendorEditDialog({
                             values={values}
                             errors={errors}
                             required
+                            placeholder={t('placeholder.business')}
                         />
                         <FormField
                             label={f('business_type')}
@@ -331,7 +339,9 @@ export default function VendorEditDialog({
                                         setBusinessType(event.target.value)
                                     }
                                 >
-                                    <option value="">—</option>
+                                    <option value="">
+                                        {t('common.actions.select')}
+                                    </option>
                                     {options.business_types.map((option) => (
                                         <option
                                             key={option.value}
@@ -357,6 +367,7 @@ export default function VendorEditDialog({
                             label={f('business_email')}
                             values={values}
                             errors={errors}
+                            placeholder="email@example.com"
                         />
                         <TextInput
                             name="website_url"
@@ -371,6 +382,7 @@ export default function VendorEditDialog({
                             values={values}
                             errors={errors}
                             wide
+                            placeholder={t('placeholder.business_about')}
                         />
                     </div>
                 );
@@ -382,18 +394,21 @@ export default function VendorEditDialog({
                             label={f('business_registration_number')}
                             values={values}
                             errors={errors}
+                            placeholder={t('placeholder.as_on_document')}
                         />
                         <TextInput
                             name="trade_licence_number"
                             label={f('trade_licence_number')}
                             values={values}
                             errors={errors}
+                            placeholder={t('placeholder.as_on_document')}
                         />
                         <TextInput
                             name="tax_identification_number"
                             label={f('tax_identification_number')}
                             values={values}
                             errors={errors}
+                            placeholder={t('placeholder.as_on_document')}
                         />
                         {kycNumber(
                             'bin_number',
@@ -451,9 +466,6 @@ export default function VendorEditDialog({
                 onOpenChange(next);
             }}
             title={t(`account.profile_edit.parts.${part}.title`)}
-            description={t(
-                `account.profile_edit.parts.${part}.vendor_description`,
-            )}
             form={ManagedSupplierController.updateDetails.form(supplierId)}
             sections={sections}
             fields={fields}

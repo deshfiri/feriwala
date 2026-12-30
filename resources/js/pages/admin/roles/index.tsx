@@ -45,7 +45,6 @@ export default function RolesIndex({ roles, can }: Props) {
             <PageContainer>
                 <PageHeader
                     title={t('access.roles.title')}
-                    description={t('access.roles.intro')}
                     actions={
                         <>
                             <Button variant="outline" asChild>

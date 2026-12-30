@@ -52,6 +52,7 @@ import { isPositive, type Money } from '@/lib/money';
 import type { PlatformFeeLine } from '@/types/orders';
 import { cn } from '@/lib/utils';
 import { uuid } from '@/lib/uuid';
+import { orderFieldExample } from '@/lib/order-field-example';
 
 type Fields = Record<string, string | null>;
 
@@ -786,6 +787,7 @@ export default function OrderEditorDialog({
                 }
                 aria-invalid={errors[`customer.${field}`] ? true : undefined}
                 autoComplete="off"
+                placeholder={orderFieldExample(field, t)}
             />
             <InputError
                 message={
@@ -881,7 +883,7 @@ export default function OrderEditorDialog({
                         <DialogTitle className="text-lg break-words">
                             {t('orders.amend.title', { reference })}
                         </DialogTitle>
-                        <DialogDescription>
+                        <DialogDescription className="sr-only">
                             {description ?? t('orders.amend.description')}
                         </DialogDescription>
                     </DialogHeader>
@@ -948,7 +950,7 @@ export default function OrderEditorDialog({
                                                 customerText(field),
                                             )}
                                     </div>
-                                    <div className="grid gap-1.5">
+                                    <div className="grid content-start gap-2">
                                         <Label htmlFor="amend-note">
                                             {t('orders.revision.customer_note')}
                                         </Label>
@@ -963,6 +965,9 @@ export default function OrderEditorDialog({
                                             onChange={(event) =>
                                                 setNote(event.target.value)
                                             }
+                                            placeholder={t(
+                                                'placeholder.customer_note',
+                                            )}
                                         />
                                         <InputError
                                             message={errors.customer_note}
@@ -1091,9 +1096,6 @@ export default function OrderEditorDialog({
                                                     onClear={() => undefined}
                                                     inline
                                                 />
-                                                <p className="text-muted-foreground text-xs">
-                                                    {t('orders.amend.add_hint')}
-                                                </p>
                                             </div>
                                         )}
                                     </SectionTabPanel>
@@ -1168,6 +1170,9 @@ export default function OrderEditorDialog({
                                                                         .value,
                                                                 )
                                                             }
+                                                            placeholder={t(
+                                                                'placeholder.extra_charge',
+                                                            )}
                                                         />
                                                         <InputError
                                                             message={
@@ -1257,11 +1262,6 @@ export default function OrderEditorDialog({
                                                 {amend.fulfilment.delivery}
                                             </Fact>
                                         </dl>
-                                        <p className="text-muted-foreground text-sm">
-                                            {t(
-                                                'orders.amend.fulfilment.no_status',
-                                            )}
-                                        </p>
                                     </SectionTabPanel>
                                 )}
                             </div>
@@ -1326,7 +1326,7 @@ export default function OrderEditorDialog({
 
                         <div className="space-y-3 border-t px-4 py-4 sm:px-6">
                             <div className="grid gap-3 md:grid-cols-2">
-                                <div className="grid gap-1.5">
+                                <div className="grid content-start gap-2">
                                     <Label htmlFor="amend-reason">
                                         {t('orders.amend.reason')}
                                     </Label>
@@ -1368,6 +1368,9 @@ export default function OrderEditorDialog({
                                                     event.target.value,
                                                 )
                                             }
+                                            placeholder={t(
+                                                'support.note_placeholder',
+                                            )}
                                         />
                                     </div>
                                 )}

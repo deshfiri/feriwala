@@ -22,10 +22,7 @@ export default function AssignedProductsSection({ assigned }: Props) {
     const { t, locale } = useTranslation();
 
     return (
-        <SectionCard
-            title={t('product_suppliers.supplier_section.title')}
-            description={t('product_suppliers.supplier_section.description')}
-        >
+        <SectionCard title={t('product_suppliers.supplier_section.title')}>
             {assigned.offers.length === 0 ? (
                 <p className="text-muted-foreground text-sm">
                     {t('product_suppliers.supplier_section.none')}
