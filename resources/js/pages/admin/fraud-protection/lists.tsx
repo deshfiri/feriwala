@@ -2,11 +2,11 @@ import { Form } from '@inertiajs/react';
 import { ListChecks } from 'lucide-react';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import EditCard, { EditForm } from '@/components/edit-card';
 import FormField from '@/components/forms/form-field';
 import NativeSelect from '@/components/forms/native-select';
 import SubmitButton from '@/components/forms/submit-button';
-import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/hooks/use-translation';
@@ -248,7 +248,7 @@ export default function Lists({
                     </div>
                 )}
                 emptyState={
-                    <EmptyState
+                    <ListEmptyState
                         icon={ListChecks}
                         title={t('fraud.lists.empty')}
                     />

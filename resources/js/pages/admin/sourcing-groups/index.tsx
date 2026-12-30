@@ -3,12 +3,12 @@ import { Layers, Plus } from 'lucide-react';
 import { useState } from 'react';
 import SourcingGroupController from '@/actions/App/Http/Controllers/Admin/SourcingGroupController';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import FormField from '@/components/forms/form-field';
 import SubmitButton from '@/components/forms/submit-button';
 import PageContainer from '@/components/page-container';
 import Notice from '@/components/notice';
 import PageHeader from '@/components/page-header';
-import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import {
@@ -149,7 +149,7 @@ export default function SourcingGroupsIndex({
                     searchHelp={t('sourcing.search_placeholder')}
                     onlyReload={RELOAD_PROPS}
                     emptyState={
-                        <EmptyState
+                        <ListEmptyState
                             icon={Layers}
                             title={t('sourcing.empty_title')}
                             description={t('sourcing.empty_description')}

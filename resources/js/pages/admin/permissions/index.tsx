@@ -5,10 +5,10 @@ import PermissionsController from '@/actions/App/Http/Controllers/Admin/Permissi
 import { index as permissionsIndex } from '@/routes/admin/permissions';
 import ReasonDialog from '@/components/forms/reason-dialog';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import InputError from '@/components/input-error';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import {
@@ -274,7 +274,7 @@ export default function PermissionsIndex({ permissions, modules, can }: Props) {
                         </div>
                     }
                     emptyState={
-                        <EmptyState
+                        <ListEmptyState
                             title={t('access.permissions.empty_title')}
                             description={t(
                                 'access.permissions.empty_description',

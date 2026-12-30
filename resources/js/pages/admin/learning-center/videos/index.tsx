@@ -13,11 +13,11 @@ import {
 } from 'lucide-react';
 import LearningVideoController from '@/actions/App/Http/Controllers/Admin/LearningVideoController';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import NativeSelect from '@/components/forms/native-select';
 import { formatDuration } from '@/components/learning/format';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import {
@@ -538,7 +538,7 @@ export default function LearningVideos({
                         </div>
                     )}
                     emptyState={
-                        <EmptyState
+                        <ListEmptyState
                             icon={Film}
                             title={t('learning.admin.videos.empty')}
                             description={t(

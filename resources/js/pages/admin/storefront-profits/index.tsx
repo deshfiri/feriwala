@@ -10,6 +10,7 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -17,7 +18,6 @@ import StatCard, {
     StatCardGrid,
     type StatCardTone,
 } from '@/components/stat-card';
-import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTableQuery } from '@/hooks/use-table-query';
@@ -309,7 +309,7 @@ export default function StorefrontProfits({
                         </div>
                     )}
                     emptyState={
-                        <EmptyState
+                        <ListEmptyState
                             icon={Coins}
                             title={t('storefront_profit.empty')}
                         />
