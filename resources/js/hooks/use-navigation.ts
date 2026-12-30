@@ -298,6 +298,7 @@ export function useNavigation(): {
         partnerPath === href || partnerPath.startsWith(`${href}/`);
     const onStoreOrders = onPartnerList(businessStorefrontOrders().url);
     const onWholesaleOrders = onPartnerList(businessWholesaleOrders().url);
+    const wholesaleOnly = account?.sellsToCustomers === false;
 
     const partnerItems = (from: NavItem[], drop: string[] = []): NavItem[] =>
         from.filter((item) => !drop.includes(item.title));
@@ -444,14 +445,23 @@ export function useNavigation(): {
                                       ...(account.viewsOrders
                                           ? [
                                                 // As in the admin panel: one list, its two sections beside it.
-                                                {
-                                                    title: t('nav.all_orders'),
-                                                    href: businessOrders(),
-                                                    icon: ClipboardList,
-                                                    isActive:
-                                                        partnerPath ===
-                                                        businessOrders().url,
-                                                },
+                                                // Not for a business that only buys at wholesale (owner,
+                                                // 2026-12-30): its wholesale orders are all it has.
+                                                ...(!wholesaleOnly
+                                                    ? [
+                                                          {
+                                                              title: t(
+                                                                  'nav.all_orders',
+                                                              ),
+                                                              href: businessOrders(),
+                                                              icon: ClipboardList,
+                                                              isActive:
+                                                                  partnerPath ===
+                                                                  businessOrders()
+                                                                      .url,
+                                                          },
+                                                      ]
+                                                    : []),
                                                 ...(account.allowsWebsites ||
                                                 account.hasWebsites
                                                     ? [
@@ -467,7 +477,8 @@ export function useNavigation(): {
                                                       ]
                                                     : []),
                                                 ...(account.allowsWholesale ||
-                                                account.hasWholesaleOrders
+                                                account.hasWholesaleOrders ||
+                                                wholesaleOnly
                                                     ? [
                                                           {
                                                               title: t(

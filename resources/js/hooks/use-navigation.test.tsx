@@ -336,6 +336,33 @@ describe('wholesale order navigation', () => {
         expect(titles).toContain('nav.wholesale_orders');
     });
 
+    it('gives a business that only buys at wholesale its wholesale orders, and no All orders beside them', () => {
+        const buyer = {
+            ...account,
+            allowsWholesale: true,
+            hasWholesaleOrders: false,
+            viewsOrders: true,
+        };
+
+        renderFor({
+            permissions: {},
+            account: { ...buyer, sellsToCustomers: false },
+        });
+        expect(sidebarTitles).not.toContain('nav.all_orders');
+        expect(titles).not.toContain('nav.all_orders');
+        expect(
+            sidebarItems.find((item) => item.title === 'nav.wholesale_orders')
+                ?.href,
+        ).toMatchObject({ url: '/orders/wholesale' });
+
+        renderFor({
+            permissions: {},
+            account: { ...buyer, sellsToCustomers: true },
+        });
+        expect(sidebarTitles).toContain('nav.all_orders');
+        expect(sidebarTitles).toContain('nav.wholesale_orders');
+    });
+
     it('keeps the orders door while there are orders to follow, after wholesale is no longer included', () => {
         renderFor({
             permissions: {},

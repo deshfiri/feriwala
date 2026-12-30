@@ -25,7 +25,10 @@ import { dashboard as adminDashboard } from '@/routes/admin';
 import { index as productCatalogue } from '@/routes/admin/catalog/products';
 import { index as adminOrders } from '@/routes/admin/orders';
 import { index as productsIndex } from '@/routes/catalog';
-import { index as businessOrders } from '@/routes/orders';
+import {
+    index as businessOrders,
+    wholesale as businessWholesaleOrders,
+} from '@/routes/orders';
 import { show as wallet } from '@/routes/wallet';
 import type { AppLayoutProps } from '@/types';
 
@@ -70,7 +73,11 @@ export default function AppSidebarLayout({
                           {
                               title: t('nav.sections.orders'),
                               icon: ClipboardList,
-                              pages: [businessOrders(), wholesaleOrders()],
+                              pages: [
+                                  businessOrders(),
+                                  businessWholesaleOrders(),
+                                  wholesaleOrders(),
+                              ],
                           },
                           {
                               title: t('nav.products'),

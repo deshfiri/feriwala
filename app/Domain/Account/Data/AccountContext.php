@@ -9,6 +9,7 @@ use App\Domain\ExternalStore\Models\ExternalStore;
 use App\Domain\Inventory\Models\StockAllocation;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Queries\SellsToCustomers;
 use App\Domain\Package\Entitlements;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Restriction\FeatureRestrictions;
@@ -83,6 +84,13 @@ readonly class AccountContext
          */
         public bool $allowsWebsites = false,
         public bool $hasWebsites = false,
+
+        /*
+         * Whether the business sells to customers, or only buys at
+         * wholesale: then its wholesale orders are its only list, and the menu
+         * has no All orders beside them.
+         */
+        public bool $sellsToCustomers = true,
 
         /*
          * Whether the package includes the Content Library (D136): the menu
@@ -186,6 +194,7 @@ readonly class AccountContext
             allowsWebsites: $entitlements !== null && $account->canTransact()
                 && $entitlements->allows($account, PackageFeature::DedicatedWebsite),
             hasWebsites: Website::accountHasOpen((int) $account->id),
+            sellsToCustomers: app(SellsToCustomers::class)->allows($account),
             allowsContentLibrary: $entitlements !== null && $account->canTransact()
                 && $entitlements->allows($account, PackageFeature::ContentLibrary),
             viewsReferrals: $account->status->isActivated() && $role->hasPermission(AccountPermission::ViewReferrals),

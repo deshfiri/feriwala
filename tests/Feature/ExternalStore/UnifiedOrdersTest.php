@@ -1,15 +1,18 @@
 <?php
 
 use App\Domain\Account\Enums\AccountRole;
+use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\ExternalStore\Enums\ExternalStoreStatus;
 use App\Domain\Order\Enums\AdminOrderTab;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Models\Order;
+use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Risk\Enums\RiskListKind;
 use App\Domain\Risk\Models\CourierCustomerCheck;
 use App\Domain\Risk\RiskFingerprint;
+use App\Domain\Website\Enums\WebsiteStatus;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteCustomer;
 use App\Models\User;
@@ -160,6 +163,62 @@ describe('the list', function () {
             ->get(route('orders.wholesale'))
             // The one Products catalogue, not a second wholesale-only list.
             ->assertInertia(fn (Assert $page) => $page->where('create_urls.wholesale', route('catalog.index')));
+    });
+
+    it('shows nothing of storefronts to a business that only buys at wholesale', function () {
+        $buyer = testAccountWithPackageFeatures([
+            PackageFeature::WholesaleEnabled->value => '1',
+            PackageFeature::PartnerSellingEnabled->value => '0',
+        ], AccountStatus::Active);
+        $wholesale = Order::factory()->create(['business_account_id' => $buyer->id]);
+
+        // All orders and Storefront orders both lead to the one list there is, filters kept.
+        $this->actingAs($buyer->owner)
+            ->get(route('orders.index', ['status' => 'pending', 'source' => 'website']))
+            ->assertRedirect(route('orders.wholesale', ['status' => 'pending']));
+        $this->actingAs($buyer->owner)
+            ->get(route('orders.storefront'))
+            ->assertRedirect(route('orders.wholesale'));
+
+        $this->actingAs($buyer->owner)
+            ->get(route('orders.wholesale'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('sells_to_customers', false)
+                ->where('account.sellsToCustomers', false)
+                ->where('create_urls.wholesale', route('catalog.index'))
+                ->has('orders.data', 1)
+                ->where('orders.data.0.id', $wholesale->public_id));
+    });
+
+    it('keeps the storefront list for a business that sells', function () {
+        $this->actingAs($this->owner)
+            ->get(route('orders.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('sells_to_customers', true)
+                ->where('account.sellsToCustomers', true));
+    });
+
+    it('lists no customer orders from before once the package only buys, and still opens each', function () {
+        $former = testAccountWithPackageFeatures([
+            PackageFeature::PartnerSellingEnabled->value => '0',
+        ], AccountStatus::Active);
+        $order = unifiedOrdersWebsiteOrder($former);
+        Website::query()->whereKey($order->website_id)->toBase()->update(['status' => WebsiteStatus::Closed->value]);
+
+        $this->actingAs($former->owner)
+            ->get(route('orders.index'))
+            ->assertRedirect(route('orders.wholesale'));
+        $this->actingAs($former->owner)
+            ->get(route('orders.wholesale'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('sells_to_customers', false)
+                ->has('orders.data', 0));
+
+        $this->actingAs($former->owner)
+            ->get(route('store-orders.show', $order->public_id))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('can.repeat', false));
     });
 
     it('shows and filters an order of Banij\'s by its stage, the same words the admin list uses', function () {
