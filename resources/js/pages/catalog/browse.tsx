@@ -1,6 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
-import { ImageOff, Search, ShoppingCart, Store } from 'lucide-react';
 import { useState } from 'react';
+import { ImageOff, Search, ShoppingCart, Store } from '@/components/icons';
 import TablePagination from '@/components/data-table/table-pagination';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';

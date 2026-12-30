@@ -1,5 +1,5 @@
-import { House } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
+import { House } from '@/components/icons';
 import { tabsFrom, withoutTabs, type PhoneTab } from '@/components/tab-bar';
 import type { NavGroup } from '@/types';
 

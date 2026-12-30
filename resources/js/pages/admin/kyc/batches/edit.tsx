@@ -1,4 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
+import { useEffect, useId, useState } from 'react';
+import type { ReactNode } from 'react';
 import {
     ArrowDown,
     ArrowUp,
@@ -9,9 +11,7 @@ import {
     Star,
     Trash2,
     Upload,
-} from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
-import type { ReactNode } from 'react';
+} from '@/components/icons';
 import NativeSelect from '@/components/forms/native-select';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';

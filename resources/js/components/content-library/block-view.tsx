@@ -1,4 +1,4 @@
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink } from '@/components/icons';
 import ContentAbout from '@/components/content-library/content-about';
 import { useTranslation } from '@/hooks/use-translation';
 import type { PresentedBlock } from '@/types/content-library';

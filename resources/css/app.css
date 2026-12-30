@@ -467,6 +467,19 @@ html:not(.dark) {
     }
 
     /*
+     * One weight for every icon, Banij's own (`components/icons.ts`) and
+     * Lucide's. One that asks for a heavier line by hand keeps it.
+     */
+    .lucide[stroke-width='2'] {
+        stroke-width: 1.75;
+    }
+
+    /* An icon beside long words keeps its size: the words wrap, it is never squeezed. */
+    .lucide {
+        flex-shrink: 0;
+    }
+
+    /*
      * Native controls — date pickers, select menus, scrollbars — follow the
      * theme before React has hydrated, not only after the hook runs.
      */
@@ -938,27 +951,6 @@ body:has([data-slot='sheet-content'][data-full-phone][data-state='open'])
 @media (width < 64rem) {
     [data-slot='sidebar'][data-variant] {
         display: none;
-    }
-
-    /*
-     * The menu button shows the three-line menu mark every phone app uses, in
-     * place of `ui/sidebar`'s rail-panel icon: the same Lucide glyph, drawn as
-     * a mask so it takes the button's colour and stroke, at the 20px of the
-     * bar's other icons.
-     */
-    [data-sidebar='trigger'] > svg {
-        display: none;
-    }
-
-    [data-sidebar='trigger']::before {
-        --menu-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h16'/%3E%3C/svg%3E");
-
-        width: 1.25rem;
-        height: 1.25rem;
-        background-color: currentColor;
-        content: '';
-        -webkit-mask: var(--menu-glyph) center / contain no-repeat;
-        mask: var(--menu-glyph) center / contain no-repeat;
     }
 }
 

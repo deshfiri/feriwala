@@ -1,4 +1,3 @@
-import { ChevronDown } from 'lucide-react';
 import {
     useCallback,
     useEffect,
@@ -8,6 +7,7 @@ import {
     useState,
 } from 'react';
 import type { ComponentProps } from 'react';
+import { ChevronDown } from '@/components/icons';
 import CountryFlag from '@/components/country-flag';
 import CountryList from '@/components/forms/country-list';
 import type { CountryOption } from '@/components/forms/country-list';

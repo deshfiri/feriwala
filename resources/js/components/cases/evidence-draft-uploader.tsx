@@ -1,5 +1,5 @@
-import { Paperclip, X } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { Paperclip, X } from '@/components/icons';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';

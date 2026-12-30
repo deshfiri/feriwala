@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react';
-import { LogOut, ShieldCheck, UserCog } from 'lucide-react';
+import { LogOut, ShieldCheck, UserCog } from '@/components/icons';
 import {
     HeaderAccountMenu,
     HeaderAvatar,

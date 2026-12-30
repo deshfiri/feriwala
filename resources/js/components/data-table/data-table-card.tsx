@@ -1,5 +1,5 @@
-import { ChevronRight } from 'lucide-react';
 import { Fragment, type MouseEvent, type ReactNode } from 'react';
+import { ChevronRight } from '@/components/icons';
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
 import type { Column } from '@/types';

@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import {
     Bold,
     Heading2,
@@ -11,9 +12,8 @@ import {
     RemoveFormatting,
     Underline,
     Unlink,
-} from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+    type LucideIcon,
+} from '@/components/icons';
 import { useTranslation } from '@/hooks/use-translation';
 import { cleanRichText, textToRichText } from '@/lib/rich-text';
 import { cn } from '@/lib/utils';

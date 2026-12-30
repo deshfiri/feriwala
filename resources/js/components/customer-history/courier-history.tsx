@@ -1,4 +1,4 @@
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw } from '@/components/icons';
 import Notice from '@/components/notice';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';

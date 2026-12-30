@@ -1,6 +1,6 @@
+import { ArrowRight } from '@/components/icons';
 import { RestrictionSummary } from '@/components/restrictions/restricted-state';
 import { Head, Link } from '@inertiajs/react';
-import { ArrowRight } from 'lucide-react';
 import PartnerOverview, {
     type PartnerKpis,
     type PartnerLists,

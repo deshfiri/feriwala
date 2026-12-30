@@ -1,14 +1,14 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import {
+    BookMarked,
+    ClipboardList,
     Clock,
-    Globe,
     LifeBuoy,
-    PackageSearch,
+    MonitorSmartphone,
     Palette,
-    Settings2,
-    ShoppingBag,
+    Settings,
     TicketPercent,
-} from 'lucide-react';
+} from '@/components/icons';
 import DetailList, { DetailItem } from '@/components/detail-list';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
@@ -153,7 +153,7 @@ export default function Websites({
 
                 {!hasAnything && !pending && !locked && (
                     <EmptyState
-                        icon={Globe}
+                        icon={MonitorSmartphone}
                         title={t('website.index.empty_title')}
                         description={t('website.index.empty_body')}
                     />
@@ -339,7 +339,7 @@ function AllocationCard({ card }: { card: WebsiteAllocationCard }) {
                         className="w-full max-sm:col-span-2 sm:w-auto"
                     >
                         <Link href={show(card.website.id)}>
-                            <Settings2 aria-hidden="true" />
+                            <Settings aria-hidden="true" />
                             {t('website.allocation.open')}
                         </Link>
                     </Button>
@@ -369,13 +369,13 @@ function shortcuts(id: string) {
     return [
         {
             place: 'orders',
-            icon: ShoppingBag,
+            icon: ClipboardList,
             // On the main Orders page, filtered to this website (D68).
             href: storefrontOrders.url({
                 query: { store: `website:${id}` },
             }),
         },
-        { place: 'products', icon: PackageSearch, href: products.url(id) },
+        { place: 'products', icon: BookMarked, href: products.url(id) },
         { place: 'coupons', icon: TicketPercent, href: coupons.url(id) },
         {
             place: 'design',

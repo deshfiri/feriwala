@@ -1,5 +1,12 @@
 import { router } from '@inertiajs/react';
 import {
+    createContext,
+    useContext,
+    useId,
+    useState,
+    type ReactNode,
+} from 'react';
+import {
     Camera,
     Check,
     CheckCheck,
@@ -8,19 +15,12 @@ import {
     Eye,
     FileText,
     Hash,
-    ImageIcon,
+    Image as ImageIcon,
     Lock,
     ShieldCheck,
     Undo2,
     X,
-} from 'lucide-react';
-import {
-    createContext,
-    useContext,
-    useId,
-    useState,
-    type ReactNode,
-} from 'react';
+} from '@/components/icons';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import Notice from '@/components/notice';
 import StatCard, { StatCardGrid } from '@/components/stat-card';

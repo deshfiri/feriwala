@@ -1,6 +1,6 @@
 import { Form } from '@inertiajs/react';
-import { KeyRound } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { KeyRound } from '@/components/icons';
 import ManagedSupplierController from '@/actions/App/Http/Controllers/Admin/ManagedSupplierController';
 import CountryText from '@/components/country-text';
 import DetailList, { DetailItem } from '@/components/detail-list';

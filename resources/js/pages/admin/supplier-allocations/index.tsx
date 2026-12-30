@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { PackageSearch } from 'lucide-react';
+import { Split } from '@/components/icons';
 import DataTable from '@/components/data-table/data-table';
 import ListEmptyState from '@/components/data-table/list-empty-state';
 import DateField from '@/components/forms/date-field';
@@ -195,7 +195,7 @@ export default function AdminSupplierAllocationsIndex({
                     }
                     emptyState={
                         <ListEmptyState
-                            icon={PackageSearch}
+                            icon={Split}
                             title={t('supplier.admin.allocations.empty_title')}
                             description={t(
                                 'supplier.admin.allocations.empty_description',

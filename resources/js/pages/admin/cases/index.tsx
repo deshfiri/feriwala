@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { PackageSearch, Undo2 } from 'lucide-react';
+import { PackageSearch, PackageReturn } from '@/components/icons';
 import ListBoard, { BoardTiles } from '@/components/list-board';
 import DataTable from '@/components/data-table/data-table';
 import MoreFilters from '@/components/data-table/more-filters';
@@ -482,7 +482,7 @@ export default function AdminCases({
                     )}
                     emptyState={
                         <EmptyState
-                            icon={Undo2}
+                            icon={PackageReturn}
                             title={t(
                                 filtered ? 'cases.no_matches' : 'cases.empty',
                             )}

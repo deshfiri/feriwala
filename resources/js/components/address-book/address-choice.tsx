@@ -1,5 +1,5 @@
-import { Check } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Check } from '@/components/icons';
 import { cn } from '@/lib/utils';
 
 /** A saved address as a screen offers it: who it is for and where it is. */

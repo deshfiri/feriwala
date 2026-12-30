@@ -1,11 +1,5 @@
 import { router, usePage } from '@inertiajs/react';
 import {
-    CornerDownRight,
-    Search,
-    SearchX,
-    type LucideIcon,
-} from 'lucide-react';
-import {
     useCallback,
     useEffect,
     useId,
@@ -15,6 +9,12 @@ import {
     useState,
 } from 'react';
 import { createPortal } from 'react-dom';
+import {
+    CornerDownRight,
+    Search,
+    SearchX,
+    type LucideIcon,
+} from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,

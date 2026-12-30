@@ -1,4 +1,4 @@
-import { CreditCard, Truck, type LucideIcon } from 'lucide-react';
+import { CreditCard, PackageSend, type LucideIcon } from '@/components/icons';
 import SectionCard from '@/components/section-card';
 import {
     OrderChangeLines,
@@ -202,7 +202,7 @@ export default function RevisionHistory({
                                     value={entry.payment_consequence}
                                 />
                                 <Consequence
-                                    icon={Truck}
+                                    icon={PackageSend}
                                     label={t('orders.revision.courier')}
                                     value={entry.courier_consequence}
                                 />

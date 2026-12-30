@@ -1,10 +1,10 @@
+import type { ReactNode } from 'react';
 import {
     ArrowDownRight,
     ArrowUpRight,
     Minus,
     type LucideIcon,
-} from 'lucide-react';
-import type { ReactNode } from 'react';
+} from '@/components/icons';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 

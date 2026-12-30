@@ -1,6 +1,6 @@
 import { Form, Head, usePoll } from '@inertiajs/react';
-import { CheckCircle2, RotateCcw, Star } from 'lucide-react';
 import { useState } from 'react';
+import { CheckCircle2, RotateCcw, Star } from '@/components/icons';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import DetailList, { DetailItem } from '@/components/detail-list';
 import InputError from '@/components/input-error';

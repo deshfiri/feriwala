@@ -1,6 +1,11 @@
 import { Form, Head, router, usePoll } from '@inertiajs/react';
-import { Archive, CalendarClock, HardDrive, ShieldCheck } from 'lucide-react';
 import { useEffect } from 'react';
+import {
+    Archive,
+    CalendarClock,
+    HardDrive,
+    ShieldCheck,
+} from '@/components/icons';
 import BackupController from '@/actions/App/Http/Controllers/Admin/BackupController';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import EditCard, { EditForm } from '@/components/edit-card';

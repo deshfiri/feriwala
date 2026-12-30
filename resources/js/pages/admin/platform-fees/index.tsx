@@ -1,5 +1,11 @@
 import { Head } from '@inertiajs/react';
-import { CircleCheck, Hourglass, Percent, Undo2, Wallet } from 'lucide-react';
+import {
+    CircleCheck,
+    Hourglass,
+    Percent,
+    Undo2,
+    Wallet,
+} from '@/components/icons';
 import PeriodPicker from '@/components/admin-dashboard/period-picker';
 import ScopePicker from '@/components/admin-dashboard/scope-picker';
 import DataTable from '@/components/data-table/data-table';

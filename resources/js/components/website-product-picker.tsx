@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
-import { Plus, Search } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { Plus, Search } from '@/components/icons';
 import InputError from '@/components/input-error';
 import { ProductThumb } from '@/components/product-search-select';
 import FetchedSection from '@/components/skeleton/fetched-section';

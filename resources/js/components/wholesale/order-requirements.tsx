@@ -1,4 +1,4 @@
-import { CircleCheck, CircleDashed } from 'lucide-react';
+import { CircleCheck, CircleDashed } from '@/components/icons';
 import Notice from '@/components/notice';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';

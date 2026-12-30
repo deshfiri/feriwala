@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
-import { ChevronDown, Monitor, Smartphone } from 'lucide-react';
 import { useState } from 'react';
+import { ChevronDown, Monitor, Smartphone } from '@/components/icons';
 import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import ConfirmDialog from '@/components/forms/confirm-dialog';

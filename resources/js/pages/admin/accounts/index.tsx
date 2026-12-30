@@ -9,8 +9,8 @@ import {
     FileText,
     Lock,
     ShieldQuestion,
-} from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+    type LucideIcon,
+} from '@/components/icons';
 import PhoneText from '@/components/phone-text';
 import CopyableText from '@/components/copyable-text';
 import DataTable from '@/components/data-table/data-table';

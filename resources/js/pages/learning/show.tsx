@@ -1,6 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
-import { ArrowRight, CheckCircle2, PlayCircle } from 'lucide-react';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowRight, CheckCircle2, PlayCircle } from '@/components/icons';
 import { RICH_TEXT } from '@/components/forms/rich-text-editor';
 import { formatDuration } from '@/components/learning/format';
 import VideoPlayer from '@/components/learning/video-player';

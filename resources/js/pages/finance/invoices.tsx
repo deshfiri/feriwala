@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { ReceiptText } from 'lucide-react';
+import { ReceiptText } from '@/components/icons';
 import { DocumentActions } from '@/components/billing-document';
 import DataTable from '@/components/data-table/data-table';
 import {

@@ -1,15 +1,15 @@
 import { Head, Link, router } from '@inertiajs/react';
+import { useState } from 'react';
 import {
     ArrowDown,
     ArrowUp,
     Pencil,
     Plus,
     Power,
-    ShoppingBag,
+    BookMarked,
     Tags,
     Trash2,
-} from 'lucide-react';
-import { useState } from 'react';
+} from '@/components/icons';
 import BrandController from '@/actions/App/Http/Controllers/Admin/BrandController';
 import DataTable from '@/components/data-table/data-table';
 import PageContainer from '@/components/page-container';
@@ -155,7 +155,7 @@ export default function AdminBrands({ brands, filters, can, limits }: Props) {
         <div className="flex flex-wrap items-center justify-end gap-1">
             <Button variant="ghost" size="sm" asChild>
                 <Link href={productsIndex.url({ query: { brand: row.id } })}>
-                    <ShoppingBag className="size-4" aria-hidden="true" />
+                    <BookMarked className="size-4" aria-hidden="true" />
                     <span className="sr-only sm:not-sr-only">
                         {t('catalog.brands.view_products')}
                     </span>

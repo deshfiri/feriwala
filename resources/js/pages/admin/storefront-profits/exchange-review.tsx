@@ -1,6 +1,6 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
-import { CircleHelp, Coins, ShoppingBag, Undo2 } from 'lucide-react';
+import { CircleHelp, Coins, ClipboardList, Undo2 } from '@/components/icons';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import DataTable from '@/components/data-table/data-table';
 import ListEmptyState from '@/components/data-table/list-empty-state';
@@ -188,7 +188,7 @@ export default function ExchangeReview({
                     <StatCard
                         label={t('storefront_profit.exchange_review.orders')}
                         value={summary.orders}
-                        icon={ShoppingBag}
+                        icon={ClipboardList}
                         tone="info"
                         className="sm:order-1"
                     />

@@ -1,5 +1,5 @@
 import { Head } from '@inertiajs/react';
-import { ShieldAlert } from 'lucide-react';
+import { ShieldAlert } from '@/components/icons';
 import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
 import type { Props as ManagePasskeysProps } from '@/components/manage-passkeys';
 import ManagePasskeys from '@/components/manage-passkeys';

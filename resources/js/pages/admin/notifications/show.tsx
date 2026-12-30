@@ -1,5 +1,11 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Archive, CheckCircle2, Pencil, Send, Trash2 } from 'lucide-react';
+import {
+    Archive,
+    CheckCircle2,
+    Pencil,
+    Send,
+    Trash2,
+} from '@/components/icons';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import DataTable from '@/components/data-table/data-table';
 import DetailList, { DetailItem } from '@/components/detail-list';

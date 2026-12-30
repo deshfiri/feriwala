@@ -1,6 +1,6 @@
+import { Network } from '@/components/icons';
 import EditCard, { EditForm } from '@/components/edit-card';
 import { Form, Head, Link } from '@inertiajs/react';
-import { Network } from 'lucide-react';
 import { useState } from 'react';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import DateField from '@/components/forms/date-field';

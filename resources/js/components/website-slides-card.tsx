@@ -1,7 +1,7 @@
 import { Form } from '@inertiajs/react';
-import { ArrowDown, ArrowUp, Eye, EyeOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
+import { ArrowDown, ArrowUp, Eye, EyeOff } from '@/components/icons';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import InputError from '@/components/input-error';
 import SectionCard from '@/components/section-card';

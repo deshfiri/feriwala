@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
-import { Check, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { Check, TriangleAlert } from '@/components/icons';
 import CourierHistory from '@/components/customer-history/courier-history';
 import CustomerHistoryButton from '@/components/customer-history/customer-history-button';
 import { send } from '@/components/customer-history/customer-history-drawer';

@@ -1,6 +1,6 @@
 import { router, useForm } from '@inertiajs/react';
-import { Printer, RefreshCw } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { Printer, RefreshCw } from '@/components/icons';
 import FormField from '@/components/forms/form-field';
 import SubmitButton from '@/components/forms/submit-button';
 import SectionCard from '@/components/section-card';

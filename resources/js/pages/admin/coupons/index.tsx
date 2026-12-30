@@ -1,19 +1,19 @@
 import { Head, Link, router } from '@inertiajs/react';
+import { useState } from 'react';
 import {
     Archive,
     ArchiveRestore,
-    BarChart3,
+    ChartColumn,
     CircleSlash,
     Copy,
     Eye,
-    MoreVertical,
+    MoreHorizontal,
     Pencil,
     Plus,
     Repeat,
     TicketPercent,
     Wallet,
-} from 'lucide-react';
-import { useState } from 'react';
+} from '@/components/icons';
 import { useCouponDrawer } from '@/components/coupons/coupon-form-sidebar';
 import CouponForm, {
     type CouponChoices,
@@ -236,7 +236,7 @@ export default function Coupons({
                         className="size-8"
                         aria-label={t('billing.package_coupons.more')}
                     >
-                        <MoreVertical className="size-4" aria-hidden="true" />
+                        <MoreHorizontal className="size-4" aria-hidden="true" />
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
@@ -410,7 +410,7 @@ export default function Coupons({
                                     })}
                                     data-test="coupon-reports"
                                 >
-                                    <BarChart3 aria-hidden="true" />
+                                    <ChartColumn aria-hidden="true" />
                                     {t('billing.coupon_reports.open')}
                                 </Link>
                             </Button>

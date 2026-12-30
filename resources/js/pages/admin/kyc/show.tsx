@@ -1,6 +1,6 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { Building2, Download, Eye, FileText, Lock } from 'lucide-react';
 import { useState } from 'react';
+import { Building2, Download, Eye, FileText, Lock } from '@/components/icons';
 import CountryText from '@/components/country-text';
 import DetailList, { DetailItem } from '@/components/detail-list';
 import PhoneText from '@/components/phone-text';

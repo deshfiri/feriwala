@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { Eye, ShoppingBag } from 'lucide-react';
+import { Eye, ClipboardList } from '@/components/icons';
 import CustomerHistoryButton from '@/components/customer-history/customer-history-button';
 import DataTable from '@/components/data-table/data-table';
 import ListEmptyState from '@/components/data-table/list-empty-state';
@@ -246,7 +246,7 @@ export default function WebsiteOrders({
                     )}
                     emptyState={
                         <ListEmptyState
-                            icon={ShoppingBag}
+                            icon={ClipboardList}
                             title={t('website.orders.empty')}
                             description={t('website.orders.empty_help')}
                         />

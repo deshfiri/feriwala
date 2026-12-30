@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { UserCheck } from 'lucide-react';
+import { UserCheck } from '@/components/icons';
 import CountryText from '@/components/country-text';
 import DataTable from '@/components/data-table/data-table';
 import ListEmptyState from '@/components/data-table/list-empty-state';

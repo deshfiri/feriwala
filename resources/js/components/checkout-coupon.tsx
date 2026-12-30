@@ -1,6 +1,6 @@
 import { Form } from '@inertiajs/react';
-import { TicketPercent, X } from 'lucide-react';
 import { useState } from 'react';
+import { TicketPercent, X } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';

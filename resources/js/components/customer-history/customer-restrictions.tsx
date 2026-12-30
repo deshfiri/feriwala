@@ -1,5 +1,5 @@
-import { Lock } from 'lucide-react';
 import { useState } from 'react';
+import { Lock } from '@/components/icons';
 import Notice from '@/components/notice';
 import RestrictionsPanel from '@/components/restrictions/restrictions-panel';
 import StatusPill from '@/components/status-pill';

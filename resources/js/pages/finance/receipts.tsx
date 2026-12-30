@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { ReceiptText } from 'lucide-react';
+import { Receipt } from '@/components/icons';
 import { DocumentActions } from '@/components/billing-document';
 import DataTable from '@/components/data-table/data-table';
 import {
@@ -198,7 +198,7 @@ export default function Receipts({
                         )}
                         emptyState={
                             <EmptyState
-                                icon={ReceiptText}
+                                icon={Receipt}
                                 title={t(
                                     filtered
                                         ? 'package.documents.no_match'

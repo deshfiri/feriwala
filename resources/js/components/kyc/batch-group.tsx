@@ -1,3 +1,4 @@
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
     Check,
     ChevronDown,
@@ -7,8 +8,7 @@ import {
     RefreshCw,
     Trash2,
     Upload,
-} from 'lucide-react';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+} from '@/components/icons';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import { ChoiceList, ChoiceRow } from '@/components/kyc/choice-list';
 import DocumentViewer from '@/components/kyc/document-viewer';

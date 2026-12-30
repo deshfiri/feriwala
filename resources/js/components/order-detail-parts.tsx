@@ -1,5 +1,10 @@
-import { CreditCard, PackageCheck, Truck, Wallet } from 'lucide-react';
 import type { ReactNode } from 'react';
+import {
+    CreditCard,
+    PackageCheck,
+    PackageSend,
+    Wallet,
+} from '@/components/icons';
 import MoneyAmount from '@/components/money-amount';
 import StatCard, { StatCardGrid } from '@/components/stat-card';
 import { useTranslation } from '@/hooks/use-translation';
@@ -71,7 +76,7 @@ export function OrderSummaryStrip({
                 label={t('orders.view.delivery')}
                 value={delivery}
                 hint={under(deliveryHint)}
-                icon={Truck}
+                icon={PackageSend}
                 tone={deliveryTone}
             />
         </StatCardGrid>

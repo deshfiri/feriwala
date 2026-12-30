@@ -1,4 +1,3 @@
-import { Camera, RefreshCw } from 'lucide-react';
 import {
     useCallback,
     useEffect,
@@ -6,6 +5,7 @@ import {
     useState,
     type ReactNode,
 } from 'react';
+import { Camera, RefreshCw } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';

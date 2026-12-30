@@ -4,11 +4,11 @@ import {
     CircleCheck,
     CircleDashed,
     CircleOff,
-    MonitorSmartphone,
     RefreshCw,
     TriangleAlert,
+    MonitorSmartphone,
     type LucideIcon,
-} from 'lucide-react';
+} from '@/components/icons';
 import DataTable from '@/components/data-table/data-table';
 import ListEmptyState from '@/components/data-table/list-empty-state';
 import PageContainer from '@/components/page-container';

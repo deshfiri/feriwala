@@ -1,6 +1,12 @@
 import { Form, Head } from '@inertiajs/react';
-import { MessageSquareQuote, Pencil, Trash2, Users, User } from 'lucide-react';
 import { useState } from 'react';
+import {
+    MessageSquareQuote,
+    Pencil,
+    Trash2,
+    Users,
+    User,
+} from '@/components/icons';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import FormField from '@/components/forms/form-field';
 import NativeSelect from '@/components/forms/native-select';

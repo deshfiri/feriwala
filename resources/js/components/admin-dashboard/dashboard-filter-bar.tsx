@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
-import { RefreshCw } from 'lucide-react';
 import { useState } from 'react';
+import { RefreshCw } from '@/components/icons';
 import PeriodPicker from '@/components/admin-dashboard/period-picker';
 import ScopePicker from '@/components/admin-dashboard/scope-picker';
 import { Button } from '@/components/ui/button';

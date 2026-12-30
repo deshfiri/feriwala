@@ -1,5 +1,5 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import { LifeBuoy, Lock } from 'lucide-react';
+import { LifeBuoy, Lock } from '@/components/icons';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';

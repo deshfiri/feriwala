@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { ShoppingBag } from 'lucide-react';
+import { ClipboardList } from '@/components/icons';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import WebsiteStatusHistory from '@/components/website-status-history';
@@ -46,7 +46,7 @@ export default function AdminWebsiteShow({ website, can }: Props) {
                                         },
                                     })}
                                 >
-                                    <ShoppingBag aria-hidden="true" />
+                                    <ClipboardList aria-hidden="true" />
                                     {t('website.admin.manage_orders')}
                                 </Link>
                             </Button>

@@ -1,6 +1,6 @@
 import { Form, Head } from '@inertiajs/react';
-import { ImageIcon, Wand2 } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { Image as ImageIcon, Wand2 } from '@/components/icons';
 import LearningVideoController from '@/actions/App/Http/Controllers/Admin/LearningVideoController';
 import ChoiceGroup from '@/components/forms/choice-group';
 import DateField from '@/components/forms/date-field';

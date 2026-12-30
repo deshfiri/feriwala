@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { Store } from 'lucide-react';
+import { Store } from '@/components/icons';
 import DataTable from '@/components/data-table/data-table';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';

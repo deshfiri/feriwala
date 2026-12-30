@@ -1,6 +1,6 @@
 import { Form, Head, router } from '@inertiajs/react';
-import { Mail, MessageSquareText, PenLine, Shuffle } from 'lucide-react';
 import { useState } from 'react';
+import { Mail, MessageSquareText, PenLine, Shuffle } from '@/components/icons';
 import InputError from '@/components/input-error';
 import NativeSelect from '@/components/forms/native-select';
 import Textarea from '@/components/forms/textarea';

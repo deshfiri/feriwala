@@ -1,4 +1,5 @@
 import { Form, Head, Link, router } from '@inertiajs/react';
+import { useState } from 'react';
 import {
     ArrowLeftRight,
     Banknote,
@@ -6,8 +7,7 @@ import {
     KeyRound,
     ReceiptText,
     ScrollText,
-} from 'lucide-react';
-import { useState } from 'react';
+} from '@/components/icons';
 import PaymentGatewayController from '@/actions/App/Http/Controllers/Admin/PaymentGatewayController';
 import PaymentGatewayFeeController from '@/actions/App/Http/Controllers/Admin/PaymentGatewayFeeController';
 import PlatformFeeController from '@/actions/App/Http/Controllers/Admin/PlatformFeeController';

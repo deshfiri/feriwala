@@ -1,5 +1,5 @@
-import { AlertTriangle, Check } from 'lucide-react';
 import type { CSSProperties } from 'react';
+import { AlertTriangle, Check } from '@/components/icons';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 import type { OnboardingStep, OnboardingStepState } from '@/types';

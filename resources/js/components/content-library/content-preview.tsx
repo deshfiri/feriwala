@@ -1,3 +1,6 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { KeyboardEvent, TouchEvent } from 'react';
+import { toast } from 'sonner';
 import {
     ChevronLeft,
     ChevronRight,
@@ -7,10 +10,7 @@ import {
     Maximize,
     ZoomIn,
     ZoomOut,
-} from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { KeyboardEvent, TouchEvent } from 'react';
-import { toast } from 'sonner';
+} from '@/components/icons';
 import ContentAbout from '@/components/content-library/content-about';
 import ContentThumb from '@/components/content-library/content-thumb';
 import NativeSelect from '@/components/forms/native-select';

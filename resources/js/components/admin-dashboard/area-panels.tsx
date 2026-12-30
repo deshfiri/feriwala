@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight } from '@/components/icons';
 import Panel from '@/components/dashboard/panel';
 import Notice from '@/components/notice';
 import { useTranslation } from '@/hooks/use-translation';

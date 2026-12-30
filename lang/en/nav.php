@@ -129,6 +129,7 @@ return [
     'error_reports' => 'Error reports',
     'sms' => 'SMS & Email',
     'notifications_menu' => 'Notifications',
+    'toggle_sidebar' => 'Open or close the menu',
     'partner_notifications' => 'Partner Notifications',
     'vendor_notifications' => 'Vendor Notifications',
     'steadfast' => 'Steadfast Courier',

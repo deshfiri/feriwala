@@ -6,7 +6,7 @@ import {
     GraduationCap,
     PlaySquare,
     Users,
-} from 'lucide-react';
+} from '@/components/icons';
 import { SimpleList } from '@/components/admin-dashboard/overview-blocks';
 import PagedList from '@/components/paged-list';
 import NativeSelect from '@/components/forms/native-select';

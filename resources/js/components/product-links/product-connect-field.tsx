@@ -1,5 +1,5 @@
-import { Search } from 'lucide-react';
 import { useState } from 'react';
+import { Search } from '@/components/icons';
 import ProductBrowseController from '@/actions/App/Http/Controllers/Admin/ProductBrowseController';
 import ProductPickerSheet from '@/components/content-library/product-picker-sheet';
 import ProductSummary from '@/components/product-links/product-summary';

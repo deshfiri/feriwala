@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
-import { Check, Copy, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
+import { Check, Copy, RotateCcw } from '@/components/icons';
 import StorageSettingsController from '@/actions/App/Http/Controllers/Admin/StorageSettingsController';
 import Notice from '@/components/notice';
 import SectionCard from '@/components/section-card';

@@ -1,6 +1,14 @@
 import { Form, Head, Link, router } from '@inertiajs/react';
-import { Copy, Eye, Pencil, Plus, Power, Star, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import {
+    Copy,
+    Eye,
+    Pencil,
+    Plus,
+    Power,
+    Star,
+    Trash2,
+} from '@/components/icons';
 import InputError from '@/components/input-error';
 import NativeSelect from '@/components/forms/native-select';
 import Notice from '@/components/notice';

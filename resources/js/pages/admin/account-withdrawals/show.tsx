@@ -1,6 +1,6 @@
 import { Form, Head } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { ArrowLeft } from '@/components/icons';
 import AccountWithdrawalController from '@/actions/App/Http/Controllers/Admin/AccountWithdrawalController';
 import BackLink from '@/components/back-link';
 import ConfirmButton from '@/components/confirm/confirm-button';

@@ -1,6 +1,6 @@
 import { Link } from '@inertiajs/react';
-import { Download, Printer } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Download, Printer } from '@/components/icons';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';

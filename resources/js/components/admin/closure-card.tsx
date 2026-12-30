@@ -1,5 +1,5 @@
-import { Ban, RotateCcw } from 'lucide-react';
 import { useState, type ComponentProps } from 'react';
+import { Ban, RotateCcw } from '@/components/icons';
 import ReasonDialog from '@/components/forms/reason-dialog';
 import MoneyAmount from '@/components/money-amount';
 import SectionCard from '@/components/section-card';

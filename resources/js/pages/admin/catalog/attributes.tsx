@@ -1,6 +1,6 @@
 import { Form, Head, router, usePage } from '@inertiajs/react';
-import { Pencil, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { Pencil, Plus, SlidersHorizontal, Trash2 } from '@/components/icons';
 import ProductAttributeController from '@/actions/App/Http/Controllers/Admin/ProductAttributeController';
 import AlertError from '@/components/alert-error';
 import InputError from '@/components/input-error';

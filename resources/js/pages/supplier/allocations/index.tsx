@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { PackageSearch } from 'lucide-react';
+import { ClipboardList } from '@/components/icons';
 import DataTable from '@/components/data-table/data-table';
 import ListEmptyState from '@/components/data-table/list-empty-state';
 import MoneyAmount from '@/components/money-amount';
@@ -130,7 +130,7 @@ export default function SupplierAllocationsIndex({
                     onlyReload={['allocations']}
                     emptyState={
                         <ListEmptyState
-                            icon={PackageSearch}
+                            icon={ClipboardList}
                             title={t('supplier.allocations.empty_title')}
                             description={t(
                                 'supplier.allocations.empty_description',

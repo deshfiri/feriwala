@@ -1,6 +1,6 @@
+import { Pencil, Plus, TicketPercent, Trash2 } from '@/components/icons';
 import { RestrictionNotices } from '@/components/restrictions/restricted-state';
 import { Head, router, setLayoutProps } from '@inertiajs/react';
-import { Pencil, Plus, TicketPercent, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import { useCouponDrawer } from '@/components/coupons/coupon-form-sidebar';

@@ -1,15 +1,15 @@
 import { Form, Head, usePage } from '@inertiajs/react';
+import { useEffect, useRef, useState } from 'react';
 import {
     Boxes,
     Download,
+    Factory,
     Image as ImageIcon,
     Info,
     Layers,
     Search,
-    Store,
     Tag,
-} from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+} from '@/components/icons';
 import ProductController from '@/actions/App/Http/Controllers/Admin/ProductController';
 import DescriptionEditor from '@/components/forms/description-editor';
 import FormField from '@/components/forms/form-field';
@@ -227,7 +227,7 @@ export default function ProductForm({
                   {
                       key: 'suppliers',
                       label: t('catalog.products.tabs.suppliers'),
-                      icon: Store,
+                      icon: Factory,
                   },
               ]
             : []),

@@ -1,5 +1,5 @@
-import { Calculator } from 'lucide-react';
 import { useState } from 'react';
+import { Calculator } from '@/components/icons';
 import FormField from '@/components/forms/form-field';
 import MoneyField from '@/components/forms/money-field';
 import NativeSelect from '@/components/forms/native-select';

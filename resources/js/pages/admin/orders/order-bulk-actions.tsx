@@ -1,19 +1,19 @@
 import { router } from '@inertiajs/react';
+import { useState } from 'react';
 import {
     ArrowRight,
     Bike,
     CircleCheck,
     CircleCheckBig,
-    FileText,
     ListChecks,
     PackageCheck,
     PackageOpen,
+    PackageSend,
+    ReceiptText,
     Tag,
     X,
     type LucideIcon,
-    Truck,
-} from 'lucide-react';
-import { useState } from 'react';
+} from '@/components/icons';
 import Textarea from '@/components/forms/textarea';
 import {
     ShippingLabelSizePicker,
@@ -51,7 +51,7 @@ const STEP_STAGE: Record<string, { stage: string; icon: LucideIcon }> = {
     start_processing: { stage: 'processing', icon: PackageOpen },
     start_packing: { stage: 'processing', icon: PackageOpen },
     mark_packed: { stage: 'packed', icon: PackageCheck },
-    dispatch: { stage: 'shipped', icon: Truck },
+    dispatch: { stage: 'shipped', icon: PackageSend },
     out_for_delivery: { stage: 'out_for_delivery', icon: Bike },
     mark_delivered: { stage: 'delivered', icon: CircleCheckBig },
 };
@@ -213,7 +213,7 @@ export default function OrderBulkActions({
                     rel="noopener noreferrer"
                     data-test="bulk-print-invoices"
                 >
-                    <FileText aria-hidden="true" />
+                    <ReceiptText aria-hidden="true" />
                     {t('orders.admin.bulk.print_invoices')}
                 </a>
             </Button>

@@ -1,11 +1,11 @@
+import type { ReactNode } from 'react';
 import {
     CircleAlert,
     CircleCheck,
     Info,
     TriangleAlert,
     type LucideIcon,
-} from 'lucide-react';
-import type { ReactNode } from 'react';
+} from '@/components/icons';
 import { cn } from '@/lib/utils';
 
 export type NoticeTone = 'info' | 'success' | 'warning' | 'danger' | 'neutral';

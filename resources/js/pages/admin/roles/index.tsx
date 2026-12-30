@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { Plus, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { Plus, ShieldAlert, ShieldCheck } from '@/components/icons';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import StatusPill from '@/components/status-pill';

@@ -1,6 +1,6 @@
 import { Link, useForm, useHttp } from '@inertiajs/react';
-import { Eye, Lock, Pencil } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Eye, Lock, Pencil } from '@/components/icons';
 import FormField from '@/components/forms/form-field';
 import SubmitButton from '@/components/forms/submit-button';
 import Textarea from '@/components/forms/textarea';

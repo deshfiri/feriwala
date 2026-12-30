@@ -1,6 +1,6 @@
 import { Link, router, useHttp } from '@inertiajs/react';
-import { RotateCcw, Wallet } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { RotateCw, Wallet } from '@/components/icons';
 import Bar from '@/components/skeleton/bar';
 import AddressChoice, {
     type AddressCard,
@@ -451,7 +451,7 @@ export default function SendToMeDialog({
                                                         )
                                                     }
                                                 >
-                                                    <RotateCcw aria-hidden="true" />
+                                                    <RotateCw aria-hidden="true" />
                                                     {t('common.actions.retry')}
                                                 </Button>
                                             )

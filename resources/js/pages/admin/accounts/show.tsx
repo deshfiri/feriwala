@@ -1,13 +1,3 @@
-import RestrictionsPanel, {
-    RestrictedPill,
-    type RestrictionPanelData,
-} from '@/components/restrictions/restrictions-panel';
-import {
-    remove as removeRestrictions,
-    store as storeRestrictions,
-    update as updateRestriction,
-} from '@/routes/admin/accounts/restrictions';
-import { Head, Link } from '@inertiajs/react';
 import {
     Activity,
     BadgeCheck,
@@ -24,7 +14,17 @@ import {
     RefreshCw,
     ShieldCheck,
     Wallet,
-} from 'lucide-react';
+} from '@/components/icons';
+import RestrictionsPanel, {
+    RestrictedPill,
+    type RestrictionPanelData,
+} from '@/components/restrictions/restrictions-panel';
+import {
+    remove as removeRestrictions,
+    store as storeRestrictions,
+    update as updateRestriction,
+} from '@/routes/admin/accounts/restrictions';
+import { Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
 import ManagedAccountController from '@/actions/App/Http/Controllers/Admin/ManagedAccountController';
 import CopyableText from '@/components/copyable-text';

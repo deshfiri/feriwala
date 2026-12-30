@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
-import { MonitorSmartphone } from 'lucide-react';
 import { useState } from 'react';
+import { MonitorSmartphone } from '@/components/icons';
 import DataTable from '@/components/data-table/data-table';
 import ListEmptyState from '@/components/data-table/list-empty-state';
 import Notice from '@/components/notice';

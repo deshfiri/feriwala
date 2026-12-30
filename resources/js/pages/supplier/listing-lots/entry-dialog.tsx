@@ -1,6 +1,6 @@
 import { useForm } from '@inertiajs/react';
-import { Plus, Trash2 } from 'lucide-react';
 import type { FormEvent } from 'react';
+import { Plus, Trash2 } from '@/components/icons';
 import DateField from '@/components/forms/date-field';
 import FormField from '@/components/forms/form-field';
 import NativeSelect from '@/components/forms/native-select';

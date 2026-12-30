@@ -5,10 +5,10 @@ import {
     Circle,
     Clock,
     RotateCcw,
-    Truck,
+    PackageSend,
     XCircle,
     type LucideIcon,
-} from 'lucide-react';
+} from '@/components/icons';
 
 /**
  * The five tones every status in the system maps to.
@@ -29,7 +29,7 @@ export const statusIcons: Record<StatusTone, LucideIcon> = {
     success: CheckCircle2,
     warning: Clock,
     danger: XCircle,
-    info: Truck,
+    info: PackageSend,
     neutral: Circle,
 };
 

@@ -1,6 +1,6 @@
 import { Link, useForm } from '@inertiajs/react';
-import { Lock } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
+import { Lock } from '@/components/icons';
 import FormField from '@/components/forms/form-field';
 import Notice from '@/components/notice';
 import SectionCard from '@/components/section-card';

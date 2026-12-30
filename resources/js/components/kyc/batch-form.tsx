@@ -1,5 +1,13 @@
 import { router } from '@inertiajs/react';
 import {
+    useEffect,
+    useId,
+    useMemo,
+    useRef,
+    useState,
+    type ReactNode,
+} from 'react';
+import {
     Camera,
     CheckCircle2,
     Clock,
@@ -8,15 +16,7 @@ import {
     Lock,
     RefreshCw,
     UserRound,
-} from 'lucide-react';
-import {
-    useEffect,
-    useId,
-    useMemo,
-    useRef,
-    useState,
-    type ReactNode,
-} from 'react';
+} from '@/components/icons';
 import SelfieCapture from '@/components/forms/selfie-capture';
 import SubmitButton from '@/components/forms/submit-button';
 import Notice from '@/components/notice';

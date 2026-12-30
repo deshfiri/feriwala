@@ -1,4 +1,4 @@
-import { ImageOff } from 'lucide-react';
+import { ImageOff } from '@/components/icons';
 import { useTranslation } from '@/hooks/use-translation';
 import type { ProductLinkSummary } from '@/types';
 

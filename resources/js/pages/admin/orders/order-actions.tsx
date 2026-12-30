@@ -1,6 +1,12 @@
 import { router } from '@inertiajs/react';
-import { Ban, PauseCircle, PlayCircle, Undo2, Warehouse } from 'lucide-react';
 import { useState } from 'react';
+import {
+    Ban,
+    PauseCircle,
+    PlayCircle,
+    Undo2,
+    Warehouse,
+} from '@/components/icons';
 import Textarea from '@/components/forms/textarea';
 import CancelParcelFields, {
     noParcelAnswers,

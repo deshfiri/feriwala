@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
-import { Check, Pencil, Plus, Search } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Check, Pencil, Plus, Search } from '@/components/icons';
 import DeliveryZoneController from '@/actions/App/Http/Controllers/Admin/DeliveryZoneController';
 import Bar from '@/components/skeleton/bar';
 import FetchedSection from '@/components/skeleton/fetched-section';

@@ -1,18 +1,19 @@
-import { RestrictionSummary } from '@/components/restrictions/restricted-state';
-import { Head, Link } from '@inertiajs/react';
 import {
     ArrowRight,
+    BookMarked,
     Boxes,
     ClipboardCheck,
-    Inbox,
-    PackageOpen,
     ClipboardList,
     Hourglass,
-    Package,
+    Inbox,
     PackageCheck,
+    PackageOpen,
     ShoppingCart,
+    Tag,
     Wallet,
-} from 'lucide-react';
+} from '@/components/icons';
+import { RestrictionSummary } from '@/components/restrictions/restricted-state';
+import { Head, Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import DashboardFilterBar from '@/components/admin-dashboard/dashboard-filter-bar';
 import MetricCard from '@/components/admin-dashboard/metric-card';
@@ -377,7 +378,7 @@ export default function SupplierDashboard({
                                             'supplier.dashboard.snapshot.active_offers',
                                         )}
                                         value={snapshot.active_offers}
-                                        icon={PackageCheck}
+                                        icon={BookMarked}
                                         tone="info"
                                         className={LINKED}
                                     />
@@ -388,7 +389,7 @@ export default function SupplierDashboard({
                                             'supplier.dashboard.snapshot.active_listings',
                                         )}
                                         value={snapshot.active_listings}
-                                        icon={ClipboardList}
+                                        icon={Tag}
                                         tone="brand"
                                         className={LINKED}
                                     />
@@ -658,7 +659,7 @@ function SalesCards({ sales }: { sales?: Sales }) {
 
     const cards = [
         { key: 'sales', icon: ShoppingCart, tone: 'brand' },
-        { key: 'orders', icon: Package, tone: 'info' },
+        { key: 'orders', icon: ClipboardList, tone: 'info' },
         { key: 'delivered', icon: PackageCheck, tone: 'success' },
         { key: 'earnings', icon: Wallet, tone: 'success' },
     ] as const;

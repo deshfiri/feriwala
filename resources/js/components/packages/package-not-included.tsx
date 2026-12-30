@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { Lock } from 'lucide-react';
+import { Lock } from '@/components/icons';
 import EmptyState from '@/components/states/empty-state';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';

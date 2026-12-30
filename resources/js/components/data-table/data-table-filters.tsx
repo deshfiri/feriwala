@@ -1,5 +1,5 @@
-import { SlidersHorizontal } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { SlidersHorizontal } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
     Sheet,

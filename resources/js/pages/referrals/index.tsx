@@ -1,14 +1,14 @@
 import { Head, Link } from '@inertiajs/react';
+import { useState } from 'react';
 import {
     CircleCheck,
     Clock,
-    Share2,
+    Network,
     Undo2,
     UserCheck,
     Users,
     type LucideIcon,
-} from 'lucide-react';
-import { useState } from 'react';
+} from '@/components/icons';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -212,7 +212,7 @@ export default function Referrals({
                 <SectionCard title={t('referral.mine.referred')}>
                     {direct.data.length === 0 ? (
                         <EmptyState
-                            icon={Share2}
+                            icon={Network}
                             title={t('referral.mine.no_referred')}
                             description={t('referral.mine.no_referred_help')}
                         />

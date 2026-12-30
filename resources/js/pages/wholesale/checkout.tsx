@@ -1,8 +1,8 @@
+import { ArrowLeft, MapPin, Plus } from '@/components/icons';
 import { RestrictedPage } from '@/components/restrictions/restricted-state';
 import type { RestrictedPageProp } from '@/lib/restrictions';
 import type { ComponentProps } from 'react';
 import { Form, Head, Link, router, usePage } from '@inertiajs/react';
-import { ArrowLeft, MapPin, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import AddressController from '@/actions/App/Http/Controllers/Erp/AddressController';
 import CheckoutCoupon from '@/components/checkout-coupon';

@@ -1,6 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { Coins } from 'lucide-react';
 import { useState } from 'react';
+import { Coins } from '@/components/icons';
 import DataTable from '@/components/data-table/data-table';
 import ListEmptyState from '@/components/data-table/list-empty-state';
 import DateField from '@/components/forms/date-field';

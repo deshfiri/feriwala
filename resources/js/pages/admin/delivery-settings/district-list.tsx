@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
-import { Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { Search } from '@/components/icons';
 import DeliveryZoneController from '@/actions/App/Http/Controllers/Admin/DeliveryZoneController';
 import NativeSelect from '@/components/forms/native-select';
 import { plainText } from '@/components/forms/search-select';

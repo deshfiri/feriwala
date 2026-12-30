@@ -1,5 +1,5 @@
-import { KeyRound } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { KeyRound } from '@/components/icons';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { useTranslation } from '@/hooks/use-translation';

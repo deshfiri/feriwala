@@ -1,8 +1,8 @@
+import { Plus, Trash2 } from '@/components/icons';
 import { RestrictedPage } from '@/components/restrictions/restricted-state';
 import type { RestrictedPageProp } from '@/lib/restrictions';
 import type { ComponentProps } from 'react';
 import { Head, useForm } from '@inertiajs/react';
-import { Plus, Trash2 } from 'lucide-react';
 import type { FormEvent } from 'react';
 import FormField from '@/components/forms/form-field';
 import NativeSelect from '@/components/forms/native-select';

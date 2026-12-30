@@ -1,7 +1,13 @@
+import {
+    Banknote,
+    CircleCheck,
+    Clock,
+    CreditCard,
+    Lock,
+} from '@/components/icons';
 import { useRestriction } from '@/lib/restrictions';
 import { RestrictionNotices } from '@/components/restrictions/restricted-state';
 import { Head, Link } from '@inertiajs/react';
-import { Banknote, CircleCheck, Clock, CreditCard, Lock } from 'lucide-react';
 import { useState } from 'react';
 import DataTable from '@/components/data-table/data-table';
 import ListEmptyState from '@/components/data-table/list-empty-state';

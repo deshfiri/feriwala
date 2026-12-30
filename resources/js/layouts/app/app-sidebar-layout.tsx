@@ -3,10 +3,10 @@ import {
     ClipboardList,
     House,
     LayoutGrid,
-    ShoppingBag,
+    BookMarked,
     Users,
     Wallet,
-} from 'lucide-react';
+} from '@/components/icons';
 import { AccountBadge } from '@/components/account-badge';
 import { HeaderUserMenu } from '@/components/header/header-account-menu';
 import NotificationMenu from '@/components/notification-menu';
@@ -74,7 +74,7 @@ export default function AppSidebarLayout({
                           },
                           {
                               title: t('nav.products'),
-                              icon: ShoppingBag,
+                              icon: BookMarked,
                               pages: [productsIndex(), myProducts()],
                           },
                           {
@@ -96,7 +96,7 @@ export default function AppSidebarLayout({
                           },
                           {
                               title: t('nav.products'),
-                              icon: ShoppingBag,
+                              icon: BookMarked,
                               pages: [productCatalogue()],
                           },
                           {

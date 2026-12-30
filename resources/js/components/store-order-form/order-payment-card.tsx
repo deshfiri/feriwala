@@ -1,7 +1,7 @@
 import { router, useHttp } from '@inertiajs/react';
-import { Clock, Copy, Send } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
+import { Clock, Copy, Send } from '@/components/icons';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
 import SectionCard from '@/components/section-card';

@@ -1,7 +1,7 @@
 import { Form } from '@inertiajs/react';
 import { REGEXP_ONLY_DIGITS } from 'input-otp';
-import { Check, Copy, ScanLine } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Copy, ScanLine } from '@/components/icons';
 import Bar from '@/components/skeleton/bar';
 import AlertError from '@/components/alert-error';
 import InputError from '@/components/input-error';

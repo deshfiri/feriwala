@@ -1,4 +1,5 @@
 import { router, useForm } from '@inertiajs/react';
+import { useState, type ReactNode } from 'react';
 import {
     Coins,
     FolderTree,
@@ -10,8 +11,7 @@ import {
     ShieldCheck,
     Tags,
     Trash2,
-} from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+} from '@/components/icons';
 import CouponFormSidebar, {
     CouponFormSection,
     CouponSwitchRow,

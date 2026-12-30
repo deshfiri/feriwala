@@ -1,5 +1,5 @@
-import { KeyRound, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { KeyRound, Trash2 } from '@/components/icons';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import {

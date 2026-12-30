@@ -1,6 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
-import { PackageX, SearchX } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { PackageX, SearchX } from '@/components/icons';
 import DataTable from '@/components/data-table/data-table';
 import NativeSelect from '@/components/forms/native-select';
 import LineThumb from '@/components/line-thumb';

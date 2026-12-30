@@ -1,5 +1,10 @@
 import { Head } from '@inertiajs/react';
-import { MapPin, MapPinned, PackageCheck, Truck } from 'lucide-react';
+import {
+    MapPin,
+    MapPinned,
+    PackageCheck,
+    PackageSend,
+} from '@/components/icons';
 import ReturnChargeRateController from '@/actions/App/Http/Controllers/Admin/ReturnChargeRateController';
 import PageContainer from '@/components/page-container';
 import ReturnChargeRateCard, {
@@ -57,7 +62,7 @@ export default function DeliverySettingsIndex({
         shipments: settings !== null,
     };
     const icons = {
-        charges: Truck,
+        charges: PackageSend,
         areas: MapPin,
         districts: MapPinned,
         shipments: PackageCheck,

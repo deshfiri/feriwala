@@ -1,4 +1,4 @@
-import { Store } from 'lucide-react';
+import { Store } from '@/components/icons';
 import { AccountCard } from '@/components/account-badge';
 
 type SupplierAccount = {

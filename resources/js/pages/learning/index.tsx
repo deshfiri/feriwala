@@ -1,6 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { GraduationCap, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { GraduationCap, Search } from '@/components/icons';
 import ListBoard, { BoardTiles } from '@/components/list-board';
 import Traced from '@/components/skeleton/traced';
 import NativeSelect from '@/components/forms/native-select';

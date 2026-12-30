@@ -1,8 +1,8 @@
+import { ArrowLeft } from '@/components/icons';
 import { RestrictedPage } from '@/components/restrictions/restricted-state';
 import type { RestrictedPageProp } from '@/lib/restrictions';
 import type { ComponentProps } from 'react';
 import { Form, Head, Link } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
 import AccountWithdrawalController from '@/actions/App/Http/Controllers/Erp/AccountWithdrawalController';
 import BackLink from '@/components/back-link';
 import InputError from '@/components/input-error';

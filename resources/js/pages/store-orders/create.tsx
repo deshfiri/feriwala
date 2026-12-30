@@ -1,5 +1,5 @@
 import { Head } from '@inertiajs/react';
-import { ArrowLeft, RotateCcw } from 'lucide-react';
+import { ArrowLeft, RotateCcw } from '@/components/icons';
 import BackLink from '@/components/back-link';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';

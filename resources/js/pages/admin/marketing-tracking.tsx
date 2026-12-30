@@ -1,5 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { Hourglass, Radar, Send } from 'lucide-react';
+import { Hourglass, Radar, Send } from '@/components/icons';
 import TrackingMonitorController from '@/actions/App/Http/Controllers/Admin/TrackingMonitorController';
 import DataTable from '@/components/data-table/data-table';
 import PageContainer from '@/components/page-container';

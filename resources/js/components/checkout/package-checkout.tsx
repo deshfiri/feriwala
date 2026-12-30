@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react';
 import type { InertiaLinkProps } from '@inertiajs/react';
-import { Package as PackageIcon } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
+import { Package as PackageIcon } from '@/components/icons';
 import CheckoutCoupon, {
     type CheckoutCouponOutcome,
     type GivenCoupon,

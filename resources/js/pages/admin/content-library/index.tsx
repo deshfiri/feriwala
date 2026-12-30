@@ -1,6 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { Library, Plus } from 'lucide-react';
 import { useEffect } from 'react';
+import { Library, Plus } from '@/components/icons';
 import {
     CountFigures,
     hasOther,

@@ -1,4 +1,4 @@
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle } from '@/components/icons';
 import StateShell from '@/components/states/state-shell';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';

@@ -1,4 +1,4 @@
-import { Banknote, CreditCard, Store, Wallet } from 'lucide-react';
+import { Banknote, CreditCard, Store, Wallet } from '@/components/icons';
 import StatusPill from '@/components/status-pill';
 import { useTranslation } from '@/hooks/use-translation';
 import type { StatusTone } from '@/lib/status';

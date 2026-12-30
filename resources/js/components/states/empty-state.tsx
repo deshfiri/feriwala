@@ -1,5 +1,5 @@
-import { Inbox, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Inbox, type LucideIcon } from '@/components/icons';
 import StateShell from '@/components/states/state-shell';
 import { useTranslation } from '@/hooks/use-translation';
 

@@ -1,6 +1,7 @@
 import { Head } from '@inertiajs/react';
+import { useState } from 'react';
 import {
-    ArrowUpFromLine,
+    Banknote,
     CircleCheck,
     Coins,
     Landmark,
@@ -8,8 +9,7 @@ import {
     Receipt,
     RotateCcw,
     Wallet as WalletIcon,
-} from 'lucide-react';
-import { useState } from 'react';
+} from '@/components/icons';
 import SupplierWalletAdjustmentController from '@/actions/App/Http/Controllers/Admin/SupplierWalletAdjustmentController';
 import DataTable from '@/components/data-table/data-table';
 import ListEmptyState from '@/components/data-table/list-empty-state';
@@ -212,7 +212,7 @@ export default function AdminSupplierWalletShow({
                                 direction="credit"
                             />
                         }
-                        icon={ArrowUpFromLine}
+                        icon={Banknote}
                         tone="success"
                     />
                 </StatCardGrid>

@@ -1,4 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
+import { useMemo, useState } from 'react';
 import {
     ArrowDown,
     ArrowUp,
@@ -7,10 +8,9 @@ import {
     Plus,
     Power,
     ShieldAlert,
-    ShoppingBag,
+    BookMarked,
     Trash2,
-} from 'lucide-react';
-import { useMemo, useState } from 'react';
+} from '@/components/icons';
 import CategoryController from '@/actions/App/Http/Controllers/Admin/CategoryController';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -239,7 +239,7 @@ export default function AdminCategories({ categories, can, limits }: Props) {
                             query: { category: category.id },
                         })}
                     >
-                        <ShoppingBag className="size-4" aria-hidden="true" />
+                        <BookMarked className="size-4" aria-hidden="true" />
                         <span className="sr-only sm:not-sr-only">
                             {t('catalog.categories.view_products')}
                         </span>

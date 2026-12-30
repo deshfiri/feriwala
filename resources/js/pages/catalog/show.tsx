@@ -1,6 +1,12 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { ArrowLeft, ImageOff, Paperclip, Play, Store } from 'lucide-react';
 import { useRef, useState } from 'react';
+import {
+    ArrowLeft,
+    ImageOff,
+    Paperclip,
+    Play,
+    Store,
+} from '@/components/icons';
 import WholesaleCartController from '@/actions/App/Http/Controllers/Erp/WholesaleCartController';
 import WebsiteProductController from '@/actions/App/Http/Controllers/Erp/WebsiteProductController';
 import BackLink from '@/components/back-link';

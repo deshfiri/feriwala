@@ -1,5 +1,5 @@
-import { Building2 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Building2 } from '@/components/icons';
 import { SidebarMenuButton } from '@/components/ui/sidebar';
 import { useWorkingAccount } from '@/hooks/use-working-account';
 

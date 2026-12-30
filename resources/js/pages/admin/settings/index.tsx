@@ -1,22 +1,32 @@
 import { Head, Link } from '@inertiajs/react';
 import {
     Banknote,
+    Building2,
     CreditCard,
+    DatabaseBackup,
+    HandCoins,
     HardDrive,
+    History,
+    IdCard,
     Layers,
+    Megaphone,
     MessageSquare,
-    type LucideIcon,
+    MonitorSmartphone,
     Network,
     Package as PackageIcon,
+    PackageOpen,
+    PackageSend,
     Palette,
     Receipt,
-    Scale,
     ScrollText,
-    Settings2,
+    Settings,
+    ShieldAlert,
     ShieldCheck,
+    TicketPercent,
     Trash2,
-    History,
-} from 'lucide-react';
+    Wallet,
+    type LucideIcon,
+} from '@/components/icons';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
@@ -43,20 +53,29 @@ type Props = {
 
 const ICONS: Record<string, LucideIcon> = {
     billing_rules: Receipt,
-    payment_gateways: CreditCard,
-    payments: ScrollText,
-    deposit_rules: Scale,
+    payments: CreditCard,
+    deposit_rules: Wallet,
     withdrawal_limits: Banknote,
-    website_pricing: Scale,
+    storefront_profits: HandCoins,
+    fraud_protection: ShieldAlert,
+    website_pricing: MonitorSmartphone,
+    storefront_policies: ScrollText,
+    wholesale_order_settings: PackageOpen,
     referral_settings: Network,
     packages: PackageIcon,
+    coupons: TicketPercent,
     kyc_batches: Layers,
+    kyc_settings: IdCard,
     account_verification_settings: ShieldCheck,
     product_deletion_settings: Trash2,
     activity_log_retention: History,
     sms: MessageSquare,
+    company_profile: Building2,
     branding: Palette,
+    marketing_tracking: Megaphone,
     storage: HardDrive,
+    backups: DatabaseBackup,
+    couriers: PackageSend,
 };
 
 /**
@@ -83,7 +102,7 @@ export default function SettingsIndex({ sections }: Props) {
 
                 {sections.length === 0 ? (
                     <EmptyState
-                        icon={Settings2}
+                        icon={Settings}
                         title={t('settings.hub.empty_title')}
                         description={t('settings.hub.empty_description')}
                     />
@@ -92,7 +111,7 @@ export default function SettingsIndex({ sections }: Props) {
                         <SectionCard key={section.key} title={section.label}>
                             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                                 {section.items.map((item) => {
-                                    const Icon = ICONS[item.key] ?? Settings2;
+                                    const Icon = ICONS[item.key] ?? Settings;
 
                                     return (
                                         <Link

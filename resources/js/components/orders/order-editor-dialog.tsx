@@ -1,6 +1,5 @@
 import type { UrlMethodPair } from '@inertiajs/core';
 import { useForm, useHttp } from '@inertiajs/react';
-import { Pencil, Trash2, Undo2 } from 'lucide-react';
 import {
     useEffect,
     useLayoutEffect,
@@ -10,6 +9,7 @@ import {
     type FormEvent,
     type ReactNode,
 } from 'react';
+import { Pencil, Trash2, Undo2 } from '@/components/icons';
 import type { AddressPlace } from '@/components/address-book/area-picker';
 import QuantityStepper from '@/components/forms/quantity-stepper';
 import ReasonTextarea from '@/components/forms/reason-textarea';

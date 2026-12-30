@@ -1,3 +1,4 @@
+import { useRef, useState, type ReactNode } from 'react';
 import {
     ArrowLeft,
     Building2,
@@ -8,8 +9,7 @@ import {
     IdCard,
     ShieldCheck,
     type LucideIcon,
-} from 'lucide-react';
-import { useRef, useState, type ReactNode } from 'react';
+} from '@/components/icons';
 import BackLink from '@/components/back-link';
 import CountryFlag from '@/components/country-flag';
 import CountryList, {

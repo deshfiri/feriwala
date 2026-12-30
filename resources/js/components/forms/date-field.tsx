@@ -1,5 +1,5 @@
-import { CalendarDays, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
+import { CalendarDays, X } from '@/components/icons';
 import DatePanel from '@/components/forms/date-panel';
 import { useTranslation } from '@/hooks/use-translation';
 import { day } from '@/lib/calendar';

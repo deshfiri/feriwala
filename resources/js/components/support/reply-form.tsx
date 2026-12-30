@@ -1,12 +1,5 @@
 import { Form } from '@inertiajs/react';
 import {
-    FileText,
-    MessageSquareQuote,
-    Paperclip,
-    SendHorizontal,
-    X,
-} from 'lucide-react';
-import {
     useEffect,
     useRef,
     useState,
@@ -15,6 +8,13 @@ import {
     type KeyboardEvent,
     type ReactNode,
 } from 'react';
+import {
+    FileText,
+    MessageSquareQuote,
+    Paperclip,
+    SendHorizontal,
+    X,
+} from '@/components/icons';
 import InputError from '@/components/input-error';
 import Textarea from '@/components/forms/textarea';
 import SavedReplyComposer, {

@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { X } from '@/components/icons';
 import SearchSelect from '@/components/forms/search-select';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';

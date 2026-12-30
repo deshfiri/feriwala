@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import {
     Banknote,
     CircleAlert,
@@ -5,8 +6,7 @@ import {
     Landmark,
     Wallet,
     type LucideIcon,
-} from 'lucide-react';
-import type { ReactNode } from 'react';
+} from '@/components/icons';
 import MoneyAmount from '@/components/money-amount';
 import SectionCard from '@/components/section-card';
 import StatCard, {

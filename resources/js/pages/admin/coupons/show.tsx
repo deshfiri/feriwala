@@ -1,4 +1,5 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
+import { useState, type FormEvent } from 'react';
 import {
     Archive,
     ArchiveRestore,
@@ -8,8 +9,7 @@ import {
     TicketPercent,
     UserPlus,
     Wallet,
-} from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+} from '@/components/icons';
 import { useCouponDrawer } from '@/components/coupons/coupon-form-sidebar';
 import CouponForm, {
     type CouponChoices,

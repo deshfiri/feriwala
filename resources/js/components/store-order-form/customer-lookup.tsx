@@ -1,6 +1,6 @@
-import { History, Search } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
+import { History, Search } from '@/components/icons';
 import type { AddressPlace } from '@/components/address-book/area-picker';
 import FetchedSection from '@/components/skeleton/fetched-section';
 import type { Shape } from '@/components/skeleton/section-skeleton';

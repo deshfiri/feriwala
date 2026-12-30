@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { PackageSearch } from 'lucide-react';
+import { PackageOpen } from '@/components/icons';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -37,7 +37,7 @@ export default function WholesaleOrders({ orders }: Props) {
 
                 {orders.data.length === 0 ? (
                     <EmptyState
-                        icon={PackageSearch}
+                        icon={PackageOpen}
                         title={t('orders.empty')}
                         description={t('orders.empty_help')}
                         action={

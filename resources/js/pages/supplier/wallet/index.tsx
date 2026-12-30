@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { Banknote, Coins, Wallet as WalletIcon } from 'lucide-react';
+import { Banknote, Coins, Wallet as WalletIcon } from '@/components/icons';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';

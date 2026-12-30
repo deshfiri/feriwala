@@ -1,6 +1,6 @@
 import { useForm } from '@inertiajs/react';
-import { RotateCcw, Truck } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { PackageSend, Undo2 } from '@/components/icons';
 import FormField from '@/components/forms/form-field';
 import NativeSelect from '@/components/forms/native-select';
 import Textarea from '@/components/forms/textarea';
@@ -225,7 +225,7 @@ function ResendDialog({
     return (
         <>
             <Button type="button" onClick={() => setOpen(true)}>
-                <Truck aria-hidden />
+                <PackageSend aria-hidden />
                 {t('undelivered.ui.resend')}
             </Button>
             <Dialog
@@ -396,7 +396,7 @@ function RefundDialog({ orderId, amount }: { orderId: string; amount: Money }) {
                 variant="outline"
                 onClick={() => setOpen(true)}
             >
-                <RotateCcw aria-hidden />
+                <Undo2 aria-hidden />
                 {t('undelivered.ui.refund')}
             </Button>
             <Dialog

@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
-import { Check, ChevronDown, Languages } from 'lucide-react';
 import { useId } from 'react';
+import { Check, ChevronDown, Languages } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,

@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react';
-import { Ban, Check, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { Ban, Check, ShieldCheck, TriangleAlert } from '@/components/icons';
 import Bar from '@/components/skeleton/bar';
 import FetchedSection from '@/components/skeleton/fetched-section';
 import type { Shape } from '@/components/skeleton/section-skeleton';

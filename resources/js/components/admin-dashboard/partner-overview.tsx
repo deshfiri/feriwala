@@ -1,18 +1,18 @@
 import {
     Banknote,
     Boxes,
-    CircleDollarSign,
+    CircleTaka,
+    ClipboardList,
     Coins,
     HandCoins,
     Hourglass,
-    Package,
     PackageCheck,
+    PackageSend,
     ReceiptText,
     ShoppingCart,
     TrendingUp,
-    Truck,
     type LucideIcon,
-} from 'lucide-react';
+} from '@/components/icons';
 import DashboardFilterBar from '@/components/admin-dashboard/dashboard-filter-bar';
 import MetricCard from '@/components/admin-dashboard/metric-card';
 import {
@@ -266,7 +266,7 @@ function Headline({ kpis, buying }: { kpis?: PartnerKpis; buying: boolean }) {
                         kpis.orders && {
                             key: 'orders',
                             metric: kpis.orders,
-                            icon: Package,
+                            icon: ClipboardList,
                             tone: 'info',
                         },
                         kpis.purchases_delivered && {
@@ -296,7 +296,7 @@ function Headline({ kpis, buying }: { kpis?: PartnerKpis; buying: boolean }) {
                         kpis.on_the_way && {
                             key: 'on_the_way',
                             metric: kpis.on_the_way,
-                            icon: Truck,
+                            icon: PackageSend,
                             tone: 'info',
                         },
                         kpis.delivered_orders && {
@@ -323,7 +323,7 @@ function Headline({ kpis, buying }: { kpis?: PartnerKpis; buying: boolean }) {
         kpis.orders && {
             key: 'orders',
             metric: kpis.orders,
-            icon: Package,
+            icon: ClipboardList,
             tone: 'info',
         },
         kpis.profit_holding && {
@@ -336,7 +336,7 @@ function Headline({ kpis, buying }: { kpis?: PartnerKpis; buying: boolean }) {
         kpis.profit_released && {
             key: 'profit_released',
             metric: kpis.profit_released,
-            icon: CircleDollarSign,
+            icon: CircleTaka,
             tone: 'success',
         },
     ]);

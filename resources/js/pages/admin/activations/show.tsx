@@ -1,4 +1,5 @@
 import { Form, Head } from '@inertiajs/react';
+import { useState } from 'react';
 import {
     BadgeCheck,
     CreditCard,
@@ -7,8 +8,7 @@ import {
     PauseCircle,
     PlayCircle,
     Undo2,
-} from 'lucide-react';
-import { useState } from 'react';
+} from '@/components/icons';
 import AccountSummary from '@/components/admin/account-summary';
 import ApplicationDetails, {
     type ApplicationEditForm,

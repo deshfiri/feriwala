@@ -1,5 +1,5 @@
-import { Minus, Plus } from 'lucide-react';
 import { useState } from 'react';
+import { Minus, Plus } from '@/components/icons';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 

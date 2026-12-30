@@ -1,7 +1,7 @@
 import { Form, Head } from '@inertiajs/react';
 import { REGEXP_ONLY_DIGITS } from 'input-otp';
-import { CircleCheck, Clock, ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { CircleCheck, Clock, ShieldCheck } from '@/components/icons';
 import SubmitButton from '@/components/forms/submit-button';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';

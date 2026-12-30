@@ -1,6 +1,6 @@
+import { Plus } from '@/components/icons';
 import EditCard, { EditForm } from '@/components/edit-card';
 import { Form } from '@inertiajs/react';
-import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import DeliverySettingsController from '@/actions/App/Http/Controllers/Admin/DeliverySettingsController';
 import ConfirmButton from '@/components/confirm/confirm-button';

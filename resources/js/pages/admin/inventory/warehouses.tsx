@@ -1,6 +1,11 @@
+import {
+    Pencil,
+    Plus,
+    Star,
+    Warehouse as WarehouseIcon,
+} from '@/components/icons';
 import type { DiallingCode } from '@/components/forms/phone-field';
 import { Head, router } from '@inertiajs/react';
-import { Pencil, Plus, Star, Warehouse as WarehouseIcon } from 'lucide-react';
 import { useState } from 'react';
 import WarehouseController from '@/actions/App/Http/Controllers/Admin/WarehouseController';
 import PageContainer from '@/components/page-container';

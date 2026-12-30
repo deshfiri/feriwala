@@ -1,5 +1,4 @@
 import { Link } from '@inertiajs/react';
-import { BookmarkPlus, MessageSquareQuote, Settings2 } from 'lucide-react';
 import {
     useImperativeHandle,
     useMemo,
@@ -8,6 +7,7 @@ import {
     type KeyboardEvent,
     type Ref,
 } from 'react';
+import { BookmarkPlus, MessageSquareQuote, Settings } from '@/components/icons';
 import Textarea from '@/components/forms/textarea';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
@@ -324,7 +324,7 @@ export default function SavedReplyComposer({
                                 {replies.length === 0 ? (
                                     <BookmarkPlus aria-hidden="true" />
                                 ) : (
-                                    <Settings2 aria-hidden="true" />
+                                    <Settings aria-hidden="true" />
                                 )}
                                 {t('support.saved_replies.manage')}
                             </Link>

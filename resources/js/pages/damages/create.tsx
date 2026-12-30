@@ -1,6 +1,6 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { AlertTriangle } from 'lucide-react';
 import { useState } from 'react';
+import { AlertTriangle } from '@/components/icons';
 import EvidenceDraftUploader from '@/components/cases/evidence-draft-uploader';
 import FormField from '@/components/forms/form-field';
 import QuantityStepper from '@/components/forms/quantity-stepper';

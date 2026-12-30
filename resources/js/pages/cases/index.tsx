@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { Undo2 } from 'lucide-react';
+import { PackageReturn } from '@/components/icons';
 import DataTable from '@/components/data-table/data-table';
 import NativeSelect from '@/components/forms/native-select';
 import MoneyAmount from '@/components/money-amount';
@@ -256,7 +256,7 @@ export default function PartnerCases({ cases, filters }: Props) {
                     )}
                     emptyState={
                         <EmptyState
-                            icon={Undo2}
+                            icon={PackageReturn}
                             title={t(
                                 filtered
                                     ? 'cases.no_matches'

@@ -1,5 +1,5 @@
-import { FileText, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { FileText, Upload, X } from '@/components/icons';
 import FormField from '@/components/forms/form-field';
 import { Button } from '@/components/ui/button';
 import { compressImage } from '@/lib/image-compression';

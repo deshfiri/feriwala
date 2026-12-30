@@ -1,4 +1,3 @@
-import { ArrowDown, PanelRight } from 'lucide-react';
 import {
     useCallback,
     useEffect,
@@ -7,6 +6,7 @@ import {
     useState,
     type ReactNode,
 } from 'react';
+import { ArrowDown, PanelRight } from '@/components/icons';
 import PageContainer from '@/components/page-container';
 import { Button } from '@/components/ui/button';
 import {

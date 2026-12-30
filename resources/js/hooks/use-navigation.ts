@@ -8,22 +8,26 @@ import { edit as adminSupportSignature } from '@/routes/admin/support/signature'
 import { usePage } from '@inertiajs/react';
 import {
     Activity,
-    ArrowDownToLine,
     BadgeCheck,
     Banknote,
+    BookMarked,
     Boxes,
     Bug,
     Building2,
     CalendarClock,
+    ChartColumn,
     ClipboardList,
+    Coins,
     Contact,
     Container,
-    Coins,
-    DatabaseBackup,
     CreditCard,
+    DatabaseBackup,
+    Factory,
+    Film,
     FolderTree,
     Gauge,
-    Globe,
+    GraduationCap,
+    HandCoins,
     Handshake,
     HardDrive,
     History,
@@ -32,41 +36,40 @@ import {
     Landmark,
     Layers,
     LayoutGrid,
-    ListChecks,
     Library,
     LifeBuoy,
+    ListChecks,
+    Mail,
     MapPin,
     Megaphone,
+    MessageSquare,
+    MessageSquareQuote,
     MonitorSmartphone,
     Network,
     Package,
     PackageCheck,
     PackageOpen,
-    Mail,
+    PackageReturn,
     PackageSearch,
+    PackageSend,
     PackageX,
-    MessageSquareQuote,
+    Palette,
     PenLine,
     Percent,
     Receipt,
     ReceiptText,
-    FileText,
     RefreshCw,
-    RotateCcw,
     Settings,
-    Settings2,
-    Share2,
     ShieldAlert,
     ShieldCheck,
-    ShoppingBag,
     ShoppingCart,
     SlidersHorizontal,
     Split,
-    Factory,
+    StockBoxes,
     Store,
+    Tags,
     TicketPercent,
-    Tag,
-    Truck,
+    Trash2,
     Undo2,
     UserCog,
     UserRound,
@@ -75,10 +78,7 @@ import {
     Wallet as WalletIcon,
     Warehouse,
     Weight,
-    ChartColumn,
-    Film,
-    GraduationCap,
-} from 'lucide-react';
+} from '@/components/icons';
 
 import { useTranslation } from '@/hooks/use-translation';
 import { usePanelAccount } from '@/hooks/use-working-account';
@@ -184,10 +184,10 @@ import type { NavGroup, NavItem } from '@/types';
 
 /** The icon each Vendor Finance page carries in the sidebar. */
 const SUPPLIER_FINANCE_ICONS: Record<string, NavItem['icon']> = {
-    payables: ReceiptText,
-    purchase_invoices: FileText,
+    payables: Coins,
+    purchase_invoices: ReceiptText,
     wallets: WalletIcon,
-    withdrawals: ArrowDownToLine,
+    withdrawals: Banknote,
 };
 
 /**
@@ -376,13 +376,13 @@ export function useNavigation(): {
                   {
                       label: t('nav.groups.workspace'),
                       items: [
-                          ...section(t('nav.groups.products'), ShoppingBag, [
+                          ...section(t('nav.groups.products'), BookMarked, [
                               ...(buys
                                   ? [
                                         {
                                             title: t('nav.browse_products'),
                                             href: productsIndex(),
-                                            icon: ShoppingBag,
+                                            icon: BookMarked,
                                         },
                                         // Stock kept to sell from a website: only
                                         // with Partner Selling (D136).
@@ -393,7 +393,7 @@ export function useNavigation(): {
                                                           'nav.my_products',
                                                       ),
                                                       href: myProducts(),
-                                                      icon: Package,
+                                                      icon: BookMarked,
                                                   },
                                               ]
                                             : []),
@@ -502,7 +502,7 @@ export function useNavigation(): {
                                                 {
                                                     title: t('nav.websites'),
                                                     href: websites(),
-                                                    icon: Globe,
+                                                    icon: MonitorSmartphone,
                                                 },
                                                 // Without the one order list, the storefront orders' own page.
                                                 ...(!account.viewsOrders
@@ -528,7 +528,7 @@ export function useNavigation(): {
                                                         'nav.returns_exchanges',
                                                     ),
                                                     href: partnerCases(),
-                                                    icon: Undo2,
+                                                    icon: PackageReturn,
                                                 },
                                             ]
                                           : []),
@@ -579,14 +579,14 @@ export function useNavigation(): {
                                       {
                                           title: t('nav.websites'),
                                           href: websites(),
-                                          icon: Globe,
+                                          icon: MonitorSmartphone,
                                           items: [
                                               {
                                                   title: t(
                                                       'nav.manage_websites',
                                                   ),
                                                   href: websites(),
-                                                  icon: Globe,
+                                                  icon: MonitorSmartphone,
                                                   isActive:
                                                       partnerPath ===
                                                       websites().url,
@@ -594,51 +594,56 @@ export function useNavigation(): {
                                           ],
                                       },
                                   ]
-                                : section(t('nav.websites'), Globe, [
-                                      {
-                                          title: t('nav.manage_websites'),
-                                          // Straight into the website last worked
-                                          // on; its page switches websites and
-                                          // leads to the full list.
-                                          href: websiteGo('manage'),
-                                          icon: Globe,
-                                          isActive:
-                                              partnerPath === websites().url ||
-                                              (/^\/websites\/[^/]+/.test(
-                                                  partnerPath,
-                                              ) &&
-                                                  !/^\/websites\/[^/]+\/(products|coupons|messages)/.test(
+                                : section(
+                                      t('nav.websites'),
+                                      MonitorSmartphone,
+                                      [
+                                          {
+                                              title: t('nav.manage_websites'),
+                                              // Straight into the website last worked
+                                              // on; its page switches websites and
+                                              // leads to the full list.
+                                              href: websiteGo('manage'),
+                                              icon: MonitorSmartphone,
+                                              isActive:
+                                                  partnerPath ===
+                                                      websites().url ||
+                                                  (/^\/websites\/[^/]+/.test(
                                                       partnerPath,
-                                                  )),
-                                      },
-                                      {
-                                          title: t('nav.website_products'),
-                                          href: websiteGo('products'),
-                                          icon: PackageSearch,
-                                          isActive:
-                                              /^\/websites\/[^/]+\/products/.test(
-                                                  partnerPath,
-                                              ),
-                                      },
-                                      {
-                                          title: t('nav.website_coupons'),
-                                          href: websiteGo('coupons'),
-                                          icon: TicketPercent,
-                                          isActive:
-                                              /^\/websites\/[^/]+\/coupons/.test(
-                                                  partnerPath,
-                                              ),
-                                      },
-                                      {
-                                          title: t('nav.website_messages'),
-                                          href: websiteGo('messages'),
-                                          icon: Mail,
-                                          isActive:
-                                              /^\/websites\/[^/]+\/messages/.test(
-                                                  partnerPath,
-                                              ),
-                                      },
-                                  ])),
+                                                  ) &&
+                                                      !/^\/websites\/[^/]+\/(products|coupons|messages)/.test(
+                                                          partnerPath,
+                                                      )),
+                                          },
+                                          {
+                                              title: t('nav.website_products'),
+                                              href: websiteGo('products'),
+                                              icon: BookMarked,
+                                              isActive:
+                                                  /^\/websites\/[^/]+\/products/.test(
+                                                      partnerPath,
+                                                  ),
+                                          },
+                                          {
+                                              title: t('nav.website_coupons'),
+                                              href: websiteGo('coupons'),
+                                              icon: TicketPercent,
+                                              isActive:
+                                                  /^\/websites\/[^/]+\/coupons/.test(
+                                                      partnerPath,
+                                                  ),
+                                          },
+                                          {
+                                              title: t('nav.website_messages'),
+                                              href: websiteGo('messages'),
+                                              icon: Mail,
+                                              isActive:
+                                                  /^\/websites\/[^/]+\/messages/.test(
+                                                      partnerPath,
+                                                  ),
+                                          },
+                                      ],
+                                  )),
                           ...section(t('nav.groups.finance'), WalletIcon, [
                               ...(active
                                   ? [
@@ -700,7 +705,7 @@ export function useNavigation(): {
                                         {
                                             title: t('nav.referrals'),
                                             href: referrals(),
-                                            icon: Share2,
+                                            icon: Network,
                                         },
                                     ]
                                   : []),
@@ -872,7 +877,7 @@ export function useNavigation(): {
                   {
                       title: t('nav.withdrawals'),
                       href: accountWithdrawals(),
-                      icon: ArrowDownToLine,
+                      icon: Banknote,
                   },
               ]
             : []),
@@ -1009,7 +1014,7 @@ export function useNavigation(): {
                                             {
                                                 title: t('nav.cases'),
                                                 href: adminCases(),
-                                                icon: RotateCcw,
+                                                icon: PackageReturn,
                                             },
                                         ]
                                       : []),
@@ -1025,14 +1030,14 @@ export function useNavigation(): {
                               href: permissions['courier.view']
                                   ? shipments()
                                   : deliverySettings(),
-                              icon: PackageCheck,
+                              icon: PackageSend,
                               items: [
                                   ...(permissions['courier.view']
                                       ? [
                                             {
                                                 title: t('nav.shipments'),
                                                 href: shipments(),
-                                                icon: Truck,
+                                                icon: PackageSend,
                                             },
                                         ]
                                       : []),
@@ -1062,7 +1067,7 @@ export function useNavigation(): {
                                   {
                                       title: t('nav.partner_websites'),
                                       href: adminWebsites(),
-                                      icon: Globe,
+                                      icon: MonitorSmartphone,
                                   },
                                   {
                                       title: t('nav.store_updates'),
@@ -1083,12 +1088,12 @@ export function useNavigation(): {
                           {
                               title: t('nav.sections.catalogue'),
                               href: productCatalogue(),
-                              icon: ShoppingBag,
+                              icon: BookMarked,
                               items: [
                                   {
                                       title: t('nav.products'),
                                       href: productCatalogue(),
-                                      icon: Package,
+                                      icon: BookMarked,
                                   },
                                   {
                                       title: t('nav.product_categories'),
@@ -1098,7 +1103,7 @@ export function useNavigation(): {
                                   {
                                       title: t('nav.brands'),
                                       href: productBrands(),
-                                      icon: Tag,
+                                      icon: Tags,
                                   },
                                   {
                                       title: t('nav.attributes'),
@@ -1115,7 +1120,7 @@ export function useNavigation(): {
                           {
                               title: t('nav.sections.inventory'),
                               href: stockLevels(),
-                              icon: Boxes,
+                              icon: StockBoxes,
                               items: [
                                   {
                                       title: t('nav.stock'),
@@ -1235,7 +1240,7 @@ export function useNavigation(): {
                           {
                               title: t('nav.sections.finance'),
                               href: financeSections[0].href,
-                              icon: Banknote,
+                              icon: WalletIcon,
                               items: financeSections,
                           },
                       ]
@@ -1248,7 +1253,7 @@ export function useNavigation(): {
                           {
                               title: t('nav.packages'),
                               href: packageCatalogue(),
-                              icon: Boxes,
+                              icon: Package,
                           },
                       ]
                     : []),
@@ -1315,7 +1320,7 @@ export function useNavigation(): {
                                                               'nav.support_settings',
                                                           ),
                                                           href: adminSupportSettings(),
-                                                          icon: Settings2,
+                                                          icon: Settings,
                                                       },
                                                   ]
                                                 : []),
@@ -1535,7 +1540,7 @@ export function useNavigation(): {
                           {
                               title: t('nav.billing_rules'),
                               href: billingRules(),
-                              icon: Settings,
+                              icon: Receipt,
                           },
                           {
                               title: t('nav.payment_gateways'),
@@ -1594,7 +1599,7 @@ export function useNavigation(): {
                           {
                               title: t('nav.product_deletion_settings'),
                               href: productDeletionSettings(),
-                              icon: ShoppingBag,
+                              icon: Trash2,
                           },
                       ]
                     : []),
@@ -1606,7 +1611,7 @@ export function useNavigation(): {
                           {
                               title: t('nav.fraud_protection'),
                               href: fraudProtection(),
-                              icon: ShieldCheck,
+                              icon: ShieldAlert,
                           },
                       ]
                     : []),
@@ -1615,7 +1620,7 @@ export function useNavigation(): {
                           {
                               title: t('storefront_profit.admin_title'),
                               href: adminStorefrontProfits(),
-                              icon: Banknote,
+                              icon: HandCoins,
                           },
                       ]
                     : []),
@@ -1624,7 +1629,7 @@ export function useNavigation(): {
                           {
                               title: t('nav.sms'),
                               href: smsSettings(),
-                              icon: Settings,
+                              icon: MessageSquare,
                           },
                       ]
                     : []),
@@ -1633,7 +1638,7 @@ export function useNavigation(): {
                           {
                               title: t('nav.couriers'),
                               href: courierSettings(),
-                              icon: Settings,
+                              icon: PackageSend,
                           },
                       ]
                     : []),
@@ -1642,12 +1647,12 @@ export function useNavigation(): {
                           {
                               title: t('nav.branding'),
                               href: brandingSettings(),
-                              icon: Settings,
+                              icon: Palette,
                           },
                           {
                               title: t('nav.company_profile'),
                               href: companyProfileSettings(),
-                              icon: Settings,
+                              icon: Building2,
                           },
                           {
                               title: t('nav.system_health'),
@@ -1684,7 +1689,7 @@ export function useNavigation(): {
                       {
                           title: t('nav.profile'),
                           href: profileSettings(),
-                          icon: Settings,
+                          icon: UserRound,
                       },
                       {
                           title: t('nav.security'),

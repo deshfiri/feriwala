@@ -1,5 +1,5 @@
 import { Form, Head } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft } from '@/components/icons';
 import BackLink from '@/components/back-link';
 import FormField from '@/components/forms/form-field';
 import PageContainer from '@/components/page-container';

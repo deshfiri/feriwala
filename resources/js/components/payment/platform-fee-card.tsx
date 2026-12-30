@@ -1,5 +1,5 @@
-import { History } from 'lucide-react';
 import { useState } from 'react';
+import { History } from '@/components/icons';
 import EditCard, { EditForm } from '@/components/edit-card';
 import SubmitButton from '@/components/forms/submit-button';
 import InputError from '@/components/input-error';

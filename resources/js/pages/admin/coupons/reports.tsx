@@ -5,9 +5,9 @@ import {
     Package as PackageIcon,
     Repeat,
     TicketPercent,
-    Truck,
+    PackageSend,
     Wallet,
-} from 'lucide-react';
+} from '@/components/icons';
 import PeriodPicker, {
     type PeriodChoice,
 } from '@/components/admin-dashboard/period-picker';
@@ -206,7 +206,7 @@ export default function CouponReports({
                                 value={
                                     report.wholesale.delivery_discount.formatted
                                 }
-                                icon={Truck}
+                                icon={PackageSend}
                                 tone="neutral"
                             />
                             <StatCard

@@ -1,6 +1,12 @@
 import { router } from '@inertiajs/react';
-import { ArrowLeft, Copy, ImageOff, MoreVertical, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import {
+    ArrowLeft,
+    Copy,
+    ImageOff,
+    MoreHorizontal,
+    Trash2,
+} from '@/components/icons';
 import BackLink from '@/components/back-link';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import StatusPill from '@/components/status-pill';
@@ -154,7 +160,7 @@ export default function ProductHeader({
                                         'catalog.products.more_actions',
                                     )}
                                 >
-                                    <MoreVertical
+                                    <MoreHorizontal
                                         className="size-4"
                                         aria-hidden="true"
                                     />

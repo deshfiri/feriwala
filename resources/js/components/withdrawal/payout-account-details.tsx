@@ -1,6 +1,6 @@
-import { Eye, EyeOff } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
+import { Eye, EyeOff } from '@/components/icons';
 import CopyableText from '@/components/copyable-text';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';

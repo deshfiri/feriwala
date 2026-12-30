@@ -1,5 +1,5 @@
-import { AlertTriangle } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { AlertTriangle } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,

@@ -1,8 +1,8 @@
+import { CheckCheck, Library } from '@/components/icons';
 import { RestrictedPage } from '@/components/restrictions/restricted-state';
 import type { RestrictedPageProp } from '@/lib/restrictions';
 import type { ComponentProps } from 'react';
 import { Head, router } from '@inertiajs/react';
-import { CheckCheck, Library } from 'lucide-react';
 import { useEffect } from 'react';
 import { toast } from 'sonner';
 import {

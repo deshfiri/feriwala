@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import {
     ArrowRightLeft,
     CircleDot,
@@ -7,8 +8,7 @@ import {
     Lock,
     UserCheck,
     type LucideIcon,
-} from 'lucide-react';
-import { Fragment } from 'react';
+} from '@/components/icons';
 import { PersonAvatar, useAgo } from '@/components/support/support-ui';
 import { cn } from '@/lib/utils';
 import { useTranslation } from '@/hooks/use-translation';

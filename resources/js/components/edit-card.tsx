@@ -1,7 +1,7 @@
 import { Form } from '@inertiajs/react';
-import { Pencil, Plus, X } from 'lucide-react';
 import { createContext, useContext, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
+import { Pencil, Plus, X } from '@/components/icons';
 import SectionCard from '@/components/section-card';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';

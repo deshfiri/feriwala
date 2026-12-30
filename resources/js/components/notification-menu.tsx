@@ -1,5 +1,5 @@
 import { Link, router, usePage, type InertiaLinkProps } from '@inertiajs/react';
-import { Bell, BellOff, Check, CheckCheck } from 'lucide-react';
+import { Bell, BellOff, Check, CheckCheck } from '@/components/icons';
 import {
     barMenu,
     headerBadge,

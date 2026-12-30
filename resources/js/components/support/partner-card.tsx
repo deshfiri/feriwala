@@ -2,16 +2,16 @@ import { Link } from '@inertiajs/react';
 import {
     ArrowUpRight,
     Building2,
-    Globe,
-    LayoutDashboard,
+    ClipboardList,
+    LayoutGrid,
     Mail,
+    MonitorSmartphone,
     Package,
     Phone,
-    ShoppingBag,
     User,
     Wallet,
     type LucideIcon,
-} from 'lucide-react';
+} from '@/components/icons';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { PersonAvatar, useAgo } from '@/components/support/support-ui';
@@ -87,7 +87,7 @@ export default function PartnerCard({ partner }: { partner: SupportPartner }) {
         {
             key: 'orders',
             href: partner.links.orders,
-            icon: ShoppingBag,
+            icon: ClipboardList,
             label: t('support.partner_panel.orders', {
                 count: String(partner.counts.orders),
             }),
@@ -101,7 +101,7 @@ export default function PartnerCard({ partner }: { partner: SupportPartner }) {
         {
             key: 'dashboard',
             href: partner.links.dashboard,
-            icon: LayoutDashboard,
+            icon: LayoutGrid,
             label: t('support.partner_panel.dashboard'),
             external: true,
         },
@@ -263,7 +263,7 @@ export default function PartnerCard({ partner }: { partner: SupportPartner }) {
                                     key={website.id}
                                     className="flex items-center gap-2 px-3 py-2 text-sm"
                                 >
-                                    <Globe
+                                    <MonitorSmartphone
                                         className="text-muted-foreground size-4 shrink-0"
                                         aria-hidden
                                     />
