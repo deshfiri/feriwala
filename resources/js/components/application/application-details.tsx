@@ -343,7 +343,8 @@ export default function ApplicationDetails({
                 </div>
             </SectionCard>
 
-            {!withoutDomain && (
+            {/* Not asked any more (D150): only where an earlier one was given. */}
+            {!withoutDomain && application.domain.address && (
                 <SectionCard
                     title={t('activation.application.domain')}
                     actions={editButton('domain')}

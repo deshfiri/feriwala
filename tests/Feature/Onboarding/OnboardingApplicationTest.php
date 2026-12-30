@@ -8,6 +8,7 @@ use App\Domain\Account\ApplicationFields;
 use App\Domain\Account\Data\PersonalDetails;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Address\Enums\AddressStatus;
 use App\Domain\Address\Enums\ClientAddressType;
 use App\Domain\Address\Models\SharedAddress;
 use App\Domain\Billing\Enums\PaymentPurpose;
@@ -88,8 +89,6 @@ function onboardingBusinessPayload(array $overrides = []): array
 {
     return [
         'name' => 'Ayesha Fashion House',
-        'domain_name' => 'ayesha-fashion',
-        'domain_extension' => '.shop',
         'use_personal_mobile' => true,
         'use_personal_email' => true,
         'has_address' => false,
@@ -102,8 +101,6 @@ function onboardingCompleteApplication(BusinessAccount $account): void
     $account->forceFill([
         'personal_details_completed_at' => now(),
         'business_setup_completed_at' => now(),
-        'preferred_domain_name' => 'ayesha-fashion',
-        'preferred_domain_extension' => '.shop',
     ])->save();
 }
 
@@ -241,7 +238,7 @@ describe('personal details', function () {
 });
 
 describe('business setup', function () {
-    it('saves the business name and a preferred domain, buying nothing', function () {
+    it('saves the business name and asks for no domain (D150)', function () {
         $account = onboardingApplicant();
         $account->forceFill(['personal_details_completed_at' => now()])->save();
 
@@ -253,19 +250,92 @@ describe('business setup', function () {
         $account->refresh();
 
         expect($account->name)->toBe('Ayesha Fashion House')
-            ->and($account->preferredDomain())->toBe('ayesha-fashion.shop')
+            ->and($account->preferredDomain())->toBeNull()
+            ->and($account->business_setup_completed_at)->not->toBeNull()
             ->and($account->business_mobile)->toBeNull()
             ->and($account->business_email)->toBeNull()
             ->and(DB::table('website_domains')->count())->toBe(0);
     });
 
-    it('accepts only an extension the admin offers', function () {
+    it('leaves a domain given before as it is, though the page sends none (D150)', function () {
         $account = onboardingApplicant();
-        $account->forceFill(['personal_details_completed_at' => now()])->save();
+        $account->forceFill([
+            'preferred_domain_name' => 'ayesha-fashion',
+            'preferred_domain_extension' => '.shop',
+            'preferred_domain_check_result' => 'available',
+            'preferred_domain_checked_at' => now(),
+            'preferred_domain_checked_by' => testPlatformStaff(PlatformRole::Admin)->id,
+        ])->save();
 
         $this->actingAs($account->owner)
-            ->put(route('onboarding.business.update'), onboardingBusinessPayload(['domain_extension' => '.xyz']))
-            ->assertSessionHasErrors('domain_extension');
+            ->put(route('onboarding.business.update'), onboardingBusinessPayload(['name' => 'Ayesha House']))
+            ->assertSessionHasNoErrors();
+
+        expect($account->refresh()->name)->toBe('Ayesha House')
+            ->and($account->preferredDomain())->toBe('ayesha-fashion.shop')
+            ->and($account->preferred_domain_check_result)->toBe('available');
+    });
+
+    it('opens with the registered mobile and email filled in, and no domain or name of its own (D150)', function () {
+        $account = onboardingApplicant();
+
+        $this->actingAs($account->owner)
+            ->get(route('onboarding.business.edit'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('business.name', '')
+                ->where('business.mobile_country', 'BD')
+                ->where('business.mobile_number', '1711111111')
+                ->where('business.email', $account->owner->email)
+                ->where('personal.mobile', '+8801711111111')
+                ->missing('personal.mobile_verified')
+                ->missing('business.domain_name')
+                ->missing('extensions'));
+
+        $account->forceFill([
+            'business_mobile' => '+8801811112222', 'business_mobile_verified_at' => now(),
+            'business_email' => 'shop@example.com', 'business_email_verified_at' => now(),
+        ])->save();
+
+        $this->actingAs($account->owner->fresh())
+            ->get(route('onboarding.business.edit'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('business.mobile_number', '1811112222')
+                ->where('business.email', 'shop@example.com')
+                ->where('proved.mobile', '+8801811112222')
+                ->where('proved.email', 'shop@example.com'));
+    });
+
+    it('takes an address or none, and takes out one that was cleared (D150)', function () {
+        $account = onboardingApplicant();
+        $chain = addressTestLocationChain();
+        $address = [
+            'has_address' => true,
+            'division_id' => $chain['division']->id, 'district_id' => $chain['district']->id,
+            'upazila_id' => $chain['upazila']->id, 'union_id' => $chain['union']->id,
+            'detailed_address' => 'House 4, Road 2',
+        ];
+
+        // Part of one is not one.
+        $this->actingAs($account->owner)
+            ->put(route('onboarding.business.update'), onboardingBusinessPayload(['has_address' => true, 'detailed_address' => 'House 4, Road 2']))
+            ->assertSessionHasErrors(['area_id' => __('address.errors.area')]);
+
+        $this->actingAs($account->owner)
+            ->put(route('onboarding.business.update'), onboardingBusinessPayload($address))
+            ->assertSessionHasNoErrors();
+
+        $saved = SharedAddress::query()->where('owner_id', $account->id)->where('type', ClientAddressType::Business->value)->sole();
+        expect($saved->status)->toBe(AddressStatus::Active);
+
+        $this->actingAs($account->owner)
+            ->put(route('onboarding.business.update'), onboardingBusinessPayload(['has_address' => false]))
+            ->assertSessionHasNoErrors();
+
+        expect($saved->refresh()->status)->toBe(AddressStatus::Archived);
+
+        $this->actingAs($account->owner)
+            ->get(route('onboarding.business.edit'))
+            ->assertInertia(fn (Assert $page) => $page->where('business.address', null));
     });
 
     it('stores a separate business mobile in E.164 once it is proved', function () {
@@ -346,15 +416,16 @@ describe('submitting', function () {
 });
 
 describe('a reviewer asking for a correction', function () {
-    it('sends the domain back, tells the partner exactly what to fix, and lets them resubmit', function () {
+    it('sends the business name back, tells the partner exactly what to fix, and lets them resubmit', function () {
         $account = testAccountReadyForActivation();
         $reviewer = testPlatformStaff(PlatformRole::Admin);
 
         $this->actingAs($reviewer)
             ->post(route('admin.activations.send-back', $account), [
-                'fields' => ['domain' => 'ready-shop.shop is registered by someone else'],
-                'reason' => 'The preferred domain is already registered.',
-                'feedback' => 'That domain is taken. Please choose another name.',
+                // The domain is not asked for any more, so it cannot be sent back (D150).
+                'fields' => ['business_name' => 'Use the name on the shop sign', 'domain' => 'Taken'],
+                'reason' => 'The name is not the one on the sign.',
+                'feedback' => 'Please correct the name of your business.',
             ])
             ->assertSessionHasNoErrors();
 
@@ -364,7 +435,7 @@ describe('a reviewer asking for a correction', function () {
             ->and($account->application_submitted_at)->toBeNull()
             ->and($account->business_setup_completed_at)->toBeNull()
             ->and($account->personal_details_completed_at)->not->toBeNull()
-            ->and($account->correction_sections)->toBe(['domain']);
+            ->and($account->correction_sections)->toBe(['business']);
 
         Notification::assertSentTo($account->owner, ApplicationCorrectionRequested::class);
 
@@ -373,29 +444,26 @@ describe('a reviewer asking for a correction', function () {
             ->get(route('onboarding.status'))
             ->assertInertia(fn (Assert $page) => $page
                 ->where('progress.current_step', 'business')
-                ->where('progress.feedback', 'That domain is taken. Please choose another name.')
+                ->where('progress.feedback', 'Please correct the name of your business.')
                 ->where('progress.corrections', [[
-                    'key' => 'domain',
-                    'section' => 'domain',
-                    'label' => 'Preferred domain',
-                    'note' => 'ready-shop.shop is registered by someone else',
+                    'key' => 'business_name',
+                    'section' => 'business',
+                    'label' => __('onboarding.correction.fields.business_name'),
+                    'note' => 'Use the name on the shop sign',
                 ]]));
 
-        // The business page shows it beside the domain.
+        // The business page shows it beside the name.
         // What they gave before stays filled in; only the asked field is marked.
         $this->actingAs($account->owner)
             ->get(route('onboarding.business.edit'))
             ->assertInertia(fn (Assert $page) => $page
                 ->where('business.name', $account->name)
-                ->where('business.domain_name', 'ready-shop')
-                ->where('correction.fields.0.key', 'domain')
-                ->where('correction.fields.0.note', 'ready-shop.shop is registered by someone else'));
+                ->where('correction.fields.0.key', 'business_name')
+                ->where('correction.fields.0.note', 'Use the name on the shop sign'));
         // Saving the business answers it; submitting clears the request.
         $this->actingAs($account->owner)
             ->put(route('onboarding.business.update'), [
-                'name' => $account->name,
-                'domain_name' => 'ready-shop-bd',
-                'domain_extension' => '.shop',
+                'name' => 'Ready Shop',
                 'use_personal_mobile' => true,
                 'use_personal_email' => true,
                 'has_address' => false,
@@ -404,7 +472,7 @@ describe('a reviewer asking for a correction', function () {
 
         expect($account->refresh()->correction_fields)->toBeNull()
             ->and($account->correction_sections)->toBeNull()
-            ->and($account->preferredDomain())->toBe('ready-shop-bd.shop');
+            ->and($account->name)->toBe('Ready Shop');
 
         $this->actingAs($account->owner)
             ->post(route('onboarding.review.submit'), ['confirm' => true])
@@ -436,7 +504,7 @@ describe('a reviewer asking for a correction', function () {
             ->assertInertia(fn (Assert $page) => $page
                 ->where('application.domain.address', 'ready-shop.shop')
                 ->where('send_back.allowed', true)
-                ->has('send_back.fields', count(ApplicationFields::FIELDS))
+                ->has('send_back.fields', count(ApplicationFields::askable()))
                 ->where('send_back.kyc_sections', [])
                 ->where('edit.business.name', $account->name));
     });

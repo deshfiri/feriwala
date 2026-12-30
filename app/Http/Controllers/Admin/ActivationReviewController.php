@@ -231,7 +231,7 @@ class ActivationReviewController extends Controller
         ]);
 
         /** @var array<string, string|null> $fields */
-        $fields = array_intersect_key($validated['fields'] ?? [], ApplicationFields::FIELDS);
+        $fields = array_intersect_key($validated['fields'] ?? [], array_flip(ApplicationFields::askable()));
         /** @var array<string, string|null> $kycDocuments */
         $kycDocuments = $validated['kyc_documents'] ?? [];
 

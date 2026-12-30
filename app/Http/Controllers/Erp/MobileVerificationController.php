@@ -53,7 +53,6 @@ class MobileVerificationController extends Controller
             'mobile' => $this->mask($mobile),
             'code_pending' => $this->codes->isPending(SendMobileVerificationCode::PURPOSE, $mobile),
             'code_length' => VerificationCodes::LENGTH,
-            'expires_in_minutes' => intdiv(VerificationCodes::TTL_SECONDS, 60),
         ]);
     }
 

@@ -1,20 +1,24 @@
 import { Head, Link, useForm, useHttp } from '@inertiajs/react';
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { Check, TriangleAlert } from '@/components/icons';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { toast } from 'sonner';
 import OnboardingApplicationController from '@/actions/App/Http/Controllers/Erp/OnboardingApplicationController';
 import AreaPicker, {
     type AddressPlace,
 } from '@/components/address-book/area-picker';
 import FormField from '@/components/forms/form-field';
-import NativeSelect from '@/components/forms/native-select';
 import SubmitButton from '@/components/forms/submit-button';
 import CorrectionLine from '@/components/forms/correction-line';
-import Notice, { noticeTones } from '@/components/notice';
+import InputError from '@/components/input-error';
+import Notice from '@/components/notice';
 import CorrectionNotice, {
     askedFor,
     type CorrectionField,
 } from '@/components/onboarding/correction-notice';
-import CodeEntry from '@/components/onboarding/code-entry';
+import {
+    EmailLinkDialog,
+    MobileCodeDialog,
+} from '@/components/onboarding/contact-proof-dialog';
+import VerifyStrip from '@/components/onboarding/verify-strip';
 import MobileField, {
     type DiallingCode,
 } from '@/components/onboarding/mobile-field';
@@ -23,39 +27,35 @@ import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
-import type { StatusTone } from '@/lib/status';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
-import { cn } from '@/lib/utils';
-import { readPhone } from '@/lib/phone';
+import { parsePhone } from '@/lib/phone';
 import { create as kycForm } from '@/routes/kyc';
 import { areas, districts } from '@/routes/locations';
 
 type Props = {
     business: {
         name: string;
-        domain_name: string;
-        domain_extension: string;
-        use_personal_mobile: boolean;
+        /** The business's own mobile and email, or the owner's while it has none. */
         mobile_country: string;
         mobile_number: string;
-        use_personal_email: boolean;
         email: string;
-        has_address: boolean;
         address: {
             detailed_address: string;
             postcode: string | null;
             location: AddressPlace;
         } | null;
     };
-    personal: { mobile: string | null; email: string };
+    /** What was given at registration: kept as it is, it needs no proof. */
+    personal: {
+        mobile: string | null;
+        mobile_country: string;
+        mobile_number: string;
+        email: string;
+    };
     /** The business mobile and email already proved, as stored (D113). */
     proved: { mobile: string | null; email: string | null };
-    extensions: string[];
     dialling_codes: DiallingCode[];
     /** What Banij asked to be fixed here (D117): its message and the exact fields. */
     correction: { feedback: string | null; fields?: CorrectionField[] } | null;
@@ -65,73 +65,85 @@ const districtsUrl = districts.url();
 // Stable on purpose: the picker refetches whenever this changes.
 const areasUrl = (district: string) => areas.url({ query: { district } });
 
+/** Complete enough to send to; the server decides. */
+const looksLikeEmail = (text: string) => /^\S+@\S+\.\S+$/.test(text.trim());
+
+const sameEmail = (one: string, other: string | null) =>
+    other !== null && one.trim().toLowerCase() === other.trim().toLowerCase();
+
 /**
- * Onboarding step 6 (D39): only what is needed to establish the online store.
+ * Onboarding step 6 (D39, D150): the name of the business, how to reach it, and
+ * where it is. No domain is asked for.
  *
- * The domain is a name and one of the extensions Banij offers, checked with
- * its registry (D113) and bought by our team once the application is approved.
- * A mobile or email of the business's own is proved before it counts: a code
- * for the mobile, a link for the email.
+ * The mobile and email are filled in from registration and left as they are
+ * need nothing more. One of the business's own is proved before it counts, in a
+ * popup: a code for the mobile, a link for the email (D113). The address may
+ * stay empty.
  */
 export default function OnboardingBusiness({
     business,
     personal,
     proved,
-    extensions,
     dialling_codes,
     correction,
 }: Props) {
     const { t } = useTranslation();
     const form = useForm({
         name: business.name,
-        domain_name: business.domain_name,
-        domain_extension: business.domain_extension,
-        use_personal_mobile: business.use_personal_mobile,
         mobile_country: business.mobile_country,
         mobile_number: business.mobile_number,
-        use_personal_email: business.use_personal_email,
         email: business.email,
-        has_address: business.has_address,
         area_id: business.address?.location.area?.id ?? '',
         detailed_address: business.address?.detailed_address ?? '',
         postcode: business.address?.postcode ?? '',
     });
     const errors = form.errors as Record<string, string>;
-    // Proved as typed: a change to the number or address needs proving again.
-    const [mobileProved, setMobileProved] = useState(
-        proved.mobile !== null && !business.use_personal_mobile,
-    );
-    const [emailProved, setEmailProved] = useState<string | null>(proved.email);
-    const emailIsProved =
-        emailProved !== null &&
-        emailProved === form.data.email.trim().toLowerCase();
 
-    const setPlace = (area: string) => form.setData('area_id', area);
+    // Proved as typed: another number or address needs proving again, and
+    // typing the first one back does not.
+    const [mobileProved, setMobileProved] = useState(proved.mobile);
+    const [emailProved, setEmailProved] = useState(proved.email);
+    const mobile = parsePhone(
+        form.data.mobile_country,
+        form.data.mobile_number,
+    )?.e164;
+    const mobileIsPersonal =
+        (mobile !== undefined && mobile === personal.mobile) ||
+        (form.data.mobile_country === personal.mobile_country &&
+            form.data.mobile_number === personal.mobile_number);
+    const emailIsPersonal = sameEmail(form.data.email, personal.email);
+    const mobileToProve =
+        !mobileIsPersonal && (mobile === undefined || mobile !== mobileProved);
+    const emailToProve =
+        !emailIsPersonal && !sameEmail(form.data.email, emailProved);
+
+    // An area or a road makes the rest of the address needed; with neither
+    // there is none.
+    const hasAddress =
+        form.data.area_id !== '' || form.data.detailed_address.trim() !== '';
+
+    // What Save said of it no longer holds.
+    const { clearErrors } = form;
+    const emailIsProved = useCallback(
+        (proof: string) => {
+            setEmailProved(proof);
+            clearErrors('email');
+        },
+        [clearErrors],
+    );
 
     const save = (event: FormEvent) => {
         event.preventDefault();
+        form.transform((data) => ({
+            ...data,
+            use_personal_mobile: mobileIsPersonal,
+            use_personal_email: emailIsPersonal,
+            has_address: hasAddress,
+        }));
         form.submit(OnboardingApplicationController.updateBusiness(), {
             preserveScroll: true,
         });
     };
-
-    const toggle = (
-        name: 'use_personal_mobile' | 'use_personal_email' | 'has_address',
-        label: string,
-    ) => (
-        <div className="flex items-start gap-2">
-            <Checkbox
-                id={name}
-                checked={form.data[name]}
-                onCheckedChange={(checked) =>
-                    form.setData(name, checked === true)
-                }
-            />
-            <Label htmlFor={name} className="text-sm leading-snug font-normal">
-                {label}
-            </Label>
-        </div>
-    );
 
     return (
         <>
@@ -152,7 +164,10 @@ export default function OnboardingBusiness({
                         />
                     )}
 
-                    <SectionCard title={t('onboarding.business.shop')}>
+                    <SectionCard
+                        title={t('onboarding.business.shop')}
+                        contentClassName="space-y-6"
+                    >
                         <FormField
                             label={t('onboarding.business.name')}
                             error={errors.name}
@@ -174,166 +189,104 @@ export default function OnboardingBusiness({
                                 />
                             )}
                         </FormField>
-                    </SectionCard>
 
-                    <SectionCard
-                        title={t('onboarding.business.domain')}
-                        description={t('onboarding.business.domain_help')}
-                    >
-                        <CorrectionLine
-                            className="mb-3"
-                            note={askedFor(correction?.fields, 'domain')}
-                        />
-                        <DomainCheck
-                            name={form.data.domain_name}
-                            extension={form.data.domain_extension}
-                            extensions={extensions}
-                            errors={{
-                                name: errors.domain_name,
-                                extension: errors.domain_extension,
-                            }}
-                            onChange={(name, extension) =>
-                                form.setData({
-                                    ...form.data,
-                                    domain_name: name,
-                                    domain_extension: extension,
-                                })
-                            }
-                        />
-                    </SectionCard>
-
-                    <SectionCard
-                        title={t('onboarding.business.contact')}
-                        description={t('onboarding.business.contact_hint')}
-                    >
-                        <div className="space-y-5">
-                            <CorrectionLine
-                                label={t('onboarding.business.mobile')}
-                                note={askedFor(
-                                    correction?.fields,
-                                    'business_mobile',
-                                )}
-                            />
-                            <CorrectionLine
-                                label={t('onboarding.business.email')}
-                                note={askedFor(
-                                    correction?.fields,
-                                    'business_email',
-                                )}
-                            />
-                            <div className="space-y-3">
-                                {toggle(
-                                    'use_personal_mobile',
-                                    t(
-                                        'onboarding.business.use_personal_mobile',
-                                        {
-                                            mobile:
-                                                readPhone(personal.mobile)
-                                                    ?.shown ??
-                                                personal.mobile ??
-                                                '',
-                                        },
-                                    ),
-                                )}
-                                {!form.data.use_personal_mobile && (
-                                    <BusinessMobile
-                                        country={form.data.mobile_country}
-                                        number={form.data.mobile_number}
-                                        dialling_codes={dialling_codes}
-                                        proved={mobileProved}
-                                        error={
-                                            errors.mobile_number ??
-                                            errors.mobile_country
-                                        }
-                                        onChange={(country, number) => {
-                                            setMobileProved(false);
-                                            form.setData({
-                                                ...form.data,
-                                                mobile_country: country,
-                                                mobile_number: number,
-                                            });
-                                        }}
-                                        onProved={() => setMobileProved(true)}
-                                    />
-                                )}
+                        <div className="space-y-3">
+                            <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
+                                <BusinessMobile
+                                    country={form.data.mobile_country}
+                                    number={form.data.mobile_number}
+                                    dialling_codes={dialling_codes}
+                                    toProve={mobileToProve}
+                                    correction={askedFor(
+                                        correction?.fields,
+                                        'business_mobile',
+                                    )}
+                                    error={
+                                        errors.mobile_number ??
+                                        errors.mobile_country
+                                    }
+                                    onCountryChange={(country) =>
+                                        form.setData('mobile_country', country)
+                                    }
+                                    onNumberChange={(number) =>
+                                        form.setData('mobile_number', number)
+                                    }
+                                    onProved={(proof) => {
+                                        setMobileProved(proof);
+                                        form.clearErrors(
+                                            'mobile_country',
+                                            'mobile_number',
+                                        );
+                                    }}
+                                />
+                                <BusinessEmail
+                                    email={form.data.email}
+                                    toProve={emailToProve}
+                                    correction={askedFor(
+                                        correction?.fields,
+                                        'business_email',
+                                    )}
+                                    error={errors.email}
+                                    onChange={(email) =>
+                                        form.setData('email', email)
+                                    }
+                                    onProved={emailIsProved}
+                                />
                             </div>
-
-                            <div className="space-y-3 border-t pt-5">
-                                {toggle(
-                                    'use_personal_email',
-                                    t(
-                                        'onboarding.business.use_personal_email',
-                                        {
-                                            email: personal.email,
-                                        },
-                                    ),
-                                )}
-                                {!form.data.use_personal_email && (
-                                    <BusinessEmail
-                                        email={form.data.email}
-                                        proved={emailIsProved}
-                                        error={errors.email}
-                                        onChange={(email) =>
-                                            form.setData('email', email)
-                                        }
-                                        onProved={setEmailProved}
-                                    />
-                                )}
-                            </div>
+                            <p className="text-muted-foreground text-xs">
+                                {t('onboarding.business.contact_hint')}
+                            </p>
                         </div>
-                    </SectionCard>
 
-                    <SectionCard title={t('onboarding.business.address')}>
                         <div className="space-y-4">
+                            <div className="flex items-center gap-2">
+                                <h3 className="text-sm font-semibold">
+                                    {t('onboarding.business.address')}
+                                </h3>
+                                <StatusPill
+                                    tone="neutral"
+                                    label={t('onboarding.business.optional')}
+                                />
+                            </div>
                             <CorrectionLine
                                 note={askedFor(
                                     correction?.fields,
                                     'business_address',
                                 )}
                             />
-                            {toggle(
-                                'has_address',
-                                t('onboarding.business.has_address'),
-                            )}
-                            {form.data.has_address && (
-                                <>
-                                    <AreaPicker
-                                        initial={business.address?.location}
-                                        districtsUrl={districtsUrl}
-                                        areasUrl={areasUrl}
-                                        onChange={setPlace}
-                                        error={errors.area_id}
-                                        postcode={business.address?.postcode}
-                                        onPostcodeChange={(postcode) =>
-                                            form.setData('postcode', postcode)
+                            <AreaPicker
+                                initial={business.address?.location}
+                                districtsUrl={districtsUrl}
+                                areasUrl={areasUrl}
+                                onChange={(area) =>
+                                    form.setData('area_id', area)
+                                }
+                                error={errors.area_id}
+                                postcode={form.data.postcode}
+                                onPostcodeChange={(postcode) =>
+                                    form.setData('postcode', postcode)
+                                }
+                                postcodeError={errors.postcode}
+                            />
+                            <FormField
+                                label={t('onboarding.details.detailed_address')}
+                                error={errors.detailed_address}
+                                required={hasAddress}
+                            >
+                                {(props) => (
+                                    <Input
+                                        {...props}
+                                        name="detailed_address"
+                                        value={form.data.detailed_address}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'detailed_address',
+                                                event.target.value,
+                                            )
                                         }
-                                        postcodeError={errors.postcode}
                                     />
-                                    <FormField
-                                        label={t(
-                                            'onboarding.details.detailed_address',
-                                        )}
-                                        error={errors.detailed_address}
-                                        required
-                                    >
-                                        {(props) => (
-                                            <Input
-                                                {...props}
-                                                name="detailed_address"
-                                                value={
-                                                    form.data.detailed_address
-                                                }
-                                                onChange={(event) =>
-                                                    form.setData(
-                                                        'detailed_address',
-                                                        event.target.value,
-                                                    )
-                                                }
-                                            />
-                                        )}
-                                    </FormField>
-                                </>
-                            )}
+                                )}
+                            </FormField>
                         </div>
                     </SectionCard>
 
@@ -359,81 +312,120 @@ export default function OnboardingBusiness({
     );
 }
 
-/** A verified tick beside what was proved. */
-function Proved({ children }: { children?: ReactNode }) {
+/**
+ * Says so when a request got no answer to show on a field: asked too often in
+ * a minute, or no connection. Without it the button looks as if it is broken.
+ */
+function useNotAnswered() {
     const { t } = useTranslation();
+    const say = () => {
+        toast.error(t('onboarding.contact.failed'), { id: 'not-answered' });
+    };
 
-    return (
-        <div className="flex flex-wrap items-center gap-3">
-            {children}
-            <StatusPill
-                tone="success"
-                label={t('onboarding.details.verified')}
-            />
-        </div>
-    );
+    return { onHttpException: say, onNetworkError: say };
 }
 
-/** A business mobile of its own, proved by a code (D113). */
+/** The business mobile; one of its own is proved by a code (D113). */
 function BusinessMobile({
     country,
     number,
     dialling_codes,
-    proved,
+    toProve,
+    correction,
     error,
-    onChange,
+    onCountryChange,
+    onNumberChange,
     onProved,
 }: {
     country: string;
     number: string;
     dialling_codes: DiallingCode[];
-    proved: boolean;
+    /** Another one than registered, not proved yet. */
+    toProve: boolean;
+    correction?: string;
     error?: string;
-    onChange: (country: string, number: string) => void;
-    onProved: () => void;
+    onCountryChange: (country: string) => void;
+    onNumberChange: (number: string) => void;
+    /** Told the number that was proved, in E.164. */
+    onProved: (mobile: string) => void;
 }) {
     const { t } = useTranslation();
-    const [sentTo, setSentTo] = useState<string | null>(null);
+    const notAnswered = useNotAnswered();
+    const [open, setOpen] = useState(false);
+    // The code that is out: whose it is, as typed, and when it went.
+    const [sent, setSent] = useState<{
+        country: string;
+        number: string;
+        mobile: string;
+        at: number;
+    } | null>(null);
     const send = useHttp<
         { mobile_country: string; mobile_number: string },
         { sent: boolean; mobile: string }
     >({ mobile_country: country, mobile_number: number });
     const confirm = useHttp<
         { mobile_country: string; mobile_number: string; code: string },
-        { verified: boolean }
+        { verified: boolean; mobile: string }
     >({ mobile_country: country, mobile_number: number, code: '' });
-    const fail = { ...send.errors, ...confirm.errors } as Record<
-        string,
-        string
-    >;
+    const sending = send.errors as Record<string, string>;
+    const checking = confirm.errors as Record<string, string>;
 
+    // Cleared first, so the same refusal twice is said twice.
     const sendCode = () => {
+        send.clearErrors();
+        confirm.clearErrors();
         send.transform(() => ({
             mobile_country: country,
             mobile_number: number,
         }));
-        send.submit(OnboardingApplicationController.sendBusinessMobileCode())
-            .then((answer) => setSentTo(answer.mobile))
-            .catch(() => undefined);
+        // Only on success: a refusal also ends the request without an error.
+        send.submit(OnboardingApplicationController.sendBusinessMobileCode(), {
+            onSuccess: (answer) => {
+                setSent({
+                    country,
+                    number,
+                    mobile: answer.mobile,
+                    at: Date.now(),
+                });
+                setOpen(true);
+            },
+            ...notAnswered,
+        }).catch(() => undefined);
+    };
+
+    // A code sent to this number is asked for again, not sent again.
+    const verify = () => {
+        if (sent?.country === country && sent.number === number) {
+            send.clearErrors();
+            confirm.clearErrors();
+            setOpen(true);
+        } else {
+            sendCode();
+        }
     };
 
     const check = (code: string) => {
+        send.clearErrors();
+        confirm.clearErrors();
         confirm.transform(() => ({
-            mobile_country: country,
-            mobile_number: number,
+            mobile_country: sent?.country ?? country,
+            mobile_number: sent?.number ?? number,
             code,
         }));
         confirm
-            .submit(OnboardingApplicationController.confirmBusinessMobile())
-            .then(() => {
-                setSentTo(null);
-                onProved();
+            .submit(OnboardingApplicationController.confirmBusinessMobile(), {
+                onSuccess: (answer) => {
+                    setOpen(false);
+                    setSent(null);
+                    onProved(answer.mobile);
+                },
+                ...notAnswered,
             })
             .catch(() => undefined);
     };
 
     return (
-        <div className="space-y-3">
+        <div className="min-w-0 space-y-3">
             <MobileField
                 label={t('onboarding.business.mobile')}
                 help=""
@@ -441,71 +433,77 @@ function BusinessMobile({
                 country={country}
                 number={number}
                 onCountryChange={(value) => {
-                    setSentTo(null);
-                    onChange(value, number);
+                    send.clearErrors();
+                    onCountryChange(value);
                 }}
                 onNumberChange={(value) => {
-                    setSentTo(null);
-                    onChange(country, value);
+                    send.clearErrors();
+                    onNumberChange(value);
                 }}
-                error={error ?? fail.mobile_number ?? fail.mobile_country}
+                error={error ?? sending.mobile_number ?? sending.mobile_country}
+                verify={
+                    toProve && parsePhone(country, number) !== null
+                        ? {
+                              words: t('onboarding.contact.new_number'),
+                              processing: send.processing,
+                              onVerify: verify,
+                          }
+                        : null
+                }
             />
+            <CorrectionLine note={correction} />
+            <InputError message={open ? undefined : sending.code} />
 
-            {proved ? (
-                <Proved />
-            ) : sentTo === null ? (
-                <div className="space-y-2">
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={sendCode}
-                        disabled={send.processing || number.trim() === ''}
-                    >
-                        {send.processing && <Spinner className="size-3.5" />}
-                        {t('onboarding.contact.send_code')}
-                    </Button>
-                    {fail.code && (
-                        <p className="text-danger text-sm">{fail.code}</p>
-                    )}
-                </div>
-            ) : (
-                <CodeEntry
-                    sentTo={sentTo}
-                    error={fail.code}
-                    processing={confirm.processing}
-                    onConfirm={check}
-                    onResend={sendCode}
-                />
-            )}
+            <MobileCodeDialog
+                open={open}
+                onClose={() => setOpen(false)}
+                mobile={sent?.mobile ?? ''}
+                error={checking.code ?? sending.code}
+                checking={confirm.processing}
+                onConfirm={check}
+                sentAt={sent?.at ?? 0}
+                sending={send.processing}
+                onSendAgain={sendCode}
+            />
         </div>
     );
 }
 
 /**
- * A business email of its own, proved by opening a link (D113). While the link
- * is out the page asks every few seconds whether it has been opened, so the
- * partner does not have to come back and reload.
+ * The business email; one of its own is proved by opening a link (D113). While
+ * the link is out the page asks every few seconds whether it has been opened,
+ * so the partner does not have to come back and reload.
  */
 function BusinessEmail({
     email,
-    proved,
+    toProve,
+    correction,
     error,
     onChange,
     onProved,
 }: {
     email: string;
-    proved: boolean;
+    /** Another one than registered, not proved yet. */
+    toProve: boolean;
+    correction?: string;
     error?: string;
     onChange: (email: string) => void;
-    onProved: (email: string | null) => void;
+    /** Told the address that was proved. */
+    onProved: (email: string) => void;
 }) {
     const { t } = useTranslation();
-    const [sentTo, setSentTo] = useState<string | null>(null);
+    const notAnswered = useNotAnswered();
+    const [open, setOpen] = useState(false);
+    // The link that is out: the address it went to, and when.
+    const [sent, setSent] = useState<{ email: string; at: number } | null>(
+        null,
+    );
     const send = useHttp<{ email: string }, { sent: boolean }>({ email });
     const fail = send.errors as Record<string, string>;
+    const linkIsOut = sent !== null && sameEmail(email, sent.email);
 
     useEffect(() => {
-        if (sentTo === null || proved) {
+        if (!linkIsOut || !toProve) {
             return;
         }
 
@@ -516,7 +514,9 @@ function BusinessEmail({
             })
                 .then((response) => (response.ok ? response.json() : null))
                 .then((state: { email: string | null } | null) => {
-                    if (state?.email) {
+                    if (state?.email && sameEmail(email, state.email)) {
+                        setOpen(false);
+                        setSent(null);
                         onProved(state.email);
                     }
                 })
@@ -524,301 +524,80 @@ function BusinessEmail({
         }, 4000);
 
         return () => window.clearInterval(timer);
-    }, [sentTo, proved, onProved]);
+    }, [linkIsOut, toProve, email, onProved]);
 
     const sendLink = () => {
+        send.clearErrors();
         send.transform(() => ({ email }));
-        send.submit(OnboardingApplicationController.sendBusinessEmailLink())
-            .then(() => setSentTo(email.trim()))
-            .catch(() => undefined);
+        send.submit(OnboardingApplicationController.sendBusinessEmailLink(), {
+            onSuccess: () => {
+                setSent({ email: email.trim(), at: Date.now() });
+                setOpen(true);
+            },
+            ...notAnswered,
+        }).catch(() => undefined);
+    };
+
+    // A link sent to this address is waited for again, not sent again.
+    const verify = () => {
+        if (linkIsOut) {
+            send.clearErrors();
+            setOpen(true);
+        } else {
+            sendLink();
+        }
     };
 
     return (
-        <div className="space-y-3">
+        <div className="min-w-0 space-y-3">
             <FormField
                 label={t('onboarding.business.email')}
                 error={error ?? fail.email}
+                correction={correction}
                 required
             >
                 {(props) => (
-                    <Input
-                        {...props}
-                        type="email"
-                        name="email"
-                        autoComplete="email"
-                        value={email}
-                        onChange={(event) => {
-                            setSentTo(null);
-                            onChange(event.target.value);
-                        }}
-                    />
+                    <VerifyStrip
+                        verify={
+                            toProve && looksLikeEmail(email)
+                                ? {
+                                      words: t(
+                                          'onboarding.contact.new_address',
+                                      ),
+                                      processing: send.processing,
+                                      onVerify: verify,
+                                  }
+                                : null
+                        }
+                    >
+                        {(className) => (
+                            <Input
+                                {...props}
+                                type="email"
+                                name="email"
+                                autoComplete="email"
+                                className={className}
+                                value={email}
+                                onChange={(event) => {
+                                    send.clearErrors();
+                                    onChange(event.target.value);
+                                }}
+                            />
+                        )}
+                    </VerifyStrip>
                 )}
             </FormField>
+            <InputError message={open ? undefined : fail.code} />
 
-            {proved ? (
-                <Proved />
-            ) : (
-                <div className="space-y-2">
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={sendLink}
-                        disabled={send.processing || email.trim() === ''}
-                    >
-                        {send.processing && <Spinner className="size-3.5" />}
-                        {t(
-                            sentTo === null
-                                ? 'onboarding.contact.send_link'
-                                : 'onboarding.contact.send_again',
-                        )}
-                    </Button>
-                    {sentTo !== null && (
-                        <Notice tone="info">
-                            {t('onboarding.contact.link_sent', {
-                                email: sentTo,
-                            })}
-                        </Notice>
-                    )}
-                    {fail.code && (
-                        <p className="text-danger text-sm">{fail.code}</p>
-                    )}
-                </div>
-            )}
-        </div>
-    );
-}
-
-type DomainStatus =
-    | 'available'
-    | 'registered'
-    | 'taken_on_banij'
-    | 'unknown'
-    | 'invalid';
-
-type DomainCheckResult = {
-    domain: string | null;
-    status: DomainStatus;
-    reason: string | null;
-    disclaimer: string;
-};
-
-const statusTone: Record<DomainStatus, StatusTone> = {
-    available: 'success',
-    registered: 'danger',
-    taken_on_banij: 'danger',
-    unknown: 'warning',
-    invalid: 'danger',
-};
-
-/**
- * The preferred domain and its check (D113): asked of the domain's registry.
- * A free name is selected with one press; a taken one says in a line how to
- * change it (D119), with no other names suggested.
- */
-function DomainCheck({
-    name,
-    extension,
-    extensions,
-    errors,
-    onChange,
-}: {
-    name: string;
-    extension: string;
-    extensions: string[];
-    errors: { name?: string; extension?: string };
-    onChange: (name: string, extension: string) => void;
-}) {
-    const { t } = useTranslation();
-    const [checking, setChecking] = useState(false);
-    const [result, setResult] = useState<DomainCheckResult | null>(null);
-    // A free name is taken up with Select; changing the name lets it go.
-    const [selected, setSelected] = useState(false);
-    const taken =
-        result?.status === 'registered' || result?.status === 'taken_on_banij';
-
-    const check = async () => {
-        if (name.trim() === '') {
-            return;
-        }
-
-        setChecking(true);
-        setSelected(false);
-
-        try {
-            const response = await fetch(
-                OnboardingApplicationController.checkDomain.url({
-                    query: {
-                        name: name.trim().toLowerCase(),
-                        extension,
-                    },
-                }),
-                {
-                    headers: { Accept: 'application/json' },
-                    credentials: 'same-origin',
-                },
-            );
-
-            setResult(
-                response.ok
-                    ? ((await response.json()) as DomainCheckResult)
-                    : null,
-            );
-        } finally {
-            setChecking(false);
-        }
-    };
-
-    const change = (nextName: string, nextExtension: string) => {
-        setResult(null);
-        setSelected(false);
-        onChange(nextName, nextExtension);
-    };
-
-    return (
-        <div className="space-y-4">
-            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,8rem)] items-end gap-x-2 gap-y-3 sm:grid-cols-[minmax(0,1fr)_8rem_auto]">
-                <FormField
-                    label={t('onboarding.business.domain_name')}
-                    error={errors.name}
-                    required
-                >
-                    {(props) => (
-                        <Input
-                            {...props}
-                            name="domain_name"
-                            value={name}
-                            autoComplete="off"
-                            spellCheck={false}
-                            onChange={(event) =>
-                                change(
-                                    event.target.value
-                                        .toLowerCase()
-                                        .replace(/\s+/g, ''),
-                                    extension,
-                                )
-                            }
-                            onKeyDown={(event) => {
-                                if (event.key === 'Enter') {
-                                    event.preventDefault();
-                                    void check();
-                                }
-                            }}
-                        />
-                    )}
-                </FormField>
-                <FormField
-                    label={t('onboarding.business.domain_extension')}
-                    error={errors.extension}
-                    required
-                >
-                    {(props) => (
-                        <NativeSelect
-                            {...props}
-                            name="domain_extension"
-                            value={extension}
-                            onChange={(event) =>
-                                change(name, event.target.value)
-                            }
-                        >
-                            {extensions.map((option) => (
-                                <option key={option} value={option}>
-                                    {option}
-                                </option>
-                            ))}
-                        </NativeSelect>
-                    )}
-                </FormField>
-                <Button
-                    type="button"
-                    variant="outline"
-                    className="col-span-2 sm:col-span-1"
-                    onClick={() => void check()}
-                    disabled={checking || name.trim() === ''}
-                >
-                    {checking && <Spinner className="size-3.5" />}
-                    {t('onboarding.business.domain_check')}
-                </Button>
-            </div>
-
-            {/* Taken: no names are suggested (Project Owner,
-                2026-12-23), only one thin line on what to change. */}
-            {result && taken && (
-                <div
-                    role="status"
-                    data-test="domain-unavailable"
-                    className={cn(
-                        'flex items-start gap-2 rounded-lg border px-3 py-2 text-sm',
-                        noticeTones.warning.surface,
-                    )}
-                >
-                    <TriangleAlert
-                        aria-hidden="true"
-                        className="text-warning mt-0.5 size-4 shrink-0"
-                    />
-                    <p className="min-w-0">
-                        <span className="font-semibold">
-                            {t('onboarding.business.domain_unavailable_title')}
-                        </span>{' '}
-                        <span className="text-muted-foreground">
-                            {t('onboarding.business.domain_unavailable_body')}
-                        </span>
-                    </p>
-                </div>
-            )}
-
-            {result && !taken && (
-                <div
-                    className={cn(
-                        'space-y-2 rounded-lg border px-3 py-2',
-                        selected && noticeTones.success.surface,
-                    )}
-                    role="status"
-                >
-                    <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-2">
-                        <span className="min-w-0 font-medium break-all">
-                            {result.domain ?? name}
-                        </span>
-                        <StatusPill
-                            tone={statusTone[result.status]}
-                            label={
-                                result.reason ??
-                                t(
-                                    `onboarding.business.domain_status.${result.status}`,
-                                )
-                            }
-                        />
-                        {result.status === 'available' &&
-                            (selected ? (
-                                <span
-                                    className="text-success ms-auto inline-flex items-center gap-1.5 text-sm font-medium"
-                                    data-test="domain-selected"
-                                >
-                                    <Check
-                                        aria-hidden="true"
-                                        className="size-4"
-                                    />
-                                    {t('onboarding.business.domain_selected')}
-                                </span>
-                            ) : (
-                                <Button
-                                    type="button"
-                                    size="sm"
-                                    className="ms-auto"
-                                    onClick={() => setSelected(true)}
-                                    data-test="domain-select"
-                                >
-                                    {t('onboarding.business.domain_select')}
-                                </Button>
-                            ))}
-                    </div>
-                    {(result.status === 'available' ||
-                        result.status === 'unknown') && (
-                        <p className="text-muted-foreground text-sm">
-                            {result.disclaimer}
-                        </p>
-                    )}
-                </div>
-            )}
+            <EmailLinkDialog
+                open={open}
+                onClose={() => setOpen(false)}
+                email={sent?.email ?? ''}
+                error={fail.code}
+                sentAt={sent?.at ?? 0}
+                sending={send.processing}
+                onSendAgain={sendLink}
+            />
         </div>
     );
 }
