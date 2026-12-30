@@ -913,18 +913,6 @@ export const PackageX = icon('PackageX', [
     ['path', { d: 'm20.5 15.75-4.5 4.5' }],
 ]);
 
-export const PanelLeftClose = icon('PanelLeftClose', [
-    ['rect', { x: '3.5', y: '3.5', width: '17', height: '17', rx: '4.5' }],
-    ['path', { d: 'M9.25 3.5v17' }],
-    ['path', { d: 'm16.25 9.25-2.75 2.75 2.75 2.75' }],
-]);
-
-export const PanelLeftOpen = icon('PanelLeftOpen', [
-    ['rect', { x: '3.5', y: '3.5', width: '17', height: '17', rx: '4.5' }],
-    ['path', { d: 'M9.25 3.5v17' }],
-    ['path', { d: 'm13.5 9.25 2.75 2.75-2.75 2.75' }],
-]);
-
 export const PanelRight = icon('PanelRight', [
     ['rect', { x: '3.5', y: '3.5', width: '17', height: '17', rx: '4.5' }],
     ['path', { d: 'M14.75 3.5v17' }],
