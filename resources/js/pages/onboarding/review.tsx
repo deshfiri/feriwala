@@ -74,8 +74,7 @@ export default function OnboardingReview({
         application.paid &&
         application.kyc_submitted &&
         application.personal.complete &&
-        application.business.complete &&
-        application.domain.address !== null;
+        application.business.complete;
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
@@ -167,15 +166,15 @@ export default function OnboardingReview({
                         <DetailItem label={t('onboarding.review.name')}>
                             {application.business.name}
                         </DetailItem>
-                        <DetailItem label={t('onboarding.review.domain')}>
-                            <span className="break-all">
-                                {application.domain.address ?? (
-                                    <span className="text-muted-foreground">
-                                        {t('common.saved.not_set')}
-                                    </span>
-                                )}
-                            </span>
-                        </DetailItem>
+                        {/* Not asked any more (D150): shown only where an
+                            earlier application gave one. */}
+                        {application.domain.address && (
+                            <DetailItem label={t('onboarding.review.domain')}>
+                                <span className="break-all">
+                                    {application.domain.address}
+                                </span>
+                            </DetailItem>
+                        )}
                         <DetailItem label={t('onboarding.review.mobile')}>
                             <PhoneText number={application.business.mobile} />{' '}
                             {application.business.mobile_is_personal && (

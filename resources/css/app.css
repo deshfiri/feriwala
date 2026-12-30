@@ -143,6 +143,7 @@
     --color-brand-foreground: var(--brand-foreground);
     --color-brand-subtle: var(--brand-subtle);
     --color-brand-border: var(--brand-border);
+    --color-brand-strong: var(--brand-strong);
 
     --color-nav-active: var(--nav-active);
     --color-nav-active-foreground: var(--nav-active-foreground);
@@ -227,6 +228,8 @@
     --brand-foreground: var(--brand-on);
     --brand-subtle: color-mix(in srgb, var(--brand-base) 7%, white);
     --brand-border: color-mix(in srgb, var(--brand-base) 30%, white);
+    /* The accent as words on its own subtle ground, dark enough to read. */
+    --brand-strong: color-mix(in srgb, var(--brand-base) 73%, black);
 
     /*
      * Buttons, checkboxes and switches. They follow the accent until an
@@ -373,6 +376,7 @@
     --brand-foreground: var(--brand-lifted-on);
     --brand-subtle: color-mix(in srgb, var(--brand-base) 20%, var(--card));
     --brand-border: color-mix(in srgb, var(--brand-base) 45%, var(--card));
+    --brand-strong: var(--brand);
 
     --background: oklch(0.16 0.003 60);
     --foreground: oklch(0.96 0.003 75);
@@ -624,12 +628,14 @@ option {
     --brand-foreground: var(--brand-on);
     --brand-subtle: color-mix(in srgb, var(--brand-base) 7%, white);
     --brand-border: color-mix(in srgb, var(--brand-base) 30%, white);
+    --brand-strong: color-mix(in srgb, var(--brand-base) 73%, black);
     --ring: var(--brand);
 
     --color-brand: var(--brand);
     --color-brand-foreground: var(--brand-foreground);
     --color-brand-subtle: var(--brand-subtle);
     --color-brand-border: var(--brand-border);
+    --color-brand-strong: var(--brand-strong);
     --color-ring: var(--ring);
 }
 
@@ -638,6 +644,7 @@ option {
     --brand-foreground: var(--brand-lifted-on);
     --brand-subtle: color-mix(in srgb, var(--brand-base) 20%, var(--card));
     --brand-border: color-mix(in srgb, var(--brand-base) 45%, var(--card));
+    --brand-strong: var(--brand);
 }
 
 /*
@@ -753,6 +760,23 @@ body:has([data-slot='sheet-content'][data-full-phone][data-state='open'])
     [data-sonner-toaster] {
     --offset-bottom: 5.5rem !important;
     --mobile-offset-bottom: 5.5rem !important;
+}
+
+/*
+ * A popup that asks for a code sits at the foot of a phone, where a pop-up
+ * would cover its boxes: while it is open they come in at the top instead,
+ * clear of the keyboard too.
+ */
+@media (width < 40rem) {
+    body:has(
+            [data-slot='dialog-content'][data-notices='top'][data-state='open']
+        )
+        [data-sonner-toaster] {
+        --offset-bottom: calc(100dvh - var(--safe-top) - 7rem) !important;
+        --mobile-offset-bottom: calc(
+            100dvh - var(--safe-top) - 7rem
+        ) !important;
+    }
 }
 
 /*
@@ -1852,12 +1876,14 @@ select.rounded-md:not([data-slot]) {
  * the root's own colour above the page. Under the brand bar that was the
  * page's white, a strip between the bar and the screen's edge (the owner,
  * 2026-12-26: "make it banij that orange colour … doesn't matter how much we
- * stretch"). So the root takes the bar's colour while the page is in its top
- * half, and its own ground again past half way (`data-past-half`, set by the
- * script in app.blade.php), so a bounce at the bottom stays the page's colour.
- * `:root` outranks the colours app.blade.php paints before this sheet loads.
+ * stretch"). So the root takes the bar's colour while the page is pulled
+ * (`data-pulled`, set by the script in app.blade.php), and never at rest: a
+ * browser fills the screen with this colour until it has painted the page, so
+ * coming back to a Banij tab was a full screen of orange (the owner,
+ * 2026-12-30). `:root` outranks the colours app.blade.php paints before this
+ * sheet loads.
  */
-:root:has(.banij-bar):not([data-past-half]) {
+:root[data-pulled]:has(.banij-bar) {
     background-color: var(--brand-base);
 }
 

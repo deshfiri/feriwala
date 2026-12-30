@@ -365,7 +365,7 @@ describe('requesting corrections', function () {
 
         $this->actingAs($this->approver)
             ->post(route('admin.activations.send-back', $account), [
-                'fields' => ['business_name' => 'Use the name on your trade licence', 'domain' => null],
+                'fields' => ['business_name' => 'Use the name on your trade licence', 'business_email' => null],
                 'reason' => 'Name does not match the licence.',
                 'feedback' => 'Two details need fixing.',
             ])
@@ -377,9 +377,9 @@ describe('requesting corrections', function () {
         expect($account->status)->toBe(AccountStatus::KycApproved)
             ->and($account->approval_pending_at)->toBeNull()
             ->and($account->hasSubmittedApplication())->toBeFalse()
-            ->and($account->correction_sections)->toBe(['business', 'domain'])
+            ->and($account->correction_sections)->toBe(['business'])
             // Stored as JSON, whose keys come back in its own order.
-            ->and($account->correction_fields)->toEqual(['business_name' => 'Use the name on your trade licence', 'domain' => null])
+            ->and($account->correction_fields)->toEqual(['business_name' => 'Use the name on your trade licence', 'business_email' => null])
             ->and($account->business_setup_completed_at)->toBeNull()
             ->and($account->personal_details_completed_at)->not->toBeNull();
 
@@ -387,7 +387,7 @@ describe('requesting corrections', function () {
             $account->owner,
             ApplicationCorrectionRequested::class,
             fn (ApplicationCorrectionRequested $notification) => $notification->feedback === 'Two details need fixing.'
-                && $notification->fields === ['business_name' => 'Use the name on your trade licence', 'domain' => null],
+                && $notification->fields === ['business_name' => 'Use the name on your trade licence', 'business_email' => null],
         );
         expect(AuditLog::where('action', 'account.application_correction_requested')->count())->toBe(1);
     });

@@ -13,8 +13,6 @@ use App\Domain\Account\Exceptions\ResendTooSoon;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Account\OnboardingApplication;
 use App\Domain\Account\OnboardingProgress;
-use App\Domain\Account\PreferredDomainExtensions;
-use App\Domain\Account\Queries\PreferredDomainCheck;
 use App\Domain\Location\AddressPlaceInput;
 use App\Domain\Notification\Exceptions\SmsEventSwitchedOff;
 use App\Http\Controllers\Controller;
@@ -43,7 +41,6 @@ class OnboardingApplicationController extends Controller
         protected OnboardingApplication $application,
         protected Countries $countries,
         protected InternationalMobile $mobiles,
-        protected PreferredDomainExtensions $extensions,
     ) {}
 
     /**
@@ -144,27 +141,30 @@ class OnboardingApplicationController extends Controller
         }
 
         $address = $this->application->businessAddress($account);
-        $businessMobile = $this->mobiles->split($account->business_mobile, (string) ($owner->country ?? 'BD'));
+        $country = (string) ($owner->country ?? 'BD');
+        $personalMobile = $this->mobiles->split($owner->mobile, $country);
+        $mobile = $this->mobiles->split($account->business_mobile ?? $owner->mobile, $country);
 
         return Inertia::render('onboarding/business', [
             'business' => [
                 // The account was named after its owner at registration; a name
                 // the partner has not chosen yet is offered blank, not as theirs.
                 // Sent back for correction (D117), it is theirs and stays filled in.
-                'name' => $account->business_setup_completed_at === null && $account->preferred_domain_name === null ? '' : $account->name,
-                'domain_name' => $account->preferred_domain_name ?? '',
-                'domain_extension' => $account->preferred_domain_extension ?? ($this->extensions->enabled()[0] ?? '.com'),
-                'use_personal_mobile' => $account->business_mobile === null,
-                'mobile_country' => $businessMobile['country'] ?? ($owner->country ?? 'BD'),
-                'mobile_number' => $businessMobile['national'] ?? '',
-                'use_personal_email' => $account->business_email === null,
-                'email' => $account->business_email ?? '',
-                'has_address' => $address !== null,
+                'name' => $this->hasNamedBusiness($account) ? $account->name : '',
+                // The owner's own until the business has one of its own (D150).
+                'mobile_country' => $mobile['country'] ?? $country,
+                'mobile_number' => $mobile['national'] ?? '',
+                'email' => $account->business_email ?? $owner->email,
                 'address' => $address === null ? null : $this->application->addressForm($address),
             ],
-            'personal' => ['mobile' => $owner->mobile, 'email' => $owner->email],
+            // What was given at registration: kept as it is, it needs no proof.
+            'personal' => [
+                'mobile' => $owner->mobile,
+                'mobile_country' => $personalMobile['country'] ?? $country,
+                'mobile_number' => $personalMobile['national'] ?? '',
+                'email' => $owner->email,
+            ],
             'proved' => $this->proved($account),
-            'extensions' => $this->extensions->enabled(),
             'dialling_codes' => $this->mobiles->options(),
             'correction' => $this->correction($account, 'business', 'domain'),
         ]);
@@ -176,8 +176,6 @@ class OnboardingApplicationController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:160'],
-            'domain_name' => ['required', 'string', 'max:63'],
-            'domain_extension' => ['required', 'string', 'max:24'],
             'use_personal_mobile' => ['required', 'boolean'],
             'mobile_country' => ['exclude_if:use_personal_mobile,true', 'required', 'string', 'size:2', Rule::in(array_keys($this->mobiles->codes()))],
             'mobile_number' => ['exclude_if:use_personal_mobile,true', 'required', 'string', 'max:20'],
@@ -187,7 +185,7 @@ class OnboardingApplicationController extends Controller
             ...AddressPlaceInput::rules(['exclude_unless:has_address,true']),
             'detailed_address' => ['exclude_unless:has_address,true', 'required', 'string', 'max:500'],
             'postcode' => ['exclude_unless:has_address,true', 'nullable', 'string', 'regex:/^\d{4}$/'],
-        ]);
+        ], ['area_id.required_without' => __('address.errors.area')]);
 
         $mobile = null;
 
@@ -199,8 +197,6 @@ class OnboardingApplicationController extends Controller
         try {
             $save->handle($account, new BusinessSetup(
                 businessName: $validated['name'],
-                domainName: $validated['domain_name'],
-                domainExtension: $validated['domain_extension'],
                 businessMobile: $mobile,
                 businessEmail: $validated['use_personal_email'] ? null : $validated['email'],
                 address: $validated['has_address'] ? [
@@ -208,31 +204,14 @@ class OnboardingApplicationController extends Controller
                     'detailed_address' => $validated['detailed_address'],
                     'postcode' => $validated['postcode'] ?? null,
                 ] : null,
+                // The address is always on the page: left empty, there is none.
+                removeAddress: ! $validated['has_address'],
             ));
         } catch (OnboardingRefused $refused) {
             throw ValidationException::withMessages([$refused->field => $refused->getMessage()]);
         }
 
         return to_route('onboarding.review.show');
-    }
-
-    /**
-     * Whether a preferred domain can be had (D113): valid, offered, not taken
-     * on Banij and not registered, as its registry says.
-     */
-    public function checkDomain(Request $request, PreferredDomainCheck $check): JsonResponse
-    {
-        [, $account] = $this->context($request);
-
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:63'],
-            'extension' => ['required', 'string', 'max:24'],
-        ]);
-
-        return new JsonResponse([
-            ...$check->check($account, $validated['name'], $validated['extension']),
-            'disclaimer' => __('onboarding.business.domain_check_disclaimer'),
-        ]);
     }
 
     public function review(Request $request): Response|RedirectResponse
@@ -261,6 +240,18 @@ class OnboardingApplicationController extends Controller
         }
 
         return to_route('onboarding.status');
+    }
+
+    /**
+     * Whether the partner chose the business name themselves: they saved this
+     * step before, or were sent back to it. One from before D150 may have a
+     * domain and no more.
+     */
+    protected function hasNamedBusiness(BusinessAccount $account): bool
+    {
+        return $account->business_setup_completed_at !== null
+            || ($account->correction_sections ?? []) !== []
+            || $account->preferred_domain_name !== null;
     }
 
     /**

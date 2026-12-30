@@ -376,13 +376,16 @@ it('corrects which country issued the identity document on the approved round, w
         ->and($audit->reason)->toBe('The passport is Indian.');
 });
 
-it('offers every application field for sending back, named in both languages, with reasons that exist', function () {
+it('offers every application field the partner is asked for sending back, named in both languages, with reasons that exist', function () {
     // A field added to ApplicationFields is sent back the same way as the rest (D120).
     $ts = (string) file_get_contents(resource_path('js/lib/reasons.ts'));
 
     $this->actingAs($this->staff)
         ->get(route('admin.activations.show', $this->account))
-        ->assertInertia(fn (Assert $page) => $page->has('send_back.fields', count(ApplicationFields::FIELDS)));
+        ->assertInertia(fn (Assert $page) => $page->has('send_back.fields', count(ApplicationFields::askable())));
+
+    // No longer asked of the partner, so not sent back to them (D150).
+    expect(array_column(ApplicationFields::options(), 'key'))->not->toContain('domain');
 
     foreach (ApplicationFields::options() as $field) {
         foreach (['en', 'bn'] as $locale) {

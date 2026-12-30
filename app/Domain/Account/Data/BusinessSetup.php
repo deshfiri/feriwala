@@ -5,9 +5,10 @@ namespace App\Domain\Account\Data;
 /**
  * Onboarding step 6 (D39): only what is needed to establish the online store.
  *
- * A null business mobile or email means "use my own"; a null address means
- * none was given. The domain is a preference saved for staff to check and buy
- * by hand — never bought automatically (D9).
+ * A null business mobile or email means "use my own". A null address leaves the
+ * one on record as it stands, unless it is to be removed. The domain is not
+ * asked of the partner any more (D150): null leaves it as it stands, and one an
+ * older app or Banij gives is a preference, never bought automatically (D9).
  */
 final readonly class BusinessSetup
 {
@@ -16,10 +17,11 @@ final readonly class BusinessSetup
      */
     public function __construct(
         public string $businessName,
-        public string $domainName,
-        public string $domainExtension,
         public ?string $businessMobile,
         public ?string $businessEmail,
         public ?array $address,
+        public ?string $domainName = null,
+        public ?string $domainExtension = null,
+        public bool $removeAddress = false,
     ) {}
 }

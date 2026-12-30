@@ -94,7 +94,7 @@ describe('all orders', () => {
         ).toBeNull();
         expect(screen.queryByText('orders.unified.empty_help')).toBeNull();
         expect(
-            screen.getAllByText('orders.unified.empty_wholesale_help').length,
+            screen.getAllByText('orders.unified.empty_wholesale').length,
         ).toBeGreaterThan(0);
     });
 

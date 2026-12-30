@@ -180,6 +180,22 @@ describe('a business mobile of its own', function () {
 });
 
 describe('a business email of its own', function () {
+    it('does not use up the mobile code or the next link by waiting for the link to be opened', function () {
+        $this->freezeTime();
+        $owner = contactProofApplicant()->owner;
+
+        $this->actingAs($owner)->postJson(route('onboarding.business.email.link'), ['email' => 'shop@example.com'])->assertOk();
+
+        // The page asks every four seconds.
+        foreach (range(1, 15) as $time) {
+            $this->actingAs($owner)->getJson(route('onboarding.business.contact'))->assertOk();
+        }
+
+        $this->actingAs($owner)->postJson(route('onboarding.business.mobile.code'), ['mobile_country' => 'BD', 'mobile_number' => '01944445555'])->assertOk();
+        $this->actingAs($owner)->postJson(route('onboarding.business.mobile.confirm'), ['mobile_country' => 'BD', 'mobile_number' => '01944445555', 'code' => contactProofCode($this->sent)])->assertOk();
+        $this->actingAs($owner)->postJson(route('onboarding.business.email.link'), ['email' => 'other@example.com'])->assertOk();
+    });
+
     it('is proved by opening the link sent to it, signed in or not', function () {
         $account = contactProofApplicant();
 
@@ -202,7 +218,7 @@ describe('a business email of its own', function () {
 
         $this->actingAs($account->owner)
             ->put(route('onboarding.business.update'), [
-                'name' => 'Shop', 'domain_name' => 'shop-bd', 'domain_extension' => '.shop',
+                'name' => 'Shop',
                 'use_personal_mobile' => true, 'use_personal_email' => false, 'email' => 'shop@example.com', 'has_address' => false,
             ])
             ->assertSessionHasNoErrors();
@@ -224,7 +240,7 @@ describe('a business email of its own', function () {
 
         $this->actingAs($account->owner)
             ->put(route('onboarding.business.update'), [
-                'name' => 'Shop', 'domain_name' => 'shop-bd', 'domain_extension' => '.shop',
+                'name' => 'Shop',
                 'use_personal_mobile' => true, 'use_personal_email' => false, 'email' => 'shop@example.com', 'has_address' => false,
             ])
             ->assertSessionHasErrors('email');

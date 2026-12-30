@@ -1,20 +1,15 @@
-import { Form, Head, Link } from '@inertiajs/react';
-import { REGEXP_ONLY_DIGITS } from 'input-otp';
+import { Head, Link, useForm } from '@inertiajs/react';
 import { useState } from 'react';
-import { ArrowLeft } from '@/components/icons';
+import type { FormEvent } from 'react';
 import MobileVerificationController from '@/actions/App/Http/Controllers/Erp/MobileVerificationController';
 import SubmitButton from '@/components/forms/submit-button';
 import InputError from '@/components/input-error';
+import CodeEntry, { useCode } from '@/components/onboarding/code-entry';
 import OnboardingSteps from '@/components/onboarding/onboarding-steps';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
-import {
-    InputOTP,
-    InputOTPGroup,
-    InputOTPSlot,
-} from '@/components/ui/input-otp';
-import { Label } from '@/components/ui/label';
+import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
 import { status as onboardingStatus } from '@/routes/onboarding';
 
@@ -24,24 +19,64 @@ type Props = {
     /** Whether a code is out and still usable. Never the code itself. */
     code_pending: boolean;
     code_length: number;
-    expires_in_minutes: number;
 };
 
 /**
  * Confirming the mobile number an account registered with (§5.1).
  *
- * Two steps on one screen, in the order they happen: ask for a code, then type
- * it. Opening the page sends nothing — a text goes out only from the button, so
- * a reload or a prefetch cannot send somebody a stream of codes.
+ * One page and no popup (the owner, D150), laid out as the Business step: the
+ * button at the bottom sends the code, and once it is out the boxes for it are
+ * in the card and the same button verifies it. Opening the page sends nothing —
+ * a text goes out only from the button, so a reload or a prefetch cannot send
+ * somebody a stream of codes.
  */
 export default function VerifyMobile({
     mobile,
     code_pending,
     code_length,
-    expires_in_minutes,
 }: Props) {
     const { t } = useTranslation();
-    const [code, setCode] = useState('');
+    const [sentAt, setSentAt] = useState(0);
+    const send = useForm({});
+    const check = useForm({ code: '' });
+    const typed = useCode(check.processing);
+    const refused = send.errors as Record<string, string>;
+
+    // Cleared first, so the same refusal twice is said twice.
+    const sendCode = () => {
+        send.clearErrors();
+        check.clearErrors();
+        send.submit(MobileVerificationController.send(), {
+            preserveScroll: true,
+            onSuccess: () => {
+                typed.setCode('');
+                setSentAt(Date.now());
+            },
+        });
+    };
+
+    const verify = (code: string) => {
+        if (check.processing || code.length !== code_length) {
+            return;
+        }
+
+        send.clearErrors();
+        check.clearErrors();
+        check.transform(() => ({ code }));
+        check.submit(MobileVerificationController.verify(), {
+            preserveScroll: true,
+        });
+    };
+
+    const submit = (event: FormEvent) => {
+        event.preventDefault();
+
+        if (code_pending) {
+            verify(typed.code);
+        } else {
+            sendCode();
+        }
+    };
 
     return (
         <>
@@ -51,133 +86,75 @@ export default function VerifyMobile({
                 <OnboardingSteps />
                 <PageHeader
                     title={t('common.verify_mobile.title')}
-                    description={t('common.verify_mobile.description', {
-                        mobile,
-                        length: code_length,
-                    })}
+                    description={
+                        code_pending
+                            ? t('onboarding.contact.code_sent', { mobile })
+                            : t('common.verify_mobile.description', {
+                                  mobile,
+                                  length: code_length,
+                              })
+                    }
                 />
 
-                <SectionCard title={t('onboarding.mobile.number')}>
-                    <div className="space-y-6">
-                        <p className="text-muted-foreground text-sm">
-                            {t('common.verify_mobile.why')}
-                        </p>
+                <form onSubmit={submit} className="space-y-6">
+                    <SectionCard title={t('onboarding.mobile.number')}>
+                        <div className="space-y-6">
+                            <div className="space-y-1">
+                                <p className="font-medium tabular-nums">
+                                    {mobile}
+                                </p>
+                                <p className="text-muted-foreground text-sm">
+                                    {t('common.verify_mobile.why')}
+                                </p>
+                            </div>
 
-                        <Form
-                            {...MobileVerificationController.send.form()}
-                            disableWhileProcessing
-                        >
-                            {({ processing, errors }) => (
-                                <div className="space-y-2">
-                                    <SubmitButton
-                                        processing={processing}
-                                        processingLabel={t(
-                                            'common.verify_mobile.sending',
-                                        )}
-                                        variant={
-                                            code_pending ? 'outline' : 'default'
-                                        }
-                                        data-test="send-mobile-code-button"
-                                    >
-                                        {code_pending
-                                            ? t(
-                                                  'common.verify_mobile.send_again',
-                                              )
-                                            : t('common.verify_mobile.send')}
-                                    </SubmitButton>
-
-                                    {/* A wait, not a failure — the cooldown
-                                        answers on its own key. */}
-                                    <InputError message={errors.resend} />
-                                </div>
+                            {code_pending && (
+                                <CodeEntry
+                                    {...typed}
+                                    length={code_length}
+                                    error={check.errors.code}
+                                    checking={check.processing}
+                                    onComplete={verify}
+                                    sentAt={sentAt}
+                                    sending={send.processing}
+                                    onSendAgain={sendCode}
+                                />
                             )}
-                        </Form>
+                            {/* A wait, not a failure — the cooldown answers on
+                                its own key. */}
+                            <InputError message={refused.resend} />
+                        </div>
+                    </SectionCard>
 
-                        <Form
-                            {...MobileVerificationController.verify.form()}
-                            onError={() => setCode('')}
-                            className="space-y-3"
-                        >
-                            {({ processing, errors }) => (
-                                <>
-                                    <div className="space-y-1">
-                                        <Label htmlFor="mobile-code">
-                                            {t('common.verify_mobile.code')}
-                                        </Label>
-                                        <p
-                                            id="mobile-code-help"
-                                            className="text-muted-foreground text-xs"
-                                        >
-                                            {code_pending
-                                                ? t(
-                                                      'common.verify_mobile.pending',
-                                                      {
-                                                          minutes:
-                                                              expires_in_minutes,
-                                                      },
-                                                  )
-                                                : t(
-                                                      'common.verify_mobile.not_sent',
-                                                  )}
-                                        </p>
-                                    </div>
-
-                                    <InputOTP
-                                        id="mobile-code"
-                                        name="code"
-                                        maxLength={code_length}
-                                        value={code}
-                                        onChange={(value) => setCode(value)}
-                                        disabled={processing}
-                                        pattern={REGEXP_ONLY_DIGITS}
-                                        inputMode="numeric"
-                                        autoComplete="one-time-code"
-                                        aria-describedby="mobile-code-help"
-                                        aria-invalid={
-                                            errors.code ? true : undefined
-                                        }
-                                        // On a phone the boxes share the
-                                        // card's width, each a thumb's size.
-                                        containerClassName="max-sm:w-full"
-                                    >
-                                        <InputOTPGroup className="max-sm:w-full">
-                                            {Array.from(
-                                                { length: code_length },
-                                                (_, index) => (
-                                                    <InputOTPSlot
-                                                        key={index}
-                                                        index={index}
-                                                        className="max-sm:h-12 max-sm:flex-1 max-sm:text-lg"
-                                                    />
-                                                ),
-                                            )}
-                                        </InputOTPGroup>
-                                    </InputOTP>
-
-                                    <InputError message={errors.code} />
-
-                                    <SubmitButton
-                                        processing={processing}
-                                        processingLabel={t(
-                                            'common.verify_mobile.verifying',
-                                        )}
-                                        data-test="verify-mobile-button"
-                                    >
-                                        {t('common.verify_mobile.verify')}
-                                    </SubmitButton>
-                                </>
-                            )}
-                        </Form>
+                    {/* On a phone the two stack the width of the form, the
+                        step forward on top. */}
+                    <div className="flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                        <Button variant="outline" asChild>
+                            <Link href={onboardingStatus()}>
+                                {t('common.verify_mobile.back')}
+                            </Link>
+                        </Button>
+                        {code_pending ? (
+                            <SubmitButton
+                                processing={check.processing}
+                                disabled={typed.code.length !== code_length}
+                                data-test="verify-mobile-button"
+                            >
+                                {t('onboarding.contact.verify')}
+                            </SubmitButton>
+                        ) : (
+                            <SubmitButton
+                                processing={send.processing}
+                                processingLabel={t(
+                                    'common.verify_mobile.sending',
+                                )}
+                                data-test="send-mobile-code-button"
+                            >
+                                {t('common.verify_mobile.send')}
+                            </SubmitButton>
+                        )}
                     </div>
-                </SectionCard>
-
-                <Link
-                    href={onboardingStatus()}
-                    className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm"
-                >
-                    <ArrowLeft className="size-4" aria-hidden="true" />
-                    {t('common.verify_mobile.back')}
-                </Link>
+                </form>
             </PageContainer>
         </>
     );
