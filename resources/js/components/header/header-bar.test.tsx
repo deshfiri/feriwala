@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     DropdownMenu,
@@ -8,7 +9,7 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { barMenu, useBarMenuFocus } from './header-bar';
+import { barMenu, headerIcon, useBarMenuFocus } from './header-bar';
 
 /**
  * A bar menu closing gives focus back to its button without scrolling the page
@@ -100,5 +101,30 @@ describe('a press on another bar menu while one is open', () => {
 
         expect(screen.getByText('A new device')).toBeTruthy();
         expect(document.activeElement).not.toBe(language);
+    });
+});
+
+describe("the bar's icons", () => {
+    it("are the size of the rail's on a computer", () => {
+        const [, rail] = readFileSync(
+            'resources/js/components/nav-main.tsx',
+            'utf8',
+        ).match(/\[&>svg\]:(size-[\d.]+)/)!;
+
+        expect(headerIcon.split(' ')).toContain(`lg:${rail}`);
+    });
+
+    it.each([
+        'global-search',
+        'wallet/balance-pill',
+        'sidebar-toggle',
+        'language-switcher',
+        'appearance-menu',
+        'notification-menu',
+        'partner-header-tools',
+    ])('in %s take their size from the bar', (file) => {
+        expect(
+            readFileSync(`resources/js/components/${file}.tsx`, 'utf8'),
+        ).toMatch(/className=\{(cn\(\s*)?headerIcon\b/);
     });
 });

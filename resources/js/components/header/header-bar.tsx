@@ -31,10 +31,11 @@ export const headerControl = cn(
 export const headerIconControl = cn(headerControl, 'size-10 px-0 lg:size-9');
 
 /**
- * The icon inside a bar control: 20px at every screen size (the owner,
- * 2026-12-30: 16px on a computer "looks small").
+ * Every icon in the bar: 20px below `lg`, and from it 18px, the size of the
+ * rail's own icons (the owner, 2026-12-30: 16px "looks small", 20px one step too
+ * large, "make the size consistent"). Only the chevrons are smaller.
  */
-export const headerIcon = 'size-5';
+export const headerIcon = 'size-5 lg:size-4.5';
 
 /**
  * A count on a bar control (cart lines, unread notifications): white with the

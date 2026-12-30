@@ -23,6 +23,7 @@ import {
     DialogDescription,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { headerIcon } from '@/components/header/header-bar';
 import { useTranslation } from '@/hooks/use-translation';
 import { linesOf } from '@/lib/interface-lines';
 import { matchesSearch } from '@/lib/search';
@@ -399,7 +400,7 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
                 aria-label={t('nav.search.open')}
                 className="text-foreground/80 hover:bg-muted hover:text-foreground active:bg-muted focus-visible:ring-ring/50 flex size-10 items-center justify-center rounded-full transition-colors focus-visible:ring-2 focus-visible:outline-hidden sm:hidden"
             >
-                <Search aria-hidden="true" className="size-5 shrink-0" />
+                <Search aria-hidden="true" className={headerIcon} />
             </button>
 
             {/*
@@ -415,7 +416,10 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
             >
                 <Search
                     aria-hidden="true"
-                    className="pointer-events-none absolute top-1/2 left-3 z-10 size-4 -translate-y-1/2 text-(--brand-base)"
+                    className={cn(
+                        headerIcon,
+                        'pointer-events-none absolute top-1/2 left-3 z-10 -translate-y-1/2 text-(--brand-base)',
+                    )}
                 />
                 <input
                     ref={inputRef}
@@ -449,7 +453,7 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
                         // Solid, in the page's own colours, on the brand's
                         // bar (the owner's pick, 2026-12-25): a soft lift
                         // under the pointer, a white ring while in use.
-                        'h-10 w-full rounded-lg border border-transparent bg-(--background) pr-3 pl-9 text-sm text-(--foreground) shadow-sm transition-[box-shadow] outline-none placeholder:text-(--muted-foreground) hover:shadow-md lg:pr-16',
+                        'h-10 w-full rounded-lg border border-transparent bg-(--background) pr-3 pl-10 text-sm text-(--foreground) shadow-sm transition-[box-shadow] outline-none placeholder:text-(--muted-foreground) hover:shadow-md lg:pr-16',
                         isOpen && 'shadow-md ring-2 ring-white/70',
                     )}
                 />
