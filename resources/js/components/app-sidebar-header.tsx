@@ -4,13 +4,10 @@ import AppLogoIcon from '@/components/app-logo-icon';
 import AppearanceMenu from '@/components/appearance-menu';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import GlobalSearch from '@/components/global-search';
-import {
-    HeaderBar,
-    HeaderDivider,
-    headerIconControl,
-} from '@/components/header/header-bar';
+import { HeaderBar, HeaderDivider } from '@/components/header/header-bar';
 import LanguageSwitcher from '@/components/language-switcher';
-import { SidebarTrigger, useSidebar } from '@/components/ui/sidebar';
+import SidebarToggle from '@/components/sidebar-toggle';
+import { useSidebar } from '@/components/ui/sidebar';
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import { titleCase } from '@/lib/title-case';
 import { cn, toUrl } from '@/lib/utils';
@@ -131,12 +128,7 @@ export function AppSidebarHeader({
              */}
             <div className="flex min-w-0 items-center gap-1 pl-4 sm:pl-3.5 lg:gap-0 lg:pl-0">
                 {/* A phone's menu button is More, in its bottom bar. */}
-                <SidebarTrigger
-                    className={cn(
-                        headerIconControl,
-                        'hidden shrink-0 sm:inline-flex lg:hidden',
-                    )}
-                />
+                <SidebarToggle className="hidden sm:inline-flex lg:hidden" />
 
                 {/*
                  * The logo, over the rail and as wide as it. When the rail
@@ -183,9 +175,7 @@ export function AppSidebarHeader({
 
                 {/* The rail's toggle, after the logo, from `lg`. */}
                 <div className="hidden min-w-0 flex-1 items-center gap-1.5 lg:flex lg:pl-1">
-                    <SidebarTrigger
-                        className={cn(headerIconControl, 'shrink-0')}
-                    />
+                    <SidebarToggle />
 
                     {/*
                      * Where you are; it gives way to search on a smaller

@@ -30,8 +30,11 @@ export const headerControl = cn(
 /** A square control holding only an icon. */
 export const headerIconControl = cn(headerControl, 'size-10 px-0 lg:size-9');
 
-/** The icon inside a bar control: 20px below `lg`, 16px from it. */
-export const headerIcon = 'size-5 lg:size-4';
+/**
+ * The icon inside a bar control: 20px at every screen size (the owner,
+ * 2026-12-30: 16px on a computer "looks small").
+ */
+export const headerIcon = 'size-5';
 
 /**
  * A count on a bar control (cart lines, unread notifications): white with the

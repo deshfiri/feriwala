@@ -116,6 +116,7 @@ return [
     'error_reports' => 'ত্রুটি রিপোর্ট',
     'sms' => 'এসএমএস ও ইমেইল',
     'notifications_menu' => 'নোটিফিকেশন',
+    'toggle_sidebar' => 'মেনু খুলুন বা বন্ধ করুন',
     'partner_notifications' => 'পার্টনার নোটিফিকেশন',
     'vendor_notifications' => 'ভেন্ডর নোটিফিকেশন',
     'steadfast' => 'স্টেডফাস্ট কুরিয়ার',
