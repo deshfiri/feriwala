@@ -2,11 +2,12 @@ import { useId, useState, type ReactNode } from 'react';
 import { SlidersHorizontal } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
+import UnderFilters from './under-filters';
 import { useCardMode } from './use-card-mode';
 
 /**
  * The filters a list needs less often, such as its dates, behind one button,
- * so its search and its menus stay on one line. They open on a line under it,
+ * so its search and its menus have a line to themselves. They open under it,
  * and are open from the start when one of them is on. A phone's filter sheet
  * has room for all of them, so there they simply follow the others.
  */
@@ -48,12 +49,14 @@ export default function MoreFilters({
                 )}
             </Button>
             {open && (
-                <div
-                    id={panel}
-                    className="order-last flex basis-full flex-wrap items-center gap-2"
-                >
-                    {children}
-                </div>
+                <UnderFilters>
+                    <div
+                        id={panel}
+                        className="flex w-full flex-wrap items-center gap-2"
+                    >
+                        {children}
+                    </div>
+                </UnderFilters>
             )}
         </>
     );

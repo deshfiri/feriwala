@@ -15,7 +15,7 @@ import DetailList, { DetailItem } from '@/components/detail-list';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
-import SectionTabs from '@/components/section-tabs';
+import SectionTabs, { SectionTabPanel } from '@/components/section-tabs';
 import StatCard, { StatCardGrid } from '@/components/stat-card';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
@@ -166,303 +166,324 @@ export default function CouponReports({
                     />
                 )}
 
-                <StatCardGrid>
-                    <StatCard
-                        label={t('billing.coupon_reports.figures.uses')}
-                        value={c.uses}
-                        icon={Repeat}
-                        tone="info"
-                    />
-                    <StatCard
-                        label={t('billing.coupon_reports.figures.discount')}
-                        value={c.discount.formatted}
-                        icon={TicketPercent}
-                        tone="brand"
-                    />
-                    {report.package && (
-                        <>
-                            <StatCard
-                                label={t(
-                                    'billing.coupon_reports.figures.gross',
-                                )}
-                                value={report.package.gross.formatted}
-                                icon={PackageIcon}
-                                tone="neutral"
-                            />
-                            <StatCard
-                                label={t('billing.coupon_reports.figures.net')}
-                                value={report.package.net.formatted}
-                                icon={Wallet}
-                                tone="success"
-                            />
-                        </>
-                    )}
-                    {report.wholesale && (
-                        <>
-                            <StatCard
-                                label={t(
-                                    'billing.coupon_reports.figures.delivery_discount',
-                                )}
-                                value={
-                                    report.wholesale.delivery_discount.formatted
-                                }
-                                icon={PackageSend}
-                                tone="neutral"
-                            />
-                            <StatCard
-                                label={t('billing.coupon_reports.figures.net')}
-                                value={report.wholesale.net.formatted}
-                                icon={Wallet}
-                                tone="success"
-                            />
-                        </>
-                    )}
-                </StatCardGrid>
-
-                <SectionCard title={t('billing.coupon_reports.more')}>
-                    <DetailList columns={3}>
+                <SectionTabPanel
+                    tab={module}
+                    active={module}
+                    alone={modules.length < 2}
+                >
+                    <StatCardGrid>
+                        <StatCard
+                            label={t('billing.coupon_reports.figures.uses')}
+                            value={c.uses}
+                            icon={Repeat}
+                            tone="info"
+                        />
+                        <StatCard
+                            label={t('billing.coupon_reports.figures.discount')}
+                            value={c.discount.formatted}
+                            icon={TicketPercent}
+                            tone="brand"
+                        />
                         {report.package && (
-                            <DetailItem
-                                label={t(
-                                    'billing.coupon_reports.figures.purchases',
-                                )}
-                            >
-                                {report.package.purchases}
-                            </DetailItem>
-                        )}
-                        {report.wholesale && (
                             <>
-                                <DetailItem
-                                    label={t(
-                                        'billing.coupon_reports.figures.orders',
-                                    )}
-                                >
-                                    {report.wholesale.orders}
-                                </DetailItem>
-                                <DetailItem
+                                <StatCard
                                     label={t(
                                         'billing.coupon_reports.figures.gross',
                                     )}
-                                >
-                                    {report.wholesale.gross.formatted}
-                                </DetailItem>
-                                <DetailItem
+                                    value={report.package.gross.formatted}
+                                    icon={PackageIcon}
+                                    tone="neutral"
+                                />
+                                <StatCard
                                     label={t(
-                                        'billing.coupon_reports.figures.product_discount',
+                                        'billing.coupon_reports.figures.net',
                                     )}
-                                >
-                                    {
-                                        report.wholesale.product_discount
+                                    value={report.package.net.formatted}
+                                    icon={Wallet}
+                                    tone="success"
+                                />
+                            </>
+                        )}
+                        {report.wholesale && (
+                            <>
+                                <StatCard
+                                    label={t(
+                                        'billing.coupon_reports.figures.delivery_discount',
+                                    )}
+                                    value={
+                                        report.wholesale.delivery_discount
                                             .formatted
                                     }
-                                </DetailItem>
-                                <DetailItem
+                                    icon={PackageSend}
+                                    tone="neutral"
+                                />
+                                <StatCard
                                     label={t(
-                                        'billing.coupon_reports.more_rows.delivery',
+                                        'billing.coupon_reports.figures.net',
                                     )}
-                                >
-                                    {report.wholesale.delivery.formatted}
-                                </DetailItem>
+                                    value={report.wholesale.net.formatted}
+                                    icon={Wallet}
+                                    tone="success"
+                                />
                             </>
                         )}
-                        <DetailItem
-                            label={t(
-                                'billing.coupon_reports.figures.collected',
-                            )}
-                        >
-                            {c.collected.formatted}
-                        </DetailItem>
-                        <DetailItem
-                            label={t(
-                                'billing.coupon_reports.more_rows.refunded',
-                            )}
-                        >
-                            {c.refunded.formatted}
-                        </DetailItem>
-                        <DetailItem
-                            label={t('billing.coupon_reports.figures.returned')}
-                        >
-                            {c.returned.formatted} · {c.returned_uses}
-                        </DetailItem>
-                        <DetailItem
-                            label={t('billing.coupon_reports.more_rows.budget')}
-                        >
-                            {c.budget.formatted}
-                        </DetailItem>
-                        <DetailItem
-                            label={t(
-                                'billing.coupon_reports.more_rows.budget_used',
-                            )}
-                        >
-                            {c.budget_used.formatted}
-                        </DetailItem>
-                        <DetailItem
-                            label={t(
-                                'billing.coupon_reports.more_rows.budget_held',
-                            )}
-                        >
-                            {c.budget_held.formatted}
-                        </DetailItem>
-                        <DetailItem
-                            label={t(
-                                'billing.coupon_reports.more_rows.budget_left',
-                            )}
-                        >
-                            {c.budget_left.formatted}
-                        </DetailItem>
-                        {can.profit && report.profit && (
-                            <>
-                                <DetailItem
-                                    label={t(
-                                        'billing.coupon_reports.figures.profit_before',
-                                    )}
-                                >
-                                    {report.profit.before.formatted}
-                                </DetailItem>
-                                <DetailItem
-                                    label={t(
-                                        'billing.coupon_reports.figures.profit_after',
-                                    )}
-                                >
-                                    {report.profit.after.formatted}
-                                </DetailItem>
-                                <DetailItem
-                                    label={t(
-                                        'billing.coupon_reports.more_rows.profit_lines',
-                                    )}
-                                >
-                                    {report.profit.lines_costed} /{' '}
-                                    {report.profit.lines}
-                                </DetailItem>
-                            </>
-                        )}
-                    </DetailList>
-                </SectionCard>
+                    </StatCardGrid>
 
-                <SectionCard
-                    title={t('billing.coupon_reports.sections.coupons')}
-                >
-                    {report.coupons.length === 0 ? (
-                        <Empty />
-                    ) : (
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-sm">
-                                <thead className="text-muted-foreground text-left text-xs">
-                                    <tr>
-                                        <th className="py-2 pr-3 font-medium">
-                                            {t(
-                                                'billing.package_coupons.column.code',
-                                            )}
-                                        </th>
-                                        <Th>
-                                            {t(
-                                                'billing.coupon_reports.column.uses',
-                                            )}
-                                        </Th>
-                                        <Th>
-                                            {t(
-                                                'billing.coupon_reports.column.discount',
-                                            )}
-                                        </Th>
-                                        <Th>
-                                            {t(
-                                                'billing.coupon_reports.column.held',
-                                            )}
-                                        </Th>
-                                        <Th>
-                                            {t(
-                                                'billing.coupon_reports.column.returned',
-                                            )}
-                                        </Th>
-                                        <Th>
-                                            {t(
-                                                'billing.coupon_reports.column.budget',
-                                            )}
-                                        </Th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y">
-                                    {report.coupons.map((row) => (
-                                        <tr key={row.id}>
-                                            <td className="py-2 pr-3">
-                                                <a
-                                                    href={CouponController.show.url(
-                                                        row.id,
-                                                    )}
-                                                    className="font-mono font-medium hover:underline"
-                                                >
-                                                    {row.code}
-                                                </a>
-                                            </td>
-                                            <Td>{row.uses}</Td>
-                                            <Td>{row.discount.formatted}</Td>
-                                            <Td>{row.held.formatted}</Td>
-                                            <Td>{row.returned}</Td>
-                                            <Td>
-                                                {row.budget?.formatted ??
-                                                    t(
-                                                        'billing.package_coupons.no_budget',
-                                                    )}
-                                            </Td>
+                    <SectionCard title={t('billing.coupon_reports.more')}>
+                        <DetailList columns={3}>
+                            {report.package && (
+                                <DetailItem
+                                    label={t(
+                                        'billing.coupon_reports.figures.purchases',
+                                    )}
+                                >
+                                    {report.package.purchases}
+                                </DetailItem>
+                            )}
+                            {report.wholesale && (
+                                <>
+                                    <DetailItem
+                                        label={t(
+                                            'billing.coupon_reports.figures.orders',
+                                        )}
+                                    >
+                                        {report.wholesale.orders}
+                                    </DetailItem>
+                                    <DetailItem
+                                        label={t(
+                                            'billing.coupon_reports.figures.gross',
+                                        )}
+                                    >
+                                        {report.wholesale.gross.formatted}
+                                    </DetailItem>
+                                    <DetailItem
+                                        label={t(
+                                            'billing.coupon_reports.figures.product_discount',
+                                        )}
+                                    >
+                                        {
+                                            report.wholesale.product_discount
+                                                .formatted
+                                        }
+                                    </DetailItem>
+                                    <DetailItem
+                                        label={t(
+                                            'billing.coupon_reports.more_rows.delivery',
+                                        )}
+                                    >
+                                        {report.wholesale.delivery.formatted}
+                                    </DetailItem>
+                                </>
+                            )}
+                            <DetailItem
+                                label={t(
+                                    'billing.coupon_reports.figures.collected',
+                                )}
+                            >
+                                {c.collected.formatted}
+                            </DetailItem>
+                            <DetailItem
+                                label={t(
+                                    'billing.coupon_reports.more_rows.refunded',
+                                )}
+                            >
+                                {c.refunded.formatted}
+                            </DetailItem>
+                            <DetailItem
+                                label={t(
+                                    'billing.coupon_reports.figures.returned',
+                                )}
+                            >
+                                {c.returned.formatted} · {c.returned_uses}
+                            </DetailItem>
+                            <DetailItem
+                                label={t(
+                                    'billing.coupon_reports.more_rows.budget',
+                                )}
+                            >
+                                {c.budget.formatted}
+                            </DetailItem>
+                            <DetailItem
+                                label={t(
+                                    'billing.coupon_reports.more_rows.budget_used',
+                                )}
+                            >
+                                {c.budget_used.formatted}
+                            </DetailItem>
+                            <DetailItem
+                                label={t(
+                                    'billing.coupon_reports.more_rows.budget_held',
+                                )}
+                            >
+                                {c.budget_held.formatted}
+                            </DetailItem>
+                            <DetailItem
+                                label={t(
+                                    'billing.coupon_reports.more_rows.budget_left',
+                                )}
+                            >
+                                {c.budget_left.formatted}
+                            </DetailItem>
+                            {can.profit && report.profit && (
+                                <>
+                                    <DetailItem
+                                        label={t(
+                                            'billing.coupon_reports.figures.profit_before',
+                                        )}
+                                    >
+                                        {report.profit.before.formatted}
+                                    </DetailItem>
+                                    <DetailItem
+                                        label={t(
+                                            'billing.coupon_reports.figures.profit_after',
+                                        )}
+                                    >
+                                        {report.profit.after.formatted}
+                                    </DetailItem>
+                                    <DetailItem
+                                        label={t(
+                                            'billing.coupon_reports.more_rows.profit_lines',
+                                        )}
+                                    >
+                                        {report.profit.lines_costed} /{' '}
+                                        {report.profit.lines}
+                                    </DetailItem>
+                                </>
+                            )}
+                        </DetailList>
+                    </SectionCard>
+
+                    <SectionCard
+                        title={t('billing.coupon_reports.sections.coupons')}
+                    >
+                        {report.coupons.length === 0 ? (
+                            <Empty />
+                        ) : (
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-sm">
+                                    <thead className="text-muted-foreground text-left text-xs">
+                                        <tr>
+                                            <th className="py-2 pr-3 font-medium">
+                                                {t(
+                                                    'billing.package_coupons.column.code',
+                                                )}
+                                            </th>
+                                            <Th>
+                                                {t(
+                                                    'billing.coupon_reports.column.uses',
+                                                )}
+                                            </Th>
+                                            <Th>
+                                                {t(
+                                                    'billing.coupon_reports.column.discount',
+                                                )}
+                                            </Th>
+                                            <Th>
+                                                {t(
+                                                    'billing.coupon_reports.column.held',
+                                                )}
+                                            </Th>
+                                            <Th>
+                                                {t(
+                                                    'billing.coupon_reports.column.returned',
+                                                )}
+                                            </Th>
+                                            <Th>
+                                                {t(
+                                                    'billing.coupon_reports.column.budget',
+                                                )}
+                                            </Th>
                                         </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    )}
-                </SectionCard>
+                                    </thead>
+                                    <tbody className="divide-y">
+                                        {report.coupons.map((row) => (
+                                            <tr key={row.id}>
+                                                <td className="py-2 pr-3">
+                                                    <a
+                                                        href={CouponController.show.url(
+                                                            row.id,
+                                                        )}
+                                                        className="font-mono font-medium hover:underline"
+                                                    >
+                                                        {row.code}
+                                                    </a>
+                                                </td>
+                                                <Td>{row.uses}</Td>
+                                                <Td>
+                                                    {row.discount.formatted}
+                                                </Td>
+                                                <Td>{row.held.formatted}</Td>
+                                                <Td>{row.returned}</Td>
+                                                <Td>
+                                                    {row.budget?.formatted ??
+                                                        t(
+                                                            'billing.package_coupons.no_budget',
+                                                        )}
+                                                </Td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </SectionCard>
 
-                <div className="grid items-start gap-4 lg:grid-cols-2 lg:gap-6">
-                    {report.packages && (
+                    <div className="grid items-start gap-4 lg:grid-cols-2 lg:gap-6">
+                        {report.packages && (
+                            <Ranked
+                                title={t(
+                                    'billing.coupon_reports.sections.packages',
+                                )}
+                                rows={report.packages}
+                            />
+                        )}
+                        {report.kinds && (
+                            <Ranked
+                                title={t(
+                                    'billing.coupon_reports.sections.kinds',
+                                )}
+                                rows={report.kinds.map((row) => ({
+                                    ...row,
+                                    name: t(
+                                        `billing.package_coupons.purchase.${row.kind}`,
+                                    ),
+                                }))}
+                            />
+                        )}
+                        {report.products && (
+                            <Ranked
+                                title={t(
+                                    'billing.coupon_reports.sections.products',
+                                )}
+                                rows={report.products}
+                                pieces
+                            />
+                        )}
+                        {report.categories && (
+                            <Ranked
+                                title={t(
+                                    'billing.coupon_reports.sections.categories',
+                                )}
+                                rows={report.categories.map((row) => ({
+                                    ...row,
+                                    name:
+                                        row.name === ''
+                                            ? t(
+                                                  'billing.coupon_reports.uncategorised',
+                                              )
+                                            : row.name,
+                                }))}
+                                pieces
+                            />
+                        )}
                         <Ranked
                             title={t(
-                                'billing.coupon_reports.sections.packages',
+                                'billing.coupon_reports.sections.partners',
                             )}
-                            rows={report.packages}
+                            rows={report.partners}
                         />
-                    )}
-                    {report.kinds && (
-                        <Ranked
-                            title={t('billing.coupon_reports.sections.kinds')}
-                            rows={report.kinds.map((row) => ({
-                                ...row,
-                                name: t(
-                                    `billing.package_coupons.purchase.${row.kind}`,
-                                ),
-                            }))}
-                        />
-                    )}
-                    {report.products && (
-                        <Ranked
-                            title={t(
-                                'billing.coupon_reports.sections.products',
-                            )}
-                            rows={report.products}
-                            pieces
-                        />
-                    )}
-                    {report.categories && (
-                        <Ranked
-                            title={t(
-                                'billing.coupon_reports.sections.categories',
-                            )}
-                            rows={report.categories.map((row) => ({
-                                ...row,
-                                name:
-                                    row.name === ''
-                                        ? t(
-                                              'billing.coupon_reports.uncategorised',
-                                          )
-                                        : row.name,
-                            }))}
-                            pieces
-                        />
-                    )}
-                    <Ranked
-                        title={t('billing.coupon_reports.sections.partners')}
-                        rows={report.partners}
-                    />
-                </div>
+                    </div>
+                </SectionTabPanel>
             </PageContainer>
         </>
     );

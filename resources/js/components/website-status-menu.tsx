@@ -319,7 +319,7 @@ function MoveDialog({
                                 <button
                                     type="button"
                                     onClick={() => setNotes(true)}
-                                    className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm font-medium transition-colors duration-300"
+                                    className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm font-medium transition-colors"
                                 >
                                     <Plus
                                         aria-hidden="true"

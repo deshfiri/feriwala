@@ -226,7 +226,7 @@ export default function PeriodPicker({
                 <span className="truncate">{label}</span>
                 <ChevronDown
                     className={cn(
-                        'text-muted-foreground ms-auto size-4 transition-transform duration-200 sm:ms-0',
+                        'text-muted-foreground ms-auto size-4 transition-transform duration-[240ms] sm:ms-0',
                         open && 'rotate-180',
                     )}
                     aria-hidden

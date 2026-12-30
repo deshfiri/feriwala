@@ -169,7 +169,7 @@ export default function FileField({
                                         aria-label={`Uploading ${file.name}`}
                                     >
                                         <div
-                                            className="bg-brand h-full transition-[width] duration-200"
+                                            className="bg-brand h-full transition-[width] duration-[240ms]"
                                             style={{ width: `${progress}%` }}
                                         />
                                     </div>

@@ -14,7 +14,7 @@ import ListEmptyState from '@/components/data-table/list-empty-state';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import SectionTabs from '@/components/section-tabs';
+import SectionTabs, { SectionTabPanel } from '@/components/section-tabs';
 import StatCard, { StatCardGrid } from '@/components/stat-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -216,67 +216,71 @@ export default function SupplierWithdrawalsIndex({
                     onChange={choose}
                 />
 
-                {tab === 'methods' ? (
-                    <SupplierPayoutMethodsPanel {...payout} />
-                ) : (
-                    <DataTable
-                        searchPlaceholder={t('common.search.withdrawals')}
-                        searchHelp={t('supplier.search.own_withdrawals')}
-                        columns={columns}
-                        paginator={withdrawals}
-                        rowKey={(row) => row.id}
-                        caption={t('supplier.withdrawals.title')}
-                        onlyReload={RELOAD_PROPS}
-                        activeFilters={
-                            getFilter('status') !== undefined ? 1 : 0
-                        }
-                        filters={
-                            <Select
-                                value={getFilter('status') ?? ALL}
-                                onValueChange={(value) =>
-                                    setFilter(
-                                        'status',
-                                        value === ALL ? undefined : value,
-                                    )
-                                }
-                            >
-                                <SelectTrigger
-                                    size="sm"
-                                    className="w-44"
-                                    aria-label={t(
-                                        'supplier.withdrawals.status',
-                                    )}
+                <SectionTabPanel tab={tab} active={tab}>
+                    {tab === 'methods' ? (
+                        <SupplierPayoutMethodsPanel {...payout} />
+                    ) : (
+                        <DataTable
+                            searchPlaceholder={t('common.search.withdrawals')}
+                            searchHelp={t('supplier.search.own_withdrawals')}
+                            columns={columns}
+                            paginator={withdrawals}
+                            rowKey={(row) => row.id}
+                            caption={t('supplier.withdrawals.title')}
+                            onlyReload={RELOAD_PROPS}
+                            activeFilters={
+                                getFilter('status') !== undefined ? 1 : 0
+                            }
+                            filters={
+                                <Select
+                                    value={getFilter('status') ?? ALL}
+                                    onValueChange={(value) =>
+                                        setFilter(
+                                            'status',
+                                            value === ALL ? undefined : value,
+                                        )
+                                    }
                                 >
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value={ALL}>
-                                        {t(
-                                            'supplier.admin.suppliers.all_statuses',
+                                    <SelectTrigger
+                                        size="sm"
+                                        className="w-44"
+                                        aria-label={t(
+                                            'supplier.withdrawals.status',
                                         )}
-                                    </SelectItem>
-                                    {statuses.map((status) => (
-                                        <SelectItem
-                                            key={status.value}
-                                            value={status.value}
-                                        >
-                                            {status.label}
+                                    >
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value={ALL}>
+                                            {t(
+                                                'supplier.admin.suppliers.all_statuses',
+                                            )}
                                         </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        }
-                        emptyState={
-                            <ListEmptyState
-                                icon={Banknote}
-                                title={t('supplier.withdrawals.empty_title')}
-                                description={t(
-                                    'supplier.withdrawals.empty_description',
-                                )}
-                            />
-                        }
-                    />
-                )}
+                                        {statuses.map((status) => (
+                                            <SelectItem
+                                                key={status.value}
+                                                value={status.value}
+                                            >
+                                                {status.label}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            }
+                            emptyState={
+                                <ListEmptyState
+                                    icon={Banknote}
+                                    title={t(
+                                        'supplier.withdrawals.empty_title',
+                                    )}
+                                    description={t(
+                                        'supplier.withdrawals.empty_description',
+                                    )}
+                                />
+                            }
+                        />
+                    )}
+                </SectionTabPanel>
             </PageContainer>
         </>
     );

@@ -2,7 +2,6 @@ import { Head, Link } from '@inertiajs/react';
 import { LifeBuoy, Plus } from '@/components/icons';
 import DataTable from '@/components/data-table/data-table';
 import MoreFilters from '@/components/data-table/more-filters';
-import { TOOLBAR_SELECT } from '@/components/data-table/toolbar-select';
 import DateField from '@/components/forms/date-field';
 import NativeSelect from '@/components/forms/native-select';
 import PageContainer from '@/components/page-container';
@@ -18,7 +17,6 @@ import {
 import { Button } from '@/components/ui/button';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
-import { cn } from '@/lib/utils';
 import { useSupportPaths } from '@/lib/support-paths';
 import { index } from '@/routes/support';
 import type { Column, Paginator } from '@/types';
@@ -80,8 +78,6 @@ export default function SupportIndex({
             onChange={(event) =>
                 setFilter(key, event.target.value || undefined)
             }
-            // "All categories" needs a little more than the others.
-            className={cn(TOOLBAR_SELECT, key === 'category' && 'md:min-w-35')}
             data-test={`support-filter-${key}`}
         >
             <option value="">{all}</option>
@@ -230,7 +226,6 @@ export default function SupportIndex({
                             filters.to,
                         ].filter(Boolean).length
                     }
-                    inlineFilters
                     filters={
                         <>
                             <NativeSelect
@@ -243,7 +238,6 @@ export default function SupportIndex({
                                         event.target.value || undefined,
                                     )
                                 }
-                                className={TOOLBAR_SELECT}
                             >
                                 <option value="">
                                     {t('support.all_statuses')}

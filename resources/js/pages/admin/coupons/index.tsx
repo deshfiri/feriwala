@@ -26,7 +26,7 @@ import NativeSelect from '@/components/forms/native-select';
 import SearchSelect from '@/components/forms/search-select';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import SectionTabs from '@/components/section-tabs';
+import SectionTabs, { SectionTabPanel } from '@/components/section-tabs';
 import StatCard, { StatCardGrid } from '@/components/stat-card';
 import Notice from '@/components/notice';
 import ProfitProtectionPanel, {
@@ -440,118 +440,98 @@ export default function Coupons({
                                 CouponController.index.url({
                                     query: { module: key },
                                 }),
+                                {},
+                                { preserveScroll: true },
                             )
                         }
                     />
                 )}
 
-                {pricing.length > 0 && (
-                    <Notice
-                        tone="warning"
-                        title={t('billing.package_coupons.pricing.title')}
-                        data-test="coupon-pricing"
-                    >
-                        <ul className="space-y-0.5">
-                            {pricing.map((one) => (
-                                <li key={one.value}>
-                                    {t(
-                                        `billing.package_coupons.pricing.${one.problem}`,
-                                        { package: one.label },
-                                    )}
-                                </li>
-                            ))}
-                        </ul>
-                        <Link
-                            href={packagesIndex()}
-                            className="mt-1 inline-block font-medium underline underline-offset-4"
+                <SectionTabPanel
+                    tab={module}
+                    active={module}
+                    alone={modules.length < 2}
+                >
+                    {pricing.length > 0 && (
+                        <Notice
+                            tone="warning"
+                            title={t('billing.package_coupons.pricing.title')}
+                            data-test="coupon-pricing"
                         >
-                            {t('billing.package_coupons.pricing.fix')}
-                        </Link>
-                    </Notice>
-                )}
-
-                {protection !== null && (
-                    <ProfitProtectionPanel
-                        protection={protection}
-                        categories={choices.categories}
-                        canEdit={can.edit}
-                    />
-                )}
-
-                <StatCardGrid>
-                    <StatCard
-                        label={t('billing.package_coupons.figures.on')}
-                        value={figures.on}
-                        icon={TicketPercent}
-                        tone="success"
-                    />
-                    <StatCard
-                        label={t('billing.package_coupons.figures.uses')}
-                        value={figures.uses}
-                        icon={Repeat}
-                        tone="info"
-                    />
-                    <StatCard
-                        label={t('billing.package_coupons.figures.given')}
-                        value={figures.given.formatted}
-                        icon={Wallet}
-                        tone="brand"
-                    />
-                    <StatCard
-                        label={t('billing.package_coupons.figures.ended')}
-                        value={figures.ended}
-                        icon={CircleSlash}
-                        tone="neutral"
-                    />
-                </StatCardGrid>
-
-                <DataTable
-                    columns={columns}
-                    paginator={coupons}
-                    rowKey={(coupon) => coupon.id}
-                    caption={t('billing.package_coupons.title')}
-                    searchPlaceholder={t('common.search.coupons')}
-                    searchHelp={t('billing.package_coupons.search')}
-                    onlyReload={['coupons', 'filters', 'figures']}
-                    activeFilters={activeFilters}
-                    filters={
-                        <>
-                            <NativeSelect
-                                size="sm"
-                                aria-label={t(
-                                    'billing.package_coupons.column.status',
-                                )}
-                                value={filters.state ?? ''}
-                                onChange={(event) =>
-                                    setFilter(
-                                        'state',
-                                        event.target.value || undefined,
-                                    )
-                                }
-                                className="w-auto min-w-36"
-                            >
-                                <option value="">
-                                    {t('billing.package_coupons.all_states')}
-                                </option>
-                                {states.map((state) => (
-                                    <option
-                                        key={state.value}
-                                        value={state.value}
-                                    >
-                                        {state.label}
-                                    </option>
+                            <ul className="space-y-0.5">
+                                {pricing.map((one) => (
+                                    <li key={one.value}>
+                                        {t(
+                                            `billing.package_coupons.pricing.${one.problem}`,
+                                            { package: one.label },
+                                        )}
+                                    </li>
                                 ))}
-                            </NativeSelect>
-                            {module === 'package' && (
+                            </ul>
+                            <Link
+                                href={packagesIndex()}
+                                className="mt-1 inline-block font-medium underline underline-offset-4"
+                            >
+                                {t('billing.package_coupons.pricing.fix')}
+                            </Link>
+                        </Notice>
+                    )}
+
+                    {protection !== null && (
+                        <ProfitProtectionPanel
+                            protection={protection}
+                            categories={choices.categories}
+                            canEdit={can.edit}
+                        />
+                    )}
+
+                    <StatCardGrid>
+                        <StatCard
+                            label={t('billing.package_coupons.figures.on')}
+                            value={figures.on}
+                            icon={TicketPercent}
+                            tone="success"
+                        />
+                        <StatCard
+                            label={t('billing.package_coupons.figures.uses')}
+                            value={figures.uses}
+                            icon={Repeat}
+                            tone="info"
+                        />
+                        <StatCard
+                            label={t('billing.package_coupons.figures.given')}
+                            value={figures.given.formatted}
+                            icon={Wallet}
+                            tone="brand"
+                        />
+                        <StatCard
+                            label={t('billing.package_coupons.figures.ended')}
+                            value={figures.ended}
+                            icon={CircleSlash}
+                            tone="neutral"
+                        />
+                    </StatCardGrid>
+
+                    <DataTable
+                        columns={columns}
+                        paginator={coupons}
+                        rowKey={(coupon) => coupon.id}
+                        caption={t('billing.package_coupons.title')}
+                        searchPlaceholder={t('common.search.coupons')}
+                        searchHelp={t('billing.package_coupons.search')}
+                        onlyReload={['coupons', 'filters', 'figures']}
+                        activeFilters={activeFilters}
+                        filters={
+                            <>
                                 <NativeSelect
                                     size="sm"
                                     aria-label={t(
-                                        'billing.package_coupons.filter.package',
+                                        'billing.package_coupons.column.status',
                                     )}
-                                    value={filters.package ?? ''}
+                                    value={filters.state ?? ''}
                                     onChange={(event) =>
                                         setFilter(
-                                            'package',
+                                            'state',
                                             event.target.value || undefined,
                                         )
                                     }
@@ -559,127 +539,166 @@ export default function Coupons({
                                 >
                                     <option value="">
                                         {t(
-                                            'billing.package_coupons.filter.all_packages',
+                                            'billing.package_coupons.all_states',
                                         )}
                                     </option>
-                                    {choices.packages.map((option) => (
+                                    {states.map((state) => (
                                         <option
-                                            key={option.value}
-                                            value={option.value}
+                                            key={state.value}
+                                            value={state.value}
                                         >
-                                            {option.label}
+                                            {state.label}
                                         </option>
                                     ))}
                                 </NativeSelect>
-                            )}
-                            <div className="w-full md:w-56">
-                                <SearchSelect
-                                    id="coupon-partner-filter"
-                                    value={filters.partner ?? ''}
-                                    placeholder={t(
-                                        'billing.package_coupons.filter.all_partners',
-                                    )}
-                                    options={choices.partners.map(
-                                        (partner) => ({
-                                            id: partner.value,
-                                            label: partner.label,
-                                            note: partner.note ?? undefined,
-                                            words: partner.note
-                                                ? [partner.note]
-                                                : undefined,
-                                        }),
-                                    )}
-                                    onSelect={(option) =>
-                                        setFilter('partner', option.id)
-                                    }
-                                />
-                            </div>
-                            {/* Two days side by side, as wide as the
-                                partner filter beside them, not a line each. */}
-                            <div className="grid w-full grid-cols-2 gap-2 md:w-auto">
-                                <div className="min-w-0 md:w-44">
-                                    <DateField
+                                {module === 'package' && (
+                                    <NativeSelect
                                         size="sm"
                                         aria-label={t(
-                                            'billing.package_coupons.filter.from',
+                                            'billing.package_coupons.filter.package',
                                         )}
-                                        value={filters.from ?? ''}
-                                        placeholder={t(
-                                            'billing.package_coupons.filter.from',
-                                        )}
-                                        max={filters.to ?? undefined}
-                                        onChange={(value) =>
+                                        value={filters.package ?? ''}
+                                        onChange={(event) =>
                                             setFilter(
-                                                'from',
-                                                value || undefined,
+                                                'package',
+                                                event.target.value || undefined,
                                             )
                                         }
-                                    />
-                                </div>
-                                <div className="min-w-0 md:w-44">
-                                    <DateField
-                                        size="sm"
-                                        end
-                                        aria-label={t(
-                                            'billing.package_coupons.filter.to',
-                                        )}
-                                        value={filters.to ?? ''}
+                                        className="w-auto min-w-36"
+                                    >
+                                        <option value="">
+                                            {t(
+                                                'billing.package_coupons.filter.all_packages',
+                                            )}
+                                        </option>
+                                        {choices.packages.map((option) => (
+                                            <option
+                                                key={option.value}
+                                                value={option.value}
+                                            >
+                                                {option.label}
+                                            </option>
+                                        ))}
+                                    </NativeSelect>
+                                )}
+                                <div className="w-full md:w-40 md:max-w-52 md:grow">
+                                    <SearchSelect
+                                        id="coupon-partner-filter"
+                                        value={filters.partner ?? ''}
                                         placeholder={t(
-                                            'billing.package_coupons.filter.to',
+                                            'billing.package_coupons.filter.all_partners',
                                         )}
-                                        min={filters.from ?? undefined}
-                                        onChange={(value) =>
-                                            setFilter('to', value || undefined)
+                                        options={choices.partners.map(
+                                            (partner) => ({
+                                                id: partner.value,
+                                                label: partner.label,
+                                                note: partner.note ?? undefined,
+                                                words: partner.note
+                                                    ? [partner.note]
+                                                    : undefined,
+                                            }),
+                                        )}
+                                        onSelect={(option) =>
+                                            setFilter('partner', option.id)
                                         }
                                     />
                                 </div>
-                            </div>
-                        </>
-                    }
-                    renderCard={(coupon) => (
-                        <div className="space-y-2">
-                            <div className="flex items-center justify-between gap-2">
-                                <Link href={coupon.url}>
-                                    <strong className="font-mono">
-                                        {coupon.code}
-                                    </strong>
-                                </Link>
-                                {stateCell(coupon)}
-                            </div>
-                            <div className="text-sm">{valueCell(coupon)}</div>
-                            <div className="flex items-center justify-between gap-2 text-sm">
-                                {budgetCell(coupon)}
-                                {actionsCell(coupon)}
-                            </div>
-                        </div>
-                    )}
-                    emptyState={
-                        filtered ? (
-                            <EmptyState
-                                icon={TicketPercent}
-                                title={t('billing.package_coupons.no_match')}
-                                description={t('common.table.no_results')}
-                            />
-                        ) : (
-                            <EmptyState
-                                icon={TicketPercent}
-                                title={t('billing.package_coupons.empty')}
-                                action={
-                                    can.create ? (
-                                        <Button
-                                            onClick={() =>
-                                                drawer.show({ kind: 'new' })
+                                {/* Two days side by side, as wide as the
+                                partner filter beside them, not a line each. */}
+                                <div className="grid w-full grid-cols-2 gap-2 md:w-auto">
+                                    <div className="min-w-0 md:w-40">
+                                        <DateField
+                                            size="sm"
+                                            aria-label={t(
+                                                'billing.package_coupons.filter.from',
+                                            )}
+                                            value={filters.from ?? ''}
+                                            placeholder={t(
+                                                'billing.package_coupons.filter.from',
+                                            )}
+                                            max={filters.to ?? undefined}
+                                            onChange={(value) =>
+                                                setFilter(
+                                                    'from',
+                                                    value || undefined,
+                                                )
                                             }
-                                        >
-                                            <Plus aria-hidden="true" />
-                                            {t('billing.package_coupons.add')}
-                                        </Button>
-                                    ) : undefined
-                                }
-                            />
-                        )
-                    }
-                />
+                                        />
+                                    </div>
+                                    <div className="min-w-0 md:w-40">
+                                        <DateField
+                                            size="sm"
+                                            end
+                                            aria-label={t(
+                                                'billing.package_coupons.filter.to',
+                                            )}
+                                            value={filters.to ?? ''}
+                                            placeholder={t(
+                                                'billing.package_coupons.filter.to',
+                                            )}
+                                            min={filters.from ?? undefined}
+                                            onChange={(value) =>
+                                                setFilter(
+                                                    'to',
+                                                    value || undefined,
+                                                )
+                                            }
+                                        />
+                                    </div>
+                                </div>
+                            </>
+                        }
+                        renderCard={(coupon) => (
+                            <div className="space-y-2">
+                                <div className="flex items-center justify-between gap-2">
+                                    <Link href={coupon.url}>
+                                        <strong className="font-mono">
+                                            {coupon.code}
+                                        </strong>
+                                    </Link>
+                                    {stateCell(coupon)}
+                                </div>
+                                <div className="text-sm">
+                                    {valueCell(coupon)}
+                                </div>
+                                <div className="flex items-center justify-between gap-2 text-sm">
+                                    {budgetCell(coupon)}
+                                    {actionsCell(coupon)}
+                                </div>
+                            </div>
+                        )}
+                        emptyState={
+                            filtered ? (
+                                <EmptyState
+                                    icon={TicketPercent}
+                                    title={t(
+                                        'billing.package_coupons.no_match',
+                                    )}
+                                    description={t('common.table.no_results')}
+                                />
+                            ) : (
+                                <EmptyState
+                                    icon={TicketPercent}
+                                    title={t('billing.package_coupons.empty')}
+                                    action={
+                                        can.create ? (
+                                            <Button
+                                                onClick={() =>
+                                                    drawer.show({ kind: 'new' })
+                                                }
+                                            >
+                                                <Plus aria-hidden="true" />
+                                                {t(
+                                                    'billing.package_coupons.add',
+                                                )}
+                                            </Button>
+                                        ) : undefined
+                                    }
+                                />
+                            )
+                        }
+                    />
+                </SectionTabPanel>
             </PageContainer>
 
             {drawer.target !== null && (

@@ -1556,29 +1556,65 @@ body:has([data-slot='sheet-content'][data-full-phone][data-state='open'])
 
 /* === Polish: lists (start) === */
 @media (min-width: 48rem) {
-    /* Many filters get a row of their own: row 1 = search … actions. */
-    /* Pages hand over either the controls or one wrapper holding them. */
-    /* A page may keep them beside the search instead (data-inline), whose
-       search then gives up some width so the row fits. */
-    [data-slot='data-table-toolbar']:has(
-            [data-slot='data-table-filters'][data-inline]
-        )
-        [data-slot='data-table-search'] {
-        min-width: 9.5rem;
+    /* On one line they are one height: the search's 36px, plain menus and the
+       buttons that open one included. */
+    [data-slot='data-table-toolbar']
+        :is(select, [data-slot$='-trigger']):is(.h-8, .h-9) {
+        height: 2.25rem;
     }
 
-    /* A page may keep them beside the search instead (data-inline). */
-    [data-slot='data-table-toolbar']:has([data-slot='data-table-search'])
-        [data-slot='data-table-filters']:not([data-inline]):is(
-            :has(> :nth-child(3)),
-            :has(> :only-child > :nth-child(3))
-        ) {
+    /*
+     * A list's filters stand beside its search when all of them fit there with
+     * the search at its full width; else all of them stay together on the next
+     * line (owner, 2026-12-31: "do not make the search bar small", "if there is
+     * no proper space for everything then no need to put in the top"). They are
+     * one box for that, which moves as a whole. A page hands over the controls,
+     * or one row that holds them.
+     */
+    [data-slot='data-table-filters'] {
         display: flex;
-        flex-basis: 100%;
+        flex: 1 1 auto;
         flex-wrap: wrap;
         align-items: center;
         gap: 0.5rem;
-        order: 9;
+        min-width: 0;
+    }
+
+    [data-slot='data-table-filters'] > .flex-wrap:only-child {
+        display: contents;
+    }
+
+    /* The search is first to what room there is, and gives none of it up. */
+    [data-slot='data-table-controls']:has([data-slot='data-table-filters'])
+        [data-slot='data-table-search'] {
+        flex-grow: 1000;
+        min-width: 20rem;
+    }
+
+    /*
+     * A menu is never narrower than what it says, so that they fit wherever they
+     * can, and they share what is left of their line, up to 13rem each.
+     */
+    [data-slot='data-table-filters']
+        :is(
+            [data-slot='select-trigger'],
+            select.border-input:not([data-slot]),
+            div:has(> [data-slot='native-select'])
+        ) {
+        flex: 1 1 0;
+        width: auto;
+        min-width: auto;
+        max-width: 13rem;
+    }
+
+    [data-slot='data-table-filters'] select {
+        field-sizing: content;
+    }
+
+    [data-slot='data-table-filters'] [data-slot='native-select'] {
+        width: auto;
+        min-width: 100%;
+        max-width: 13rem;
     }
 }
 

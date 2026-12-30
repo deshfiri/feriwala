@@ -16,7 +16,7 @@ import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import PayoutMethodsPanel from '@/components/payout/payout-methods-panel';
 import type { PayoutPanelProps } from '@/components/payout/payout-methods-panel';
-import SectionTabs from '@/components/section-tabs';
+import SectionTabs, { SectionTabPanel } from '@/components/section-tabs';
 import StatCard, { StatCardGrid } from '@/components/stat-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -212,63 +212,65 @@ export default function AccountWithdrawalsIndex({
                     />
                 )}
 
-                {payout && tab === 'methods' ? (
-                    <PayoutMethodsPanel {...payout} />
-                ) : (
-                    <DataTable
-                        searchPlaceholder={t('common.search.withdrawals')}
-                        searchHelp={t('withdrawal.erp.search')}
-                        columns={columns}
-                        paginator={withdrawals}
-                        rowKey={(row) => row.id}
-                        caption={t('withdrawal.erp.title')}
-                        onlyReload={RELOAD_PROPS}
-                        activeFilters={
-                            getFilter('status') === undefined ? 0 : 1
-                        }
-                        filters={
-                            <Select
-                                value={getFilter('status') ?? ALL}
-                                onValueChange={(value) =>
-                                    setFilter(
-                                        'status',
-                                        value === ALL ? undefined : value,
-                                    )
-                                }
-                            >
-                                <SelectTrigger
-                                    size="sm"
-                                    className="w-44"
-                                    aria-label={t('withdrawal.erp.status')}
+                <SectionTabPanel tab={tab} active={tab} alone={!payout}>
+                    {payout && tab === 'methods' ? (
+                        <PayoutMethodsPanel {...payout} />
+                    ) : (
+                        <DataTable
+                            searchPlaceholder={t('common.search.withdrawals')}
+                            searchHelp={t('withdrawal.erp.search')}
+                            columns={columns}
+                            paginator={withdrawals}
+                            rowKey={(row) => row.id}
+                            caption={t('withdrawal.erp.title')}
+                            onlyReload={RELOAD_PROPS}
+                            activeFilters={
+                                getFilter('status') === undefined ? 0 : 1
+                            }
+                            filters={
+                                <Select
+                                    value={getFilter('status') ?? ALL}
+                                    onValueChange={(value) =>
+                                        setFilter(
+                                            'status',
+                                            value === ALL ? undefined : value,
+                                        )
+                                    }
                                 >
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value={ALL}>
-                                        {t('withdrawal.erp.all_statuses')}
-                                    </SelectItem>
-                                    {statuses.map((status) => (
-                                        <SelectItem
-                                            key={status.value}
-                                            value={status.value}
-                                        >
-                                            {status.label}
+                                    <SelectTrigger
+                                        size="sm"
+                                        className="w-44"
+                                        aria-label={t('withdrawal.erp.status')}
+                                    >
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value={ALL}>
+                                            {t('withdrawal.erp.all_statuses')}
                                         </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        }
-                        emptyState={
-                            <ListEmptyState
-                                icon={Banknote}
-                                title={t('withdrawal.erp.empty_title')}
-                                description={t(
-                                    'withdrawal.erp.empty_description',
-                                )}
-                            />
-                        }
-                    />
-                )}
+                                        {statuses.map((status) => (
+                                            <SelectItem
+                                                key={status.value}
+                                                value={status.value}
+                                            >
+                                                {status.label}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            }
+                            emptyState={
+                                <ListEmptyState
+                                    icon={Banknote}
+                                    title={t('withdrawal.erp.empty_title')}
+                                    description={t(
+                                        'withdrawal.erp.empty_description',
+                                    )}
+                                />
+                            }
+                        />
+                    )}
+                </SectionTabPanel>
             </PageContainer>
         </>
     );

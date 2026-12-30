@@ -898,13 +898,12 @@ export default function OrderEditorDialog({
                         onSubmit={(event) => void save(event)}
                         className="flex min-h-0 flex-1 flex-col max-sm:overflow-y-auto max-sm:overscroll-contain"
                     >
-                        <div className="px-4 sm:px-6">
-                            <SectionTabs
-                                items={tabs}
-                                active={tab}
-                                onChange={(key) => setTab(key as Tab)}
-                            />
-                        </div>
+                        <SectionTabs
+                            className="shrink-0 scroll-px-4 px-4 sm:scroll-px-6 sm:px-6"
+                            items={tabs}
+                            active={tab}
+                            onChange={(key) => setTab(key as Tab)}
+                        />
 
                         <div className="grid min-h-0 flex-1 overflow-y-auto max-sm:flex-none max-sm:overflow-visible lg:grid-cols-[minmax(0,1fr)_19rem] lg:overflow-hidden">
                             <div className="min-w-0 space-y-6 p-4 sm:p-6 lg:overflow-y-auto">
