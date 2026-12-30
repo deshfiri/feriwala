@@ -14,11 +14,11 @@ import DataTableCard, {
     RowCheckbox,
 } from '@/components/data-table/data-table-card';
 import DataTableFilters from '@/components/data-table/data-table-filters';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import TablePagination from '@/components/data-table/table-pagination';
 import { useCardMode } from '@/components/data-table/use-card-mode';
 import { useHiddenColumns } from '@/components/data-table/use-hidden-columns';
 import Traced from '@/components/skeleton/traced';
-import EmptyState from '@/components/states/empty-state';
 import ErrorState from '@/components/states/error-state';
 import PermissionDeniedState from '@/components/states/permission-denied-state';
 import { Button } from '@/components/ui/button';
@@ -192,6 +192,11 @@ export default function DataTable<T>({
      * the pages stay the list's own.
      */
     tilesOnly?: boolean;
+    /**
+     * What an empty list says. A `ListEmptyState`, so a search that found
+     * nothing says that and not "nothing yet"; an `EmptyState` only where the
+     * page itself says something else once the list is narrowed.
+     */
     emptyState?: ReactNode;
     onRetry?: () => void;
     /** Inertia partial-reload keys, so a filter change re-fetches only the table. */
@@ -300,15 +305,7 @@ export default function DataTable<T>({
         if (state === 'forbidden') return <PermissionDeniedState />;
         if (state === 'error') return <ErrorState onRetry={onRetry} />;
         if (rows.length === 0) {
-            return (
-                emptyState ?? (
-                    <EmptyState
-                        description={
-                            search ? t('common.table.no_results') : undefined
-                        }
-                    />
-                )
-            );
+            return emptyState ?? <ListEmptyState />;
         }
 
         if (tiled && renderTile) {

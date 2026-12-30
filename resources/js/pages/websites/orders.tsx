@@ -2,10 +2,10 @@ import { Head, Link } from '@inertiajs/react';
 import { Eye, ShoppingBag } from 'lucide-react';
 import CustomerHistoryButton from '@/components/customer-history/customer-history-button';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import MoneyAmount from '@/components/money-amount';
 import PartnerOrderQuickView from '@/components/orders/partner-order-quick-view';
 import PageHeader from '@/components/page-header';
-import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import WebsiteWorkspace from '@/components/website-workspace';
 import { Button } from '@/components/ui/button';
@@ -245,7 +245,7 @@ export default function WebsiteOrders({
                         </div>
                     )}
                     emptyState={
-                        <EmptyState
+                        <ListEmptyState
                             icon={ShoppingBag}
                             title={t('website.orders.empty')}
                             description={t('website.orders.empty_help')}

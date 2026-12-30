@@ -1,11 +1,11 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { CreditCard } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import MoneyAmount from '@/components/money-amount';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
@@ -236,7 +236,7 @@ export default function AdminPaymentsIndex({
                         </>
                     }
                     emptyState={
-                        <EmptyState
+                        <ListEmptyState
                             icon={CreditCard}
                             title={t('payments.empty_title')}
                             description={t('payments.empty_description')}

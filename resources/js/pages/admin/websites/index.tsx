@@ -10,11 +10,11 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import StatCard, { StatCardGrid } from '@/components/stat-card';
 import type { StatCardTone } from '@/components/stat-card';
-import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
@@ -275,7 +275,7 @@ export default function AdminWebsites({
                         </div>
                     }
                     emptyState={
-                        <EmptyState
+                        <ListEmptyState
                             icon={MonitorSmartphone}
                             title={t('website.admin.empty')}
                         />

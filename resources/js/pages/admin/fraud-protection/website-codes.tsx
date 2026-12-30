@@ -2,8 +2,8 @@ import { router } from '@inertiajs/react';
 import { MonitorSmartphone } from 'lucide-react';
 import { useState } from 'react';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import Notice from '@/components/notice';
-import EmptyState from '@/components/states/empty-state';
 import ToggleSwitch from '@/components/toggle-switch';
 import { useTranslation } from '@/hooks/use-translation';
 import { update } from '@/routes/admin/fraud-protection/websites';
@@ -96,7 +96,7 @@ export default function WebsiteCodes({
                     </div>
                 )}
                 emptyState={
-                    <EmptyState
+                    <ListEmptyState
                         icon={MonitorSmartphone}
                         title={t('fraud.websites.empty')}
                     />

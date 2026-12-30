@@ -18,6 +18,7 @@ import DateField from '@/components/forms/date-field';
 import StatCard, { StatCardGrid } from '@/components/stat-card';
 import ManagedSupplierController from '@/actions/App/Http/Controllers/Admin/ManagedSupplierController';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import EmptyState from '@/components/states/empty-state';
@@ -527,7 +528,7 @@ export default function AdminSuppliersIndex({
                             </>
                         }
                         emptyState={
-                            <EmptyState
+                            <ListEmptyState
                                 icon={Store}
                                 title={t(
                                     'supplier.admin.suppliers.empty_title',
