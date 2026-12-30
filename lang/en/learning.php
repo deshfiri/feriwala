@@ -2,11 +2,9 @@
 
 return [
     'title' => 'Learning Center',
-    'description' => 'Videos from Banij to help you run and grow your business.',
 
     'dashboard' => [
         'title' => 'Learning Center',
-        'description' => 'New videos to help you run your business.',
         'view_all' => 'View all',
         'empty' => 'New learning videos will appear here.',
         'error' => 'The Learning Center could not be loaded.',
@@ -34,9 +32,7 @@ return [
 
     'empty' => [
         'title' => 'No videos here yet',
-        'description' => 'New learning videos will appear here.',
         'filtered_title' => 'No videos match',
-        'filtered_description' => 'Try another search or filter.',
         'clear' => 'Clear filters',
     ],
     'error' => 'The videos could not be loaded. Please try again.',
@@ -71,13 +67,11 @@ return [
     'admin' => [
         'videos' => [
             'title' => 'Learning videos',
-            'description' => 'Videos partners and vendors see in their Learning Center.',
             'add' => 'Add video',
             'search' => 'Search by title',
             'all_statuses' => 'All statuses',
             'all_categories' => 'All categories',
             'empty' => 'No learning videos yet',
-            'empty_description' => 'Add the first video for your partners or vendors.',
             'all_audiences' => 'Everyone',
             'for' => 'For :audience',
             'columns' => [
@@ -131,28 +125,28 @@ return [
             'url_help' => [
                 'youtube' => 'A public or unlisted YouTube link, such as https://www.youtube.com/watch?v=…',
                 'vimeo' => 'A Vimeo link, such as https://vimeo.com/123456789.',
-                'bunny' => 'In Bunny Stream, open the video, choose Embed and copy the link inside the code: https://iframe.mediadelivery.net/embed/…',
+                'bunny' => 'In Bunny Stream, choose Embed and copy the link inside the code: https://iframe.mediadelivery.net/embed/…',
                 'cloudflare_stream' => 'The video\'s ID from Cloudflare Stream (32 letters and numbers), or its embed or watch link.',
-                'r2' => 'A public link (r2.dev or your own domain), or the file\'s link in the R2 bucket connected in Storage settings. That one is private: when you save, Banij moves the file to a hidden place in the bucket, and only partners and vendors signed in to Banij can play it.',
-                'url' => 'An https link to an MP4, WebM or MOV file, or an HLS playlist (.m3u8). For HLS, the site holding it must allow other sites to play it (CORS).',
+                'r2' => 'A public link, or the file\'s link in the R2 bucket from Storage settings. Saving makes a bucket file private: only signed-in partners and vendors can play it.',
+                'url' => 'An https link to an MP4, WebM or MOV file, or to an HLS playlist (.m3u8) that allows other sites (CORS).',
             ],
             'thumbnail' => 'Thumbnail',
-            'thumbnail_help' => 'Shown on the video card, 16:9, up to 5 MB. Leave empty to use the provider\'s own.',
+            'thumbnail_help' => '16:9, up to 5 MB. Empty uses the provider\'s own.',
             'remove_thumbnail' => 'Remove the uploaded thumbnail',
             'duration' => 'Duration',
-            'duration_help' => 'm:ss or h:mm:ss. Filled in from the provider where it can be.',
+            'duration_help' => 'm:ss or h:mm:ss',
             'keywords' => 'Search keywords',
-            'keywords_help' => 'Words people might search for, separated by commas.',
+            'keywords_help' => 'Separate with commas.',
             'priority' => 'Display priority',
             'priority_help' => 'Higher shows first. 0 is normal.',
             'published_at' => 'Publication date',
-            'published_at_help' => 'Leave empty to publish now. A time still to come schedules it.',
+            'published_at_help' => 'Empty publishes now. A later time schedules it.',
             'featured' => 'Featured video',
             'featured_help' => 'Shown large at the top of the Learning Center.',
             'dashboard' => 'Show on dashboard',
             'dashboard_help' => 'Can be one of the four on the Partner dashboard.',
             'notify' => 'Notify them',
-            'notify_help' => 'Tell everyone it is for, in the bell, when it goes live. Sent once.',
+            'notify_help' => 'Sent once to everyone it is for, when it goes live.',
             'notified' => 'They were told :when.',
             'audience' => 'Who it is for',
             'status' => 'Status',
@@ -190,7 +184,6 @@ return [
         ],
         'categories' => [
             'title' => 'Learning categories',
-            'description' => 'Group the Learning Center\'s videos. A category that is off hides its videos from everyone.',
             'add' => 'Add category',
             'edit_title' => 'Edit category',
             'create_title' => 'Add a category',
@@ -213,7 +206,7 @@ return [
         ],
         'analytics' => [
             'title' => 'Learning analytics',
-            'description' => 'How partners and vendors use the Learning Center. Views count playback started, not page visits.',
+            'description' => 'Views count playback started, not page visits.',
             'period' => 'Period',
             'periods' => [
                 '7' => 'Last 7 days',

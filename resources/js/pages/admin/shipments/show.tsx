@@ -342,7 +342,7 @@ export default function AdminShipmentShow({
                             {pendingAction &&
                                 t(`courier.admin.actions.${pendingAction}`)}
                         </DialogTitle>
-                        <DialogDescription>
+                        <DialogDescription className="sr-only">
                             {t('courier.admin.reason_description')}
                         </DialogDescription>
                     </DialogHeader>

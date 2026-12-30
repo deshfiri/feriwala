@@ -4252,3 +4252,14 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **The wholesale checkout says why.** It refused a bad code but showed nothing.
 - **A package coupon that ends before Pay is pressed stops the payment.** Activation, renewal and upgrade say that the total has changed and take no payment until the new total has been seen. Before, the full price was charged without a word. The mobile app does not send the total it showed, so it does not have this check yet.
 - **Choosing a District opens its Areas.** The list lies over the window instead of being cut off by it, and opens upwards where there is no room below. This is the shared search list, so every form that uses it gets the same.
+
+## D151 — A screen says what it needs in a few words (2026-12-30)
+
+**Asked for by the Project Owner on 2026-12-30:** a complete audit of the Admin, Partner and Vendor panels: "remove unnecessary helper texts", keep labels "short, clear, and meaningful", move what is needed once into a tooltip, and keep cards, text and boxes aligned. "Do not change any existing functionality."
+
+- **Text that only repeats its title is gone:** subtitles, "Optional.", what a button plainly does, and card titles that repeat the page's.
+- **A rule somebody needs once is behind an info mark** beside the title or label. It opens on hover, from the keyboard and on a tap, and screen readers hear it without opening it.
+- **What stays on the screen:** warnings, errors, costs, what cannot be undone, why something is refused, and what happens next.
+- **Side by side means level.** Choices share one height with their labels level, and a field's line of help is under its box, so boxes in a row start at the same height.
+- **"Email a setup link" and "Set a password now"** are the two choices wherever staff open a login: for a Partner, a Vendor or staff.
+- **Nothing else changes:** no rule, permission, validation or amount.

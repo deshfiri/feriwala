@@ -72,7 +72,7 @@ return [
         'name_placeholder' => 'Full name, exactly as on your ID',
         'email' => 'Email address',
         'mobile' => 'Mobile number',
-        'mobile_hint' => 'We send a verification code to this number.',
+        'mobile_hint' => 'We send a code to this number.',
         'password' => 'Password',
         'password_placeholder' => 'Password',
         'password_confirmation' => 'Confirm password',
@@ -113,7 +113,7 @@ return [
 
     'confirm' => [
         'title' => 'Confirm password',
-        'description' => 'This is a secure area of the application. Please confirm your password before continuing.',
+        'description' => 'Enter your password to continue.',
         'passkey' => 'Confirm with passkey',
         'passkey_loading' => 'Confirming...',
         'separator' => 'Or confirm with password',

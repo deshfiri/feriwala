@@ -81,7 +81,6 @@ export default function WalletShow({
             <PageContainer>
                 <PageHeader
                     title={t('wallet.title')}
-                    description={t('wallet.description')}
                     actions={
                         <>
                             <Button size="sm" asChild>

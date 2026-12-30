@@ -21,7 +21,7 @@ return [
         'encryption_none' => 'None',
         'username' => 'Username',
         'password' => 'Password',
-        'password_saved' => 'A password is saved. Leave empty to keep it.',
+        'password_saved' => 'Saved. Empty keeps it.',
         'from_address' => 'From address',
         'from_name' => 'From name',
         'save' => 'Save email settings',
@@ -36,7 +36,7 @@ return [
 
     'price' => [
         'title' => 'Website SMS price',
-        'description' => 'What one SMS costs a partner when their website texts its customers, per SMS part (160 characters in English, 70 in Bangla). Charged after the SMS is sent; when the partner\'s wallet is empty the SMS still goes, and the charge is taken from the next money that arrives. Email is free. ৳0 charges nothing.',
+        'description' => 'Charged to the partner per SMS part, after it is sent. With an empty wallet it still goes, and is charged from the next money that arrives. Email is free.',
         'label' => 'Price per SMS (৳)',
         'save' => 'Save price',
         'saved' => 'Website SMS price saved.',
@@ -47,7 +47,7 @@ return [
         'description' => 'Tell your customers where their order stands. Email is free.',
         'email' => 'Email notifications (free)',
         'sms' => 'SMS notifications (:price per SMS)',
-        'sms_terms' => 'Each SMS costs :price and is charged to your Banij wallet after it is sent. If your wallet has no money, your SMS still go out: the charges are taken together from the next money that comes in — a top-up, a profit or a sale.',
+        'sms_terms' => 'Each SMS costs :price from your Banij wallet. With an empty wallet it still goes out and is charged from the next money that comes in.',
         'events_label' => 'Send for',
         'save' => 'Save notification settings',
         'saved' => 'Notification settings saved.',

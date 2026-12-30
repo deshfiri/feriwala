@@ -86,7 +86,6 @@ export default function AdminAttributes({ attributes, can }: Props) {
             <PageContainer>
                 <PageHeader
                     title={t('catalog.attributes.title')}
-                    description={t('catalog.attributes.description')}
                     actions={
                         can.create ? (
                             <Button
@@ -105,11 +104,6 @@ export default function AdminAttributes({ attributes, can }: Props) {
                     <EmptyState
                         icon={SlidersHorizontal}
                         title={t('catalog.attributes.empty')}
-                        description={t(
-                            can.create
-                                ? 'catalog.attributes.empty_help'
-                                : 'catalog.attributes.empty_help_read_only',
-                        )}
                     />
                 ) : (
                     <ul className="bg-card divide-border divide-y rounded-xl border">
@@ -341,7 +335,7 @@ function NameDialog({
             <DialogContent className="sm:max-w-md">
                 <DialogHeader>
                     <DialogTitle>{title}</DialogTitle>
-                    <DialogDescription>
+                    <DialogDescription className="sr-only">
                         {t('catalog.attributes.description')}
                     </DialogDescription>
                 </DialogHeader>

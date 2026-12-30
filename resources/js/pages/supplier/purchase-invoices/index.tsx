@@ -88,10 +88,7 @@ export default function SupplierPurchaseInvoicesIndex({
             <Head title={t('supplier.purchase_invoices.title')} />
 
             <PageContainer>
-                <PageHeader
-                    title={t('supplier.purchase_invoices.title')}
-                    description={t('supplier.purchase_invoices.description')}
-                />
+                <PageHeader title={t('supplier.purchase_invoices.title')} />
 
                 <DataTable
                     searchPlaceholder={t('common.search.invoices')}
@@ -105,9 +102,6 @@ export default function SupplierPurchaseInvoicesIndex({
                         <ListEmptyState
                             icon={ReceiptText}
                             title={t('supplier.purchase_invoices.empty_title')}
-                            description={t(
-                                'supplier.purchase_invoices.empty_description',
-                            )}
                         />
                     }
                 />

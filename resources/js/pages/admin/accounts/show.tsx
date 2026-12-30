@@ -883,7 +883,6 @@ export default function AdminAccountShow({
 
                     <SectionCard
                         title={t('account.detail.verification')}
-                        description={t('account.detail.verification_help')}
                         contentClassName="p-0"
                     >
                         {kycRounds.length === 0 ? (
@@ -1266,7 +1265,7 @@ export default function AdminAccountShow({
                     </SectionCard>
                     <SectionCard
                         title={t('security.lock.title')}
-                        description={t('security.lock.description')}
+                        info={t('security.lock.description')}
                         contentClassName="p-0"
                     >
                         <ul className="divide-border divide-y text-sm">

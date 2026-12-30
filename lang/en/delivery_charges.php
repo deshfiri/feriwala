@@ -4,19 +4,16 @@ return [
     'rates' => [
         'inside_dhaka' => [
             'title' => 'Inside Dhaka',
-            'description' => 'Customer orders delivered to an area in the Inside Dhaka zone.',
         ],
         'sub_dhaka' => [
             'title' => 'Sub-Dhaka',
-            'description' => 'Customer orders delivered to an area in the Sub-Dhaka zone.',
         ],
         'outside_dhaka' => [
             'title' => 'Outside Dhaka',
-            'description' => 'Customer orders delivered to an area in the Outside Dhaka zone.',
         ],
         'wholesale' => [
             'title' => 'Wholesale purchases',
-            'description' => 'A partner buying products for themselves from the ERP. One charge per order.',
+            'description' => 'For a partner buying for themselves. Charged once per order.',
         ],
     ],
 
@@ -31,9 +28,8 @@ return [
 
     'form' => [
         'amount' => 'Delivery charge per order',
-        'amount_help' => 'In Taka. Enter 0 for free delivery.',
+        'amount_help' => 'In Taka. 0 is free delivery.',
         'note' => 'Note',
-        'note_help' => 'Optional. Recorded in the audit log.',
         'save' => 'Save',
     ],
 

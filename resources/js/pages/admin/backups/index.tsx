@@ -131,7 +131,6 @@ export default function Backups({
             <PageContainer>
                 <PageHeader
                     title={t('backups.title')}
-                    description={t('backups.description')}
                     actions={
                         can.manage &&
                         ready && (
@@ -199,7 +198,7 @@ export default function Backups({
 
                 <EditCard
                     title={t('backups.where.title')}
-                    description={t('backups.where.hint')}
+                    info={t('backups.where.hint')}
                     canEdit={can.manage}
                     badge={
                         settings.is_configured && (

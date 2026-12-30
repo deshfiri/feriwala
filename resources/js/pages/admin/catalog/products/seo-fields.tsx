@@ -30,7 +30,7 @@ export default function SeoFields({ product, media, preview, errors }: Props) {
     return (
         <SectionCard
             title={t('catalog.seo.title')}
-            description={t('catalog.seo.description')}
+            info={t('catalog.seo.description')}
         >
             <div className="space-y-6">
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -85,7 +85,7 @@ export default function SeoFields({ product, media, preview, errors }: Props) {
 
                     <FormField
                         label={t('catalog.seo.mpn')}
-                        hint={t('catalog.seo.mpn_help')}
+                        info={t('catalog.seo.mpn_help')}
                         error={errors.mpn}
                     >
                         {(field) => (

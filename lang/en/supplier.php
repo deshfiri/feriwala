@@ -108,7 +108,7 @@ return [
 
     'verification' => [
         'title' => 'Verify your contact details',
-        'description' => 'Both your email and your mobile number must be verified before you can submit KYC.',
+        'description' => 'Verify both before you submit KYC.',
         'email' => 'Email address',
         'mobile' => 'Mobile number',
         'verified' => 'Verified',
@@ -124,7 +124,6 @@ return [
 
     'dashboard' => [
         'title' => 'Vendor dashboard',
-        'subtitle' => 'Here is how your business is doing.',
         'subtitle_pending' => 'Here is where your application stands.',
         'sales' => [
             'title' => 'Your sales',
@@ -157,9 +156,9 @@ return [
         ],
         'charts' => [
             'title' => 'Orders and earnings',
-            'by_day' => 'Given to you and earned, by day.',
-            'by_week' => 'Given to you and earned, by week.',
-            'by_month' => 'Given to you and earned, by month.',
+            'by_day' => 'By day',
+            'by_week' => 'By week',
+            'by_month' => 'By month',
             'given' => 'Given to you',
             'earned' => 'Earned',
             'orders' => 'Orders',
@@ -174,7 +173,7 @@ return [
             ],
         ],
         'lists' => [
-            'best_sellers_basis' => 'Units given to you in this period',
+            'best_sellers_basis' => 'By units given to you',
             'recent_orders' => 'Recent orders',
             'transactions' => 'Recent transactions',
         ],
@@ -255,11 +254,9 @@ return [
 
     'listings' => [
         'title' => 'Product listing requests',
-        'description' => 'Propose products for the catalogue. Nothing is published until our team approves it.',
         'new' => 'New listing request',
         'edit' => 'Edit listing',
         'empty_title' => 'No listing requests yet',
-        'empty_description' => 'Create a request to propose a product.',
         'reference' => 'Reference',
         'product_name' => 'Product name',
         'description_field' => 'Description',
@@ -288,7 +285,7 @@ return [
         'history' => 'Review history',
         'reviewer_note' => 'Reviewer note',
         'locked' => 'This request is being reviewed and cannot be changed.',
-        'proposal_notice' => 'A listing request is only a proposal. It never publishes a product by itself.',
+        'proposal_notice' => 'A proposal only. It does not publish the product.',
         'columns' => [
             'reference' => 'Reference',
             'product' => 'Product',
@@ -301,14 +298,12 @@ return [
     'listing_lots' => [
         'submit_whole_batch' => 'This product is part of a batch. Submit the whole batch instead.',
         'title' => 'Listing batches',
-        'description' => 'Draft several products together and submit them for review in one go.',
         'new' => 'New batch',
         'create_title' => 'Start a new batch',
-        'create_description' => 'Give it a name you will recognise later, or leave it blank.',
+        'create_description' => 'The name is optional.',
         'batch_title' => 'Batch title (optional)',
         'start' => 'Start batch',
         'empty_title' => 'No batches yet',
-        'empty_description' => 'Start a batch to propose several products at once.',
         'reference' => 'Reference',
         'items' => 'Products',
         'open' => 'Open',
@@ -323,7 +318,7 @@ return [
         ],
         'workspace' => [
             'title' => 'Listing batch',
-            'draft_notice' => 'Add every product you want reviewed together, then submit them all at once. Nothing is sent to our team until you submit the whole batch.',
+            'draft_notice' => 'Nothing is sent until you submit the whole batch.',
             'add_entry' => 'Add a product',
             'entry_title' => 'Product entry',
             'new_entry' => 'New product',
@@ -341,7 +336,7 @@ return [
             'on_demand' => 'On demand',
             'pre_order' => 'Pre-order',
             'fulfilment_capacity' => 'Fulfilment capacity',
-            'fulfilment_capacity_help' => 'Leave blank for no fixed limit.',
+            'fulfilment_capacity_help' => 'Blank is no limit.',
             'expected_availability_at' => 'Expected availability date',
         ],
         'media' => [
@@ -361,11 +356,8 @@ return [
         'title' => 'My Products',
         'description' => 'Every product you supply, from approved listings and from products Banij assigned to you.',
         'empty_title' => 'No products yet',
-        'empty_description' => 'Products from your approved listings, and products Banij assigns to you, appear here.',
         'rates_title' => 'Base prices',
-        'rates_description' => 'Your Vendor Base Price for each product: what you are paid per unit.',
         'rate' => 'Vendor Base Price',
-        'rate_help' => 'What you are paid for one unit, before any later adjustments.',
         'bpc' => 'BPC',
         'variant' => 'Variation',
         'supply_mode' => 'Supply mode',
@@ -394,7 +386,7 @@ return [
         'request_available_confirm' => 'Banij will review your request and tell you when this product can take orders again.',
         'availability_requested' => 'Waiting for Banij',
         'availability_requested_help' => 'You asked Banij to make this product available again. Staff will approve or refuse it.',
-        'unavailable_help' => 'This product takes no new orders or stock. Ask Banij to make it available again.',
+        'unavailable_help' => 'No new orders or stock. Ask Banij to make it available again.',
         'unavailable_no_stock' => 'This product is unavailable, so it takes no new stock. Ask Banij to make it available again first.',
         'made_unavailable' => 'This product is marked unavailable. No new order will come to it.',
         'change_price' => 'Change price',
@@ -409,7 +401,6 @@ return [
 
     'stock' => [
         'title' => 'Stock & availability',
-        'description' => 'How many units you hold of each product. Open a product to change its stock.',
         'open_product' => 'Open product',
         'quantity' => 'Stock you hold',
         'note' => 'Note',
@@ -417,7 +408,7 @@ return [
         'submit' => 'Save stock',
         'recent' => 'Recent updates',
         'empty_title' => 'No approved offers yet',
-        'empty_description' => 'Availability can be managed once a listing item is approved.',
+        'empty_description' => 'Available once a listing is approved.',
         'saved' => 'Your stock is saved.',
         'held_help' => ':count units are held for Banij\'s orders, so your stock cannot be less than that.',
         'figures' => [
@@ -430,9 +421,7 @@ return [
 
     'allocations' => [
         'title' => 'Allocated orders',
-        'description' => 'Order lines allocated to your approved products.',
         'empty_title' => 'No allocations yet',
-        'empty_description' => 'Order lines allocated to your offers appear here.',
         'product' => 'Product',
         'quantity' => 'Quantity',
         'rate' => 'Your rate',
@@ -444,9 +433,8 @@ return [
 
     'payables' => [
         'title' => 'Payables',
-        'description' => 'What Banij pays you for the goods you supply. You are paid into your wallet as soon as Banij approves the goods.',
+        'description' => 'Paid into your wallet as soon as Banij approves the goods.',
         'empty_title' => 'No payables yet',
-        'empty_description' => 'A payable appears once an order line is allocated to you.',
         'product' => 'Product',
         'amount' => 'Amount',
         'gross_amount' => 'Gross amount',
@@ -492,9 +480,7 @@ return [
 
     'fulfilment' => [
         'title' => 'Fulfilment',
-        'description' => 'Orders Banij gave you to supply. Accept them, prepare them and hand them over to Banij.',
         'empty_title' => 'No orders to supply yet',
-        'empty_description' => 'An order appears here when Banij gives you one to supply.',
         'product' => 'Product',
         'quantity' => 'Quantity',
         'supply_mode' => 'Supply mode',
@@ -502,7 +488,6 @@ return [
         'confirm_by' => 'Confirm by :date',
         'confirm_by_header' => 'Confirm by',
         'expected_ready_at' => 'Your expected ready date',
-        'expected_ready_at_help' => 'Only asked when the offer does not already fix a lead time or availability date.',
         'failed_reason' => 'Failed: :reason',
         'cancelled_reason' => 'Declined: :reason',
         'withdrawn_reason' => 'Cancelled: :reason',
@@ -538,10 +523,7 @@ return [
 
     'purchase_invoices' => [
         'title' => 'Purchase invoices',
-        'description' => 'An invoice for every payment Banij made you for goods. Print it or keep it as a PDF.',
         'empty_title' => 'No purchase invoices yet',
-        'empty_description' => 'An invoice appears here as soon as Banij pays you for approved goods.',
-        'staff_description' => 'An invoice for every payment Banij made a vendor for goods.',
         'columns' => [
             'number' => 'Invoice',
             'supplier' => 'Vendor',
@@ -576,7 +558,7 @@ return [
         'title' => 'Wallet',
         'description' => 'What has settled into your wallet, and what you can withdraw right now.',
         'no_wallet_title' => 'No wallet yet',
-        'no_wallet_description' => 'A wallet opens the first time a payable settles.',
+        'no_wallet_description' => 'It opens with your first settled payable.',
         'total' => 'Total balance',
         'usable' => 'Available balance',
         'usable_help' => 'For fees and charges',
@@ -608,9 +590,7 @@ return [
 
     'transactions' => [
         'title' => 'Transaction history',
-        'description' => 'Every posting to your wallet, immutable once made.',
         'empty_title' => 'No transactions yet',
-        'empty_description' => 'Postings appear here once a payable settles or a withdrawal moves money.',
         'type' => 'Type',
         'amount' => 'Amount',
         'balance_after' => 'Balance after',
@@ -622,9 +602,9 @@ return [
 
     'payout_methods' => [
         'title' => 'Payout methods',
-        'description' => 'Where your withdrawals are paid. Only the last four digits are ever shown again after saving.',
+        'description' => 'Only the last four digits show after saving.',
         'empty_title' => 'No payout method yet',
-        'empty_description' => 'Add a bank account, bKash or Nagad number before requesting a withdrawal.',
+        'empty_description' => 'Add a bank account, bKash or Nagad number to withdraw.',
         'add' => 'Add payout method',
         'edit' => 'Edit',
         'archive' => 'Archive',
@@ -638,7 +618,6 @@ return [
         'verified' => 'Verified',
         'not_verified' => 'Not yet verified',
         'current_password' => 'Current password',
-        'current_password_help' => 'Confirms this change is really you.',
         'save' => 'Save payout method',
         'created' => 'Payout method saved.',
         'updated' => 'Payout method updated.',
@@ -660,9 +639,8 @@ return [
 
     'withdrawals' => [
         'title' => 'Withdrawals',
-        'description' => 'Requests to withdraw from your available balance.',
         'empty_title' => 'No withdrawals yet',
-        'empty_description' => 'Request a withdrawal from your wallet once you have a payout method saved.',
+        'empty_description' => 'Save a payout method, then request one.',
         'request' => 'Request withdrawal',
         'figures' => [
             'withdrawable' => 'Withdrawable balance',
@@ -695,7 +673,6 @@ return [
         'title' => 'Notifications',
         'mark_read' => 'Mark all as read',
         'empty_title' => 'You are up to date',
-        'empty_description' => 'Updates about your application and listings appear here.',
     ],
 
     'profile' => [
@@ -716,16 +693,13 @@ return [
     'admin' => [
         'suppliers' => [
             'reference' => 'Vendor ID',
-            'decision_help' => 'Approve the KYC, ask for corrections, or reject the application. Each decision is recorded.',
             'no_products_access' => 'You do not have access to this vendor\'s products.',
             'title' => 'Vendor applications',
-            'description' => 'Review Vendor applications, KYC evidence and account status.',
             'search_placeholder' => 'Search by business, email or mobile',
             'all_statuses' => 'All statuses',
             'submitted_from' => 'Submitted from',
             'submitted_to' => 'Submitted to',
             'empty_title' => 'No Vendors match',
-            'empty_description' => 'Vendors appear here once they register.',
             'columns' => [
                 'business' => 'Business',
                 'contact' => 'Contact',
@@ -755,9 +729,7 @@ return [
         ],
         'listings' => [
             'title' => 'Vendor listing requests',
-            'description' => 'Review what Vendors propose. Nothing reaches the catalogue until you connect it.',
             'empty_title' => 'No listing requests',
-            'empty_description' => 'Submitted requests appear here.',
             'columns' => [
                 'reference' => 'Reference',
                 'product' => 'Product',
@@ -783,7 +755,7 @@ return [
             'platform_rate' => 'Platform rate (BDT)',
             'supplier_base_price' => 'Vendor Base Price (leave blank to accept the proposed price)',
             'approved_quantity' => 'Approved availability (optional)',
-            'approved_quantity_hint' => 'Leave blank to open at the :quantity the Vendor offered.',
+            'approved_quantity_hint' => 'Blank uses the Vendor\'s :quantity.',
             'variant_id' => 'Existing variant ID (optional)',
             'wholesale' => 'Wholesale',
             'partner_selling' => 'Partner Selling',
@@ -791,13 +763,11 @@ return [
             'record_decision' => 'Record decision',
             'request_correction' => 'Request correction of the whole listing',
             'feedback' => 'What should the Vendor fix?',
-            'cannot_decide' => 'You may review this listing but setting a Platform Rate needs pricing access.',
+            'cannot_decide' => 'Setting a Platform Rate needs pricing access.',
         ],
         'listing_lots' => [
             'title' => 'Vendor listing batches',
-            'description' => 'Review a Vendor\'s whole batch. Each product entry is still decided on its own.',
             'empty_title' => 'No batches',
-            'empty_description' => 'Submitted batches appear here.',
             'columns' => [
                 'reference' => 'Reference',
                 'title' => 'Title',
@@ -820,9 +790,7 @@ return [
         ],
         'offers' => [
             'title' => 'Vendor offers',
-            'description' => 'Each Vendor keeps its own rate, availability and status on a product.',
             'empty_title' => 'No offers',
-            'empty_description' => 'Offers appear when a listing item is approved.',
             'columns' => [
                 'supplier' => 'Vendor',
                 'product' => 'Product',
@@ -834,7 +802,7 @@ return [
             'preferred' => 'Preferred',
             'availability' => [
                 'title' => 'Asks to be available again',
-                'help' => 'The vendor marked this product unavailable and on :date asked Banij to make it available again.',
+                'help' => 'Marked unavailable by the vendor. Asked for again on :date.',
                 'requested' => 'Asks to be available',
                 'approve' => 'Make available',
                 'refuse' => 'Keep unavailable',
@@ -874,12 +842,10 @@ return [
         ],
         'allocations' => [
             'title' => 'Vendor allocations',
-            'description' => 'Every order line allocated to a Vendor offer, with its rates and margin.',
             'search_placeholder' => 'Search',
             'supplier_filter' => 'Vendor',
             'order_filter' => 'Order reference',
             'empty_title' => 'No allocations',
-            'empty_description' => 'Order lines allocated to a Vendor offer appear here.',
             'columns' => [
                 'product' => 'Product',
                 'supplier' => 'Vendor',
@@ -888,9 +854,9 @@ return [
         ],
         'stock_orders' => [
             'title' => 'Stock orders',
-            'description' => 'Stock Banij orders from vendors for its own warehouse. Approved units go into the warehouse and the vendor is paid for them at once.',
+            'description' => 'Approved units go into Banij\'s warehouse and the vendor is paid at once.',
             'empty_title' => 'No stock orders yet',
-            'empty_description' => 'Order stock from a vendor on its product page under Offers.',
+            'empty_description' => 'Order from a vendor\'s product page, under Offers.',
             'order_stock' => 'Order stock',
             'order_help' => 'Ask this vendor for units for a Banij warehouse. Ready stock is held for the order at once.',
             'quantity' => 'Units',
@@ -923,9 +889,7 @@ return [
 
         'payables' => [
             'title' => 'Vendor payables',
-            'description' => 'What Banij owes each Vendor for allocated order lines.',
             'empty_title' => 'No payables',
-            'empty_description' => 'A payable appears once an order line is allocated to a Vendor.',
             'columns' => [
                 'reference' => 'Reference',
                 'supplier' => 'Vendor',
@@ -950,7 +914,7 @@ return [
             ],
             'claim' => [
                 'title' => 'Claim back',
-                'help' => 'Take units back off this paid payable, for example goods found faulty. What the vendor was paid for them, after the Platform fee, comes out of their wallet; what the wallet does not hold is taken from their next earnings.',
+                'help' => 'What the vendor was paid for these units, after the Platform fee, comes out of their wallet, then their next earnings.',
                 'quantity' => 'Units',
                 'reason' => 'Reason',
                 'save' => 'Claim back',
@@ -974,9 +938,7 @@ return [
 
         'wallets' => [
             'title' => 'Vendor wallets',
-            'description' => 'Every Vendor\'s wallet balance and ledger, read-only.',
             'empty_title' => 'No wallets yet',
-            'empty_description' => 'A wallet opens the first time a Vendor payable settles.',
             'columns' => [
                 'supplier' => 'Vendor',
                 'currency' => 'Currency',
@@ -999,9 +961,7 @@ return [
 
         'withdrawals' => [
             'title' => 'Vendor withdrawals',
-            'description' => 'Requests to withdraw from a Vendor\'s wallet, and their decisions.',
             'empty_title' => 'No withdrawals',
-            'empty_description' => 'A withdrawal appears once a Vendor requests one.',
             'columns' => [
                 'reference' => 'Reference',
                 'supplier' => 'Vendor',
@@ -1083,7 +1043,6 @@ return [
         'all_suppliers' => 'All vendors',
         'drafts' => 'Drafts',
         'no_drafts' => 'No drafts',
-        'no_drafts_help' => 'A registration saved as a draft appears here to finish later.',
         'untitled_draft' => 'Untitled draft',
         'continue_draft' => 'Continue',
         'delete_draft' => 'Delete draft',
@@ -1105,7 +1064,6 @@ return [
     'onboarding' => [
         'add_supplier' => 'Add Vendor',
         'create_title' => 'Add Vendor',
-        'create_description' => 'Vendors cannot register themselves. Enter their details, set how they will sign in, and create the account. It starts pending contact verification.',
         'create' => 'Create Vendor account',
         'save_draft' => 'Save as draft',
         'draft_saved' => 'Draft saved. You can finish it later from the Vendor list.',
@@ -1147,12 +1105,9 @@ return [
             'national_id' => 'National ID',
             'passport' => 'Passport',
         ],
-        'credentials_help' => 'The Vendor signs in with their email address or mobile number. Passwords are never emailed or texted.',
         'password_modes' => [
-            'set' => 'Set the password now',
-            'set_help' => 'Type one or generate one, and hand it over in person.',
-            'link' => 'Let the Vendor set it',
-            'link_help' => 'We email a secure, expiring link to set their own password.',
+            'set' => 'Set a password now',
+            'link' => 'Email a setup link',
         ],
         'generate_password' => 'Generate a strong password',
         'show_password' => 'Show',
@@ -1162,7 +1117,7 @@ return [
         'must_change_password' => 'Ask the Vendor to change it at first sign-in',
         'password_never_sent' => 'Note the password before you create the account. It is never shown again, emailed or texted.',
         'login_with' => 'Sign-in: the email address or the mobile number above.',
-        'starts_as' => 'The account starts as "Pending contact verification". It becomes active only after contact verification, KYC verification and approval.',
+        'starts_as' => 'Active after contact verification, KYC and approval.',
         'edit' => 'Edit details',
         'edit_title' => 'Edit Vendor details',
         'edit_help' => 'A new mobile number has to be verified again. Every change is recorded with your reason.',
@@ -1194,7 +1149,7 @@ return [
 
     'kyc_preview' => [
         'title' => 'KYC this Vendor will be asked for',
-        'description' => 'Follows the business type and country you choose. Change what is asked under Admin → Verification requirements.',
+        'description' => 'Follows the business type and country. Change it under Admin → Verification requirements.',
         'by_rule' => 'Chosen by a business-type or country rule',
         'by_default' => 'Default Vendor KYC',
         'none' => 'No requirement set applies yet: the Vendor gets the older document list. Make a requirement set the Vendor default under Admin → Verification requirements.',
@@ -1202,16 +1157,14 @@ return [
         'any' => 'Any one of these.',
         'min' => 'At least :count of these.',
         'all' => 'Each document below, as marked.',
-        'next_steps' => 'After the account is created: verify the mobile and email, upload or review documents, then approve, all from the Vendor\'s page.',
     ],
 
     'complete' => [
         'action' => 'Complete & activate',
         'title' => 'Complete this Vendor and activate it',
         'description' => 'Confirms the email and mobile, approves KYC and activates the Vendor in one step.',
-        'what_happens' => 'Each step is recorded against your name with the reason below. Documents already given must be verified first; a Vendor who gave none is approved on your decision.',
+        'what_happens' => 'Recorded with your name and reason. Documents already given must be verified first; with none, approving is your decision.',
         'reason' => 'Why this Vendor is being completed by hand',
-        'reason_help' => 'Kept in the Vendor history and the audit log. Required.',
         'submit' => 'Complete & activate',
         'done' => 'Vendor completed and activated.',
         'refused' => [

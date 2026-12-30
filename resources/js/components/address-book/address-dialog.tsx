@@ -64,7 +64,7 @@ export default function AddressDialog({
                             ? t('address.actions.edit')
                             : t('address.actions.add')}
                     </DialogTitle>
-                    <DialogDescription>
+                    <DialogDescription className="sr-only">
                         {t('address.form_description')}
                     </DialogDescription>
                 </DialogHeader>
@@ -104,7 +104,7 @@ export default function AddressDialog({
                                 </div>
 
                                 <div className="grid gap-4 sm:grid-cols-2">
-                                    <div className="grid gap-2">
+                                    <div className="grid content-start gap-2">
                                         <Label htmlFor="address-contact-name">
                                             {t('address.fields.contact_name')}
                                         </Label>
@@ -120,7 +120,7 @@ export default function AddressDialog({
                                         />
                                     </div>
 
-                                    <div className="grid gap-2">
+                                    <div className="grid content-start gap-2">
                                         <Label htmlFor="address-contact-mobile">
                                             {t('address.fields.contact_mobile')}
                                         </Label>

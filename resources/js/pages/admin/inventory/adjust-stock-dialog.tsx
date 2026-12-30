@@ -76,7 +76,7 @@ export default function AdjustStockDialog({
                     <DialogTitle>
                         {t('inventory.adjustments.title')}
                     </DialogTitle>
-                    <DialogDescription>
+                    <DialogDescription className="sr-only">
                         {t('inventory.adjustments.description')}
                     </DialogDescription>
                 </DialogHeader>

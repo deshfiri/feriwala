@@ -2,7 +2,6 @@
 
 return [
     'title' => 'SMS & Email',
-    'description' => 'Text messages and email: whether they go out, through which SMS provider and mail server, and what a website SMS costs.',
     'nav' => 'SMS & Email',
 
     'saved' => 'SMS settings saved.',
@@ -10,9 +9,8 @@ return [
 
     'switch' => [
         'title' => 'Sending',
-        'description' => 'With this off, no text message is sent at all.',
         'enabled' => 'Send text messages',
-        'disabled_notice' => 'SMS is switched off. Messages are recorded as suppressed rather than queued.',
+        'disabled_notice' => 'SMS is switched off. Messages are not sent.',
         'unavailable_notice' => 'The selected provider is not set up yet, so nothing can be sent.',
     ],
 
@@ -47,7 +45,7 @@ return [
     'credentials' => [
         'set' => 'Saved',
         'missing' => 'Not set',
-        'blank_help' => 'Stored encrypted. Leave a field blank to keep the stored value.',
+        'blank_help' => 'Blank keeps the saved value.',
         'submit' => 'Save credentials',
         'fields' => [
             'base_url' => 'API base address (https)',
@@ -146,7 +144,7 @@ return [
 
     'event_switch' => [
         'title' => 'Messages by event',
-        'description' => 'Turn text messages on or off for each event. Switching one off also stops its messages already waiting in the queue.',
+        'description' => 'Switching one off also stops its messages already waiting.',
         'toggle' => 'Send an SMS for :event',
         'code_warning' => 'One-time code. With this off, nobody receives it — they cannot finish verifying their mobile or confirm a cash-on-delivery order.',
         'confirm_code_off' => 'Switch off ":event"? Nobody will receive this code, so they will not be able to finish verifying their mobile or confirm a cash-on-delivery order until you switch it back on.',
@@ -160,7 +158,6 @@ return [
 
     'history' => [
         'title' => 'Recent messages',
-        'description' => 'Delivery status, and every message that failed.',
         'empty' => 'Nothing has been sent yet.',
         'event' => 'Event',
         'recipient' => 'To',
@@ -176,7 +173,7 @@ return [
 
     'storefront_verification' => [
         'title' => 'Storefront order confirmation',
-        'description' => 'Cash-on-delivery customers confirm their order with an SMS code. Turn this on to require it for every storefront; otherwise each Partner decides for their own.',
+        'description' => 'On: every storefront confirms cash-on-delivery orders by SMS code. Off: each Partner decides.',
         'label' => 'Require the SMS code on every storefront',
         'save' => 'Save',
         'saved' => 'Storefront order confirmation policy saved.',

@@ -78,7 +78,6 @@ export default function AdminPackages({
             <PageContainer>
                 <PageHeader
                     title={t('package.title')}
-                    description={t('package.description')}
                     actions={
                         can.create ? (
                             <Button size="sm" onClick={create}>
@@ -122,9 +121,6 @@ export default function AdminPackages({
                             <h2 className="font-medium">
                                 {t('package.archived_heading')}
                             </h2>
-                            <p className="text-muted-foreground text-sm">
-                                {t('package.archived_description')}
-                            </p>
                         </div>
 
                         <ul className="bg-card divide-border divide-y rounded-xl border">

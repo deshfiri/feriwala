@@ -5,7 +5,6 @@ return [
     'saved' => 'Delivery status updated.',
     'rate' => [
         'title' => 'Return charge',
-        'description' => 'What a parcel coming back from the courier costs.',
         'percent' => 'Percentage',
         'saved' => 'Return charge rate saved.',
         'charge' => 'Charge',

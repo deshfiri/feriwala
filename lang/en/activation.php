@@ -31,11 +31,9 @@ return [
 
     'queue' => [
         'title' => 'Activation approvals',
-        'description' => 'Accounts that have met every condition and are waiting on us.',
         'search_placeholder' => 'Partner ID or its last 6 digits, name, business, email or mobile',
         'caption' => 'Accounts awaiting activation approval',
         'empty_title' => 'Nothing waiting',
-        'empty_description' => 'No account is currently ready for approval. New ones will appear here.',
         'open' => 'Review',
     ],
 
@@ -71,8 +69,8 @@ return [
 
     'hold' => [
         'title' => 'Manual review hold',
-        'open_help' => 'Accounts that meet every condition are activated automatically. Hold this one to decide it yourself instead.',
-        'held_help' => 'This account will not be activated automatically. You can still activate it yourself below.',
+        'open_help' => 'Hold it to decide yourself. Otherwise it is activated automatically.',
+        'held_help' => 'It will not be activated automatically. You can still activate it yourself.',
         'held_by' => 'Held by :name on :at',
         'reason' => 'Reason',
         'hold' => 'Hold for review',
@@ -81,7 +79,6 @@ return [
 
     'decision' => [
         'title' => 'Decision',
-        'description' => 'Recorded against your name. Activation is the point an account can begin trading.',
         'approve' => 'Approve and activate',
         'corrections' => 'Send back for corrections',
         'suspend' => 'Suspend this application',
@@ -146,7 +143,7 @@ return [
     'send_back' => [
         'open' => 'Send back for correction',
         'title' => 'Send back for correction',
-        'description' => 'Tick exactly what is wrong: any detail, or any single document. The partner fixes only these, with your reason beside each.',
+        'description' => 'Tick what is wrong. The partner fixes only these.',
         'sections' => [
             'personal' => 'Personal details',
             'business' => 'Business',
@@ -182,7 +179,7 @@ return [
             'business' => 'Edit business',
             'domain' => 'Edit preferred domain',
         ],
-        'description' => 'This changes the partner\'s own details, not a copy. They see the new values in their panel.',
+        'description' => 'The partner sees the new values in their panel.',
         'extension' => 'Ending',
         'reason' => 'Reason for the change',
         'use_owner_mobile' => 'Same as the sign-in mobile (:mobile)',

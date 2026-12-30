@@ -72,9 +72,6 @@ export default function WithdrawKycRequestDialog({
                                         maxLength={1000}
                                         className="border-input bg-background focus-visible:ring-ring w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-hidden"
                                     />
-                                    <p className="text-muted-foreground text-xs">
-                                        {t('account.kyc_withdraw.reason_help')}
-                                    </p>
                                     <InputError message={errors.reason} />
                                 </div>
 

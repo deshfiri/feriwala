@@ -137,10 +137,7 @@ export default function AdminRefunds({
             <Head title={t('refunds.title')} />
 
             <PageContainer>
-                <PageHeader
-                    title={t('refunds.title')}
-                    description={t('refunds.description')}
-                />
+                <PageHeader title={t('refunds.title')} />
 
                 <StatCardGrid>
                     {(['requested', 'to_send'] as const).map((key) => (
@@ -244,9 +241,6 @@ export default function AdminRefunds({
                                     ? 'refunds.empty_filtered'
                                     : 'refunds.empty',
                             )}
-                            description={
-                                filtered ? undefined : t('refunds.empty_body')
-                            }
                         />
                     }
                 />

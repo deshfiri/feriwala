@@ -217,7 +217,6 @@ export default function AdminStockItem({
 
                 <SectionCard
                     title={t('inventory.item.figures')}
-                    description={t('inventory.item.figures_description')}
                     actions={<StockStatePill row={item} />}
                 >
                     <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
@@ -236,7 +235,7 @@ export default function AdminStockItem({
 
                 <SectionCard
                     title={t('inventory.thresholds.title')}
-                    description={t('inventory.thresholds.description')}
+                    info={t('inventory.thresholds.description')}
                 >
                     {can.adjust ? (
                         <Form
@@ -246,7 +245,7 @@ export default function AdminStockItem({
                         >
                             {({ errors, processing }) => (
                                 <>
-                                    <div className="grid gap-2">
+                                    <div className="grid content-start gap-2">
                                         <Label htmlFor="low-stock-threshold">
                                             {t('inventory.thresholds.label')}
                                         </Label>
@@ -303,7 +302,7 @@ export default function AdminStockItem({
 
                 <SectionCard
                     title={t('inventory.allocations.item_title')}
-                    description={t('inventory.allocations.item_description')}
+                    info={t('inventory.allocations.item_description')}
                     actions={
                         can.allocate ? (
                             <Button
@@ -327,9 +326,6 @@ export default function AdminStockItem({
                         <EmptyState
                             icon={PackageCheck}
                             title={t('inventory.allocations.item_empty')}
-                            description={t(
-                                'inventory.allocations.item_empty_help',
-                            )}
                         />
                     ) : (
                         <PagedList
@@ -409,7 +405,7 @@ export default function AdminStockItem({
 
                 <SectionCard
                     title={t('inventory.item.reservations')}
-                    description={t('inventory.item.reservations_description')}
+                    info={t('inventory.item.reservations_description')}
                     contentClassName={
                         reservations.length > 0 ? 'p-0' : undefined
                     }
@@ -418,9 +414,6 @@ export default function AdminStockItem({
                         <EmptyState
                             icon={Lock}
                             title={t('inventory.item.reservations_empty')}
-                            description={t(
-                                'inventory.item.reservations_empty_help',
-                            )}
                         />
                     ) : (
                         <PagedList
@@ -502,9 +495,6 @@ export default function AdminStockItem({
                         <h2 className="text-sm font-semibold">
                             {t('inventory.item.history')}
                         </h2>
-                        <p className="text-muted-foreground text-sm">
-                            {t('inventory.item.history_description')}
-                        </p>
                     </div>
 
                     <DataTable
@@ -545,7 +535,6 @@ export default function AdminStockItem({
                             <EmptyState
                                 icon={History}
                                 title={t('inventory.item.empty')}
-                                description={t('inventory.item.empty_help')}
                             />
                         }
                     />

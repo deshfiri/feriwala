@@ -2,7 +2,7 @@
 
 return [
     'title' => 'Storage (Cloudflare R2)',
-    'description' => 'Where uploaded files are kept once R2 is switched on. Credentials are stored encrypted and never shown again after saving.',
+    'description' => 'Where uploads are kept once R2 is on. Credentials are never shown again after saving.',
     'nav' => 'Storage settings',
 
     'status_title' => 'Status',
@@ -14,7 +14,7 @@ return [
 
     'not_set' => 'Not set',
     'set' => 'Saved',
-    'blank_keeps_existing' => 'Leave blank to keep the stored value.',
+    'blank_keeps_existing' => 'Blank keeps the saved value.',
 
     'fields' => [
         'account_id' => 'Account ID',
@@ -37,7 +37,7 @@ return [
     ],
 
     'credentials_title' => 'Credentials',
-    'credentials_description' => 'Tested against R2 before anything is saved. If the test fails, nothing here is changed.',
+    'credentials_description' => 'Tested before saving. If the test fails, nothing changes.',
 
     'reason' => 'Reason',
     'reason_placeholder' => 'Why this change is being made',
@@ -57,7 +57,7 @@ return [
     // Where every uploaded file is today (2026-12-17).
     'files' => [
         'title' => 'Where files are kept',
-        'description' => 'Counted from every uploaded file\'s own record. A private file, such as a photo on a support ticket, always opens at Banij\'s own address, wherever it is kept: Banij checks who is asking, then passes it on from Cloudflare R2.',
+        'description' => 'Private files always open through Banij, which checks who is asking first.',
         'all_on_r2' => 'All on Cloudflare R2',
         'some_on_server' => ':count still on this server',
         'on_r2' => ':count on Cloudflare R2',
@@ -71,7 +71,7 @@ return [
             'support_files' => 'Support ticket files',
             'other_files' => 'Logos, banners, cases and everything else',
         ],
-        'moves_itself' => 'Every hour, Banij moves anything still on this server to Cloudflare R2, and removes its copy here once R2 is proved to hold the same file.',
+        'moves_itself' => 'Banij moves these to Cloudflare R2 every hour.',
         'copies' => 'Copies left on this server: :count. Last checked :time.',
     ],
 ];

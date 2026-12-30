@@ -9,13 +9,11 @@
  */
 return [
     'title' => 'Partners',
-    'description' => 'Every Partner business registered on the platform.',
     'search_placeholder' => 'Partner ID or its last 6 digits, name, business, email or mobile',
     'open' => 'Open',
     'verified' => 'verified',
     'unverified' => 'not verified',
     'empty_title' => 'No accounts match',
-    'empty_description' => 'Try a different search or clear the filters.',
 
     'summary' => [
         'kyc_pending' => 'KYC pending',

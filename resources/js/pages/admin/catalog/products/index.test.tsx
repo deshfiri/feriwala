@@ -100,7 +100,7 @@ describe('the central product list', () => {
         container.remove();
     });
 
-    it('renders no create control, no bulk selection and no invitation to create for someone who may only view', () => {
+    it('renders no create control and no bulk selection for someone who may only view', () => {
         render({ create: false, edit: false, delete: false }, noBulk);
 
         expect(
@@ -108,12 +108,10 @@ describe('the central product list', () => {
         ).toBeNull();
         expect(container.textContent).not.toContain('catalog.products.create');
         expect(container.querySelector('[role="checkbox"]')).toBeNull();
-        expect(container.textContent).toContain(
-            'catalog.products.empty_help_read_only',
-        );
+        expect(container.textContent).toContain('catalog.products.empty');
     });
 
-    it('renders the create control and the invitation for someone who may author', () => {
+    it('renders the create control for someone who may author', () => {
         render(
             { create: true, edit: true, delete: true },
             { ...noBulk, feature: true, assign: true },
@@ -122,10 +120,8 @@ describe('the central product list', () => {
         expect(
             container.querySelector('a[href="/admin/catalog/products/create"]'),
         ).not.toBeNull();
-        expect(container.textContent).toContain('catalog.products.empty_help');
-        expect(container.textContent).not.toContain(
-            'catalog.products.empty_help_read_only',
-        );
+        expect(container.textContent).toContain('catalog.products.create');
+        expect(container.textContent).toContain('catalog.products.empty');
     });
 
     it('never renders an import control, for anyone', () => {

@@ -684,9 +684,6 @@ export default function CreateCase({
                                 {type === 'exchange' && (
                                     <SectionCard
                                         title={t('cases.create.pay.title')}
-                                        description={t(
-                                            'cases.create.pay.description',
-                                        )}
                                     >
                                         <input
                                             type="hidden"
@@ -720,7 +717,7 @@ export default function CreateCase({
                                                 label={t(
                                                     'cases.create.pay.bearer',
                                                 )}
-                                                hint={t(
+                                                info={t(
                                                     'cases.create.pay.bearer_help',
                                                 )}
                                                 error={errors.delivery_bearer}

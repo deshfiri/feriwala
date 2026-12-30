@@ -15,6 +15,7 @@ import {
 import DescriptionEditor from '@/components/forms/description-editor';
 import NativeSelect from '@/components/forms/native-select';
 import Textarea from '@/components/forms/textarea';
+import InfoTip from '@/components/info-tip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -214,7 +215,7 @@ export default function BlockEditor({
                             <Field
                                 id={`video-${entry.key}`}
                                 label={t('content_library.editor.video_url')}
-                                hint={t(
+                                info={t(
                                     'content_library.editor.video_url_hint',
                                 )}
                                 url
@@ -375,6 +376,7 @@ function Field({
     id,
     label,
     hint,
+    info,
     url = false,
     value,
     onChange,
@@ -382,13 +384,18 @@ function Field({
     id: string;
     label: string;
     hint?: string;
+    /** A rule of this field, behind a mark beside its label. */
+    info?: string;
     url?: boolean;
     value?: string;
     onChange: (value: string) => void;
 }) {
     return (
-        <div className="grid content-start gap-1.5">
-            <Label htmlFor={id}>{label}</Label>
+        <div className="grid content-start gap-2">
+            <div className="flex items-center gap-1.5">
+                <Label htmlFor={id}>{label}</Label>
+                {info && <InfoTip text={info} />}
+            </div>
             <Input
                 id={id}
                 type={url ? 'url' : 'text'}

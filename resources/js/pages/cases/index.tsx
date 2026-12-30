@@ -158,10 +158,7 @@ export default function PartnerCases({ cases, filters }: Props) {
             <Head title={t('cases.partner.title')} />
 
             <PageContainer>
-                <PageHeader
-                    title={t('cases.partner.title')}
-                    description={t('cases.partner.description')}
-                />
+                <PageHeader title={t('cases.partner.title')} />
 
                 <DataTable
                     columns={columns}
@@ -262,11 +259,11 @@ export default function PartnerCases({ cases, filters }: Props) {
                                     ? 'cases.no_matches'
                                     : 'cases.partner.empty',
                             )}
-                            description={t(
+                            description={
                                 filtered
-                                    ? 'cases.no_matches_help'
-                                    : 'cases.partner.empty_help',
-                            )}
+                                    ? undefined
+                                    : t('cases.partner.empty_help')
+                            }
                         />
                     }
                 />

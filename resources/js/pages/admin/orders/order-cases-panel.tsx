@@ -56,7 +56,6 @@ export default function OrderCasesPanel({
     return (
         <SectionCard
             title={t('orders.admin.order_cases.title')}
-            description={t('orders.admin.order_cases.description')}
             actions={
                 openUrl ? (
                     <Button asChild size="sm" variant="outline">

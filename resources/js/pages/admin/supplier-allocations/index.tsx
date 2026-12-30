@@ -110,10 +110,7 @@ export default function AdminSupplierAllocationsIndex({
             <Head title={t('supplier.admin.allocations.title')} />
 
             <PageContainer>
-                <PageHeader
-                    title={t('supplier.admin.allocations.title')}
-                    description={t('supplier.admin.allocations.description')}
-                />
+                <PageHeader title={t('supplier.admin.allocations.title')} />
 
                 <DataTable
                     columns={columns}
@@ -197,9 +194,6 @@ export default function AdminSupplierAllocationsIndex({
                         <ListEmptyState
                             icon={Split}
                             title={t('supplier.admin.allocations.empty_title')}
-                            description={t(
-                                'supplier.admin.allocations.empty_description',
-                            )}
                         />
                     }
                 />

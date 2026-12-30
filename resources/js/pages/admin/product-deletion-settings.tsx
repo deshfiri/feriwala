@@ -30,7 +30,7 @@ export default function ProductDeletionSettingsIndex({
             <PageContainer width="narrow">
                 <PageHeader
                     title={t('product_deletion_settings.title')}
-                    description={t('product_deletion_settings.description')}
+                    info={t('product_deletion_settings.description')}
                 />
 
                 <EditCard
@@ -45,9 +45,7 @@ export default function ProductDeletionSettingsIndex({
                         },
                     ]}
                     title={t('product_deletion_settings.scope.title')}
-                    description={t(
-                        'product_deletion_settings.scope.description',
-                    )}
+                    info={t('product_deletion_settings.scope.description')}
                 >
                     {can.manage ? (
                         <EditForm

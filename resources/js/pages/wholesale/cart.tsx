@@ -68,7 +68,6 @@ function WholesaleCartPage({ facility_allowed, cart }: Props) {
             <PageContainer>
                 <PageHeader
                     title={title}
-                    description={t('wholesale.cart.description')}
                     actions={
                         <Button variant="outline" asChild>
                             <Link href={wholesaleIndex()}>
@@ -82,7 +81,6 @@ function WholesaleCartPage({ facility_allowed, cart }: Props) {
                     <EmptyState
                         icon={ShoppingCart}
                         title={t('wholesale.cart.empty')}
-                        description={t('wholesale.cart.empty_help')}
                         action={
                             <Button asChild>
                                 <Link href={wholesaleIndex()}>

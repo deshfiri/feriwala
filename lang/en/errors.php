@@ -188,7 +188,6 @@ return [
     // Admin → Error reports.
     'reports' => [
         'title' => 'Error reports',
-        'description' => 'Technical errors people were shown a reference for. Search by the reference they quote.',
         'search' => 'Search by reference, page or error',
         'empty' => 'No errors recorded. Good.',
         'no_matches' => 'No error matches that search.',

@@ -631,13 +631,6 @@ export default function OrdersIndex({
                                       ? t('orders.unified.empty_wholesale')
                                       : t('orders.unified.empty')
                             }
-                            description={
-                                filtered
-                                    ? undefined
-                                    : wholesale
-                                      ? t('orders.unified.empty_wholesale_help')
-                                      : t('orders.unified.empty_help')
-                            }
                         />
                     }
                 />

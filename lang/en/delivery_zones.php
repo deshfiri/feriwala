@@ -28,13 +28,13 @@ return [
 
     'weight' => [
         'title' => 'Extra charge per kg',
-        'description' => 'Added to the zone\'s charge when the products in an order are heavy. Every kilogram started past the free weight counts as a whole one.',
+        'description' => 'Added to the zone\'s charge. Every kilogram started past the free weight counts as a whole one.',
         'included' => 'Weight already covered',
-        'included_help' => 'In kg. The zone\'s charge covers this much.',
+        'included_help' => 'In kg, covered by the zone\'s charge.',
         'default_item' => 'Weight of a product with no weight',
-        'default_item_help' => 'In kg, for one piece. Enter 0 to count nothing for it.',
+        'default_item_help' => 'In kg, per piece. 0 counts nothing.',
         'per_kg' => ':zone, per extra kg',
-        'per_kg_help' => 'In Taka. Enter 0 for no extra charge.',
+        'per_kg_help' => 'In Taka. 0 is no extra charge.',
         'kg' => ':kg kg',
         'none' => 'No extra charge',
     ],

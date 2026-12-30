@@ -271,7 +271,7 @@ export default function AllocationPanel({
                                 product: line.name,
                             })}
                         </SheetTitle>
-                        <SheetDescription>
+                        <SheetDescription className="sr-only">
                             {t('orders.admin.allocation.panel_description')}
                         </SheetDescription>
                     </SheetHeader>

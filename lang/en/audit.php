@@ -2,7 +2,6 @@
 
 return [
     'title' => 'Activity log',
-    'description' => 'What staff and the system did, newest first. The log is append-only: nothing here can be edited or removed.',
     'caption' => 'Recorded actions with who did them and when',
     'search' => 'Search action, person or reason',
     'all_modules' => 'All areas',
@@ -31,9 +30,9 @@ return [
         'person' => 'Only :name',
         'system' => 'Only system entries',
         'older_than' => 'Only entries older than (days)',
-        'older_than_help' => 'Leave empty to clear every matching entry, however recent.',
+        'older_than_help' => 'Empty clears every matching entry.',
         'reason' => 'Reason',
-        'reason_help' => 'At least 10 characters. It is kept with the record of this clearing.',
+        'reason_help' => 'At least 10 characters',
         'password' => 'Your password',
         'confirm' => 'I understand this cannot be undone.',
         'submit' => 'Clear logs',
@@ -41,9 +40,8 @@ return [
     ],
     'retention' => [
         'title' => 'Activity log retention',
-        'description' => 'Decide how long the activity log is kept. Older entries are cleared automatically every night.',
         'section' => 'Keep entries for',
-        'section_help' => 'Enter a number of days, or 0 to keep entries without limit. Every automatic clearing is recorded permanently.',
+        'section_help' => 'In days. 0 keeps entries without limit.',
         'days' => 'Days',
         'saved' => 'Retention saved.',
         'read_only' => 'You may view this setting but not change it.',
@@ -74,7 +72,5 @@ return [
         'reason' => 'Reason',
     ],
     'empty' => 'No activity recorded yet',
-    'empty_help' => 'Actions are listed here as staff and the system perform them.',
     'no_matches' => 'No activity matches',
-    'no_matches_help' => 'Try a different search, or clear the filters.',
 ];

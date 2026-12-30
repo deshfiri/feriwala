@@ -109,10 +109,7 @@ export default function SupplierFulfilmentIndex({
             <Head title={t('supplier.fulfilment.title')} />
 
             <PageContainer>
-                <PageHeader
-                    title={t('supplier.fulfilment.title')}
-                    description={t('supplier.fulfilment.description')}
-                />
+                <PageHeader title={t('supplier.fulfilment.title')} />
 
                 <DataTable
                     searchPlaceholder={t('common.search.orders')}
@@ -126,9 +123,6 @@ export default function SupplierFulfilmentIndex({
                         <ListEmptyState
                             icon={ClipboardCheck}
                             title={t('supplier.fulfilment.empty_title')}
-                            description={t(
-                                'supplier.fulfilment.empty_description',
-                            )}
                         />
                     }
                 />

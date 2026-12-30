@@ -163,7 +163,6 @@ export default function AdminWebsites({
             <PageContainer>
                 <PageHeader
                     title={t('website.admin_title')}
-                    description={t('website.admin_subtitle')}
                     actions={
                         can.provision && (
                             <Button asChild>

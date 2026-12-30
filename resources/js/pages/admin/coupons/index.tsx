@@ -664,9 +664,6 @@ export default function Coupons({
                             <EmptyState
                                 icon={TicketPercent}
                                 title={t('billing.package_coupons.empty')}
-                                description={t(
-                                    'billing.package_coupons.empty_help',
-                                )}
                                 action={
                                     can.create ? (
                                         <Button

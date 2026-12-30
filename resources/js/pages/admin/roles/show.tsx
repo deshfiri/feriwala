@@ -495,7 +495,7 @@ export default function RoleShow({
                             <DialogTitle>
                                 {t('access.roles.clone_title')}
                             </DialogTitle>
-                            <DialogDescription>
+                            <DialogDescription className="sr-only">
                                 {t('access.roles.clone_description')}
                             </DialogDescription>
                         </DialogHeader>

@@ -370,9 +370,6 @@ export default function ContactVerificationCard({
                                 )}
                                 <FormField
                                     label={t('managed_accounts.fields.reason')}
-                                    description={t(
-                                        'managed_accounts.fields.reason_help',
-                                    )}
                                     error={errors.reason ?? errors.channel}
                                     required
                                 >

@@ -126,7 +126,7 @@ export default function AdminSupplierOfferShow({
 
                 <div className="grid gap-6 lg:grid-cols-3">
                     <div className="space-y-6 lg:col-span-2">
-                        <SectionCard title={t('supplier.admin.offers.rates')}>
+                        <SectionCard title={t('supplier.nav.rates')}>
                             <dl className="grid gap-4 text-sm sm:grid-cols-3">
                                 <div>
                                     <dt className="text-muted-foreground text-xs">

@@ -155,9 +155,7 @@ export default function ExchangeReview({
             <PageContainer>
                 <PageHeader
                     title={t('storefront_profit.exchange_review.title')}
-                    description={t(
-                        'storefront_profit.exchange_review.description',
-                    )}
+                    info={t('storefront_profit.exchange_review.description')}
                 />
 
                 <Notice tone="info">

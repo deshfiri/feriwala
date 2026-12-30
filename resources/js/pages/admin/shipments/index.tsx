@@ -173,10 +173,7 @@ export default function AdminShipments({
             <Head title={t('courier.admin.title')} />
 
             <PageContainer>
-                <PageHeader
-                    title={t('courier.admin.title')}
-                    description={t('courier.admin.description')}
-                />
+                <PageHeader title={t('courier.admin.title')} />
 
                 <DataTable
                     searchPlaceholder={t('common.search.shipments')}
@@ -249,11 +246,6 @@ export default function AdminShipments({
                                 filtered
                                     ? 'courier.admin.no_matches'
                                     : 'courier.admin.empty',
-                            )}
-                            description={t(
-                                filtered
-                                    ? 'courier.admin.no_matches_help'
-                                    : 'courier.admin.empty_help',
                             )}
                         />
                     }

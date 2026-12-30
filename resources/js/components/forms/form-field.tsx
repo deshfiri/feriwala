@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import CorrectionLine from '@/components/forms/correction-line';
+import InfoTip from '@/components/info-tip';
 import { Label } from '@/components/ui/label';
 import { useErrorToast } from '@/hooks/use-error-toast';
 import { cn } from '@/lib/utils';
@@ -28,6 +29,7 @@ export default function FormField({
     label,
     children,
     description,
+    info,
     error,
     required = false,
     hint,
@@ -36,8 +38,13 @@ export default function FormField({
 }: {
     label: string;
     children: (props: FieldRenderProps) => ReactNode;
-    /** Guidance shown before the user types. */
+    /**
+     * One short line of guidance, always under the control: above it, it would
+     * push this box lower than the one beside it (owner, 2026-12-30).
+     */
     description?: string;
+    /** A rule of this field, behind a mark beside its label. */
+    info?: string;
     error?: string;
     required?: boolean;
     /** Secondary note shown after the control, e.g. a format reminder. */
@@ -57,35 +64,41 @@ export default function FormField({
     const errorId = error ? `${id}-error` : undefined;
     const hintId = hint ? `${id}-hint` : undefined;
 
+    const infoId = info ? `${id}-info` : undefined;
+
     const describedBy =
-        [errorId, correctionId, descriptionId, hintId]
+        [errorId, correctionId, descriptionId, hintId, infoId]
             .filter(Boolean)
             .join(' ') || undefined;
 
     return (
         <div className={cn('grid content-start gap-2', className)}>
-            <Label
-                htmlFor={id}
-                className={cn(
-                    'flex items-center gap-1',
-                    error && 'text-danger',
-                )}
-            >
-                {label}
-                {required && (
-                    <>
-                        <span className="text-danger" aria-hidden="true">
-                            *
-                        </span>
-                        <span className="sr-only">(required)</span>
-                    </>
-                )}
-            </Label>
-
-            {description && (
-                <p id={descriptionId} className="text-muted-foreground text-xs">
-                    {description}
-                </p>
+            {/* The mark is beside the label, not in it: pressing it must not
+                put the cursor in the field. */}
+            <div className="flex items-center gap-1.5">
+                <Label
+                    htmlFor={id}
+                    className={cn(
+                        'flex items-center gap-1',
+                        error && 'text-danger',
+                    )}
+                >
+                    {label}
+                    {required && (
+                        <>
+                            <span className="text-danger" aria-hidden="true">
+                                *
+                            </span>
+                            <span className="sr-only">(required)</span>
+                        </>
+                    )}
+                </Label>
+                {info && <InfoTip text={info} />}
+            </div>
+            {info && (
+                <span id={infoId} className="sr-only">
+                    {info}
+                </span>
             )}
 
             {children({
@@ -96,6 +109,12 @@ export default function FormField({
             })}
 
             <CorrectionLine id={correctionId} note={correction} />
+
+            {description && (
+                <p id={descriptionId} className="text-muted-foreground text-xs">
+                    {description}
+                </p>
+            )}
 
             {hint && !error && (
                 <p id={hintId} className="text-muted-foreground text-xs">

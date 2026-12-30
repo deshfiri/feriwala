@@ -44,7 +44,7 @@ export default function WebsiteLabelsCard({
     return (
         <SectionCard
             title={t('website_home.ui.labels.title')}
-            description={t('website_home.ui.labels.description')}
+            info={t('website_home.ui.labels.description')}
         >
             <ul className="divide-border divide-y rounded-lg border">
                 {labels.map((label) => (

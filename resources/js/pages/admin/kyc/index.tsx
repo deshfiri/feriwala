@@ -133,10 +133,7 @@ export default function AdminKycIndex({
             <Head title={t('kyc.queue.title')} />
 
             <PageContainer>
-                <PageHeader
-                    title={t('kyc.queue.title')}
-                    description={t('kyc.queue.description')}
-                />
+                <PageHeader title={t('kyc.queue.title')} />
 
                 <DataTable
                     columns={columns}
@@ -183,7 +180,6 @@ export default function AdminKycIndex({
                         <ListEmptyState
                             icon={ShieldCheck}
                             title={t('kyc.queue.empty_title')}
-                            description={t('kyc.queue.empty_description')}
                         />
                     }
                 />

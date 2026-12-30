@@ -129,10 +129,7 @@ export default function AdminSupplierPayablesIndex({
             <Head title={t('supplier.admin.payables.title')} />
 
             <PageContainer>
-                <PageHeader
-                    title={t('supplier.admin.payables.title')}
-                    description={t('supplier.admin.payables.description')}
-                />
+                <PageHeader title={t('supplier.admin.payables.title')} />
 
                 <DataTable
                     columns={columns}
@@ -274,9 +271,6 @@ export default function AdminSupplierPayablesIndex({
                         <ListEmptyState
                             icon={Coins}
                             title={t('supplier.admin.payables.empty_title')}
-                            description={t(
-                                'supplier.admin.payables.empty_description',
-                            )}
                         />
                     }
                 />

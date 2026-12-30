@@ -56,7 +56,6 @@ export default function SupportCreate({
             <PageContainer width="narrow">
                 <PageHeader
                     title={t('support.new_ticket')}
-                    description={t('support.create_description')}
                     back={{ href: paths.index(), label: t('support.back') }}
                 />
 
@@ -120,9 +119,7 @@ export default function SupportCreate({
 
                                 <FormField
                                     label={t('support.fields.description')}
-                                    description={t(
-                                        'support.fields.description_help',
-                                    )}
+                                    info={t('support.fields.description_help')}
                                     error={errors.description}
                                     required
                                 >

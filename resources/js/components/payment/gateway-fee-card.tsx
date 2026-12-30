@@ -50,7 +50,7 @@ export default function GatewayFeeCard({
         <EditCard
             canEdit={canManage}
             title={t('payments.gateway_fee.title')}
-            description={t('payments.gateway_fee.description')}
+            info={t('payments.gateway_fee.description')}
             summary={[
                 {
                     label: t('payments.gateway_fee.percent'),

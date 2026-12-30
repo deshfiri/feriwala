@@ -84,7 +84,6 @@ function ContentLibraryIndexPage({
             <PageContainer>
                 <PageHeader
                     title={t('content_library.title')}
-                    description={t('content_library.partner.description')}
                     meta={
                         newCount > 0 && (
                             <StatusPill
@@ -120,11 +119,6 @@ function ContentLibraryIndexPage({
                                 narrowed
                                     ? 'content_library.no_matches'
                                     : 'content_library.partner.empty',
-                            )}
-                            description={t(
-                                narrowed
-                                    ? 'content_library.no_matches_help'
-                                    : 'content_library.partner.empty_help',
                             )}
                         />
                     ) : (

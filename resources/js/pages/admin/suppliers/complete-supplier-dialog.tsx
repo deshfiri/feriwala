@@ -53,7 +53,6 @@ export default function CompleteSupplierDialog({
                         <>
                             <FormField
                                 label={t('supplier.complete.reason')}
-                                description={t('supplier.complete.reason_help')}
                                 error={errors.reason}
                                 required
                             >

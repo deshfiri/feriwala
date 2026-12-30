@@ -23,7 +23,7 @@ return [
         'listing' => 'Some details of this listing need correcting. Please check them and send it again.',
     ],
     // Under a box that may be left empty: the grey text in it is what is sent then.
-    'left_empty' => 'Optional. Left empty, the text shown in the box is sent.',
+    'left_empty' => 'Empty sends the text shown in the box.',
 
     'items' => [
         // General

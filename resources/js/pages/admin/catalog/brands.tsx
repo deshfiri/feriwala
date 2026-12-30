@@ -285,7 +285,7 @@ export default function AdminBrands({ brands, filters, can, limits }: Props) {
             <PageContainer>
                 <PageHeader
                     title={t('catalog.brands.title')}
-                    description={`${t('catalog.brands.description')} ${can.edit ? t('catalog.brands.order_help') : ''}`.trim()}
+                    info={`${t('catalog.brands.description')} ${can.edit ? t('catalog.brands.order_help') : ''}`.trim()}
                     actions={
                         can.create ? (
                             <Button onClick={() => setCreating(true)}>
@@ -353,13 +353,6 @@ export default function AdminBrands({ brands, filters, can, limits }: Props) {
                                 filtered
                                     ? 'catalog.brands.no_matches'
                                     : 'catalog.brands.empty',
-                            )}
-                            description={t(
-                                filtered
-                                    ? 'catalog.brands.no_matches_help'
-                                    : can.create
-                                      ? 'catalog.brands.empty_help'
-                                      : 'catalog.brands.empty_help_read_only',
                             )}
                         />
                     }

@@ -132,7 +132,6 @@ export default function SourcingGroupsIndex({
             <PageContainer>
                 <PageHeader
                     title={t('sourcing.title')}
-                    description={t('sourcing.description')}
                     actions={createButton}
                 />
 
@@ -152,7 +151,6 @@ export default function SourcingGroupsIndex({
                         <ListEmptyState
                             icon={Layers}
                             title={t('sourcing.empty_title')}
-                            description={t('sourcing.empty_description')}
                         />
                     }
                     filters={
@@ -194,7 +192,7 @@ export default function SourcingGroupsIndex({
                         <DialogTitle>
                             {t('sourcing.form.create_title')}
                         </DialogTitle>
-                        <DialogDescription>
+                        <DialogDescription className="sr-only">
                             {t('sourcing.description')}
                         </DialogDescription>
                     </DialogHeader>

@@ -50,16 +50,11 @@ export default function AccountVerificationSettingsIndex({
             <Head title={t('account_verification_settings.title')} />
 
             <PageContainer width="narrow">
-                <PageHeader
-                    title={t('account_verification_settings.title')}
-                    description={t('account_verification_settings.description')}
-                />
+                <PageHeader title={t('account_verification_settings.title')} />
 
                 <EditCard
                     title={t('account_verification_settings.mobile.title')}
-                    description={t(
-                        'account_verification_settings.mobile.description',
-                    )}
+                    info={t('account_verification_settings.mobile.description')}
                     canEdit={can.manage}
                     summary={[
                         {
@@ -120,7 +115,7 @@ export default function AccountVerificationSettingsIndex({
 
                 <EditCard
                     title={t('account_verification_settings.domains.title')}
-                    description={t(
+                    info={t(
                         'account_verification_settings.domains.description',
                     )}
                     canEdit={can.manage}

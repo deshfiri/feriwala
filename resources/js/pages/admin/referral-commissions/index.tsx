@@ -149,7 +149,6 @@ export default function ReferralCommissions({
             <PageContainer>
                 <PageHeader
                     title={t('referral.commissions.title')}
-                    description={t('referral.commissions.description')}
                     actions={
                         <Button variant="outline" size="sm" asChild>
                             <Link href={chains()}>
@@ -321,7 +320,6 @@ export default function ReferralCommissions({
                         <ListEmptyState
                             icon={Network}
                             title={t('referral.commissions.empty')}
-                            description={t('referral.commissions.empty_help')}
                         />
                     }
                 />

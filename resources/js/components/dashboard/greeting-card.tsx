@@ -14,7 +14,8 @@ export default function GreetingCard({
     aside,
 }: {
     greeting: DashboardGreeting;
-    subtitle: ReactNode;
+    /** Only when something needs doing: the greeting needs no line of its own. */
+    subtitle?: ReactNode;
     aside?: ReactNode;
 }) {
     const { t } = useTranslation();
@@ -29,9 +30,11 @@ export default function GreetingCard({
                               name: greeting.name,
                           })}
                 </h1>
-                <p className="text-muted-foreground mt-1.5 text-sm text-balance">
-                    {subtitle}
-                </p>
+                {subtitle && (
+                    <p className="text-muted-foreground mt-1.5 text-sm text-balance">
+                        {subtitle}
+                    </p>
+                )}
             </div>
 
             {aside && (

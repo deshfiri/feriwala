@@ -168,10 +168,7 @@ export default function LearningCenter({
             <Head title={t('learning.title')} />
 
             <PageContainer>
-                <PageHeader
-                    title={t('learning.title')}
-                    description={t('learning.description')}
-                />
+                <PageHeader title={t('learning.title')} />
 
                 {featured && <FeaturedVideo video={featured} />}
 
@@ -272,11 +269,6 @@ export default function LearningCenter({
                             filtered
                                 ? t('learning.empty.filtered_title')
                                 : t('learning.empty.title')
-                        }
-                        description={
-                            filtered
-                                ? t('learning.empty.filtered_description')
-                                : t('learning.empty.description')
                         }
                         action={
                             filtered ? (

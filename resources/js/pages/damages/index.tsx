@@ -137,7 +137,7 @@ export default function MyDamages({
             <PageContainer>
                 <PageHeader
                     title={t('damages.title')}
-                    description={t('damages.description')}
+                    info={t('damages.description')}
                 />
 
                 <DataTable
@@ -261,11 +261,6 @@ export default function MyDamages({
                                 filtered
                                     ? 'damages.no_matches'
                                     : 'damages.empty',
-                            )}
-                            description={t(
-                                filtered
-                                    ? 'damages.no_matches_help'
-                                    : 'damages.empty_help',
                             )}
                         />
                     }

@@ -7,14 +7,13 @@ return [
 
     'options' => [
         'title' => 'Conversions',
-        'description' => 'When an order counts as a purchase, and how visitors are asked for consent.',
         'cod_purchase_trigger' => 'A cash-on-delivery order counts as a purchase when it is',
         'triggers' => [
             'placed' => 'Placed (most conversions, includes orders that are never confirmed)',
             'confirmed' => 'Confirmed by the customer (recommended)',
             'delivered' => 'Delivered and paid (only real revenue, reported later)',
         ],
-        'online_note' => 'An online order always counts when its payment arrives. Each order counts once.',
+        'online_note' => 'An online order counts once, when its payment arrives.',
         'consent_mode' => 'Consent',
         'consent_modes' => [
             'granted' => 'Run tags for every visitor',
@@ -124,7 +123,7 @@ return [
 
     'monitor' => [
         'title' => 'Marketing & tracking monitor',
-        'subtitle' => 'Every storefront\'s Google, Meta and TikTok integrations, last 24 hours.',
+        'subtitle' => 'Last 24 hours',
         'pending_queue' => 'Waiting to be sent',
         'sent_on' => ':platform events sent',
         'integrations' => 'Integrations',

@@ -90,14 +90,11 @@ export default function Billing({
             <Head title={t('billing.title')} />
 
             <PageContainer width="narrow">
-                <PageHeader
-                    title={t('billing.title')}
-                    description={t('billing.description')}
-                />
+                <PageHeader title={t('billing.title')} />
 
                 <SectionCard
                     title={t('billing.fees.title')}
-                    description={t('billing.fees.description')}
+                    info={t('billing.fees.description')}
                     actions={
                         can.manage ? (
                             <Button
@@ -191,7 +188,7 @@ export default function Billing({
                             {({ errors, processing }) => (
                                 <>
                                     <div className="grid gap-4 sm:grid-cols-2">
-                                        <div className="grid gap-2">
+                                        <div className="grid content-start gap-2">
                                             <Label htmlFor="fee-type">
                                                 {t('billing.fees.type')}
                                             </Label>
@@ -215,7 +212,7 @@ export default function Billing({
                                             />
                                         </div>
 
-                                        <div className="grid gap-2">
+                                        <div className="grid content-start gap-2">
                                             <Label htmlFor="fee-package">
                                                 {t('billing.fees.package')}
                                             </Label>
@@ -251,7 +248,7 @@ export default function Billing({
                                             error={errors.amount}
                                         />
 
-                                        <div className="grid gap-2">
+                                        <div className="grid content-start gap-2">
                                             <Label htmlFor="fee-from">
                                                 {t(
                                                     'billing.fees.effective_from',
@@ -267,7 +264,7 @@ export default function Billing({
                                             />
                                         </div>
 
-                                        <div className="grid gap-2">
+                                        <div className="grid content-start gap-2">
                                             <Label htmlFor="fee-until">
                                                 {t(
                                                     'billing.fees.effective_until',
@@ -298,9 +295,6 @@ export default function Billing({
                                             rows={2}
                                             className="border-input bg-background focus-visible:ring-ring w-full rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
                                         />
-                                        <p className="text-muted-foreground text-xs">
-                                            {t('billing.fees.note_help')}
-                                        </p>
                                     </div>
 
                                     <Button
@@ -345,7 +339,7 @@ export default function Billing({
                         },
                     ]}
                     title={t('billing.deadline.title')}
-                    description={t('billing.deadline.description')}
+                    info={t('billing.deadline.description')}
                 >
                     <p className="text-muted-foreground mb-4 text-sm">
                         {paymentDeadline.hours === null

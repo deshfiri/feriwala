@@ -410,10 +410,7 @@ export default function AdminCases({
             <Head title={t('cases.title')} />
 
             <PageContainer>
-                <PageHeader
-                    title={t('cases.title')}
-                    description={t('cases.description')}
-                />
+                <PageHeader title={t('cases.title')} />
 
                 <DataTable
                     board={tabs}
@@ -485,11 +482,6 @@ export default function AdminCases({
                             icon={PackageReturn}
                             title={t(
                                 filtered ? 'cases.no_matches' : 'cases.empty',
-                            )}
-                            description={t(
-                                filtered
-                                    ? 'cases.no_matches_help'
-                                    : 'cases.empty_help',
                             )}
                         />
                     }

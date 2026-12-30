@@ -34,7 +34,7 @@ export default function DeliveryAttemptLimitCard({
         <EditCard
             canEdit={canManage}
             title={t('undelivered.limit.title')}
-            description={t('undelivered.limit.description')}
+            info={t('undelivered.limit.description')}
             summary={[
                 {
                     label: t('undelivered.limit.attempts'),

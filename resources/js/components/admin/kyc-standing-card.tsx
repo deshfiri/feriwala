@@ -93,7 +93,6 @@ export default function KycStandingCard({
     return (
         <SectionCard
             title={t('kyc.standing.title')}
-            description={t('kyc.standing.help')}
             actions={
                 <StatusPill tone={kyc.status_tone} label={kyc.status_label} />
             }

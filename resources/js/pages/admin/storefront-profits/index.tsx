@@ -193,7 +193,7 @@ export default function StorefrontProfits({
             <PageContainer>
                 <PageHeader
                     title={t('storefront_profit.admin_title')}
-                    description={t('storefront_profit.admin_description')}
+                    info={t('storefront_profit.admin_description')}
                     actions={
                         <Button variant="outline" size="sm" asChild>
                             <Link href={exchangeReview()}>

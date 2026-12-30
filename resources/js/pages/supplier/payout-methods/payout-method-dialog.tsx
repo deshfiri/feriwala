@@ -231,11 +231,6 @@ export default function PayoutMethodDialog({
                                     autoComplete="current-password"
                                     required
                                 />
-                                <p className="text-muted-foreground text-xs">
-                                    {t(
-                                        'supplier.payout_methods.current_password_help',
-                                    )}
-                                </p>
                                 <InputError message={errors.current_password} />
                             </div>
 

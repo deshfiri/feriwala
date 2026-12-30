@@ -36,7 +36,7 @@ export default function FilesCard({ files }: { files: FilesKept }) {
     return (
         <SectionCard
             title={t('storage_settings.files.title')}
-            description={t('storage_settings.files.description')}
+            info={t('storage_settings.files.description')}
             actions={
                 <StatusPill
                     tone={files.on_server === 0 ? 'success' : 'warning'}

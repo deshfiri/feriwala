@@ -462,7 +462,7 @@ export default function SourcingGroupShow({
                 <SectionTabPanel tab="variants" active={tab}>
                     <SectionCard
                         title={t('sourcing.tabs.variants')}
-                        description={t('sourcing.mappings.help')}
+                        info={t('sourcing.mappings.help')}
                     >
                         {mappings.length === 0 ? (
                             <p className="text-muted-foreground text-sm">

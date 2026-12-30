@@ -102,10 +102,7 @@ export default function AdminAccountWithdrawalsIndex({
             <Head title={t('withdrawal.admin.title')} />
 
             <PageContainer>
-                <PageHeader
-                    title={t('withdrawal.admin.title')}
-                    description={t('withdrawal.admin.description')}
-                />
+                <PageHeader title={t('withdrawal.admin.title')} />
 
                 <DataTable
                     searchPlaceholder={t('common.search.withdrawals')}
@@ -202,9 +199,6 @@ export default function AdminAccountWithdrawalsIndex({
                         <ListEmptyState
                             icon={Banknote}
                             title={t('withdrawal.admin.empty_title')}
-                            description={t(
-                                'withdrawal.admin.empty_description',
-                            )}
                         />
                     }
                 />

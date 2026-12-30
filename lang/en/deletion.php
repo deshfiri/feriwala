@@ -38,7 +38,7 @@ return [
         'history_title' => 'Kept as history',
         'history_only' => 'Banij no longer deletes or erases accounts. This request is kept as a record only. If the account should stop, deactivate (suspend) it from the account\'s page; all of its information, transactions and history stay.',
         'title' => 'Deletion requests',
-        'description' => 'Past requests to have an account erased, kept as history. Banij no longer deletes accounts.',
+        'description' => 'Kept as history. Banij no longer deletes accounts.',
         'caption' => 'Requests to erase an account',
         'search' => 'Search by name, email or reference',
         'columns' => [
@@ -52,7 +52,6 @@ return [
         'review' => 'Review',
         'review_title' => 'Review request',
         'empty_title' => 'Nothing waiting',
-        'empty_description' => 'No one is asking to have an account erased.',
         'request' => 'The request',
         'note' => 'Note sent to the person',
         'cannot_decide' => 'You cannot decide this request',

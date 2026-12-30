@@ -3,6 +3,7 @@ import { Head } from '@inertiajs/react';
 import CompanyProfileController from '@/actions/App/Http/Controllers/Admin/CompanyProfileController';
 import SubmitButton from '@/components/forms/submit-button';
 import Textarea from '@/components/forms/textarea';
+import InfoTip from '@/components/info-tip';
 import InputError from '@/components/input-error';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -100,14 +101,10 @@ export default function CompanyProfile({ company, fallback, limits }: Props) {
             <Head title={t('settings.company.title')} />
 
             <PageContainer width="narrow">
-                <PageHeader
-                    title={t('settings.company.title')}
-                    description={t('settings.company.description')}
-                />
+                <PageHeader title={t('settings.company.title')} />
 
                 <EditCard
                     title={t('settings.company.title')}
-                    description={t('settings.company.identity_help')}
                     summary={groups.flatMap((group) =>
                         group.fields.map((field) => ({
                             label: t(`settings.company.${field.name}`),
@@ -128,16 +125,16 @@ export default function CompanyProfile({ company, fallback, limits }: Props) {
                                         key={group.key}
                                         className="space-y-4"
                                     >
-                                        <legend className="mb-1">
-                                            <span className="block text-sm font-semibold">
+                                        <legend className="mb-3">
+                                            <span className="flex items-center gap-1.5 text-sm font-semibold">
                                                 {t(
                                                     `settings.company.${group.key}`,
                                                 )}
-                                            </span>
-                                            <span className="text-muted-foreground block text-sm">
-                                                {t(
-                                                    `settings.company.${group.key}_help`,
-                                                )}
+                                                <InfoTip
+                                                    text={t(
+                                                        `settings.company.${group.key}_help`,
+                                                    )}
+                                                />
                                             </span>
                                         </legend>
 

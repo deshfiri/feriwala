@@ -241,7 +241,6 @@ export default function PaymentSwitches({
             <PageContainer width="narrow">
                 <PageHeader
                     title={t('gateways.switches.title')}
-                    description={t('gateways.switches.description')}
                     back={{
                         href: settings(),
                         label: t('settings.hub.title'),
@@ -366,7 +365,6 @@ export default function PaymentSwitches({
 
                 <SectionCard
                     title={t('gateways.switches.list_title')}
-                    description={t('gateways.switches.list_description')}
                     contentClassName="p-0"
                 >
                     <ul className="divide-border divide-y">
@@ -529,7 +527,7 @@ function DefaultGatewayCard({
     return (
         <SectionCard
             title={t('gateways.default.title')}
-            description={t('gateways.default.hint')}
+            info={t('gateways.default.hint')}
         >
             <Form
                 {...PaymentGatewayController.makeDefault.form()}
@@ -547,7 +545,7 @@ function DefaultGatewayCard({
                         <div
                             role="radiogroup"
                             aria-label={t('gateways.default.title')}
-                            className="grid gap-2 sm:grid-cols-2"
+                            className="grid gap-x-4 gap-y-2 sm:grid-cols-2"
                         >
                             {gateways
                                 .filter((gateway) => gateway.is_implemented)
@@ -613,9 +611,6 @@ function DefaultGatewayCard({
                                 <span className="flex-1">
                                     <span className="block font-medium">
                                         {t('gateways.default.none')}
-                                    </span>
-                                    <span className="text-muted-foreground block text-xs">
-                                        {t('gateways.default.none_hint')}
                                     </span>
                                 </span>
                             </label>

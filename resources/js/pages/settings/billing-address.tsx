@@ -62,7 +62,6 @@ export default function BillingAddress({
 
             <EditCard
                 title={t('common.settings.billing_address.title')}
-                description={t('common.settings.billing_address.description')}
                 canEdit={canEdit}
                 defaultOpen={then !== null && canEdit}
                 // The district and area lists open below their field: the card

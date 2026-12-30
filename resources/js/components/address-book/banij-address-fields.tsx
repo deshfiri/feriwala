@@ -57,7 +57,7 @@ export default function BanijAddressFields({
     const older = initial === null && oldText !== null && oldText.trim() !== '';
 
     return (
-        <fieldset className="space-y-3">
+        <fieldset className="space-y-4">
             <legend className="mb-3 flex items-center gap-1 text-sm font-semibold">
                 {label}
                 {required && (

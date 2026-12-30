@@ -468,7 +468,6 @@ export default function WebsiteProducts({
                         <ListEmptyState
                             icon={BookMarked}
                             title={t('website.products.empty')}
-                            description={t('website.products.empty_help')}
                             action={
                                 admin ? (
                                     addButton

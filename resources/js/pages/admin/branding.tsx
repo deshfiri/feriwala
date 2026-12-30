@@ -100,10 +100,7 @@ export default function AdminBranding({
             <Head title={t('branding.title')} />
 
             <PageContainer width="narrow">
-                <PageHeader
-                    title={t('branding.title')}
-                    description={t('branding.description')}
-                />
+                <PageHeader title={t('branding.title')} />
 
                 <AccentColorPicker accent={accent} />
 
@@ -124,7 +121,7 @@ export default function AdminBranding({
                         ]}
                         key={asset.asset}
                         title={t(`branding.${asset.asset}.title`)}
-                        description={t(`branding.${asset.asset}.description`)}
+                        info={t(`branding.${asset.asset}.description`)}
                         badge={
                             <StatusPill
                                 tone={asset.is_custom ? 'info' : 'neutral'}

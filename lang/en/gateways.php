@@ -12,15 +12,14 @@ return [
     // The gateway every new payment goes through (Settings → Payments).
     'default' => [
         'title' => 'Default payment gateway',
-        'hint' => 'Every new payment is taken through this gateway: activations, renewals, wallet top-ups, wholesale orders and storefront checkouts. Only a gateway that is switched on with its keys saved can be chosen.',
+        'hint' => 'Takes every new payment. Only a gateway that is on, with its keys saved, can be chosen.',
         'none' => 'No default: let the payer choose',
-        'none_hint' => 'The payer picks from every gateway that is switched on.',
         'save' => 'Save default gateway',
         'saved' => 'Default payment gateway saved.',
         'badge' => 'Default',
         'not_ready' => ':gateway cannot take payments yet: switch it on and save its keys first.',
         'not_ready_now' => 'The default gateway cannot take payments right now, so the payer chooses from the gateways that are switched on until it can.',
-        'fallback_note' => 'If a payment is in a currency the default cannot take, the payer chooses from the others.',
+        'fallback_note' => 'If it cannot take the currency, the payer chooses from the others.',
     ],
 
     'overview' => [
@@ -36,18 +35,18 @@ return [
     'rates' => [
         'title' => 'Exchange rates',
         'nav' => 'Exchange rates',
-        'description' => 'Set what one unit of a foreign currency is worth in Taka. A gateway that cannot take Taka uses this rate.',
+        'description' => 'What one unit of a currency is worth in Taka, for gateways that cannot take Taka.',
         'saved' => 'Exchange rates saved.',
         'unknown_currency' => 'That currency cannot have an exchange rate.',
         'read_only' => 'You can see the rates but not change them.',
         'rates_title' => 'Rates',
-        'rates_description' => 'Taka per one unit. Leave a rate empty to stop taking Taka payments in that currency.',
+        'rates_description' => 'Taka per one unit. Empty stops Taka payments in that currency.',
         'per_unit' => 'Taka per 1 :currency',
         'sample' => 'comes to',
         'not_set' => 'No rate set',
         'save' => 'Save rates',
         'gateways_title' => 'What these rates unlock',
-        'gateways_description' => 'Gateways that cannot take Taka themselves. Each one is offered for a Taka payment only when it is switched on, set up, and has a rate for a currency it accepts.',
+        'gateways_description' => 'Offered for a Taka payment only when switched on, set up, and given a rate.',
         'offered' => 'Offered for Taka payments, charged in :currency',
         'not_offered_rate' => 'Not offered: set a rate for :currencies',
         'not_offered_off' => 'Not offered: the gateway is switched off or not set up',
@@ -110,7 +109,7 @@ return [
         'description' => 'Stored encrypted. They are never shown again after saving — leave a field blank to keep what is already there.',
         'set' => 'Saved',
         'missing' => 'Not set',
-        'blank_help' => 'Leave a field blank to keep the stored value.',
+        'blank_help' => 'Blank keeps the saved value.',
         'submit' => 'Save credentials',
     ],
 
@@ -130,9 +129,7 @@ return [
 
     'switches' => [
         'title' => 'Payments',
-        'description' => 'Your payment gateways in one place: their keys, which are on, and the one every payment goes through.',
         'list_title' => 'Payment gateways',
-        'list_description' => 'Save a gateway\'s keys, test the connection, then switch it on.',
         'keys' => 'Keys',
         'payment_log' => 'Payment log',
         'credentials' => 'Gateway credentials',

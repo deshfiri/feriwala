@@ -42,7 +42,6 @@ export default function StoreOrders({
             <PageContainer>
                 <PageHeader
                     title={t('store_orders.title')}
-                    description={t('store_orders.partner_description')}
                     actions={
                         <Button asChild size="sm">
                             <NewOrderLink

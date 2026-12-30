@@ -3,7 +3,7 @@
 return [
     'title' => 'Storefront profit',
     'admin_title' => 'Storefront profits',
-    'admin_description' => 'Every Partner\'s profit on Storefront orders: held for 24 hours after delivery, then credited to their withdrawable balance.',
+    'admin_description' => 'Held for 24 hours after delivery, then credited to the Partner\'s withdrawable balance.',
     'reversal_status' => [
         'owed' => 'Owed',
         'posted' => 'Taken',
@@ -13,7 +13,7 @@ return [
         'search' => 'Search by order number, exchange number or partner',
         'correction' => [
             'heading' => 'Give it back',
-            'body' => 'Approving gives every Partner listed exactly the amount shown: an amount still owed is let go, and the rest is credited to their withdrawable balance. Each is recorded in their wallet history and the audit log, and cannot be paid twice.',
+            'body' => 'Approving lets go what is still owed and credits the rest to each Partner\'s withdrawable balance. It cannot be paid twice.',
             'reason' => 'Why it is given back',
             'button' => 'Give back :amount to :count orders',
             'confirm_title' => 'Give back :amount?',
@@ -26,7 +26,7 @@ return [
             'nothing' => 'Nothing to give back.',
         ],
         'title' => 'Exchanges: profit taken back',
-        'description' => 'Exchanges settled before 14 December 2026 counted the swapped units as returned, so the original sale\'s profit was taken back although the customer kept a replacement.',
+        'description' => 'Exchanges settled before 14 December 2026 took the original sale\'s profit back although the customer kept a replacement.',
         'read_only' => 'Read-only. Nothing is given back or changed here: it shows what would be, so Finance can decide.',
         'exchanges' => 'Exchanges',
         'credited' => 'Credited',
@@ -170,7 +170,7 @@ return [
         'not_yet' => 'Recorded when the order is delivered.',
         'edit' => 'Edit',
         'dialog_title' => 'Correct the cash collected',
-        'dialog_help' => 'Enter what the courier actually handed over. Banij takes its charges first; what is left is the partner\'s profit, credited when the hold ends. A shortfall is the partner\'s to cover.',
+        'dialog_help' => 'Enter what the courier handed over. A shortfall is the partner\'s to cover.',
         'amount' => 'Cash collected',
         'why' => 'Why less was collected',
         'why_help' => 'Needed when it is less than the order total.',

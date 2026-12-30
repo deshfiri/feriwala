@@ -28,15 +28,11 @@ export default function KycHistory({ rounds }: { rounds: KycHistoryRound[] }) {
 
             <PageContainer width="form">
                 <OnboardingSteps />
-                <PageHeader
-                    title={t('kyc.history.title')}
-                    description={t('kyc.history.description')}
-                />
+                <PageHeader title={t('kyc.history.title')} />
 
                 {rounds.length === 0 ? (
                     <EmptyState
                         title={t('kyc.history.empty_title')}
-                        description={t('kyc.history.empty_description')}
                         action={
                             <Button asChild size="sm">
                                 <Link href={kycForm()}>

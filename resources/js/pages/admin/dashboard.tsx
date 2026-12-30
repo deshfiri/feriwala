@@ -301,7 +301,7 @@ export default function AdminDashboard({
                     {panels && Object.keys(panels).length > 0 ? (
                         <DashboardSection
                             title={t('dashboard.admin.areas')}
-                            description={t('dashboard.admin.areas_description')}
+                            info={t('dashboard.admin.areas_description')}
                         >
                             <AreaPanels panels={panels} />
                         </DashboardSection>
@@ -438,7 +438,7 @@ function Kpis({ kpis }: { kpis?: DashboardKpis }) {
             {kpis.revenue && (
                 <Panel
                     title={t('dashboard.admin.revenue.title')}
-                    description={t('dashboard.admin.revenue.description')}
+                    info={t('dashboard.admin.revenue.description')}
                 >
                     <StatCardGrid className="lg:grid-cols-3">
                         {kpis.revenue.pieces.map((piece) => (

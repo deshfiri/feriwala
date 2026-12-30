@@ -162,7 +162,6 @@ export default function SupplierAddressesIndex({
             <PageContainer>
                 <PageHeader
                     title={t('address.supplier.title')}
-                    description={t('address.supplier.description')}
                     actions={
                         <Button size="sm" onClick={() => setCreating(true)}>
                             <Plus aria-hidden="true" />
@@ -229,11 +228,6 @@ export default function SupplierAddressesIndex({
                                 filtered
                                     ? 'address.client.no_match'
                                     : 'address.supplier.empty_title',
-                            )}
-                            description={t(
-                                filtered
-                                    ? 'common.table.no_results'
-                                    : 'address.supplier.empty_description',
                             )}
                             action={
                                 !filtered ? (

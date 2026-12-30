@@ -114,7 +114,6 @@ function MainCard({ settings, canEdit }: CardProps) {
         <EditCard
             canEdit={canEdit}
             title={t('fraud.settings.main')}
-            description={t('fraud.settings.main_hint')}
             summary={[
                 ...names.map((name) => ({
                     label: t(`fraud.settings.${name}`),
@@ -256,7 +255,7 @@ function NumbersCard({
         <EditCard
             canEdit={canEdit}
             title={title}
-            description={hint}
+            info={hint}
             summary={fields.map(([name]) => ({
                 label: t(`fraud.settings.${name}`),
                 value: String(settings[name]),

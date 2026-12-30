@@ -240,10 +240,7 @@ export default function CatalogueProduct({
                 </div>
 
                 {content.length > 0 && (
-                    <SectionCard
-                        title={t('catalog.content.title')}
-                        description={t('catalog.content.description')}
-                    >
+                    <SectionCard title={t('catalog.content.title')}>
                         <ol className="space-y-0">
                             {content.map((item, index) => (
                                 <li
@@ -651,7 +648,7 @@ function WebsitesCard({
     return (
         <SectionCard
             title={t('catalog.websites.title')}
-            description={t('catalog.websites.description')}
+            info={t('catalog.websites.description')}
         >
             <ul className="space-y-2">
                 {websites.map((website) => (
@@ -761,10 +758,7 @@ function AddToCart({
     };
 
     return (
-        <SectionCard
-            title={t('wholesale.order.title')}
-            description={t('wholesale.order.help')}
-        >
+        <SectionCard title={t('wholesale.order.title')}>
             <Form
                 {...WholesaleCartController.store.form()}
                 options={{ preserveScroll: true }}

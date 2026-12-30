@@ -2,11 +2,11 @@
 
 return [
     'title' => 'Partner storefront payments',
-    'description' => 'Every partner website\'s online payment is taken by Banij through one gateway: customers choose "Online payment" and are sent from the shop straight to this gateway\'s checkout, then back to the shop.',
+    'description' => 'Banij takes every partner website\'s online payment through this one gateway.',
     'not_available' => 'Not available on this installation yet. It is switched on (PAYMENT_HUB_AVAILABLE) once the gateway has approved Banij collecting payments for several partner websites. Until then, storefront online payments work as before.',
     'enabled' => 'Take storefront online payments through the hub',
     'default_gateway' => 'Default gateway',
-    'default_hint' => 'New payment attempts use it; a payment already sent to a gateway keeps that gateway. There is no automatic switch to another gateway: if this one stops taking payments, storefronts stop offering online payment.',
+    'default_hint' => 'If this gateway stops, storefronts stop offering online payment.',
     'not_ready' => 'not switched on or missing credentials',
     'choose' => 'Choose a gateway',
     'save' => 'Save',
@@ -41,7 +41,7 @@ return [
     ],
     'website' => [
         'title' => 'Online payment',
-        'description' => 'Whether customers of this shop can pay online. Cash on delivery is not affected.',
+        'description' => 'Cash on delivery is not affected.',
         'enabled' => 'Offer online payment at checkout',
         'saved' => 'Online payment setting saved.',
         'unavailable' => 'Banij has no online gateway taking payments right now, so the checkout will not offer it either way.',

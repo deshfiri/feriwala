@@ -40,7 +40,6 @@ export default function RoleCreate({ permissionGroups }: Props) {
             <PageContainer width="narrow">
                 <PageHeader
                     title={t('access.roles.create')}
-                    description={t('access.roles.create_description')}
                     back={{
                         href: rolesIndex(),
                         label: t('access.roles.back'),

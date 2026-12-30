@@ -351,7 +351,6 @@ export default function AdminCategories({ categories, can, limits }: Props) {
             <PageContainer>
                 <PageHeader
                     title={t('catalog.categories.title')}
-                    description={t('catalog.categories.description')}
                     actions={
                         can.create ? (
                             <Button onClick={() => setCreating(true)}>
@@ -384,13 +383,6 @@ export default function AdminCategories({ categories, can, limits }: Props) {
                             categories.length === 0
                                 ? 'catalog.categories.empty'
                                 : 'catalog.categories.no_matches',
-                        )}
-                        description={t(
-                            categories.length === 0
-                                ? can.create
-                                    ? 'catalog.categories.empty_help'
-                                    : 'catalog.categories.empty_help_read_only'
-                                : 'catalog.categories.no_matches_help',
                         )}
                     />
                 ) : (

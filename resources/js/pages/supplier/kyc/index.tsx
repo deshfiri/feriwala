@@ -110,7 +110,6 @@ export default function SupplierKyc({
             >
                 <KycHeader
                     title={t('supplier.kyc.title')}
-                    description={t('supplier.kyc.description')}
                     status={
                         // Still being filled in says nothing worth a pill
                         // (Project Owner, 2026-12-23: "remove this draft").

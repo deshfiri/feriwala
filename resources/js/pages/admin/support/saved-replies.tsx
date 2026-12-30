@@ -53,7 +53,6 @@ export default function SavedReplies({ team, mine, can }: Props) {
             <PageContainer width="narrow">
                 <PageHeader
                     title={t('support.saved_replies.title')}
-                    description={t('support.saved_replies.description')}
                     back={{
                         href: supportIndex(),
                         label: t('support.back_queue'),

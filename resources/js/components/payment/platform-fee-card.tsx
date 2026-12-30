@@ -73,7 +73,7 @@ export default function PlatformFeeCard({
             <EditCard
                 canEdit={canManage}
                 title={t('platform_fee.settings.title')}
-                description={t('platform_fee.settings.description')}
+                info={t('platform_fee.settings.description')}
                 summary={fee.rates.map((rate) => ({
                     label: rate.label,
                     value: (
@@ -110,7 +110,7 @@ export default function PlatformFeeCard({
                 >
                     {({ errors, processing }) => (
                         <>
-                            <div className="grid gap-3 sm:grid-cols-2">
+                            <div className="grid gap-4 sm:grid-cols-2">
                                 {fee.rates.map((rate) => (
                                     <RateFields
                                         key={rate.category}

@@ -451,9 +451,6 @@ export default function VendorEditDialog({
                 onOpenChange(next);
             }}
             title={t(`account.profile_edit.parts.${part}.title`)}
-            description={t(
-                `account.profile_edit.parts.${part}.vendor_description`,
-            )}
             form={ManagedSupplierController.updateDetails.form(supplierId)}
             sections={sections}
             fields={fields}

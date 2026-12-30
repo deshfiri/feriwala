@@ -325,7 +325,7 @@ export default function ShipmentSettings({
 
                 <SectionCard
                     title={t('delivery_settings.admin.rules_title')}
-                    description={t('delivery_settings.admin.rules_description')}
+                    info={t('delivery_settings.admin.rules_description')}
                     actions={
                         can.edit ? (
                             <Button size="sm" onClick={() => setCreating(true)}>
@@ -531,7 +531,7 @@ export default function ShipmentSettings({
                                         label={t(
                                             'delivery_settings.admin.area',
                                         )}
-                                        hint={t(
+                                        info={t(
                                             'delivery_settings.admin.area_help',
                                         )}
                                         error={errors.area}

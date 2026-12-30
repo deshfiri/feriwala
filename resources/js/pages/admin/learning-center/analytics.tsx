@@ -80,7 +80,7 @@ export default function LearningAnalytics({ report, period, periods }: Props) {
             <PageContainer>
                 <PageHeader
                     title={t('learning.admin.analytics.title')}
-                    description={t('learning.admin.analytics.description')}
+                    info={t('learning.admin.analytics.description')}
                     actions={
                         <NativeSelect
                             aria-label={t('learning.admin.analytics.period')}

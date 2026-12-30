@@ -55,10 +55,7 @@ export default function Packages({
             <PageContainer>
                 <div className="mx-auto w-full max-w-3xl space-y-4 sm:space-y-6">
                     <OnboardingSteps />
-                    <PageHeader
-                        title={t('package.choose.title')}
-                        description={t('package.choose.help')}
-                    />
+                    <PageHeader title={t('package.choose.title')} />
                 </div>
 
                 {packages.length === 0 ? (

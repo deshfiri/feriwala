@@ -2,14 +2,16 @@ import type { Link } from '@inertiajs/react';
 import type { ComponentProps, ReactNode } from 'react';
 import { ArrowLeft } from '@/components/icons';
 import BackLink from '@/components/back-link';
+import { TitleWithInfo } from '@/components/info-tip';
 import { cn } from '@/lib/utils';
 
 /**
  * Title, description, and quick actions for an ERP page (§33.2).
  *
- * The description is not decoration — it is where a page says what it is for, so
- * someone who lands on "Settlements" without context can tell whether they are
- * in the right place.
+ * The title says what the page is. `description` is only for what the title
+ * cannot know: the order's number, the owner, a date (owner, 2026-12-30). A
+ * sentence explaining the page is left out, and a rule worth knowing once goes
+ * in `info`, behind a mark beside the title ({@see InfoTip}).
  *
  * `meta` sits beside the title and is for what the page *is* — a status, say —
  * while `actions` is for what can be *done*. Keeping the two apart is what stops
@@ -31,6 +33,7 @@ import { cn } from '@/lib/utils';
 export default function PageHeader({
     title,
     description,
+    info,
     meta,
     actions,
     back,
@@ -39,6 +42,8 @@ export default function PageHeader({
 }: {
     title: string;
     description?: string;
+    /** A rule of this page, shown on hover, focus or tap. */
+    info?: string;
     meta?: ReactNode;
     actions?: ReactNode;
     back?: { href: ComponentProps<typeof Link>['href']; label: string };
@@ -61,9 +66,19 @@ export default function PageHeader({
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                        <h1 className="text-xl font-semibold tracking-tight text-balance break-words sm:text-2xl">
-                            {title}
-                        </h1>
+                        <TitleWithInfo
+                            info={info}
+                            className="text-xl text-balance sm:text-2xl"
+                        >
+                            <h1
+                                className={cn(
+                                    'text-xl font-semibold tracking-tight text-balance break-words sm:text-2xl',
+                                    info && 'inline',
+                                )}
+                            >
+                                {title}
+                            </h1>
+                        </TitleWithInfo>
                         {meta}
                     </div>
 

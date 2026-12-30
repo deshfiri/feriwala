@@ -68,7 +68,6 @@ function AccountWithdrawalCreatePage({
             <PageContainer width="narrow">
                 <PageHeader
                     title={t('withdrawal.erp.request')}
-                    description={t('withdrawal.erp.description')}
                     actions={
                         <Button variant="outline" size="sm" asChild>
                             <BackLink href={index()}>
@@ -117,7 +116,7 @@ function AccountWithdrawalCreatePage({
                         </Button>
                     </SectionCard>
                 ) : (
-                    <SectionCard title={t('withdrawal.erp.request')}>
+                    <SectionCard>
                         <Form
                             {...AccountWithdrawalController.store.form()}
                             options={{ preserveScroll: true }}

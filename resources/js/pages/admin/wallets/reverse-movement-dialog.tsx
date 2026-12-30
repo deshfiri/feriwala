@@ -103,10 +103,6 @@ export default function ReverseMovementDialog({
                                     className={controlClass}
                                 />
 
-                                <p className="text-muted-foreground text-xs">
-                                    {t('wallet.admin.reverse.reason_help')}
-                                </p>
-
                                 <InputError message={errors.reason} />
                             </div>
 

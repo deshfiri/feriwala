@@ -37,10 +37,7 @@ export default function WithdrawalLimits({ account, supplier, can }: Props) {
             <Head title={t('withdrawal.admin.limits.title')} />
 
             <PageContainer width="narrow">
-                <PageHeader
-                    title={t('withdrawal.admin.limits.title')}
-                    description={t('withdrawal.admin.limits.description')}
-                />
+                <PageHeader title={t('withdrawal.admin.limits.title')} />
 
                 <EditCard
                     canEdit={can.manage}
@@ -166,7 +163,7 @@ export default function WithdrawalLimits({ account, supplier, can }: Props) {
                             >
                                 {({ errors, processing }) => (
                                     <>
-                                        <div className="grid gap-2">
+                                        <div className="grid content-start gap-2">
                                             <Label htmlFor="account-override-owner">
                                                 {t(
                                                     'withdrawal.admin.limits.owner_public_id',
@@ -224,7 +221,7 @@ export default function WithdrawalLimits({ account, supplier, can }: Props) {
                             >
                                 {({ errors, processing }) => (
                                     <>
-                                        <div className="grid gap-2">
+                                        <div className="grid content-start gap-2">
                                             <Label htmlFor="supplier-override-owner">
                                                 {t(
                                                     'withdrawal.admin.limits.owner_public_id',

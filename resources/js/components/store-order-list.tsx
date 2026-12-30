@@ -397,11 +397,6 @@ export default function StoreOrderList({
                                 ? 'store_orders.no_matches'
                                 : 'store_orders.empty',
                         )}
-                        description={t(
-                            filtered
-                                ? 'store_orders.no_matches_help'
-                                : 'store_orders.empty_help',
-                        )}
                     />
                 }
             />

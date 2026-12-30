@@ -26,7 +26,7 @@ return [
         'change' => 'Change',
         'clear' => 'Clear',
         'connected' => 'Connected to this Product',
-        'locked_help' => 'This listing is already connected, so it will not be asked again. New approvals use this Product.',
+        'locked_help' => 'Already connected. New approvals use this Product.',
         'panel_title' => 'Choose a Product',
         'panel_description' => 'Pick the Product this listing connects to. Search by BPC, title, SKU or barcode.',
     ],

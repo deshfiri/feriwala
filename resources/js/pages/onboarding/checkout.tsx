@@ -69,10 +69,7 @@ export default function Checkout({
 
             <PageContainer width="form">
                 <OnboardingSteps />
-                <PageHeader
-                    title={t('onboarding.checkout.heading')}
-                    description={t('onboarding.checkout.description')}
-                />
+                <PageHeader title={t('onboarding.checkout.heading')} />
 
                 {/*
                     A checkout that ran out (§9). Said plainly and first,

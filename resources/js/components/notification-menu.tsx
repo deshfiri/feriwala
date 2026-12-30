@@ -144,9 +144,6 @@ export default function NotificationMenu() {
                         <p className="text-sm font-medium">
                             {t('nav.notifications.empty_title')}
                         </p>
-                        <p className="text-muted-foreground text-xs text-balance">
-                            {t('nav.notifications.empty_description')}
-                        </p>
                     </div>
                 ) : (
                     <ul className="max-h-[min(28rem,70dvh)] min-h-0 scrollbar-thin overflow-y-auto overscroll-contain">

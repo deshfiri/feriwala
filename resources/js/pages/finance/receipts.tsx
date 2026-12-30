@@ -204,11 +204,6 @@ export default function Receipts({
                                         ? 'package.documents.no_match'
                                         : 'package.receipts.empty',
                                 )}
-                                description={t(
-                                    filtered
-                                        ? 'common.table.no_results'
-                                        : 'package.receipts.empty_help',
-                                )}
                             />
                         }
                     />

@@ -97,10 +97,7 @@ export default function AdminSupplierWalletsIndex({
             <Head title={t('supplier.admin.wallets.title')} />
 
             <PageContainer>
-                <PageHeader
-                    title={t('supplier.admin.wallets.title')}
-                    description={t('supplier.admin.wallets.description')}
-                />
+                <PageHeader title={t('supplier.admin.wallets.title')} />
 
                 <DataTable
                     searchPlaceholder={t('common.search.wallets')}
@@ -134,9 +131,6 @@ export default function AdminSupplierWalletsIndex({
                         <ListEmptyState
                             icon={WalletIcon}
                             title={t('supplier.admin.wallets.empty_title')}
-                            description={t(
-                                'supplier.admin.wallets.empty_description',
-                            )}
                         />
                     }
                 />

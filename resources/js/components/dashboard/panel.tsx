@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { TitleWithInfo } from '@/components/info-tip';
 import { cn } from '@/lib/utils';
 
 /**
@@ -22,6 +23,7 @@ import { cn } from '@/lib/utils';
 export default function Panel({
     title,
     description,
+    info,
     action,
     children,
     className,
@@ -29,6 +31,8 @@ export default function Panel({
 }: {
     title: string;
     description?: string;
+    /** How these figures are worked out, shown on hover, focus or tap. */
+    info?: string;
     action?: ReactNode;
     children: ReactNode;
     className?: string;
@@ -48,9 +52,16 @@ export default function Panel({
                 )}
             >
                 <div className="min-w-0 space-y-1">
-                    <h2 className="text-base leading-6 font-semibold tracking-tight">
-                        {title}
-                    </h2>
+                    <TitleWithInfo info={info} className="leading-6">
+                        <h2
+                            className={cn(
+                                'text-base leading-6 font-semibold tracking-tight',
+                                info && 'inline',
+                            )}
+                        >
+                            {title}
+                        </h2>
+                    </TitleWithInfo>
                     {description && (
                         <p className="text-muted-foreground text-sm">
                             {description}

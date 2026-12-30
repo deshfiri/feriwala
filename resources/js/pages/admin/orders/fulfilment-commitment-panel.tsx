@@ -298,7 +298,7 @@ export default function FulfilmentCommitmentPanel({
                                     `orders.admin.fulfilment_commitment.actions.${pendingAction}`,
                                 )}
                         </DialogTitle>
-                        <DialogDescription>
+                        <DialogDescription className="sr-only">
                             {t(
                                 'orders.admin.fulfilment_commitment.reason_description',
                             )}

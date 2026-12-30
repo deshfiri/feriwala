@@ -544,11 +544,11 @@ export default function UnfinishedOrders({
                                     ? 'unfinished_orders.no_matches'
                                     : 'unfinished_orders.empty',
                             )}
-                            description={t(
+                            description={
                                 filtered
-                                    ? 'unfinished_orders.no_matches_help'
-                                    : 'unfinished_orders.empty_help',
-                            )}
+                                    ? undefined
+                                    : t('unfinished_orders.empty_help')
+                            }
                         />
                     }
                 />

@@ -367,7 +367,7 @@ function MarkPaidForm({
         >
             {({ processing, errors }) => (
                 <>
-                    <div className="grid gap-1.5">
+                    <div className="grid content-start gap-2">
                         <Label htmlFor="external-reference">
                             {t('withdrawal.admin.external_reference')}
                         </Label>

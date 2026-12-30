@@ -38,7 +38,6 @@ export default function WebsiteDetailsForm({
                 },
             ]}
             title={t('website.edit.details_title')}
-            description={t('website.edit.details_hint')}
         >
             <EditForm
                 {...WebsiteController.updateDetails.form(website.id)}

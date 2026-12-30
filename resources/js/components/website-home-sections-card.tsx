@@ -160,7 +160,7 @@ export default function WebsiteHomeSectionsCard({
     return (
         <SectionCard
             title={t('website_home.ui.sections.title')}
-            description={t('website_home.ui.sections.description')}
+            info={t('website_home.ui.sections.description')}
             footer={
                 <div className="flex justify-end">
                     <Button

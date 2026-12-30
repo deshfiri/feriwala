@@ -157,7 +157,7 @@ export default function AreaDialog({
                             ) : (
                                 <FormField
                                     label={t('delivery_zones.areas.status')}
-                                    hint={t('delivery_zones.areas.status_help')}
+                                    info={t('delivery_zones.areas.status_help')}
                                     error={errors.is_active}
                                 >
                                     {(field) => (

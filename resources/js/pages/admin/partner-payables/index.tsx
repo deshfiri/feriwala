@@ -39,7 +39,6 @@ export default function AdminPartnerPayables({
             <PageContainer>
                 <PageHeader
                     title={t('payables.admin_title')}
-                    description={t('payables.admin_description')}
                     actions={can_add && <AddDueButton partners={partners} />}
                 />
 
