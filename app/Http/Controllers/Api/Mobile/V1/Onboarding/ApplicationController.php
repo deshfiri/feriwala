@@ -141,11 +141,11 @@ class ApplicationController extends MobileController
     /**
      * Save business setup
      *
-     * Business or shop name, preferred domain (a name and one of
-     * `options.domain_extensions` — saved for staff to check and buy by hand;
-     * never bought automatically), and optionally a business mobile, email and
-     * BD address. `use_personal_mobile` / `use_personal_email` true use the
-     * owner's own.
+     * Business or shop name, and optionally a business mobile, email and BD
+     * address. `use_personal_mobile` / `use_personal_email` true use the owner's
+     * own. A preferred domain is no longer asked for: leave `domain_name` out.
+     * One an older app still sends (with one of `options.domain_extensions`) is
+     * saved for staff to check and buy by hand, never bought automatically.
      */
     public function updateBusiness(Request $request, SaveBusinessSetup $save): JsonResponse
     {
@@ -153,8 +153,8 @@ class ApplicationController extends MobileController
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:160'],
-            'domain_name' => ['required', 'string', 'max:63'],
-            'domain_extension' => ['required', 'string', 'max:24'],
+            'domain_name' => ['nullable', 'string', 'max:63'],
+            'domain_extension' => ['nullable', 'required_with:domain_name', 'string', 'max:24'],
             'use_personal_mobile' => ['required', 'boolean'],
             'mobile_country' => ['exclude_if:use_personal_mobile,true', 'required', 'string', 'size:2', Rule::in(array_keys($this->mobiles->codes()))],
             'mobile_number' => ['exclude_if:use_personal_mobile,true', 'required', 'string', 'max:20'],
@@ -176,8 +176,6 @@ class ApplicationController extends MobileController
         try {
             $save->handle($account, new BusinessSetup(
                 businessName: $validated['name'],
-                domainName: $validated['domain_name'],
-                domainExtension: $validated['domain_extension'],
                 businessMobile: $mobile,
                 businessEmail: $validated['use_personal_email'] ? null : $validated['email'],
                 address: $validated['has_address'] ? [
@@ -185,6 +183,8 @@ class ApplicationController extends MobileController
                     'detailed_address' => $validated['detailed_address'],
                     'postcode' => $validated['postcode'] ?? null,
                 ] : null,
+                domainName: $validated['domain_name'] ?? null,
+                domainExtension: $validated['domain_extension'] ?? null,
             ));
         } catch (OnboardingRefused $refused) {
             throw ValidationException::withMessages([$refused->field => $refused->getMessage()]);

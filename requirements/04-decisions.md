@@ -4214,6 +4214,18 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **Closing keeps it.** An account closed while suspended for a period is reopened as suspended until the same time (D148), and opens by itself if that has passed.
 - **Kept** in `suspended_until` on `business_accounts` and `suppliers`, cleared whenever the account leaves Suspended.
 
+## D150 — Business setup asks for no domain, and nothing on it is ticked (2026-12-30) — **amends D39 and D113**
+
+**Asked for by the Project Owner on 2026-12-30:** no domain and no domain check in onboarding; the business address open and optional, with no tick and no Clear button; the mobile and email side by side with no tick, verified only when they are changed, in a popup; all of it in one card, the name first, then the mobile and email, the address last, and no "Verified" label under the mobile or email.
+
+- **No domain is asked for.** The application is complete, and can be submitted, without one. A domain given before stays on the application and is still shown where it was given; nothing after approval depended on it.
+- **Staff do not ask for one either.** It is no longer among the fields that can be sent back, since the partner has nowhere to fix it. A domain sent back before today comes off the list when the partner saves the page.
+- **One card holds it all**: the name, then the mobile and email, and the address last.
+- **The mobile and email** are filled in from registration, side by side, and need nothing more while they stay as they are. Another one is proved first, as before: a code for the mobile, a link for the email (D113). Once a new one is typed in full, a strip opens under the field, joined to it ("This is a new number · Verify", picked by the owner from three designs): it sends the code or link and opens one of Banij's standard popups, with Cancel and Verify at its foot: the code is typed there, or it waits for the link to be opened. Closing the popup loses nothing; Verify opens it again. Once proved, the button goes away; nothing says "Verified". Waiting for the link to be opened does not use up the codes or links that can be asked for in a minute, and a request that is refused says so in a notification.
+- **The mobile given at registration is verified on the Verify step itself, with no popup** (owner, 2026-12-30). The page is laid out as the Business step: Send code is the button at the bottom; once a code is out, the boxes for it and Send again, with the seconds left to wait, are in the card, the same as in the popup for a new mobile, and the same button verifies it. The last digit verifies it by itself.
+- **The business address** stands open, marked Optional. With no area and no road there is none, and one that was saved is taken out. Once either is given the rest is needed.
+- **The mobile app** may leave the domain out. An older app that still sends one has it checked and saved as before.
+
 ## D143 — Every screen loads in its own outline, and what is on the screen stays while it is brought up to date (2026-12-28) — **keeps "no skeleton is drawn by hand"**
 
 **Asked for by the Project Owner on 2026-12-28:** a complete audit of the skeletons in the Admin, Partner and Vendor panels, "fix every inconsistent, inaccurate, slow, or missing loading state", never with a delay added for show.

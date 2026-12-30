@@ -150,8 +150,6 @@ class ApplicationEditController extends Controller
 
         return $this->saved(fn () => $save->handle($account, new BusinessSetup(
             businessName: $validated['name'],
-            domainName: (string) $account->preferred_domain_name,
-            domainExtension: (string) $account->preferred_domain_extension,
             businessMobile: $validated['use_personal_mobile'] ? null : $validated['mobile'],
             businessEmail: $validated['use_personal_email'] ? null : $validated['email'],
             address: $validated['has_address'] ? [
@@ -175,11 +173,11 @@ class ApplicationEditController extends Controller
         // Everything else as it stands: the domain is all this changes.
         return $this->saved(fn () => $save->handle($account, new BusinessSetup(
             businessName: $account->name,
-            domainName: $validated['domain_name'],
-            domainExtension: $validated['domain_extension'],
             businessMobile: $account->business_mobile,
             businessEmail: $account->business_email,
             address: null,
+            domainName: $validated['domain_name'],
+            domainExtension: $validated['domain_extension'],
         ), $this->staff($request, $validated['reason'])));
     }
 

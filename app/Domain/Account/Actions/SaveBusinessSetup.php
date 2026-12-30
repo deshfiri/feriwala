@@ -9,6 +9,7 @@ use App\Domain\Account\Exceptions\OnboardingRefused;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Account\OnboardingApplication;
 use App\Domain\Account\PreferredDomainExtensions;
+use App\Domain\Address\Actions\ArchiveSharedAddress;
 use App\Domain\Address\Actions\SaveSharedAddress;
 use App\Domain\Address\Enums\AddressOwnerType;
 use App\Domain\Address\Enums\ClientAddressType;
@@ -18,13 +19,13 @@ use App\Domain\Audit\Data\AuditEntry;
 use Illuminate\Database\DatabaseManager;
 
 /**
- * Onboarding step 6 (D39): the business or shop name, the preferred domain, and
- * — optionally — a business mobile, email and address.
+ * Onboarding step 6 (D39): the business or shop name and — optionally — a
+ * business mobile, email and address. A business mobile or email left out means
+ * the owner's own is used.
  *
- * The domain is a preference only: a name and one of the extensions the admin
- * has enabled, saved with the application for staff to check and buy by hand.
- * There is no availability check and nothing is bought here (D39, D9). A
- * business mobile or email left out means the owner's own is used.
+ * No domain is asked for (D150). One that an older app or Banij still gives is a
+ * preference only: a name and one of the extensions the admin has enabled, for
+ * staff to check and buy by hand; nothing is bought here (D9).
  */
 class SaveBusinessSetup
 {
@@ -32,6 +33,7 @@ class SaveBusinessSetup
         protected OnboardingApplication $application,
         protected PreferredDomainExtensions $extensions,
         protected SaveSharedAddress $sharedAddresses,
+        protected ArchiveSharedAddress $archiveAddress,
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
     ) {}
@@ -43,19 +45,9 @@ class SaveBusinessSetup
      */
     public function handle(BusinessAccount $account, BusinessSetup $setup, ?StaffEdit $staff = null): BusinessAccount
     {
-        $extension = PreferredDomainExtensions::normalise($setup->domainExtension);
+        $domain = $this->domainGiven($setup);
 
-        if ($extension === null || ! $this->extensions->allows($extension)) {
-            throw OnboardingRefused::because('extension_not_offered', 'domain_extension');
-        }
-
-        $name = mb_strtolower(trim($setup->domainName));
-
-        if (preg_match('/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/', $name) !== 1) {
-            throw OnboardingRefused::because('domain_name_invalid', 'domain_name');
-        }
-
-        return $this->database->transaction(function () use ($account, $setup, $extension, $name, $staff): BusinessAccount {
+        return $this->database->transaction(function () use ($account, $setup, $domain, $staff): BusinessAccount {
             /** @var BusinessAccount $locked */
             $locked = BusinessAccount::query()->whereKey($account->id)->lockForUpdate()->firstOrFail();
             $staff === null ? $this->application->assertEditable($locked) : $this->application->assertStaffEditable($locked);
@@ -78,7 +70,12 @@ class SaveBusinessSetup
 
             $owner = $locked->owner ?? throw OnboardingRefused::because('not_onboarding');
             $existingAddress = $this->application->businessAddress($locked);
-            $addressChanged = $setup->address !== null && $this->addressChanged($existingAddress, $setup->address);
+            $addressRemoved = $setup->address === null && $setup->removeAddress && $existingAddress !== null;
+            $addressChanged = $addressRemoved || ($setup->address !== null && $this->addressChanged($existingAddress, $setup->address));
+
+            if ($addressRemoved) {
+                $this->archiveAddress->handle($existingAddress);
+            }
 
             if ($setup->address !== null) {
                 $this->sharedAddresses->handle(
@@ -101,7 +98,7 @@ class SaveBusinessSetup
             }
 
             // A staff check vouches only for the domain it looked at.
-            $domainChanged = $locked->preferredDomain() !== $name.$extension;
+            $domainChanged = $domain !== null && $locked->preferredDomain() !== $domain['name'].$domain['extension'];
 
             // The partner saving the page answers everything asked of it;
             // Banij's edit answers what it changed (D117, D120).
@@ -134,8 +131,10 @@ class SaveBusinessSetup
                     $staff !== null && $emailChanged => now(),
                     default => $locked->business_email_verified_at,
                 },
-                'preferred_domain_name' => $name,
-                'preferred_domain_extension' => $extension,
+                ...($domain === null ? [] : [
+                    'preferred_domain_name' => $domain['name'],
+                    'preferred_domain_extension' => $domain['extension'],
+                ]),
                 // Banij's edit leaves the step open while the partner is still
                 // asked something on it, so they are taken there (D121).
                 'business_setup_completed_at' => $staff !== null && array_intersect($open['sections'] ?? [], ['business', 'domain']) !== []
@@ -169,6 +168,34 @@ class SaveBusinessSetup
 
             return $locked;
         });
+    }
+
+    /**
+     * The domain that came with the setup, checked, or null when none did.
+     *
+     * @return array{name: string, extension: string}|null
+     *
+     * @throws OnboardingRefused
+     */
+    protected function domainGiven(BusinessSetup $setup): ?array
+    {
+        if ($setup->domainName === null) {
+            return null;
+        }
+
+        $extension = PreferredDomainExtensions::normalise((string) $setup->domainExtension);
+
+        if ($extension === null || ! $this->extensions->allows($extension)) {
+            throw OnboardingRefused::because('extension_not_offered', 'domain_extension');
+        }
+
+        $name = mb_strtolower(trim($setup->domainName));
+
+        if (preg_match('/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/', $name) !== 1) {
+            throw OnboardingRefused::because('domain_name_invalid', 'domain_name');
+        }
+
+        return ['name' => $name, 'extension' => $extension];
     }
 
     /**

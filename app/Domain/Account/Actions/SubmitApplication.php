@@ -48,7 +48,7 @@ class SubmitApplication
                 throw OnboardingRefused::because('kyc_first');
             }
 
-            if ($locked->business_setup_completed_at === null || $locked->preferredDomain() === null) {
+            if ($locked->business_setup_completed_at === null) {
                 throw OnboardingRefused::because('business_first');
             }
 

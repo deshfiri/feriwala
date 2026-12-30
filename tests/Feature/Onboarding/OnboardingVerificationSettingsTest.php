@@ -129,25 +129,23 @@ describe('the KYC selfie', function () {
     });
 });
 
-describe('the preferred-domain check', function () {
+describe('the preferred-domain check, which only an older mobile app still asks (D150)', function () {
     it('asks the domain\'s registry whether it is free, and suggests no other names when it is not', function () {
         onboardingDomainRegistry(['rahim-traders.shop', 'rahim-traders.store']);
         $account = testBusinessAccount(AccountStatus::KycSubmitted);
+        Sanctum::actingAs($account->owner);
 
-        $this->actingAs($account->owner)
-            ->getJson(route('onboarding.business.domain-check', ['name' => 'rahim-traders', 'extension' => '.shop']))
+        $this->getJson(route('mobile.v1.onboarding.application.domain-check', ['name' => 'rahim-traders', 'extension' => '.shop']))
             ->assertOk()
             ->assertJsonPath('status', 'registered')
             ->assertJsonPath('domain', 'rahim-traders.shop')
             ->assertJsonStructure(['disclaimer', 'suggestions'])
             ->assertJsonPath('suggestions', []);
 
-        $this->actingAs($account->owner)
-            ->getJson(route('onboarding.business.domain-check', ['name' => 'karim-traders', 'extension' => '.shop']))
+        $this->getJson(route('mobile.v1.onboarding.application.domain-check', ['name' => 'karim-traders', 'extension' => '.shop']))
             ->assertJsonPath('status', 'available');
 
-        $this->actingAs($account->owner)
-            ->getJson(route('onboarding.business.domain-check', ['name' => '-bad-', 'extension' => '.shop']))
+        $this->getJson(route('mobile.v1.onboarding.application.domain-check', ['name' => '-bad-', 'extension' => '.shop']))
             ->assertJsonPath('status', 'invalid');
     });
 
@@ -158,9 +156,9 @@ describe('the preferred-domain check', function () {
             'rdap.test/*' => Http::response('', 503),
         ]);
         $account = testBusinessAccount(AccountStatus::KycSubmitted);
+        Sanctum::actingAs($account->owner);
 
-        $this->actingAs($account->owner)
-            ->getJson(route('onboarding.business.domain-check', ['name' => 'rahim-traders', 'extension' => '.shop']))
+        $this->getJson(route('mobile.v1.onboarding.application.domain-check', ['name' => 'rahim-traders', 'extension' => '.shop']))
             ->assertJsonPath('status', 'unknown');
     });
 
@@ -169,9 +167,9 @@ describe('the preferred-domain check', function () {
         $other = testBusinessAccount(AccountStatus::ApprovalPending);
         $other->forceFill(['preferred_domain_name' => 'rahim-traders', 'preferred_domain_extension' => '.shop'])->save();
         $account = testBusinessAccount(AccountStatus::KycSubmitted);
+        Sanctum::actingAs($account->owner);
 
-        $this->actingAs($account->owner)
-            ->getJson(route('onboarding.business.domain-check', ['name' => 'Rahim-Traders', 'extension' => 'shop']))
+        $this->getJson(route('mobile.v1.onboarding.application.domain-check', ['name' => 'Rahim-Traders', 'extension' => 'shop']))
             ->assertJsonPath('status', 'taken_on_banij');
     });
 
@@ -186,8 +184,8 @@ describe('the preferred-domain check', function () {
         expect(app(PreferredDomainExtensions::class)->enabled())->toBe(['.com', '.store']);
 
         $account = testBusinessAccount(AccountStatus::KycSubmitted);
-        $this->actingAs($account->owner)
-            ->getJson(route('onboarding.business.domain-check', ['name' => 'rahim', 'extension' => '.shop']))
+        Sanctum::actingAs($account->owner);
+        $this->getJson(route('mobile.v1.onboarding.application.domain-check', ['name' => 'rahim', 'extension' => '.shop']))
             ->assertJsonPath('status', 'invalid');
     });
 
@@ -238,6 +236,20 @@ describe('the mobile app', function () {
             ->assertOk()
             ->assertJsonPath('status', 'available')
             ->assertJsonStructure(['disclaimer']);
+    });
+
+    it('saves the business setup without a domain, and still refuses one it does not offer (D150)', function () {
+        $account = verificationSettingsPaidApplicant();
+        Sanctum::actingAs($account->owner);
+        $setup = ['name' => 'Rahim Traders', 'use_personal_mobile' => true, 'use_personal_email' => true, 'has_address' => false];
+
+        $this->putJson(route('mobile.v1.onboarding.application.business'), $setup)
+            ->assertOk()
+            ->assertJsonPath('application.business.complete', true)
+            ->assertJsonPath('application.domain.address', null);
+
+        $this->putJson(route('mobile.v1.onboarding.application.business'), [...$setup, 'domain_name' => 'rahim-traders', 'domain_extension' => '.xyz'])
+            ->assertJsonValidationErrors('domain_extension');
     });
 
     it('refuses to submit an incomplete application, and never activates', function () {

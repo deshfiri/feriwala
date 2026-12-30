@@ -174,8 +174,6 @@ class AccountProfileController extends Controller
 
                 $this->refusals(fn () => $saveBusiness->handle($account, new BusinessSetup(
                     businessName: $has('business') ? $validated['business_name'] : $account->name,
-                    domainName: $has('domain') ? $validated['domain_name'] : (string) $account->preferred_domain_name,
-                    domainExtension: $has('domain') ? $validated['domain_extension'] : (string) $account->preferred_domain_extension,
                     businessMobile: $has('business') ? ($validated['use_personal_mobile'] ? null : $validated['business_mobile']) : $account->business_mobile,
                     businessEmail: $has('business') ? ($validated['use_personal_email'] ? null : $validated['business_email']) : $account->business_email,
                     address: $has('business') && ($validated['has_address'] ?? false) ? [
@@ -183,6 +181,8 @@ class AccountProfileController extends Controller
                         'detailed_address' => $validated['detailed_address'],
                         'postcode' => $validated['postcode'] ?? null,
                     ] : null,
+                    domainName: $has('domain') ? $validated['domain_name'] : null,
+                    domainExtension: $has('domain') ? $validated['domain_extension'] : null,
                 ), $staff), [
                     'domain_name' => 'domain_name',
                     'domain_extension' => 'domain_extension',

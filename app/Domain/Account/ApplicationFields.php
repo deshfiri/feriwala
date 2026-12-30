@@ -37,6 +37,13 @@ final class ApplicationFields
     ];
 
     /**
+     * Fields the partner is no longer asked for (D150), so they could not fix
+     * them: never offered to send back. One sent back before is still named, and
+     * comes off the list when the partner saves the page or Banij fixes it.
+     */
+    public const NO_LONGER_ASKED = ['domain'];
+
+    /**
      * The ready-made reasons offered for a field, a list in
      * `resources/js/lib/reasons.ts`. A field not named here is offered the
      * general list.
@@ -63,8 +70,18 @@ final class ApplicationFields
     {
         return array_map(
             fn (string $key) => ['key' => $key, 'section' => self::FIELDS[$key], 'label' => self::label($key), 'reasons' => self::REASONS[$key] ?? self::GENERAL_REASONS],
-            self::keys(),
+            self::askable(),
         );
+    }
+
+    /**
+     * The fields a reviewer may send back.
+     *
+     * @return list<string>
+     */
+    public static function askable(): array
+    {
+        return array_values(array_diff(self::keys(), self::NO_LONGER_ASKED));
     }
 
     /** @return list<string> */
