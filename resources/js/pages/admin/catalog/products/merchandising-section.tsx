@@ -249,6 +249,9 @@ export default function MerchandisingSection({
                                                 find();
                                             }
                                         }}
+                                        placeholder={t(
+                                            'common.search.products',
+                                        )}
                                     />
                                 </div>
                                 <Button

@@ -60,6 +60,14 @@ export default function PayoutMethodDialog({
     const isEditing = method !== undefined;
     const fields =
         types.find((type) => type.value === selectedType)?.fields ?? [];
+    // A wallet's number is a mobile number, a bank account's is not.
+    const examples: Record<string, string> = {
+        account_holder_name: t('placeholder.account_holder'),
+        account_number:
+            selectedType === 'bank_account'
+                ? t('placeholder.bank_account')
+                : '01XXXXXXXXX',
+    };
 
     const form = isEditing
         ? PayoutMethodController.update.form(method.id)
@@ -129,6 +137,9 @@ export default function PayoutMethodDialog({
                                         defaultValue={method?.label}
                                         required
                                         maxLength={80}
+                                        placeholder={t(
+                                            'placeholder.payout_label',
+                                        )}
                                     />
                                     <InputError message={errors.label} />
                                 </div>
@@ -190,6 +201,7 @@ export default function PayoutMethodDialog({
                                                 name={`details[${field}]`}
                                                 required
                                                 maxLength={120}
+                                                placeholder={examples[field]}
                                             />
                                         )}
                                         <InputError
@@ -213,6 +225,9 @@ export default function PayoutMethodDialog({
                                             name="details[confirm_account_number]"
                                             required
                                             maxLength={120}
+                                            placeholder={t(
+                                                'placeholder.account_again',
+                                            )}
                                         />
                                     </div>
                                 ) : null}
@@ -237,6 +252,9 @@ export default function PayoutMethodDialog({
                                         type="password"
                                         autoComplete="current-password"
                                         required
+                                        placeholder={t(
+                                            'auth.login.password_placeholder',
+                                        )}
                                     />
                                     <InputError
                                         message={errors.current_password}

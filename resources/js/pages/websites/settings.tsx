@@ -335,6 +335,9 @@ function WebsiteSettingsPage({
                                                     defaultValue={website.name}
                                                     maxLength={120}
                                                     required
+                                                    placeholder={t(
+                                                        'placeholder.website',
+                                                    )}
                                                 />
                                             )}
                                         </FormField>
@@ -353,6 +356,9 @@ function WebsiteSettingsPage({
                                                         website.tagline ?? ''
                                                     }
                                                     maxLength={160}
+                                                    placeholder={t(
+                                                        'placeholder.tagline',
+                                                    )}
                                                 />
                                             )}
                                         </FormField>
@@ -414,6 +420,9 @@ function WebsiteSettingsPage({
                                             aria-labelledby="website-about-label"
                                             defaultValue={website.about}
                                             invalid={Boolean(errors.about)}
+                                            placeholder={t(
+                                                'placeholder.about_shop',
+                                            )}
                                         />
                                         <InputError message={errors.about} />
                                         <Button
@@ -480,6 +489,7 @@ function WebsiteSettingsPage({
                                                         ''
                                                     }
                                                     maxLength={255}
+                                                    placeholder="email@example.com"
                                                 />
                                             )}
                                         </FormField>
@@ -499,6 +509,7 @@ function WebsiteSettingsPage({
                                                         ''
                                                     }
                                                     maxLength={32}
+                                                    placeholder="01XXXXXXXXX"
                                                 />
                                             )}
                                         </FormField>
@@ -519,6 +530,9 @@ function WebsiteSettingsPage({
                                                     ''
                                                 }
                                                 className={controlClass}
+                                                placeholder={t(
+                                                    'address.banij.detailed_placeholder',
+                                                )}
                                             />
                                             <InputError
                                                 message={errors.contact_address}

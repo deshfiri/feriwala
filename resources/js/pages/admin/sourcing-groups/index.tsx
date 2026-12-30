@@ -215,6 +215,7 @@ export default function SourcingGroupsIndex({
                                             name="code"
                                             autoComplete="off"
                                             required
+                                            placeholder="eid-clothing"
                                         />
                                     )}
                                 </FormField>
@@ -228,6 +229,7 @@ export default function SourcingGroupsIndex({
                                             {...field}
                                             name="name_en"
                                             required
+                                            placeholder={t('placeholder.group')}
                                         />
                                     )}
                                 </FormField>
@@ -241,6 +243,9 @@ export default function SourcingGroupsIndex({
                                             {...field}
                                             name="name_bn"
                                             required
+                                            placeholder={t(
+                                                'placeholder.group_bn',
+                                            )}
                                         />
                                     )}
                                 </FormField>
@@ -249,7 +254,13 @@ export default function SourcingGroupsIndex({
                                     error={errors.description}
                                 >
                                     {(field) => (
-                                        <Input {...field} name="description" />
+                                        <Input
+                                            {...field}
+                                            name="description"
+                                            placeholder={t(
+                                                'placeholder.purpose',
+                                            )}
+                                        />
                                     )}
                                 </FormField>
                                 <SubmitButton processing={processing}>

@@ -191,6 +191,7 @@ function SupplierListingFormPage({
                                             )
                                         }
                                         required
+                                        placeholder={t('placeholder.product')}
                                     />
                                 )}
                             </FormField>
@@ -210,6 +211,9 @@ function SupplierListingFormPage({
                                                 e.target.value,
                                             )
                                         }
+                                        placeholder={t(
+                                            'placeholder.product_description',
+                                        )}
                                     />
                                 )}
                             </FormField>
@@ -260,6 +264,7 @@ function SupplierListingFormPage({
                                                 e.target.value,
                                             )
                                         }
+                                        placeholder={t('placeholder.category')}
                                     />
                                 )}
                             </FormField>
@@ -308,6 +313,7 @@ function SupplierListingFormPage({
                                                 e.target.value,
                                             )
                                         }
+                                        placeholder={t('placeholder.brand')}
                                     />
                                 )}
                             </FormField>
@@ -327,6 +333,9 @@ function SupplierListingFormPage({
                                                 e.target.value,
                                             )
                                         }
+                                        placeholder={t(
+                                            'placeholder.reviewer_note',
+                                        )}
                                     />
                                 )}
                             </FormField>
@@ -382,6 +391,9 @@ function SupplierListingFormPage({
                                                     e.target.value,
                                                 )
                                             }
+                                            placeholder={t(
+                                                'placeholder.variation',
+                                            )}
                                         />
                                     )}
                                 </FormField>
@@ -404,6 +416,10 @@ function SupplierListingFormPage({
                                                 )
                                             }
                                             required
+                                            placeholder={t(
+                                                'placeholder.example',
+                                                { value: 'PNJ-RED-XL' },
+                                            )}
                                         />
                                     )}
                                 </FormField>
@@ -427,6 +443,7 @@ function SupplierListingFormPage({
                                                 )
                                             }
                                             required
+                                            placeholder="0.00"
                                         />
                                     )}
                                 </FormField>
@@ -453,6 +470,7 @@ function SupplierListingFormPage({
                                                 )
                                             }
                                             required
+                                            placeholder="0"
                                         />
                                     )}
                                 </FormField>
@@ -477,6 +495,10 @@ function SupplierListingFormPage({
                                                     e.target.value,
                                                 )
                                             }
+                                            placeholder={t(
+                                                'placeholder.example',
+                                                { value: '10' },
+                                            )}
                                         />
                                     )}
                                 </FormField>
@@ -501,6 +523,10 @@ function SupplierListingFormPage({
                                                     e.target.value,
                                                 )
                                             }
+                                            placeholder={t(
+                                                'placeholder.example',
+                                                { value: '3' },
+                                            )}
                                         />
                                     )}
                                 </FormField>
@@ -519,6 +545,9 @@ function SupplierListingFormPage({
                                                     e.target.value,
                                                 )
                                             }
+                                            placeholder={t(
+                                                'placeholder.warranty',
+                                            )}
                                         />
                                     )}
                                 </FormField>
@@ -541,6 +570,9 @@ function SupplierListingFormPage({
                                                     e.target.value,
                                                 )
                                             }
+                                            placeholder={t(
+                                                'placeholder.return_terms',
+                                            )}
                                         />
                                     )}
                                 </FormField>

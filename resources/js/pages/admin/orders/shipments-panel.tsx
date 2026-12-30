@@ -189,7 +189,11 @@ export default function ShipmentsPanel({
                                         aria-invalid={field['aria-invalid']}
                                         className="w-full"
                                     >
-                                        <SelectValue />
+                                        <SelectValue
+                                            placeholder={t(
+                                                'common.actions.select',
+                                            )}
+                                        />
                                     </SelectTrigger>
                                     <SelectContent>
                                         {choosable.map((provider) => (

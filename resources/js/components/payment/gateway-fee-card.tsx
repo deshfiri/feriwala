@@ -94,6 +94,7 @@ export default function GatewayFeeCard({
                                 defaultValue={fee.percent}
                                 required
                                 aria-invalid={errors.percent ? true : undefined}
+                                placeholder="2.5"
                             />
                             <InputError message={errors.percent} />
                         </div>

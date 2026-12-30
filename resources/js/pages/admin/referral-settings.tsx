@@ -382,6 +382,7 @@ export default function ReferralSettings({
                                                         )
                                                     }
                                                     required
+                                                    placeholder="3"
                                                 />
                                             )}
                                         </FormField>
@@ -506,6 +507,7 @@ export default function ReferralSettings({
                                                             type="number"
                                                             min={0}
                                                             defaultValue={0}
+                                                            placeholder="0"
                                                         />
                                                     </div>
 
@@ -617,6 +619,7 @@ export default function ReferralSettings({
                                                     name="joining_rate_percent"
                                                     inputMode="decimal"
                                                     required
+                                                    placeholder="10"
                                                 />
                                             )}
                                             {joiningType === 'fixed' && (
@@ -661,6 +664,7 @@ export default function ReferralSettings({
                                                     max={365}
                                                     defaultValue={0}
                                                     required
+                                                    placeholder="7"
                                                 />
                                             )}
                                         </FormField>

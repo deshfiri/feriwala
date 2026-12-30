@@ -72,6 +72,9 @@ export default function PasswordCard({
                                 name="current_password"
                                 autoComplete="current-password"
                                 required
+                                placeholder={t(
+                                    'auth.login.password_placeholder',
+                                )}
                             />
                             <InputError message={errors.current_password} />
                         </div>
@@ -87,6 +90,7 @@ export default function PasswordCard({
                                 autoComplete="new-password"
                                 passwordrules={passwordRules}
                                 required
+                                placeholder={t('placeholder.password_new')}
                             />
                             <InputError message={errors.password} />
                         </div>
@@ -101,6 +105,7 @@ export default function PasswordCard({
                                 autoComplete="new-password"
                                 passwordrules={passwordRules}
                                 required
+                                placeholder={t('placeholder.password_again')}
                             />
                             <InputError
                                 message={errors.password_confirmation}

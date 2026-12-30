@@ -398,6 +398,7 @@ export default function KycBatchTemplates({
                                         required
                                         maxLength={120}
                                         autoFocus
+                                        placeholder={t('placeholder.kyc_set')}
                                     />
                                     <InputError message={errors.name} />
                                 </div>

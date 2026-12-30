@@ -244,6 +244,7 @@ function RatesForm({ rates, sample }: Pick<Props, 'rates' | 'sample'>) {
                                             : undefined
                                     }
                                     className="tabular max-w-48"
+                                    placeholder="0.00"
                                 />
                             </div>
                             <InputError

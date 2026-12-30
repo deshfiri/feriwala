@@ -421,6 +421,7 @@ function SlideFields({
                     name="title"
                     maxLength={160}
                     defaultValue={slide?.title ?? ''}
+                    placeholder={t('placeholder.headline')}
                 />
                 <p className="text-muted-foreground text-xs">
                     {t('website.slides.caption_hint')}

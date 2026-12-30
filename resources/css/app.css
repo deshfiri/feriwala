@@ -471,6 +471,16 @@ html:not(.dark) {
     }
 
     /*
+     * The hint in an empty box is one grey everywhere, never taken for an
+     * answer, and keeps its own letters in a box that types in capitals.
+     */
+    ::placeholder {
+        color: var(--muted-foreground);
+        opacity: 1;
+        text-transform: none;
+    }
+
+    /*
      * One weight for every icon, Banij's own (`components/icons.ts`) and
      * Lucide's. One that asks for a heavier line by hand keeps it.
      */

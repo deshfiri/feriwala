@@ -538,6 +538,11 @@ function AccountForm({
                                         }
                                         autoComplete="off"
                                         data-1p-ignore
+                                        placeholder={
+                                            field.secret && field.saved
+                                                ? '••••••••'
+                                                : t('placeholder.courier_panel')
+                                        }
                                     />
                                 )}
                             </FormField>

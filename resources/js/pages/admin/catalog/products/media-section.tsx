@@ -315,6 +315,9 @@ export default function MediaSection({
                                                 {...field}
                                                 name="alt_text"
                                                 maxLength={255}
+                                                placeholder={t(
+                                                    'placeholder.picture',
+                                                )}
                                             />
                                         )}
                                     </FormField>
@@ -417,6 +420,9 @@ export default function MediaSection({
                                                 defaultValue={
                                                     describing.alt_text ?? ''
                                                 }
+                                                placeholder={t(
+                                                    'placeholder.picture',
+                                                )}
                                             />
                                         )}
                                     </FormField>

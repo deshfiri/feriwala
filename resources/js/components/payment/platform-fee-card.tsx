@@ -198,6 +198,7 @@ function RateFields({
                     required
                     aria-invalid={error ? true : undefined}
                     className="read-only:opacity-50"
+                    placeholder="2.5"
                 />
                 <InputError message={error} />
             </div>

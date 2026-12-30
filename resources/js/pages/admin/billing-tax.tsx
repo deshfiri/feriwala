@@ -193,6 +193,7 @@ export default function BillingTax({
                                             required
                                             maxLength={64}
                                             className="font-mono"
+                                            placeholder="vat-standard"
                                         />
                                         <p className="text-muted-foreground text-xs">
                                             {t('billing.tax.code_help')}
@@ -208,6 +209,9 @@ export default function BillingTax({
                                             id="tax-rate-name"
                                             name="name"
                                             required
+                                            placeholder={t(
+                                                'placeholder.tax_name',
+                                            )}
                                         />
                                         <InputError message={errors.name} />
                                     </div>
@@ -223,6 +227,7 @@ export default function BillingTax({
                                             min={0}
                                             max={10000}
                                             required
+                                            placeholder="1500"
                                         />
                                         <p className="text-muted-foreground text-xs">
                                             {t('billing.tax.basis_points_help')}
@@ -420,7 +425,9 @@ export default function BillingTax({
                                             name="scope_value"
                                             className={selectClass}
                                         >
-                                            <option value="">—</option>
+                                            <option value="">
+                                                {t('placeholder.everything')}
+                                            </option>
                                             {taxableFees.map((option) => (
                                                 <option
                                                     key={option.value}
@@ -494,6 +501,7 @@ export default function BillingTax({
                                             type="number"
                                             min={0}
                                             defaultValue={0}
+                                            placeholder="0"
                                         />
                                         <p className="text-muted-foreground text-xs">
                                             {t('billing.tax.priority_help')}
@@ -535,6 +543,7 @@ export default function BillingTax({
                                             id="tax-rule-note"
                                             name="note"
                                             maxLength={191}
+                                            placeholder={t('placeholder.note')}
                                         />
                                     </div>
                                 </div>

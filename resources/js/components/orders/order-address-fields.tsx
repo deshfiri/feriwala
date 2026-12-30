@@ -143,7 +143,12 @@ export default function OrderAddressFields({
         .filter((part, index, all) => all.indexOf(part) === index)
         .join(', ');
 
-    const text = (field: string, label: string, hint?: string) => (
+    const text = (
+        field: string,
+        label: string,
+        placeholder: string,
+        hint?: string,
+    ) => (
         <div key={field} className="grid min-w-0 content-start gap-1.5">
             <Label htmlFor={`${prefix}-${field}`}>{label}</Label>
             <Input
@@ -153,6 +158,7 @@ export default function OrderAddressFields({
                 onChange={(event) => set(field, event.target.value)}
                 aria-invalid={error(field) ? true : undefined}
                 autoComplete="off"
+                placeholder={placeholder}
             />
             {hint && <p className="text-muted-foreground text-xs">{hint}</p>}
             <InputError message={error(field)} />
@@ -162,7 +168,11 @@ export default function OrderAddressFields({
     return (
         <div className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
-                {text(nameKey, t('orders.revision.fields.name'))}
+                {text(
+                    nameKey,
+                    t('orders.revision.fields.name'),
+                    t('placeholder.person'),
+                )}
                 <OrderPhoneField
                     id={`${prefix}-${mobileKey}`}
                     label={t('orders.amend.mobile')}
@@ -222,6 +232,7 @@ export default function OrderAddressFields({
             {text(
                 lineKey,
                 t('orders.amend.address_line'),
+                t('address.banij.detailed_placeholder'),
                 t('orders.amend.address_line_hint'),
             )}
         </div>

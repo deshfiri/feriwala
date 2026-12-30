@@ -208,6 +208,9 @@ export default function WebsitePricing({
                                                 {...field}
                                                 name="product"
                                                 maxLength={26}
+                                                placeholder={t(
+                                                    'placeholder.every_product',
+                                                )}
                                             />
                                         )}
                                     </FormField>
@@ -272,6 +275,10 @@ export default function WebsitePricing({
                                                 type="number"
                                                 min={0}
                                                 max={1000}
+                                                placeholder={t(
+                                                    'placeholder.example',
+                                                    { value: '20' },
+                                                )}
                                             />
                                         )}
                                     </FormField>

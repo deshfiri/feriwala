@@ -146,6 +146,7 @@ export default function TransferPartnerStockDialog({
                                     max={source?.free ?? 1}
                                     step={1}
                                     required
+                                    placeholder="0"
                                 />
                                 <InputError message={errors.quantity} />
                             </div>

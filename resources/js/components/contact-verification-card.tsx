@@ -354,7 +354,7 @@ export default function ContactVerificationCard({
                                                 className="border-input bg-background h-9 w-full rounded-md border px-2 text-sm"
                                             >
                                                 <option value="" disabled>
-                                                    —
+                                                    {t('common.actions.select')}
                                                 </option>
                                                 {checkMethods.map((option) => (
                                                     <option
@@ -395,6 +395,9 @@ export default function ContactVerificationCard({
                                                     {...field}
                                                     name="remarks"
                                                     maxLength={2000}
+                                                    placeholder={t(
+                                                        'placeholder.note',
+                                                    )}
                                                 />
                                             )}
                                         </FormField>

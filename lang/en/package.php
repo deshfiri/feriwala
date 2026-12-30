@@ -58,7 +58,6 @@ return [
         'pricing' => 'Pricing',
         'fee' => 'Package fee',
         'registration_fee' => 'Registration fee override',
-        'registration_fee_help' => 'Leave blank to use the global registration fee.',
         'renewal_fee' => 'Renewal fee',
         'minimum_price' => 'Minimum selling price',
         'minimum_price_help' => 'Coupons never go below this. Until it is set, none works.',

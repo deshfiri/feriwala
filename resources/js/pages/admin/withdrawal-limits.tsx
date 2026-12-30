@@ -173,6 +173,9 @@ export default function WithdrawalLimits({ account, supplier, can }: Props) {
                                                 id="account-override-owner"
                                                 name="owner"
                                                 required
+                                                placeholder={t(
+                                                    'placeholder.public_id',
+                                                )}
                                             />
                                             <InputError
                                                 message={errors.owner}
@@ -231,6 +234,9 @@ export default function WithdrawalLimits({ account, supplier, can }: Props) {
                                                 id="supplier-override-owner"
                                                 name="owner"
                                                 required
+                                                placeholder={t(
+                                                    'placeholder.public_id',
+                                                )}
                                             />
                                             <InputError
                                                 message={errors.owner}

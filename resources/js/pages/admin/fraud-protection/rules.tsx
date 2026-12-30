@@ -284,6 +284,7 @@ function NumbersCard({
                                             min={min}
                                             max={max}
                                             defaultValue={settings[name]}
+                                            placeholder={`${min}–${max}`}
                                         />
                                     )}
                                 </FormField>
@@ -416,6 +417,7 @@ function RuleFields({
                                     : undefined
                             }
                             className="mt-1 h-8"
+                            placeholder={`1–${max}`}
                         />
                     </label>
                 ))}

@@ -100,6 +100,9 @@ export default function ReasonDialog({
                                             {...field}
                                             name={note.name}
                                             maxLength={1000}
+                                            placeholder={t(
+                                                'placeholder.their_note',
+                                            )}
                                         />
                                     )}
                                 </FormField>

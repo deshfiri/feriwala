@@ -164,6 +164,7 @@ export function DecideRefundCard({
                                             minLength={10}
                                             maxLength={1000}
                                             required
+                                            placeholder={t('reasons.write')}
                                         />
                                     )}
                                 </FormField>
@@ -357,6 +358,9 @@ export function GiveBackCard({
                                             minLength={10}
                                             maxLength={1000}
                                             required
+                                            placeholder={t(
+                                                'placeholder.given_back',
+                                            )}
                                         />
                                     )}
                                 </FormField>
@@ -369,6 +373,9 @@ export function GiveBackCard({
                                             {...field}
                                             name="reference"
                                             maxLength={190}
+                                            placeholder={t(
+                                                'placeholder.transaction',
+                                            )}
                                         />
                                     )}
                                 </FormField>

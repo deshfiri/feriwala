@@ -81,6 +81,7 @@ export default function PlatformStaffCreate({
                                         name="name"
                                         required
                                         autoComplete="off"
+                                        placeholder={t('placeholder.person')}
                                     />
                                     <InputError message={errors.name} />
                                 </div>
@@ -95,6 +96,7 @@ export default function PlatformStaffCreate({
                                         type="email"
                                         required
                                         autoComplete="off"
+                                        placeholder="email@example.com"
                                     />
                                     <InputError message={errors.email} />
                                 </div>
@@ -163,6 +165,9 @@ export default function PlatformStaffCreate({
                                                 name="password"
                                                 required
                                                 autoComplete="new-password"
+                                                placeholder={t(
+                                                    'placeholder.password_new',
+                                                )}
                                             />
                                             <p className="text-muted-foreground text-xs break-words">
                                                 {t(
@@ -189,6 +194,9 @@ export default function PlatformStaffCreate({
                                                 name="password_confirmation"
                                                 required
                                                 autoComplete="new-password"
+                                                placeholder={t(
+                                                    'placeholder.password_again',
+                                                )}
                                             />
                                         </div>
                                     </>

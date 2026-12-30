@@ -361,6 +361,7 @@ export default function CouponForm({
                     value={data.value}
                     onValue={(value) => setData('value', value)}
                     inputMode="decimal"
+                    placeholder={percent ? '10' : '0.00'}
                 />
                 {choices.scopes.length > 1 && (
                     <FormField
@@ -678,6 +679,7 @@ export default function CouponForm({
                         max={1000}
                         value={data.priority}
                         onValue={(value) => setData('priority', value)}
+                        placeholder="0"
                     />
                 )}
             </CouponFormSection>

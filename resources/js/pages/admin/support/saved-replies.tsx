@@ -269,6 +269,7 @@ function ReplyEditor({
                                     maxLength={120}
                                     defaultValue={reply?.title}
                                     required
+                                    placeholder={t('placeholder.saved_reply')}
                                 />
                             )}
                         </FormField>
@@ -296,6 +297,7 @@ function ReplyEditor({
                                         autoComplete="off"
                                         className="rounded-l-none font-mono"
                                         required
+                                        placeholder="on-the-way"
                                     />
                                 </div>
                             )}

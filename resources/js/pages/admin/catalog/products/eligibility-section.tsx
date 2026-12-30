@@ -269,6 +269,9 @@ export default function EligibilitySection({
                                                 findAccounts();
                                             }
                                         }}
+                                        placeholder={t(
+                                            'common.search.accounts',
+                                        )}
                                     />
                                 </div>
                                 <Button

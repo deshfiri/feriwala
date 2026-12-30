@@ -386,6 +386,7 @@ export default function AdminSupplierOfferShow({
                                                         min={0}
                                                         name="quantity"
                                                         required
+                                                        placeholder="0"
                                                     />
                                                 )}
                                             </FormField>
@@ -498,6 +499,7 @@ function OrderStockDialog({
                                         form.setData('quantity', e.target.value)
                                     }
                                     required
+                                    placeholder="0"
                                 />
                             )}
                         </FormField>
@@ -541,6 +543,7 @@ function OrderStockDialog({
                                         e.target.value,
                                     )
                                 }
+                                placeholder={t('placeholder.pickup')}
                             />
                         )}
                     </FormField>
@@ -655,6 +658,7 @@ function AvailabilityRequestCard({ offer }: { offer: Offer }) {
                                         form.setData('reason', e.target.value)
                                     }
                                     required
+                                    placeholder={t('reasons.write')}
                                 />
                             )}
                         </FormField>

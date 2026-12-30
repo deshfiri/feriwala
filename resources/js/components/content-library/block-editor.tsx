@@ -455,6 +455,7 @@ function About({
                     onChange={(event) =>
                         onChange({ label: event.target.value })
                     }
+                    placeholder={t('placeholder.headline')}
                 />
             </div>
             <div className="grid min-w-0 gap-1.5">
@@ -466,6 +467,7 @@ function About({
                     label={t('content_library.form.item_description')}
                     defaultValue={entry.description}
                     onChange={(description) => onChange({ description })}
+                    placeholder={t('placeholder.social_text')}
                 />
             </div>
         </div>

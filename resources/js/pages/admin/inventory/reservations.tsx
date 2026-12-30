@@ -244,6 +244,9 @@ export default function AdminReservations({
                                             defaultValue={
                                                 windows.online_minutes
                                             }
+                                            placeholder={windows.online_bounds.join(
+                                                '–',
+                                            )}
                                         />
                                         <p className="text-muted-foreground text-xs">
                                             {t(
@@ -278,6 +281,9 @@ export default function AdminReservations({
                                             step={1}
                                             required
                                             defaultValue={windows.cod_hours}
+                                            placeholder={windows.cod_bounds.join(
+                                                '–',
+                                            )}
                                         />
                                         <p className="text-muted-foreground text-xs">
                                             {t(

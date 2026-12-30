@@ -162,6 +162,9 @@ export default function AddDueButton({
                                                 name="staff_reference"
                                                 maxLength={64}
                                                 autoComplete="off"
+                                                placeholder={t(
+                                                    'placeholder.reference',
+                                                )}
                                             />
                                         )}
                                     </FormField>

@@ -468,6 +468,12 @@ export default function AdminSupplierListingLotShow({
                                                                         },
                                                                     )
                                                                 }
+                                                                placeholder={t(
+                                                                    'placeholder.example',
+                                                                    {
+                                                                        value: 'A1B2C3D4E',
+                                                                    },
+                                                                )}
                                                             />
                                                         )}
                                                     </FormField>
@@ -502,7 +508,9 @@ export default function AdminSupplierListingLotShow({
                                                                     }
                                                                 >
                                                                     <option value="">
-                                                                        —
+                                                                        {t(
+                                                                            'common.actions.select',
+                                                                        )}
                                                                     </option>
                                                                     {options.categories.map(
                                                                         (
@@ -648,6 +656,7 @@ function ItemDecisionFields({
                                     })
                                 }
                                 required
+                                placeholder="0.00"
                             />
                         )}
                     </FormField>
@@ -660,7 +669,9 @@ function ItemDecisionFields({
                                 {...field}
                                 inputMode="decimal"
                                 value={decision.supplier_rate}
-                                placeholder={item.supplier_rate?.amount ?? ''}
+                                placeholder={
+                                    item.supplier_rate?.amount ?? '0.00'
+                                }
                                 onChange={(e) =>
                                     onChange({
                                         supplier_rate: e.target.value,
@@ -681,7 +692,9 @@ function ItemDecisionFields({
                                     onChange({ variant_id: e.target.value })
                                 }
                             >
-                                <option value="">—</option>
+                                <option value="">
+                                    {t('common.actions.select')}
+                                </option>
                                 {item.suggested_variants.map((variant) => (
                                     <option key={variant.id} value={variant.id}>
                                         {variant.label}
@@ -716,6 +729,9 @@ function ItemDecisionFields({
                                             approved_quantity: e.target.value,
                                         })
                                     }
+                                    placeholder={String(
+                                        item.available_quantity ?? 0,
+                                    )}
                                 />
                             )}
                         </FormField>
@@ -730,6 +746,7 @@ function ItemDecisionFields({
                             {...field}
                             value={decision.note}
                             onChange={(e) => onChange({ note: e.target.value })}
+                            placeholder={t('placeholder.their_note')}
                         />
                     )}
                 </FormField>

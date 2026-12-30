@@ -532,6 +532,7 @@ export default function KycBatchBuilder({
                                                 name: event.target.value,
                                             })
                                         }
+                                        placeholder={t('placeholder.kyc_set')}
                                     />
                                 )}
                             </Field>
@@ -548,6 +549,9 @@ export default function KycBatchBuilder({
                                                 name_bn: event.target.value,
                                             })
                                         }
+                                        placeholder={t(
+                                            'placeholder.kyc_set_bn',
+                                        )}
                                     />
                                 )}
                             </Field>
@@ -565,6 +569,7 @@ export default function KycBatchBuilder({
                                             })
                                         }
                                         className="border-input focus-visible:border-ring focus-visible:ring-ring/50 w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-[3px]"
+                                        placeholder={t('placeholder.purpose')}
                                     />
                                 )}
                             </Field>
@@ -584,6 +589,9 @@ export default function KycBatchBuilder({
                                             })
                                         }
                                         className="border-input focus-visible:border-ring focus-visible:ring-ring/50 w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-[3px]"
+                                        placeholder={t(
+                                            'placeholder.purpose_bn',
+                                        )}
                                     />
                                 )}
                             </Field>
@@ -1050,6 +1058,7 @@ function GroupEditor({
                                     g.name = event.target.value;
                                 })
                             }
+                            placeholder={t('placeholder.kyc_group')}
                         />
                     )}
                 </Field>
@@ -1065,6 +1074,7 @@ function GroupEditor({
                                     g.name_bn = event.target.value;
                                 })
                             }
+                            placeholder={t('placeholder.kyc_group_bn')}
                         />
                     )}
                 </Field>
@@ -1079,6 +1089,7 @@ function GroupEditor({
                                     g.description = event.target.value;
                                 })
                             }
+                            placeholder={t('placeholder.purpose')}
                         />
                     )}
                 </Field>
@@ -1094,6 +1105,7 @@ function GroupEditor({
                                     g.description_bn = event.target.value;
                                 })
                             }
+                            placeholder={t('placeholder.purpose_bn')}
                         />
                     )}
                 </Field>
@@ -1158,6 +1170,7 @@ function GroupEditor({
                                                 event.target.value;
                                         })
                                     }
+                                    placeholder={t('placeholder.kyc_choose_bn')}
                                 />
                             )}
                         </Field>
@@ -1179,6 +1192,7 @@ function GroupEditor({
                                             : null;
                                     })
                                 }
+                                placeholder="1"
                             />
                         )}
                     </Field>
@@ -1309,6 +1323,7 @@ function RequirementEditor({
                                     r.name = event.target.value;
                                 })
                             }
+                            placeholder={t('placeholder.kyc_option')}
                         />
                     )}
                 </Field>
@@ -1324,6 +1339,7 @@ function RequirementEditor({
                                     r.name_bn = event.target.value;
                                 })
                             }
+                            placeholder={t('placeholder.kyc_option_bn')}
                         />
                     )}
                 </Field>
@@ -1338,6 +1354,7 @@ function RequirementEditor({
                                     r.instructions = event.target.value;
                                 })
                             }
+                            placeholder={t('placeholder.kyc_how')}
                         />
                     )}
                 </Field>
@@ -1353,6 +1370,7 @@ function RequirementEditor({
                                     r.instructions_bn = event.target.value;
                                 })
                             }
+                            placeholder={t('placeholder.kyc_how_bn')}
                         />
                     )}
                 </Field>
@@ -1534,6 +1552,7 @@ function SlotEditor({
                                     s.label = event.target.value;
                                 })
                             }
+                            placeholder={t('placeholder.kyc_side')}
                         />
                     )}
                 </Field>
@@ -1549,6 +1568,7 @@ function SlotEditor({
                                     s.label_bn = event.target.value;
                                 })
                             }
+                            placeholder={t('placeholder.kyc_side_bn')}
                         />
                     )}
                 </Field>
@@ -1567,6 +1587,7 @@ function SlotEditor({
                                             s.instructions = event.target.value;
                                         })
                                     }
+                                    placeholder={t('placeholder.kyc_how')}
                                 />
                             )}
                         </Field>
@@ -1583,6 +1604,7 @@ function SlotEditor({
                                                 event.target.value;
                                         })
                                     }
+                                    placeholder={t('placeholder.kyc_how_bn')}
                                 />
                             )}
                         </Field>
@@ -1720,6 +1742,7 @@ function SlotEditor({
                                                 : null;
                                         })
                                     }
+                                    placeholder="5"
                                 />
                             )}
                         </Field>
@@ -1739,6 +1762,7 @@ function SlotEditor({
                                             s.value_label = event.target.value;
                                         })
                                     }
+                                    placeholder={t('placeholder.kyc_typed')}
                                 />
                             )}
                         </Field>
@@ -1755,6 +1779,7 @@ function SlotEditor({
                                                 event.target.value;
                                         })
                                     }
+                                    placeholder={t('placeholder.kyc_typed_bn')}
                                 />
                             )}
                         </Field>

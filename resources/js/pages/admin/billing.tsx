@@ -294,6 +294,7 @@ export default function Billing({
                                             name="note"
                                             rows={2}
                                             className="border-input bg-background focus-visible:ring-ring w-full rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
+                                            placeholder={t('placeholder.note')}
                                         />
                                     </div>
 
@@ -371,6 +372,9 @@ export default function Billing({
                                             defaultValue={
                                                 paymentDeadline.hours ?? ''
                                             }
+                                            placeholder={t(
+                                                'placeholder.no_deadline',
+                                            )}
                                         />
                                         <p className="text-muted-foreground text-xs">
                                             {t('billing.deadline.hours_help')}

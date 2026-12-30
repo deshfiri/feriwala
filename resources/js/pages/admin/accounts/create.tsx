@@ -64,6 +64,9 @@ export default function CreateAccount({
                                             {...field}
                                             name="name"
                                             required
+                                            placeholder={t(
+                                                'placeholder.person',
+                                            )}
                                         />
                                     )}
                                 </FormField>
@@ -79,6 +82,9 @@ export default function CreateAccount({
                                             {...field}
                                             name="business_name"
                                             required
+                                            placeholder={t(
+                                                'placeholder.business',
+                                            )}
                                         />
                                     )}
                                 </FormField>
@@ -94,6 +100,7 @@ export default function CreateAccount({
                                             name="email"
                                             autoComplete="off"
                                             required
+                                            placeholder="email@example.com"
                                         />
                                     )}
                                 </FormField>
@@ -158,6 +165,9 @@ export default function CreateAccount({
                                             {...field}
                                             name="referral_code"
                                             autoComplete="off"
+                                            placeholder={t(
+                                                'auth.register.referral_placeholder',
+                                            )}
                                         />
                                     )}
                                 </FormField>

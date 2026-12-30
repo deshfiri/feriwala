@@ -295,6 +295,9 @@ function CategoryDialog({
                                             name="name"
                                             defaultValue={existing?.name ?? ''}
                                             maxLength={120}
+                                            placeholder={t(
+                                                'placeholder.learning_category',
+                                            )}
                                         />
                                     )}
                                 </FormField>
@@ -312,6 +315,9 @@ function CategoryDialog({
                                                 existing?.name_bn ?? ''
                                             }
                                             maxLength={120}
+                                            placeholder={t(
+                                                'placeholder.learning_category_bn',
+                                            )}
                                         />
                                     )}
                                 </FormField>

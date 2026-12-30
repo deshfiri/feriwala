@@ -84,6 +84,7 @@ export default function ReleaseAllocationDialog({
                                             step={1}
                                             defaultValue={allocation.quantity}
                                             required
+                                            placeholder="0"
                                         />
                                         <InputError message={errors.quantity} />
                                     </div>

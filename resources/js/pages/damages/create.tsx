@@ -312,6 +312,9 @@ export default function ReportDamage({
                                                     )
                                                 }
                                                 className={controlClass}
+                                                placeholder={t(
+                                                    'placeholder.damage',
+                                                )}
                                             />
                                         )}
                                     </FormField>

@@ -37,6 +37,7 @@ export default function LogisticsFields({
     const blankHint = allowInherit
         ? t('catalog.logistics.inherit_hint')
         : undefined;
+    const blank = allowInherit ? t('placeholder.from_product') : undefined;
 
     const booleanValue = (value: boolean | null | undefined): string =>
         value === true ? '1' : value === false ? '0' : '';
@@ -59,6 +60,10 @@ export default function LogisticsFields({
                             step={1}
                             className="tabular-nums"
                             defaultValue={defaultValues.net_weight_grams ?? ''}
+                            placeholder={
+                                blank ??
+                                t('placeholder.example', { value: '250' })
+                            }
                         />
                     )}
                 </FormField>
@@ -81,6 +86,10 @@ export default function LogisticsFields({
                             className="tabular-nums"
                             defaultValue={
                                 defaultValues.shipping_weight_grams ?? ''
+                            }
+                            placeholder={
+                                blank ??
+                                t('placeholder.example', { value: '300' })
                             }
                         />
                     )}
@@ -106,6 +115,12 @@ export default function LogisticsFields({
                                     step={0.01}
                                     className="tabular-nums"
                                     defaultValue={defaultValues[name] ?? ''}
+                                    placeholder={
+                                        blank ??
+                                        t('placeholder.example', {
+                                            value: '20',
+                                        })
+                                    }
                                 />
                             )}
                         </FormField>
@@ -183,6 +198,10 @@ export default function LogisticsFields({
                                 defaultValue={
                                     defaultValues.pieces_per_box ?? ''
                                 }
+                                placeholder={
+                                    blank ??
+                                    t('placeholder.example', { value: '12' })
+                                }
                             />
                         )}
                     </FormField>
@@ -203,6 +222,10 @@ export default function LogisticsFields({
                                 className="tabular-nums"
                                 defaultValue={
                                     defaultValues.box_weight_grams ?? ''
+                                }
+                                placeholder={
+                                    blank ??
+                                    t('placeholder.example', { value: '500' })
                                 }
                             />
                         )}
@@ -233,6 +256,12 @@ export default function LogisticsFields({
                                     step={0.01}
                                     className="tabular-nums"
                                     defaultValue={defaultValues[name] ?? ''}
+                                    placeholder={
+                                        blank ??
+                                        t('placeholder.example', {
+                                            value: '40',
+                                        })
+                                    }
                                 />
                             )}
                         </FormField>

@@ -235,9 +235,7 @@ export default function ReferralCommissions({
                                 aria-label={t(
                                     'referral.commissions.level_filter',
                                 )}
-                                placeholder={t(
-                                    'referral.commissions.any_level',
-                                )}
+                                placeholder={t('placeholder.any')}
                                 defaultValue={filters.level ?? ''}
                                 onChange={(e) =>
                                     setFilter(

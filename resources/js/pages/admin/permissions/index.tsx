@@ -311,6 +311,7 @@ export default function PermissionsIndex({ permissions, modules, can }: Props) {
                                         name="name"
                                         required
                                         autoComplete="off"
+                                        placeholder="reporting.export_custom"
                                     />
                                     <p className="text-muted-foreground text-xs">
                                         {t('access.permissions.name_help')}
@@ -327,6 +328,9 @@ export default function PermissionsIndex({ permissions, modules, can }: Props) {
                                         name="description"
                                         rows={2}
                                         className={controlClass}
+                                        placeholder={t(
+                                            'placeholder.permission_about',
+                                        )}
                                     />
                                     <InputError message={errors.description} />
                                 </div>
@@ -401,6 +405,9 @@ export default function PermissionsIndex({ permissions, modules, can }: Props) {
                                                 editing.description ?? ''
                                             }
                                             className={controlClass}
+                                            placeholder={t(
+                                                'placeholder.permission_about',
+                                            )}
                                         />
                                         <InputError
                                             message={errors.description}

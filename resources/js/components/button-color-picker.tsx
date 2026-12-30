@@ -203,6 +203,7 @@ function ColorForm({
                                     autoComplete="off"
                                     className="font-mono uppercase"
                                     required
+                                    placeholder="#ca6330"
                                 />
                             )}
                         </FormField>

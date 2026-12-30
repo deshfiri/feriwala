@@ -1,0 +1,148 @@
+<?php
+
+/*
+ * What an empty box says (owner, 2026-12-31): an example of what goes in it, or
+ * a few words on what to write. It never repeats the label, and is short enough
+ * for a box half a phone wide. Formats that are the same in every language
+ * ("email@example.com", "0.00") are written on the screen itself.
+ */
+
+return [
+    // Any figure or code, where the value itself is the example.
+    'example' => 'যেমন: :value',
+
+    // People, businesses and places.
+    'person' => 'যেমন: রহিম উদ্দিন',
+    'legal_name' => 'পুরো নাম, পরিচয়পত্রে যেমন আছে',
+    'business' => 'যেমন: রহিম ট্রেডার্স',
+    'business_about' => 'ব্যবসাটি কী বিক্রি করে',
+    'as_on_document' => 'ডকুমেন্টে যেমন লেখা আছে',
+    'website' => 'যেমন: রহিম ফ্যাশন',
+    'tagline' => 'যেমন: প্রতিদিনের ফ্যাশন',
+    'about_shop' => 'গ্রাহকদের আপনার দোকানের কথা জানান',
+    'landmark' => 'যেমন: পোস্ট অফিসের পাশে',
+    'area' => 'যেমন: মিরপুর',
+    'area_bn' => 'যেমন: মিরপুর',
+    'district' => 'যেমন: ঢাকা',
+    'warehouse' => 'যেমন: মিরপুর গুদাম',
+
+    // Accounts, codes and passwords.
+    'password_new' => 'শক্ত একটি পাসওয়ার্ড দিন',
+    'password_again' => 'আবার লিখুন',
+    'mail_password' => 'ইমেইল সেবাদাতার দেওয়া',
+    'code' => 'যে কোডটি পেয়েছেন',
+    'account' => 'অ্যাকাউন্টের নাম বা আইডি',
+    'public_id' => '২৬টি অক্ষর ও সংখ্যা',
+    'paste' => 'এখানে পেস্ট করুন',
+    'cloudflare' => 'Cloudflare থেকে কপি করুন',
+    'courier_panel' => 'কুরিয়ারের প্যানেল থেকে',
+
+    // Notes and reasons.
+    'note' => 'ছোট একটি নোট লিখুন',
+    'their_note' => 'তাঁদের যা জানা দরকার',
+    'customer_note' => 'যেমন: ডেলিভারির আগে ফোন করবেন',
+    'shop_message' => 'যেমন: আমরা আগামীকাল সকাল ১০টায় ফিরছি',
+    'inspection' => 'পরীক্ষা করে যা পেয়েছেন',
+    'remarks' => 'যেমন: গ্রাহক ফোন ধরেননি',
+    'less_collected' => 'যেমন: গ্রাহককে ছাড় দেওয়া হয়েছে',
+    'resolution' => 'কীভাবে সমাধান হয়েছে',
+    'given_back' => 'টাকা কীভাবে ও কোথায় পাঠানো হয়েছে',
+    'upload_again' => 'কী আবার আপলোড করতে হবে, আর কেন',
+    'problem' => 'কোন পণ্যে কী সমস্যা',
+    'happened' => 'কী হয়েছে, আর কী হওয়ার কথা ছিল',
+    'subject' => 'যেমন: আমার পেমেন্ট দেখা যাচ্ছে না',
+    'damage' => 'কী নষ্ট হয়েছে, আর কীভাবে',
+    'evidence' => 'এই ফাইলে কী দেখা যাচ্ছে',
+    'reviewer_note' => 'পর্যালোচকের যা জানা দরকার',
+
+    // Money and delivery.
+    'transaction' => 'যেমন: বিকাশ বা ব্যাংকের লেনদেন আইডি',
+    'reference' => 'যেমন: মেমো বা ইনভয়েস নম্বর',
+    'tracking' => 'কুরিয়ারের দেওয়া নম্বর',
+    'extra_charge' => 'যেমন: গিফট র‍্যাপিং',
+    'pickup' => 'যেমন: মূল গেট, দুপুর ২টার পর',
+    'tax_name' => 'যেমন: ভ্যাট ১৫%',
+    'payout_label' => 'যেমন: আমার বিকাশ',
+    'account_holder' => 'অ্যাকাউন্টে যে নাম আছে',
+    'bank_account' => 'চেক বইয়ে যেমন আছে',
+    'account_again' => 'আবার লিখুন',
+
+    // What an empty box means, where empty is an answer.
+    'no_limit' => 'সীমা নেই',
+    'no_deadline' => 'সময়সীমা নেই',
+    'no_alert' => 'সতর্কতা নেই',
+    'always' => 'সব সময়',
+    'every_entry' => 'সব এন্ট্রি',
+    'every_product' => 'সব পণ্য',
+    'everything' => 'সবকিছু',
+    'any' => 'যেকোনো',
+    'pick' => 'বাছুন',
+    'global_fee' => 'সাধারণ ফি',
+    'from_product' => 'পণ্যের মতোই',
+
+    // Products and shops.
+    'price_from' => '৳ থেকে',
+    'price_to' => '৳ পর্যন্ত',
+    'product' => 'যেমন: ছেলেদের সুতি পাঞ্জাবি',
+    'short_description' => 'এক-দুই লাইনে বর্ণনা',
+    'product_description' => 'উপাদান, মাপ, বৈশিষ্ট্য ও যত্ন',
+    'marketing' => 'গ্রাহক কেন এটি কিনবেন',
+    'headline' => 'যেমন: ঈদ কালেকশন এসে গেছে',
+    'social_text' => 'এর সঙ্গে পোস্ট করার লেখা',
+    'picture' => 'যেমন: লাল সুতি শাড়ি, সামনের দিক',
+    'logo' => 'যেমন: ওয়ালটন লোগো',
+    'brand' => 'যেমন: ওয়ালটন',
+    'brand_about' => 'ব্র্যান্ডটি কীসের জন্য পরিচিত',
+    'category' => 'যেমন: মেয়েদের পোশাক',
+    'category_about' => 'গ্রাহক এতে কী পাবেন',
+    'label' => 'যেমন: নতুন এসেছে',
+    'seo_title' => 'গুগলে যে শিরোনাম দেখাবে',
+    'seo_description' => 'গুগলে যে ছোট বর্ণনা দেখাবে',
+    'keywords' => 'যেমন: শাড়ি, সুতি, ঈদ',
+    'variation' => 'যেমন: লাল, XL',
+    'warranty' => 'যেমন: ৬ মাস',
+    'return_terms' => 'যেমন: অব্যবহৃত, ৭ দিনের মধ্যে',
+    'batch' => 'যেমন: শীতের জ্যাকেট, ডিসেম্বর',
+
+    // What staff set up.
+    'purpose' => 'এটি কীসের জন্য',
+    'purpose_bn' => 'এটি কীসের জন্য',
+    'permission_about' => 'এতে স্টাফ কী করতে পারবেন',
+    'credential' => 'যেমন: মূল দোকান',
+    'group' => 'যেমন: ঈদের পোশাক',
+    'group_bn' => 'যেমন: ঈদের পোশাক',
+    'release_notes' => 'এতে নতুন কী আছে',
+    'saved_reply' => 'যেমন: অর্ডার পথে আছে',
+    'support_category' => 'যেমন: পেমেন্টে সমস্যা',
+    'signature' => 'নিজের স্বাক্ষর লিখুন',
+    'learning_category' => 'যেমন: শুরু করা',
+    'learning_category_bn' => 'যেমন: শুরু করা',
+    'video' => 'যেমন: প্রথম অর্ডার কীভাবে দেবেন',
+    'lesson_notes' => 'ভিডিওটিতে কী শেখানো হয়েছে',
+    'video_keywords' => 'যেমন: অর্ডার, পেমেন্ট, ডেলিভারি',
+    'email_subject' => 'যেমন: এই ঈদে ডেলিভারির সময়',
+    'message' => 'আপনার বার্তা লিখুন',
+    'policy' => 'নীতিমালাটি এখানে লিখুন',
+    'document_note' => 'যেমন: আমাদের সঙ্গে থাকার জন্য ধন্যবাদ',
+    'package' => 'যেমন: বিজনেস',
+    'package_about' => 'যেমন: নতুন দোকানের জন্য',
+    'package_about_bn' => 'যেমন: নতুন দোকানের জন্য',
+    'badge' => 'যেমন: সবচেয়ে জনপ্রিয়',
+    'badge_bn' => 'যেমন: সবচেয়ে জনপ্রিয়',
+    'package_terms' => 'ফ্রি সময় শেষ হলে কী হবে',
+
+    // Verification forms.
+    'kyc_set' => 'যেমন: পরিচয় যাচাই',
+    'kyc_set_bn' => 'যেমন: পরিচয় যাচাই',
+    'kyc_group' => 'যেমন: পরিচয়পত্র',
+    'kyc_group_bn' => 'যেমন: পরিচয়পত্র',
+    'kyc_choose_bn' => 'যেমন: একটি ডকুমেন্ট বেছে নিন',
+    'kyc_option' => 'যেমন: জাতীয় পরিচয়পত্র',
+    'kyc_option_bn' => 'যেমন: জাতীয় পরিচয়পত্র',
+    'kyc_how' => 'যেমন: চার কোণাই দেখান',
+    'kyc_how_bn' => 'যেমন: চার কোণাই দেখান',
+    'kyc_side' => 'যেমন: সামনের দিক',
+    'kyc_side_bn' => 'যেমন: সামনের দিক',
+    'kyc_typed' => 'যেমন: এনআইডি নম্বর',
+    'kyc_typed_bn' => 'যেমন: এনআইডি নম্বর',
+];

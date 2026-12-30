@@ -339,6 +339,9 @@ export default function SupportSettings({
                                                 )}
                                                 maxLength={120}
                                                 required
+                                                placeholder={t(
+                                                    'support.signatures.department_placeholder',
+                                                )}
                                             />
                                             {!department.is_active && (
                                                 <StatusPill
@@ -423,6 +426,9 @@ export default function SupportSettings({
                                             name="name"
                                             maxLength={120}
                                             required
+                                            placeholder={t(
+                                                'support.signatures.department_placeholder',
+                                            )}
                                         />
                                         <Button
                                             type="submit"
@@ -464,6 +470,9 @@ export default function SupportSettings({
                                                 )}
                                                 maxLength={120}
                                                 required
+                                                placeholder={t(
+                                                    'placeholder.support_category',
+                                                )}
                                             />
                                             <Input
                                                 name="name_bn"

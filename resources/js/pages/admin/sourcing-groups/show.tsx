@@ -160,6 +160,9 @@ export default function SourcingGroupShow({
                                                 name="name_en"
                                                 defaultValue={group.name_en}
                                                 required
+                                                placeholder={t(
+                                                    'placeholder.group',
+                                                )}
                                             />
                                         )}
                                     </FormField>
@@ -174,6 +177,9 @@ export default function SourcingGroupShow({
                                                 name="name_bn"
                                                 defaultValue={group.name_bn}
                                                 required
+                                                placeholder={t(
+                                                    'placeholder.group_bn',
+                                                )}
                                             />
                                         )}
                                     </FormField>
@@ -189,6 +195,9 @@ export default function SourcingGroupShow({
                                                 defaultValue={
                                                     group.description ?? ''
                                                 }
+                                                placeholder={t(
+                                                    'placeholder.purpose',
+                                                )}
                                             />
                                         )}
                                     </FormField>

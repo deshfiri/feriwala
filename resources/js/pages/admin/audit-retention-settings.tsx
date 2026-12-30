@@ -74,6 +74,7 @@ export default function AuditRetentionSettings({
                                             aria-invalid={
                                                 errors.days ? true : undefined
                                             }
+                                            placeholder="365"
                                         />
                                         <InputError message={errors.days} />
                                     </div>

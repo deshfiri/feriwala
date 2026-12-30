@@ -262,6 +262,9 @@ function MoveDialog({
                                         rows={2}
                                         maxLength={500}
                                         defaultValue={maintenanceMessage ?? ''}
+                                        placeholder={t(
+                                            'placeholder.shop_message',
+                                        )}
                                     />
                                     <InputError
                                         message={errors.maintenance_message}
@@ -284,6 +287,9 @@ function MoveDialog({
                                             name="public_note"
                                             rows={2}
                                             maxLength={1000}
+                                            placeholder={t(
+                                                'placeholder.their_note',
+                                            )}
                                         />
                                         <InputError
                                             message={errors.public_note}
@@ -300,6 +306,9 @@ function MoveDialog({
                                             name="internal_note"
                                             rows={2}
                                             maxLength={1000}
+                                            placeholder={t(
+                                                'support.note_placeholder',
+                                            )}
                                         />
                                         <InputError
                                             message={errors.internal_note}

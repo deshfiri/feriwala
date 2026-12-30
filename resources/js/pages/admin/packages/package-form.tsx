@@ -253,6 +253,7 @@ export default function PackageForm({
             <CouponFormSection title={t('package.form.section_card')}>
                 <CouponTextField
                     label={t('package.form.name')}
+                    placeholder={t('placeholder.package')}
                     error={errors.name}
                     required
                     value={data.name}
@@ -275,6 +276,7 @@ export default function PackageForm({
                 />
                 <CouponTextField
                     label={t('package.form.slug')}
+                    placeholder="business"
                     error={errors.slug}
                     required
                     value={data.slug}
@@ -285,6 +287,7 @@ export default function PackageForm({
                 />
                 <CouponTextField
                     label={t('package.form.short_description_en')}
+                    placeholder={t('placeholder.package_about')}
                     error={errors.short_description}
                     value={data.short_description}
                     onValue={(value) => setData('short_description', value)}
@@ -292,6 +295,7 @@ export default function PackageForm({
                 />
                 <CouponTextField
                     label={t('package.form.short_description_bn')}
+                    placeholder={t('placeholder.package_about_bn')}
                     error={errors.short_description_bn}
                     value={data.short_description_bn}
                     onValue={(value) => setData('short_description_bn', value)}
@@ -300,6 +304,7 @@ export default function PackageForm({
                 />
                 <CouponTextField
                     label={t('package.form.badge')}
+                    placeholder={t('placeholder.badge')}
                     error={errors.badge}
                     value={data.badge}
                     onValue={(value) => setData('badge', value)}
@@ -307,6 +312,7 @@ export default function PackageForm({
                 />
                 <CouponTextField
                     label={t('package.form.badge_bn')}
+                    placeholder={t('placeholder.badge_bn')}
                     error={errors.badge_bn}
                     value={data.badge_bn}
                     onValue={(value) => setData('badge_bn', value)}
@@ -396,6 +402,7 @@ export default function PackageForm({
                             onChange={(event) =>
                                 setData('description', event.target.value)
                             }
+                            placeholder={t('placeholder.package_terms')}
                         />
                     )}
                 </FormField>
@@ -419,7 +426,7 @@ export default function PackageForm({
                     inputMode="decimal"
                     value={data.registration_fee}
                     onValue={(value) => setData('registration_fee', value)}
-                    placeholder={t('package.form.registration_fee_help')}
+                    placeholder={t('placeholder.global_fee')}
                 />
                 <CouponTextField
                     label={t('package.form.minimum_price')}
@@ -452,6 +459,7 @@ export default function PackageForm({
                     <>
                         <CouponTextField
                             label={t('package.form.validity_days')}
+                            placeholder="365"
                             error={errors.validity_days}
                             type="number"
                             min={1}
@@ -460,6 +468,7 @@ export default function PackageForm({
                         />
                         <CouponTextField
                             label={t('package.form.grace_period_days')}
+                            placeholder="7"
                             error={errors.grace_period_days}
                             type="number"
                             min={0}
@@ -579,6 +588,7 @@ export default function PackageForm({
             <CouponFormSection title={t('package.form.wallet')}>
                 <CouponTextField
                     label={t('package.form.required_deposit')}
+                    placeholder="0.00"
                     error={errors.required_deposit}
                     unit="৳"
                     inputMode="decimal"
@@ -587,6 +597,7 @@ export default function PackageForm({
                 />
                 <CouponTextField
                     label={t('package.form.minimum_balance')}
+                    placeholder="0.00"
                     error={errors.minimum_balance}
                     unit="৳"
                     inputMode="decimal"

@@ -637,6 +637,10 @@ function VariantDialog({
                                             maxLength={64}
                                             className="font-mono uppercase"
                                             defaultValue={variant?.sku ?? ''}
+                                            placeholder={t(
+                                                'placeholder.example',
+                                                { value: 'A1B2C3D4E' },
+                                            )}
                                         />
                                     )}
                                 </FormField>
@@ -654,6 +658,10 @@ function VariantDialog({
                                             defaultValue={
                                                 variant?.barcode ?? ''
                                             }
+                                            placeholder={t(
+                                                'placeholder.example',
+                                                { value: '8941100500019' },
+                                            )}
                                         />
                                     )}
                                 </FormField>

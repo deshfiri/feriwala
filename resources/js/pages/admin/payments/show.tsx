@@ -241,6 +241,9 @@ export default function AdminPaymentShow({ payment, logs, manual }: Props) {
                                             defaultValue={
                                                 payment.gateway_reference ?? ''
                                             }
+                                            placeholder={t(
+                                                'placeholder.transaction',
+                                            )}
                                         />
                                         <p className="text-muted-foreground text-xs">
                                             {t(

@@ -89,7 +89,7 @@ return [
         'base_url_help' => 'Change only if Steadfast gave you another address.',
         'api_key' => 'API key',
         'secret_key' => 'Secret key',
-        'key_set' => 'Saved — leave blank to keep it',
+        'key_set' => 'Saved. Blank keeps it.',
         'key_missing' => 'Not set',
         'blank_help' => 'Blank keeps the saved keys.',
         'save' => 'Save',

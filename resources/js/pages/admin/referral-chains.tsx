@@ -98,6 +98,7 @@ export default function ReferralChains({
                             name="account"
                             defaultValue={query}
                             required
+                            placeholder={t('placeholder.account')}
                         />
                     </div>
                     <Button type="submit" size="sm">
@@ -290,6 +291,9 @@ export default function ReferralChains({
                                                     minLength={26}
                                                     maxLength={26}
                                                     required
+                                                    placeholder={t(
+                                                        'placeholder.public_id',
+                                                    )}
                                                 />
                                                 <InputError
                                                     message={errors.referrer}

@@ -573,6 +573,9 @@ export default function CourierReturnPage({
                                                         e.target.value,
                                                     )
                                                 }
+                                                placeholder={t(
+                                                    'placeholder.inspection',
+                                                )}
                                             />
                                         )}
                                     </FormField>

@@ -437,6 +437,9 @@ export default function ProductForm({
                                                         defaultValue={
                                                             product?.name ?? ''
                                                         }
+                                                        placeholder={t(
+                                                            'placeholder.product',
+                                                        )}
                                                     />
                                                 )}
                                             </FormField>
@@ -459,6 +462,12 @@ export default function ProductForm({
                                                         defaultValue={
                                                             product?.sku ?? ''
                                                         }
+                                                        placeholder={t(
+                                                            'placeholder.example',
+                                                            {
+                                                                value: 'A1B2C3D4E',
+                                                            },
+                                                        )}
                                                     />
                                                 )}
                                             </FormField>
@@ -484,6 +493,12 @@ export default function ProductForm({
                                                                 product?.barcode ??
                                                                 ''
                                                             }
+                                                            placeholder={t(
+                                                                'placeholder.example',
+                                                                {
+                                                                    value: '8941100500019',
+                                                                },
+                                                            )}
                                                         />
                                                         {product?.barcode && (
                                                             <Button
@@ -568,6 +583,9 @@ export default function ProductForm({
                                                             product?.short_description ??
                                                             ''
                                                         }
+                                                        placeholder={t(
+                                                            'placeholder.short_description',
+                                                        )}
                                                     />
                                                 )}
                                             </FormField>
@@ -599,6 +617,9 @@ export default function ProductForm({
                                                             product?.description ??
                                                             ''
                                                         }
+                                                        placeholder={t(
+                                                            'placeholder.product_description',
+                                                        )}
                                                     />
                                                 )}
                                             </FormField>
@@ -728,6 +749,7 @@ export default function ProductForm({
                                                             product?.min_order_quantity ??
                                                             ''
                                                         }
+                                                        placeholder="1"
                                                     />
                                                 )}
                                             </FormField>
@@ -756,6 +778,9 @@ export default function ProductForm({
                                                             product?.max_order_quantity ??
                                                             ''
                                                         }
+                                                        placeholder={t(
+                                                            'placeholder.no_limit',
+                                                        )}
                                                     />
                                                 )}
                                             </FormField>

@@ -223,6 +223,9 @@ export default function AdminActivationsShow({
                                                         id="approve-note"
                                                         name="note"
                                                         rows={2}
+                                                        placeholder={t(
+                                                            'placeholder.their_note',
+                                                        )}
                                                     />
                                                     <InputError
                                                         message={

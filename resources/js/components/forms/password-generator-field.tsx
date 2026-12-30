@@ -105,6 +105,7 @@ export default function PasswordGeneratorField({
                             className="font-mono"
                             required={required}
                             data-test="password-input"
+                            placeholder={t('placeholder.password_new')}
                         />
                     )}
                 </FormField>
@@ -133,6 +134,7 @@ export default function PasswordGeneratorField({
                             className="font-mono"
                             required={required}
                             data-test="password-confirmation-input"
+                            placeholder={t('placeholder.password_again')}
                         />
                     )}
                 </FormField>

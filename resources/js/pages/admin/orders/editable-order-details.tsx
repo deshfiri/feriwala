@@ -16,6 +16,7 @@ import ReasonTextarea from '@/components/forms/reason-textarea';
 import type { AddressPlace } from '@/components/address-book/area-picker';
 import type { DiallingCode } from '@/components/forms/phone-field';
 import { uuid } from '@/lib/uuid';
+import { orderFieldExample } from '@/lib/order-field-example';
 
 type Fields = Record<string, string | null>;
 
@@ -310,6 +311,7 @@ function InlineField({
                             aria-invalid={fieldError ? true : undefined}
                             autoFocus
                             autoComplete="off"
+                            placeholder={orderFieldExample(field, t)}
                         />
                         <Button
                             type="submit"

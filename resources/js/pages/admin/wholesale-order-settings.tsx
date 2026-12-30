@@ -326,6 +326,7 @@ function UnitField({
                     suffix && 'pr-12',
                     off && 'text-muted-foreground',
                 )}
+                placeholder={whole ? '0' : '0.00'}
             />
             {suffix && (
                 <span className="text-muted-foreground pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-medium">

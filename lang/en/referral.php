@@ -137,7 +137,6 @@ return [
         'all_statuses' => 'Every status',
         'all_triggers' => 'Every trigger',
         'level_filter' => 'Level',
-        'any_level' => 'Any level',
         'from' => 'From',
         'to' => 'To',
         'when' => 'When',
