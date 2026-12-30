@@ -5,6 +5,7 @@ namespace App\Support\Navigation;
 use App\Domain\Access\Enums\PermissionAction;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
+use App\Domain\Account\MobileVerificationRequirement;
 use App\Domain\Account\Models\AccountInvitation;
 use App\Http\Middleware\EnsureBusinessAccountIsActivated;
 use App\Models\User;
@@ -34,6 +35,10 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
  */
 class HomeRoute
 {
+    public function __construct(
+        protected MobileVerificationRequirement $mobile,
+    ) {}
+
     /**
      * The administrative screens whose permissions make someone platform staff.
      *
@@ -73,7 +78,13 @@ class HomeRoute
          * own landing until the address is confirmed.
          */
         if (! $user->hasVerifiedEmail()) {
-            return 'verification.notice';
+            return 'verification.show';
+        }
+
+        // The other half of the same screen (D152): an owner setting up a
+        // business carries on where they left off.
+        if ($this->mobile->holdsBack($user)) {
+            return 'verification.show';
         }
 
         if ($user->businessAccount !== null) {

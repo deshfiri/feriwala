@@ -8,6 +8,7 @@ import {
     arriving,
     forgetHowRisesWent,
     partsThatArrive,
+    useArrivalOfNext,
     usePageArrival,
     useSectionArrival,
 } from '@/hooks/use-page-arrival';
@@ -289,6 +290,37 @@ describe('what arrives of a page', () => {
         );
 
         expect(parts.map((part) => part.tagName)).toEqual(['MAIN', 'FOOTER']);
+    });
+});
+
+describe('a card that stays while what is in it changes', () => {
+    function Card({ shown }: { shown: string }) {
+        const card = useRef<HTMLDivElement>(null);
+        useArrivalOfNext(card, shown);
+
+        return (
+            <div ref={card}>
+                <h1>{shown}</h1>
+                <form />
+            </div>
+        );
+    }
+
+    it('brings up what is next, and nothing while it is the same', () => {
+        const { rerender } = render(<Card shown="email" />);
+        rerender(<Card shown="email" />);
+        expect(animate).not.toHaveBeenCalled();
+
+        rerender(<Card shown="mobile" />);
+        expect(animate).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not move for somebody who asked for less motion', () => {
+        lessMotion = true;
+        const { rerender } = render(<Card shown="email" />);
+        rerender(<Card shown="mobile" />);
+
+        expect(animate).not.toHaveBeenCalled();
     });
 });
 

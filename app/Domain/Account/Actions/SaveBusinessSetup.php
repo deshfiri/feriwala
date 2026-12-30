@@ -57,17 +57,6 @@ class SaveBusinessSetup
             $mobileChanged = $setup->businessMobile !== $locked->business_mobile;
             $emailChanged = $email !== $locked->business_email;
 
-            // A mobile or email of the business's own counts once its holder
-            // proved it (D113). One Banij enters on the partner's behalf counts
-            // as proved by Banij, on record with who and why (D120).
-            if ($staff === null && $setup->businessMobile !== null && ! VerifyBusinessContact::mobileProved($locked, $setup->businessMobile)) {
-                throw OnboardingRefused::because('business_mobile_unproved', 'mobile_number');
-            }
-
-            if ($staff === null && $email !== null && ! VerifyBusinessContact::emailProved($locked, $email)) {
-                throw OnboardingRefused::because('business_email_unproved', 'email');
-            }
-
             $owner = $locked->owner ?? throw OnboardingRefused::because('not_onboarding');
             $existingAddress = $this->application->businessAddress($locked);
             $addressRemoved = $setup->address === null && $setup->removeAddress && $existingAddress !== null;
@@ -119,16 +108,19 @@ class SaveBusinessSetup
                     'preferred_domain_check_note' => null,
                 ] : []),
                 'name' => trim($setup->businessName),
+                // The partner's own is taken as typed and stays unproved (D153);
+                // one Banij enters counts as proved by Banij (D120). Proof is
+                // only ever of the number or address it was given for.
                 'business_mobile' => $setup->businessMobile,
                 'business_mobile_verified_at' => match (true) {
                     $setup->businessMobile === null => null,
-                    $staff !== null && $mobileChanged => now(),
+                    $mobileChanged => $staff === null ? null : now(),
                     default => $locked->business_mobile_verified_at,
                 },
                 'business_email' => $email,
                 'business_email_verified_at' => match (true) {
                     $email === null => null,
-                    $staff !== null && $emailChanged => now(),
+                    $emailChanged => $staff === null ? null : now(),
                     default => $locked->business_email_verified_at,
                 },
                 ...($domain === null ? [] : [

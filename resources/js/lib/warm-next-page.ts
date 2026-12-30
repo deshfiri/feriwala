@@ -78,6 +78,17 @@ function pageLinkOf(target: EventTarget | null): string | null {
 }
 
 /**
+ * Fetches the code of the page a form leads to while it is being filled in, so
+ * sending it opens the page at once: its address is only known afterwards.
+ */
+export function warmPage(component: string): void {
+    fetchedAhead.begins(component);
+    void Promise.resolve(router.resolveComponent(component))
+        .catch(() => undefined)
+        .then(() => fetchedAhead.ends(component));
+}
+
+/**
  * The next page is made ready before it is asked for (2026-12-25).
  *
  * A pointer resting on a link already has Inertia fetch the page's data

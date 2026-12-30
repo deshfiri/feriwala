@@ -7,6 +7,9 @@ use App\Domain\Account\Actions\EvaluateActivationReadiness;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Enums\AccountType;
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Account\Models\PendingRegistration;
+use App\Domain\Account\Registration\RegistrationEmail;
+use App\Domain\Account\VerificationCodes;
 use App\Domain\Address\Actions\SaveSharedAddress;
 use App\Domain\Address\Enums\AddressOwnerType;
 use App\Domain\Address\Enums\ClientAddressType;
@@ -438,6 +441,19 @@ function testAccountReadyForActivation(int $readyDaysAgo = 0, ?Package $package 
 function testStrongPassword(): string
 {
     return 'Banij!Test#2026';
+}
+
+/**
+ * Types the code from the email of the registration just sent from this browser,
+ * which is what makes the account (D152).
+ */
+function testVerifyRegistration(string $email): TestResponse
+{
+    $registration = PendingRegistration::query()->waiting()->where('email', $email)->latest('id')->firstOrFail();
+
+    return test()->post(route('verification.email.verify'), [
+        'code' => app(VerificationCodes::class)->issue(RegistrationEmail::PURPOSE, $registration->public_id),
+    ]);
 }
 
 function testPlatformStaff(PlatformRole $role): User

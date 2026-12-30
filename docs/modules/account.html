@@ -97,6 +97,11 @@
             <td><code>user_id</code> is unique across the whole table: a person belongs to at most one business (D1). The owner is a member with role <code>owner</code>. Index on (<code>business_account_id</code>, <code>role</code>).</td>
         </tr>
         <tr>
+            <td><code>pending_registrations</code><br><code>PendingRegistration</code></td>
+            <td><code>public_id</code> (ULID), <code>name</code>, <code>email</code>, <code>mobile</code>, <code>password</code> (hashed), <code>country</code>, <code>locale</code>, <code>referral_code</code>, <code>invitation</code>, <code>expires_at</code>, <code>completed_at</code>, <code>user_id</code></td>
+            <td>A filled-in registration form waiting for its email to be verified (D152). <code>email</code> is indexed but deliberately not unique: anyone can type anyone's address, and the first to verify it gets the account. Not a user: nothing else may read it as one.</td>
+        </tr>
+        <tr>
             <td><code>account_invitations</code><br><code>AccountInvitation</code></td>
             <td><code>public_id</code>, <code>business_account_id</code>, <code>email</code>, <code>mobile</code>, <code>role</code>, <code>token</code> (64 random characters), <code>invited_by</code>, <code>expires_at</code>, <code>accepted_at</code> / <code>accepted_by</code>, <code>revoked_at</code> / <code>revoked_by</code></td>
             <td>"Live" = not accepted, not revoked, not expired (<code>scopeLive</code> / <code>isLive()</code>). A partial unique index stops two live invitations to one address on one account (named in <code>InviteStaff</code>). Expired rows are deliberately not pruned (see <code>routes/console.php</code>). Matching a user needs the same email, plus a verified mobile when the invitation carries one.</td>
@@ -240,8 +245,9 @@
 
     <h3>Flow: registration to activation</h3>
     <ol>
-        <li>Registration (<code>app/Actions/Fortify/CreateNewUser.php</code>) creates the user (<code>identity_status</code> active), a <code>BusinessAccount</code> at <code>registered</code>, and an <code>owner</code> membership, and attaches a referrer when a code was typed.</li>
-        <li>Email, and mobile while <code>MobileVerificationRequirement::isRequired()</code>, are verified; the account moves to <code>kyc_pending</code>. Verification is read from the <strong>owner</strong> (<code>ActivationRequirements::ownerVerified</code>), never from whoever is signed in.</li>
+        <li>The registration form makes no account (D152). <code>StartRegistration</code> keeps it in <code>pending_registrations</code> for 7 days and sends one email with a code and a link (<code>VerifyEmailAddress</code>), both good for 60 minutes.</li>
+        <li>The code or the link, whichever comes first, runs <code>CompleteRegistration</code>: under a row lock, once, <code>OpenPartnerAccount</code> creates the user (<code>identity_status</code> active, email verified), a <code>BusinessAccount</code> at <code>registered</code> and an <code>owner</code> membership, and attaches a referrer when the registration came through a referral link. The mobile API still creates the account at once, through <code>CreateNewUser</code>.</li>
+        <li>The mobile is verified on the same screen (<code>/verify</code>, <code>VerificationSteps</code>) while <code>MobileVerificationRequirement::isRequired()</code>; the account moves to <code>kyc_pending</code>. Verification is read from the <strong>owner</strong> (<code>ActivationRequirements::ownerVerified</code>), never from whoever is signed in.</li>
         <li>KYC is submitted, reviewed and approved (<a href="kyc.html">KYC module</a>); the account reaches <code>kyc_approved</code> then <code>package_selection_pending</code>.</li>
         <li>The owner picks a package and pays the combined activation checkout (<code>payment_pending</code>, then the payment is verified server-side).</li>
         <li>Each trigger (payment settlement from the IPN, the browser return, the reconciliation sweep, a KYC decision) calls <code>ActivateAccountAutomatically</code>. Three callers may race; the per-account lock plus the "already activated" check make that harmless.</li>
@@ -280,7 +286,9 @@
         <thead><tr><th>Name</th><th>Method and URL</th><th>Controller</th><th>Notes</th></tr></thead>
         <tbody>
         <tr><td><code>onboarding.status</code></td><td>GET <code>/onboarding</code></td><td><code>Erp\OnboardingController@status</code></td><td>The stepper; reachable before and after activation</td></tr>
-        <tr><td><code>verification.mobile</code>, <code>.send</code>, <code>.verify</code></td><td>GET <code>/verification/mobile</code>; POST <code>/verification/mobile/code</code>; POST <code>/verification/mobile</code></td><td><code>Erp\MobileVerificationController</code></td><td>Opening the page sends nothing; a code goes out only when asked for</td></tr>
+        <tr><td><code>verification.show</code>, <code>.email.send</code>, <code>.email.verify</code>, <code>.start-over</code></td><td>GET <code>/verify</code>; POST <code>/verify/email/code</code>, <code>/verify/email</code>, <code>/verify/start-over</code></td><td><code>Auth\VerificationController</code></td><td>Open to guests with a registration waiting in their session, and to whoever is signed in. Shows the first step not done</td></tr>
+        <tr><td><code>verification.registration</code>, <code>.confirm</code></td><td>GET/POST <code>/verify/email/{registration}</code></td><td><code>Auth\VerificationController</code></td><td>The signed link in the email. GET verifies in the browser that filled in the form; in any other the page then POSTs by itself, so a mail program that opens the link verifies nobody</td></tr>
+        <tr><td><code>verification.mobile</code>, <code>.send</code>, <code>.verify</code></td><td>GET <code>/verification/mobile</code>; POST <code>/verification/mobile/code</code>; POST <code>/verification/mobile</code></td><td><code>Erp\MobileVerificationController</code></td><td>The mobile step of the same screen. Opening it sends nothing by itself: the screen asks for the first code</td></tr>
         <tr><td><code>staff.invitation.show</code>, <code>.accept</code></td><td>GET/POST <code>/staff/invitation/{token}</code></td><td><code>Erp\StaffInvitationController</code></td><td>Middleware <code>auth</code>, <code>noindex</code> only: an invitee has no activated business</td></tr>
         <tr><td><code>staff.index</code>, <code>staff.invitations.store</code>, <code>.destroy</code>, <code>staff.update</code>, <code>staff.destroy</code></td><td>GET <code>/settings/staff</code>; POST <code>/settings/staff/invitations</code>; DELETE <code>/settings/staff/invitations/{invitation}</code>; PATCH/DELETE <code>/settings/staff/{staff}</code></td><td><code>Erp\StaffController</code></td><td>Inside <code>entitled:staff_limit</code> (<code>routes/settings.php</code>). No account segment: the account comes from the membership; staff are addressed by public id</td></tr>
         <tr><td><code>profile.edit</code>, <code>profile.update</code></td><td><code>/settings/profile</code></td><td><code>Settings\ProfileController</code></td><td></td></tr>
@@ -325,7 +333,7 @@
     <p>Mobile mirrors the web: the pre-activation areas are registered outside the <code>mobile.activated</code> group and everything else inside it, the inverse of the web allow-list. Full contract: <a href="../api/mobile-api.html">Mobile API</a>.</p>
 
     <h3>Scheduled and queued</h3>
-    <p>This module owns no scheduled task. Neither does it prune expired invitations (deliberate; see the comment in <code>routes/console.php</code>). The KYC deadline sweep that can restrict an account is in <a href="kyc.html">KYC</a>. <code>AccountActivated</code>, <code>AccountSuspended</code>, <code>AccountReactivated</code>, <code>StaffInvitation</code> and the <code>Identity*</code> notifications live in <code>app/Notifications/Account</code>.</p>
+    <p>One scheduled task: hourly pruning of <code>pending_registrations</code> (unfinished ones after 7 days, finished ones after one). It does not prune expired invitations (deliberate; see the comment in <code>routes/console.php</code>). The KYC deadline sweep that can restrict an account is in <a href="kyc.html">KYC</a>. <code>AccountActivated</code>, <code>AccountSuspended</code>, <code>AccountReactivated</code>, <code>StaffInvitation</code> and the <code>Identity*</code> notifications live in <code>app/Notifications/Account</code>.</p>
 
     <h2>Permissions &amp; scoping</h2>
     <h3>Platform permissions (module <code>account</code>)</h3>

@@ -1,8 +1,6 @@
 import FormField from '@/components/forms/form-field';
 import PhoneField from '@/components/forms/phone-field';
 import type { DiallingCode } from '@/components/forms/phone-field';
-import VerifyStrip from '@/components/onboarding/verify-strip';
-import type { ToVerify } from '@/components/onboarding/verify-strip';
 import { useTranslation } from '@/hooks/use-translation';
 
 export type { DiallingCode };
@@ -23,7 +21,6 @@ export default function MobileField({
     help,
     disabled = false,
     namePrefix = 'mobile',
-    verify,
 }: {
     label: string;
     countries: DiallingCode[];
@@ -35,8 +32,6 @@ export default function MobileField({
     help?: string;
     disabled?: boolean;
     namePrefix?: string;
-    /** Offered under the field while the number is still to be proved. */
-    verify?: ToVerify | null;
 }) {
     const { t } = useTranslation();
 
@@ -48,22 +43,17 @@ export default function MobileField({
             required
         >
             {(props) => (
-                <VerifyStrip verify={verify}>
-                    {(className) => (
-                        <PhoneField
-                            {...props}
-                            className={className}
-                            name={`${namePrefix}_number`}
-                            codes={countries}
-                            country={country}
-                            number={number}
-                            onCountryChange={onCountryChange}
-                            onNumberChange={onNumberChange}
-                            hideMessage={error !== undefined}
-                            disabled={disabled}
-                        />
-                    )}
-                </VerifyStrip>
+                <PhoneField
+                    {...props}
+                    name={`${namePrefix}_number`}
+                    codes={countries}
+                    country={country}
+                    number={number}
+                    onCountryChange={onCountryChange}
+                    onNumberChange={onNumberChange}
+                    hideMessage={error !== undefined}
+                    disabled={disabled}
+                />
             )}
         </FormField>
     );

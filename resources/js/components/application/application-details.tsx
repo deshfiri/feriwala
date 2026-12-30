@@ -33,10 +33,8 @@ export type SubmittedApplication = {
         name: string;
         mobile: string | null;
         mobile_is_personal: boolean;
-        mobile_verified?: boolean;
         email: string | null;
         email_is_personal: boolean;
-        email_verified?: boolean;
         address: string[];
         complete: boolean;
     };
@@ -292,17 +290,13 @@ export default function ApplicationDetails({
                                             fallback={missing}
                                         />
                                     </span>
-                                    {application.business.mobile_is_personal ? (
+                                    {application.business
+                                        .mobile_is_personal && (
                                         <span className="text-muted-foreground text-sm">
                                             {t(
                                                 'onboarding.review.personal_mobile',
                                             )}
                                         </span>
-                                    ) : (
-                                        verified(
-                                            application.business
-                                                .mobile_verified,
-                                        )
                                     )}
                                 </span>,
                             )}
@@ -316,16 +310,12 @@ export default function ApplicationDetails({
                                     <span className="break-all">
                                         {application.business.email ?? missing}
                                     </span>
-                                    {application.business.email_is_personal ? (
+                                    {application.business.email_is_personal && (
                                         <span className="text-muted-foreground text-sm">
                                             {t(
                                                 'onboarding.review.personal_email',
                                             )}
                                         </span>
-                                    ) : (
-                                        verified(
-                                            application.business.email_verified,
-                                        )
                                     )}
                                 </span>,
                             )}

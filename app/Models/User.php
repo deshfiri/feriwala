@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Concerns\HasPublicId;
 use App\Concerns\HasStateMachine;
 use App\Domain\Access\Models\Role;
+use App\Domain\Account\Actions\SendEmailVerification;
 use App\Domain\Account\Enums\AccountPermission;
 use App\Domain\Account\Enums\AccountRole;
 use App\Domain\Account\Enums\AccountStatus;
@@ -145,6 +146,14 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function authenticatedSessions(): HasMany
     {
         return $this->hasMany(AuthenticatedSession::class);
+    }
+
+    /**
+     * A link and a code in one message, as a registration gets (D152).
+     */
+    public function sendEmailVerificationNotification(): void
+    {
+        app(SendEmailVerification::class)->handle($this);
     }
 
     /**

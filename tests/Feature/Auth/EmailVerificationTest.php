@@ -6,6 +6,7 @@ use App\Domain\Account\Enums\UserStatus;
 use App\Domain\Account\Models\AccountInvitation;
 use App\Domain\Audit\Models\AuditLog;
 use App\Models\User;
+use App\Notifications\Account\VerifyEmailAddress;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Support\Facades\Event;
@@ -50,19 +51,22 @@ describe('where an unverified person belongs', function () {
             'password_confirmation' => testStrongPassword(),
             'terms_accepted' => '1',
             'privacy_accepted' => '1',
-        ])->assertRedirect(route('verification.notice', absolute: false));
+        ])->assertRedirect(route('verification.show', absolute: false));
     });
 
     it('names the address without spelling it out', function () {
         // Enough to spot your own typo, not enough to be read over a shoulder.
         $user = User::factory()->unverified()->create(['email' => 'karim@example.com']);
 
+        $this->actingAs($user)->get(route('verification.notice'))->assertRedirect(route('verification.show'));
         $this->actingAs($user)
-            ->get(route('verification.notice'))
+            ->get(route('verification.show'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('auth/verify-email')
-                ->where('email', 'k••••@example.com'),
+                ->component('auth/verify')
+                ->where('step', 'email')
+                ->where('contact', 'ka•••@example.com')
+                ->where('way_out', 'sign_out'),
             );
     });
 
@@ -289,6 +293,36 @@ describe('the boundary it must not cross', function () {
         $this->actingAs($user)
             ->get(route('dashboard'))
             ->assertRedirect(route('login'));
+    });
+});
+
+describe('verifying by the code in the same email (D152)', function () {
+    it('sends a signed-in person a link and a code, and either is enough', function () {
+        $user = User::factory()->unverified()->withBusinessAccount(fn ($account) => $account->active())->create();
+
+        $this->actingAs($user)->post(route('verification.email.send'))->assertRedirect(route('verification.show'));
+
+        $code = null;
+        Notification::assertSentTo($user, VerifyEmailAddress::class, function (VerifyEmailAddress $email) use (&$code) {
+            $code = $email->code;
+
+            return str_contains($email->link, '/email/verify/');
+        });
+
+        $this->actingAs($user)->post(route('verification.email.verify'), ['code' => $code === '000000' ? '111111' : '000000'])->assertSessionHasErrors('code');
+        $this->actingAs($user)->post(route('verification.email.verify'), ['code' => $code])->assertRedirect(route('verification.show'));
+
+        expect($user->refresh()->hasVerifiedEmail())->toBeTrue();
+        $this->actingAs($user)->get(route('verification.show'))->assertRedirect(route('dashboard', absolute: false));
+    });
+
+    it('waits a minute between emails', function () {
+        $user = User::factory()->unverified()->create();
+
+        $this->actingAs($user)->post(route('verification.email.send'))->assertSessionHasNoErrors();
+        $this->actingAs($user)->post(route('verification.email.send'))->assertSessionHasErrors('resend');
+
+        Notification::assertSentToTimes($user, VerifyEmailAddress::class, 1);
     });
 });
 

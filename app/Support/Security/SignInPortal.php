@@ -27,7 +27,7 @@ enum SignInPortal: string
      * page outside the admin panel can only be a Partner.
      */
     private const SHARED_PAGES = [
-        'home', 'logout', 'profile.*', 'security.*', 'user-password.*', 'appearance.*', 'two-factor.*', 'passkey.*',
+        'logout', 'profile.*', 'security.*', 'user-password.*', 'appearance.*', 'two-factor.*', 'passkey.*',
         'password.confirm*', 'verification.*', 'notifications.*', 'cases.evidence.show',
     ];
 
@@ -117,9 +117,10 @@ enum SignInPortal: string
     }
 
     /**
-     * Noted in the browser for the moments nobody is signed in to ask: the bare
-     * address, and a session that ran out on a page staff and Partners share. It
-     * only picks which page to show; who may sign in there is still checked.
+     * Noted in the browser for the moments nobody is signed in to ask: somebody
+     * who just signed out, and a session that ran out on a page staff and Partners
+     * share. It only picks which page to show; who may sign in there is still
+     * checked.
      */
     public function remember(): void
     {
@@ -131,9 +132,10 @@ enum SignInPortal: string
         return $request->hasCookie(self::COOKIE);
     }
 
+    /** What this very request noted, as signing out does, before what the browser sent. */
     public static function remembered(Request $request): self
     {
-        $page = $request->cookie(self::COOKIE);
+        $page = Cookie::queued(self::COOKIE)?->getValue() ?? $request->cookie(self::COOKIE);
 
         return (is_string($page) ? self::tryFrom($page) : null) ?? self::Partner;
     }

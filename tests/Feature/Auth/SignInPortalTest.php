@@ -354,7 +354,7 @@ describe('finding the right page again', function () {
         'the bare address' => ['home', 'login'],
     ]);
 
-    it('remembers the page in a browser staff have used', function (string $route) {
+    it('remembers the page in a browser staff have used', function () {
         $signedIn = signInPortalAttempt('admin.login', $this->staff->email);
         $cookie = $signedIn->getCookie('sign_in_portal');
 
@@ -366,9 +366,16 @@ describe('finding the right page again', function () {
         Auth::forgetGuards();
 
         $this->withCookie('sign_in_portal', $cookie->getValue())
-            ->get(route($route))
+            ->get(route('profile.edit'))
             ->assertRedirect(route('admin.login'));
-    })->with(['home', 'profile.edit']);
+    });
+
+    it('opens the Partner page at the bare address and at /login, whoever signed in there before', function () {
+        $this->withCookie('sign_in_portal', SignInPortal::Admin->value);
+
+        $this->get(route('home'))->assertRedirect(route('login'));
+        $this->get(route('login'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('portal', 'partner'));
+    });
 
     it('returns a Vendor to the page that asked them to sign in, when it was theirs', function () {
         $this->get(route('supplier.wallet.show'))->assertRedirect(route('supplier.login'));
@@ -478,17 +485,17 @@ describe('finding the right page again', function () {
     });
 
     it('reads anything else in the cookie as a Partner', function () {
-        $this->withCookie('sign_in_portal', 'supplier')->get(route('home'))->assertRedirect(route('login'));
+        $this->withCookie('sign_in_portal', 'supplier')->get(route('profile.edit'))->assertRedirect(route('login'));
     });
 
     it('returns each person to their own page when they sign out', function (string $who, string $page) {
-        $signedOut = $this->actingAs($this->{$who})->post(route('logout'))->assertRedirect(route('home'));
+        // The browser last remembers somebody else, who shares the computer.
+        $this->withCookie('sign_in_portal', $who === 'staff' ? 'partner' : 'admin')
+            ->actingAs($this->{$who})
+            ->post(route('logout'))
+            ->assertRedirect(route($page));
 
         $this->assertGuest();
-
-        $this->withCookie('sign_in_portal', (string) $signedOut->getCookie('sign_in_portal')?->getValue())
-            ->get(route('home'))
-            ->assertRedirect(route($page));
     })->with([
         'a Partner' => ['partner', 'login'],
         'staff' => ['staff', 'admin.login'],
@@ -502,7 +509,7 @@ describe('finding the right page again', function () {
             ->assertRedirect(route('dashboard'));
         $this->assertAuthenticatedAs($this->partner);
 
-        $signedOut = $this->post(route('logout'));
+        $signedOut = $this->post(route('logout'))->assertRedirect(route('admin.login'));
 
         expect($signedOut->getCookie('sign_in_portal')?->getValue())->toBe(SignInPortal::Admin->value);
     });

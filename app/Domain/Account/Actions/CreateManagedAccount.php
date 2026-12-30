@@ -146,7 +146,7 @@ class CreateManagedAccount
             ));
 
             if ($password !== null) {
-                $this->setPassword->handle($user, $password, $actor, 'Account opened by staff: '.$data['reason']);
+                $this->setPassword->handle($user, $password, $actor, 'Account registered by staff: '.$data['reason']);
             }
 
             return $account;
@@ -156,7 +156,7 @@ class CreateManagedAccount
             return $account;
         }
 
-        $this->passwordSetup->issue($account->owner()->firstOrFail(), ManagePasswordSetup::USERS, $actor, 'Account opened by staff: '.$data['reason']);
+        $this->passwordSetup->issue($account->owner()->firstOrFail(), ManagePasswordSetup::USERS, $actor, 'Account registered by staff: '.$data['reason']);
 
         return $account;
     }

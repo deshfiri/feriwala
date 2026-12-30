@@ -1,16 +1,11 @@
 import { Form, Head } from '@inertiajs/react';
-import { REGEXP_ONLY_DIGITS } from 'input-otp';
 import { useEffect, useState } from 'react';
-import { CircleCheck, Clock, ShieldCheck } from '@/components/icons';
+import { ShieldCheck } from '@/components/icons';
+import CodeField from '@/components/forms/code-field';
 import SubmitButton from '@/components/forms/submit-button';
 import InputError from '@/components/input-error';
+import Notice from '@/components/notice';
 import { Button } from '@/components/ui/button';
-import {
-    InputOTP,
-    InputOTPGroup,
-    InputOTPSlot,
-} from '@/components/ui/input-otp';
-import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
 import { verifyContactTitle } from '@/lib/auth-heading';
 
@@ -42,15 +37,9 @@ export default function VerifyContact(props: Props) {
         return (
             <>
                 <Head title={title} />
-                <div className="flex flex-col items-center gap-3 text-center">
-                    <Clock
-                        className="text-muted-foreground size-10"
-                        aria-hidden="true"
-                    />
-                    <p className="text-muted-foreground text-sm">
-                        {t('contact_verification.page.expired')}
-                    </p>
-                </div>
+                <Notice tone="warning" inset>
+                    {t('contact_verification.page.expired')}
+                </Notice>
             </>
         );
     }
@@ -59,20 +48,11 @@ export default function VerifyContact(props: Props) {
         return (
             <>
                 <Head title={title} />
-                <div
-                    className="flex flex-col items-center gap-3 text-center"
-                    data-test="contact-verified"
-                >
-                    <CircleCheck
-                        className="size-10 text-emerald-600"
-                        aria-hidden="true"
-                    />
-                    <p className="text-sm">
-                        {t('contact_verification.page.done', {
-                            channel: channelName.toLowerCase(),
-                        })}
-                    </p>
-                </div>
+                <Notice tone="success" inset data-test="contact-verified">
+                    {t('contact_verification.page.done', {
+                        channel: channelName.toLowerCase(),
+                    })}
+                </Notice>
             </>
         );
     }
@@ -108,49 +88,23 @@ function CodeForm({
         <>
             <Head title={title} />
 
-            <div className="space-y-6">
+            <div className="grid gap-5">
                 <p className="text-muted-foreground text-center text-sm">
                     {t('contact_verification.page.sent_to', { contact })}
                 </p>
 
-                <Form
-                    action={verify_url}
-                    method="post"
-                    onError={() => setCode('')}
-                    className="space-y-3"
-                >
+                <Form action={verify_url} method="post" className="grid gap-5">
                     {({ processing, errors }) => (
                         <>
-                            <Label htmlFor="contact-code">
-                                {t('contact_verification.page.code')}
-                            </Label>
-                            <InputOTP
-                                id="contact-code"
+                            <CodeField
+                                label={t('contact_verification.page.code')}
+                                error={errors.code}
                                 name="code"
-                                maxLength={code_length}
+                                length={code_length}
                                 value={code}
                                 onChange={setCode}
-                                disabled={processing}
-                                pattern={REGEXP_ONLY_DIGITS}
-                                inputMode="numeric"
-                                autoComplete="one-time-code"
-                                autoFocus
-                                containerClassName="justify-center"
-                                aria-invalid={errors.code ? true : undefined}
-                            >
-                                <InputOTPGroup>
-                                    {Array.from(
-                                        { length: code_length },
-                                        (_, index) => (
-                                            <InputOTPSlot
-                                                key={index}
-                                                index={index}
-                                            />
-                                        ),
-                                    )}
-                                </InputOTPGroup>
-                            </InputOTP>
-                            <InputError message={errors.code} />
+                                checking={processing}
+                            />
                             <SubmitButton
                                 className="w-full"
                                 processing={processing}

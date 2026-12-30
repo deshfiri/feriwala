@@ -4,7 +4,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 
 /** How long the server waits before it sends another to the same place. */
-const WAIT_SECONDS = 60;
+export const WAIT_SECONDS = 60;
 
 export type Sending = {
     /** When the last one went out, in milliseconds. */

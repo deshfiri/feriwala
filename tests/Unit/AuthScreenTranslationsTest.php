@@ -90,3 +90,15 @@ it('names the sign-in page of every panel in both languages', function () {
             ->and(array_unique($headings))->toHaveCount(3);
     }
 });
+
+it('says an account is registered, never created or opened, in both languages', function (string $locale, string $oldWords) {
+    $lines = array_merge(...array_map(
+        fn (string $file): array => authScreenTranslationLines($locale, $file),
+        ['auth', 'managed_accounts', 'supplier'],
+    ));
+
+    expect(preg_grep($oldWords, $lines))->toBe([]);
+})->with([
+    'English' => ['en', '/\b(creat|open)\w*\b( [a-z]+){0,3} account\b|\baccounts?( is| are| was)? (created|opened)\b/i'],
+    'Bangla' => ['bn', '/অ্যাকাউন্ট.{0,12}(তৈরি|খুল|খোল)/u'],
+]);

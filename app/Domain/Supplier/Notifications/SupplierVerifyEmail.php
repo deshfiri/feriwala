@@ -25,7 +25,7 @@ class SupplierVerifyEmail extends BaseVerifyEmail
             ->subject(__('Verify your Vendor email address'))
             ->line(__('Please click the button below to verify your Vendor account email address.'))
             ->action(__('Verify Email Address'), $url)
-            ->line(__('If you did not create a Vendor account, no further action is required.'));
+            ->line(__('If you did not register a Vendor account, no further action is required.'));
     }
 
     protected function verificationUrl($notifiable): string

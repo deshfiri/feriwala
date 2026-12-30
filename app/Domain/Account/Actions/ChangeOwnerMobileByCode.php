@@ -2,20 +2,20 @@
 
 namespace App\Domain\Account\Actions;
 
+use App\Domain\Account\ContactVerification\ContactMethod;
+use App\Domain\Account\ContactVerification\ContactVerificationLog;
+use App\Domain\Account\Exceptions\CodeNotSent;
 use App\Domain\Account\Exceptions\OnboardingRefused;
 use App\Domain\Account\Exceptions\ResendTooSoon;
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Account\TextedCode;
 use App\Domain\Account\VerificationCodes;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Notification\Enums\SmsEvent;
 use App\Domain\Notification\Exceptions\SmsEventSwitchedOff;
 use App\Domain\Notification\SmsEventSwitch;
-use App\Integrations\Sms\Contracts\SmsProvider;
-use App\Integrations\Sms\Data\SmsMessage;
 use App\Models\User;
-use App\Support\Localization\Locale;
-use Illuminate\Contracts\Translation\Translator;
 use Illuminate\Database\DatabaseManager;
 
 /**
@@ -32,11 +32,11 @@ class ChangeOwnerMobileByCode
 
     public function __construct(
         protected VerificationCodes $codes,
-        protected SmsProvider $sms,
+        protected TextedCode $text,
         protected SmsEventSwitch $smsEvents,
-        protected Translator $translator,
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
+        protected ContactVerificationLog $log,
     ) {}
 
     /**
@@ -45,6 +45,7 @@ class ChangeOwnerMobileByCode
      * @throws OnboardingRefused when the owner's mobile is verified already, or another person signs in with it
      * @throws ResendTooSoon
      * @throws SmsEventSwitchedOff
+     * @throws CodeNotSent when the text could not go out
      */
     public function sendCode(User $owner, string $mobile): void
     {
@@ -64,16 +65,7 @@ class ChangeOwnerMobileByCode
             throw ResendTooSoon::wait($this->codes->secondsUntilResend(self::PURPOSE, $identifier));
         }
 
-        $code = $this->codes->issue(self::PURPOSE, $identifier);
-        $locale = Locale::parse($owner->locale);
-
-        $this->sms->send(new SmsMessage(
-            to: $mobile,
-            body: $this->translator->get('sms.templates.mobile_verification', ['code' => $code], $locale->value),
-            locale: $locale,
-            event: SmsEvent::MobileVerification->value,
-            userId: $owner->id,
-        ));
+        $this->text->send(self::PURPOSE, $identifier, $mobile, $owner);
     }
 
     /**
@@ -105,6 +97,8 @@ class ChangeOwnerMobileByCode
                 module: 'account',
             ));
         });
+
+        $this->log->verified($owner, 'mobile', ContactMethod::MobileOtp);
     }
 
     /**

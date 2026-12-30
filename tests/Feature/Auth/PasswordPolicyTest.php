@@ -85,6 +85,7 @@ describe('every flow that writes a password', function () {
             'privacy_accepted' => '1',
         ])->assertSessionHasNoErrors();
 
+        testVerifyRegistration('strong@example.com');
         expect(User::where('email', 'strong@example.com')->exists())->toBeTrue();
     });
 
@@ -188,6 +189,7 @@ describe('how it is stored', function () {
             'privacy_accepted' => '1',
         ]);
 
+        testVerifyRegistration('hash@example.com');
         $stored = User::where('email', 'hash@example.com')->value('password');
 
         expect($stored)->not->toBe(testStrongPassword())

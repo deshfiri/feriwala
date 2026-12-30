@@ -10,6 +10,7 @@ export type AuthHeading = {
 export type AuthPageProps = {
     portal?: SignInPortal;
     channel?: 'email' | 'mobile';
+    step?: 'email' | 'mobile' | 'confirm';
     expired?: boolean;
     verified?: boolean;
 };
@@ -40,7 +41,7 @@ export function authHeading(
             };
         case 'auth/forgot-password':
             return {
-                titleKey: 'auth.forgot.title',
+                titleKey: `auth.forgot.heading.${props.portal ?? 'partner'}`,
                 descriptionKey: 'auth.forgot.description',
             };
         case 'auth/reset-password':
@@ -53,10 +54,12 @@ export function authHeading(
                 titleKey: 'auth.confirm.title',
                 descriptionKey: 'auth.confirm.description',
             };
-        case 'auth/verify-email':
+        case 'auth/verify':
             return {
-                titleKey: 'common.verify_email.title',
-                descriptionKey: 'auth.verify_email.layout_description',
+                titleKey:
+                    props.step === 'mobile'
+                        ? 'auth.verify.mobile_title'
+                        : 'auth.verify.email_title',
             };
         case 'auth/verify-contact':
             return { titleKey: verifyContactTitle(props) };

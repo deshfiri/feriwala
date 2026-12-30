@@ -5,6 +5,7 @@ namespace App\Domain\Account;
 use App\Domain\Account\Actions\SkipMobileVerificationIfNotRequired;
 use App\Domain\Kyc\KycDeadlines;
 use App\Domain\Settings\SettingsRepository;
+use App\Models\User;
 
 /**
  * Whether a registering owner must confirm their mobile number before the
@@ -34,5 +35,23 @@ class MobileVerificationRequirement
         $value = $this->settings->get(self::SETTING);
 
         return $value === null ? true : (bool) $value;
+    }
+
+    /** A number on file, not confirmed, while confirming it is asked for. */
+    public function isOpenFor(User $user): bool
+    {
+        return filled($user->mobile) && $user->mobile_verified_at === null && $this->isRequired();
+    }
+
+    /**
+     * Whether setting up the business waits on this person's number (D152): the
+     * owner's, until the account is active. Staff of a business are not held.
+     */
+    public function holdsBack(User $user): bool
+    {
+        return $user->mobile_verified_at === null
+            && $user->businessAccount?->owner_id === $user->id
+            && $user->businessAccount->status->isOnboarding()
+            && $this->isOpenFor($user);
     }
 }

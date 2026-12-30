@@ -233,11 +233,9 @@ describe('the eight cases that must stay covered', function () {
          * fixed /dashboard would drop that person into the §5.4 funnel instead
          * of the invitation they came for.
          *
-         * The first answer is now the verification screen (P1-8): the address
-         * is unconfirmed, and every other destination sits behind the
-         * `verified` middleware. What matters is that both answers come from
-         * the resolver rather than from a constant — so the second hop is
-         * asserted too.
+         * The first answer is the verification screen (D152): there is no
+         * account until the address is verified, and joining the business is
+         * part of making it.
          */
         $account = testAccountWithStaffLimit(5);
 
@@ -254,12 +252,12 @@ describe('the eight cases that must stay covered', function () {
             'terms_accepted' => '1',
             'privacy_accepted' => '1',
             'invitation' => $invitation->token,
-        ])->assertRedirect(route('verification.notice', absolute: false));
+        ])->assertRedirect(route('verification.show', absolute: false));
+        testVerifyRegistration('joiner@example.com');
 
         $joiner = User::where('email', 'joiner@example.com')->firstOrFail();
-        $joiner->markEmailAsVerified();
 
-        expect(app(HomeRoute::class)->urlFor($joiner->refresh()))
+        expect(app(HomeRoute::class)->urlFor($joiner))
             ->toBe(route('dashboard', absolute: false));
     });
 

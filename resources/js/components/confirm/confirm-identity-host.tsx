@@ -12,7 +12,8 @@ import { LogoImage } from '@/components/app-logo-icon';
 import ConfirmPasswordFields from '@/components/confirm/confirm-password-fields';
 import { PasskeyVerifyButton } from '@/components/passkey-verify';
 import { translatorOf, type Translate } from '@/hooks/use-translation';
-import AuthFrame from '@/layouts/auth/auth-frame';
+import AuthFrame, { AuthFootnote, authLogo } from '@/layouts/auth/auth-frame';
+import { authLink } from '@/lib/auth-link';
 import { confirmThrough, shownProps, type Whose } from '@/lib/confirm-in-place';
 import { linesOf } from '@/lib/interface-lines';
 import { signInPortals } from '@/lib/sign-in-portal';
@@ -127,27 +128,22 @@ function ConfirmScreen({
             titleAs={DialogPrimitive.Title}
             descriptionAs={DialogPrimitive.Description}
             logo={
-                <div className="mb-1 flex h-10 items-center justify-center">
-                    <LogoImage
-                        url={branding?.logo_url}
-                        name={name}
-                        className="h-10 w-auto max-w-56"
-                    />
-                </div>
-            }
-            foot={
-                <div className="flex justify-center border-t pt-6">
-                    <button
-                        type="button"
-                        onClick={() => onAnswer(false)}
-                        className="text-muted-foreground hover:text-foreground focus-visible:ring-ring rounded-sm text-sm underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none"
-                    >
-                        {t('auth.confirm.go_back')}
-                    </button>
-                </div>
+                <LogoImage
+                    url={branding?.logo_url}
+                    name={name}
+                    className={authLogo}
+                />
             }
         >
-            <div>
+            <div className="grid gap-5">
+                <form onSubmit={send}>
+                    <ConfirmPasswordFields
+                        t={t}
+                        error={error}
+                        processing={busy}
+                    />
+                </form>
+
                 <PasskeyVerifyButton
                     routes={pages.confirmPasskey}
                     label={t('auth.confirm.passkey')}
@@ -157,14 +153,15 @@ function ConfirmScreen({
                     onVerified={() => onAnswer(true)}
                 />
 
-                <form onSubmit={send}>
-                    <ConfirmPasswordFields
-                        t={t}
-                        id="confirm-identity-password"
-                        error={error}
-                        processing={busy}
-                    />
-                </form>
+                <AuthFootnote>
+                    <button
+                        type="button"
+                        onClick={() => onAnswer(false)}
+                        className={authLink}
+                    >
+                        {t('auth.confirm.go_back')}
+                    </button>
+                </AuthFootnote>
             </div>
         </AuthFrame>
     );
@@ -248,9 +245,9 @@ export default function ConfirmIdentityHost() {
         <DialogPrimitive.Root open={asked !== null}>
             <DialogPrimitive.Portal>
                 <DialogPrimitive.Content
-                    className="bg-background fixed inset-0 z-50 overflow-y-auto outline-none"
+                    className="bg-background fixed inset-0 z-50 overflow-y-auto overscroll-none outline-none"
                     onEscapeKeyDown={(event) => event.preventDefault()}
-                    // Ready to type in, where it would begin on the passkey.
+                    // Ready to type in, whatever comes first on the page.
                     onOpenAutoFocus={(event) => {
                         event.preventDefault();
                         (event.currentTarget as HTMLElement | null)

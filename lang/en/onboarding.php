@@ -66,21 +66,10 @@ return [
      * mobile on personal details, and a business mobile or email of its own.
      */
     'contact' => [
-        'change_mobile' => 'Change your mobile number',
-        'change_mobile_hint' => 'We send a code to the new number. Your current number stays until you enter it.',
-        'new_mobile' => 'New mobile number',
-        'verify' => 'Verify',
-        'new_number' => 'This is a new number',
-        'new_address' => 'This is a new email',
         'send_again' => 'Send again',
         'send_again_in' => 'Send again in :seconds s',
         'code' => 'Code',
-        'code_sent' => 'Enter the 6-digit code we sent to :mobile.',
-        'failed' => 'That did not go through. Wait a minute, then try again.',
-        'link_sent' => 'We sent a link to :email. Open it to verify this address.',
-        'link_waiting' => 'Waiting for you to open the link…',
         'mobile_changed' => 'Your mobile number is changed and verified.',
-        'mobile_proved' => 'Mobile number verified.',
         'email_proved' => 'Your business email is verified.',
         'email_proved_sign_in' => 'Your business email is verified. Sign in to carry on setting up.',
         'sms_off' => 'Codes by SMS are switched off at the moment. Use your personal number, or try again later.',
@@ -95,8 +84,6 @@ return [
 
     'refused' => [
         'code_wrong' => 'That code is wrong or has expired. Send a new one.',
-        'business_mobile_unproved' => 'Verify this mobile number with the code we send before you save.',
-        'business_email_unproved' => 'Verify this email with the link we send before you save.',
         'not_onboarding' => 'This account is not in onboarding.',
         'pay_first' => 'Complete your package payment first.',
         'already_submitted' => 'Your application has been submitted and is being verified.',
@@ -136,7 +123,6 @@ return [
         'optional' => 'Optional',
         'save' => 'Save and continue',
         'back' => 'Back to identity verification',
-        'contact_hint' => 'If you change the number or email here, verify the new one before you continue.',
         'shop' => 'Your business',
     ],
 

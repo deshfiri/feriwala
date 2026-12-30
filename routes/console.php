@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Account\Actions\EndSuspensionsThatRanOut;
+use App\Domain\Account\Models\PendingRegistration;
 use App\Domain\Audit\Actions\PurgeAuditLogs;
 use App\Domain\Audit\Models\ErrorReport;
 use App\Domain\Backup\Actions\CheckDatabaseBackups;
@@ -811,6 +812,14 @@ Schedule::call(function (): void {
     ->onOneServer()
     ->withoutOverlapping()
     ->description('Move files still on this server to Cloudflare R2 and remove the copies (D73)');
+
+// Registrations nobody verified (D152): the personal details in them go as soon
+// as they can no longer become an account.
+Schedule::command('model:prune', ['--model' => [PendingRegistration::class]])
+    ->hourly()
+    ->name('pending-registrations:prune')
+    ->onOneServer()
+    ->withoutOverlapping();
 
 // Error reports are kept 90 days: long enough to answer anyone quoting a reference.
 Schedule::command('model:prune', ['--model' => [ErrorReport::class]])
