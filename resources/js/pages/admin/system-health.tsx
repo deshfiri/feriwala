@@ -1,5 +1,5 @@
 import { Head, router, usePoll } from '@inertiajs/react';
-import { Activity, AlarmClock, Inbox, XCircle } from 'lucide-react';
+import { Activity, AlarmClock, Inbox, XCircle } from '@/components/icons';
 import {
     destroy,
     destroyAll,

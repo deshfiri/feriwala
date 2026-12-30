@@ -1,6 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
-import { BarChart3, Plus, X } from 'lucide-react';
 import { useState } from 'react';
+import { ChartColumn, Plus, X } from '@/components/icons';
 import AdminReleases from '@/components/content-library/admin-releases';
 import { ProductHeader } from '@/components/content-library/collection-parts';
 import DownloadStatistics from '@/components/content-library/download-statistics';
@@ -68,7 +68,7 @@ export default function ContentLibraryProduct({
                                 variant="outline"
                                 onClick={() => setAsking(true)}
                             >
-                                <BarChart3 aria-hidden="true" />
+                                <ChartColumn aria-hidden="true" />
                                 {t('content_library.admin.statistics')}
                             </Button>
                             {can.publish && (

@@ -1,5 +1,5 @@
-import { CircleCheck, Clock, FileText } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { CircleCheck, Clock, ReceiptText } from '@/components/icons';
 import ListBoard, { BoardSections, BoardTiles } from '@/components/list-board';
 import DateField from '@/components/forms/date-field';
 import MoneyAmount from '@/components/money-amount';
@@ -86,7 +86,7 @@ export function FinanceDocumentsFrame({
                 />
                 <StatCard
                     label={t('package.documents.figures.invoices')}
-                    icon={FileText}
+                    icon={ReceiptText}
                     tone="info"
                     value={figures.invoices.toLocaleString(locale)}
                 />

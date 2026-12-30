@@ -1,7 +1,7 @@
+import { Users } from '@/components/icons';
 import { useRestriction } from '@/lib/restrictions';
 import { RestrictionNotices } from '@/components/restrictions/restricted-state';
 import { Head, router, usePage } from '@inertiajs/react';
-import { Users } from 'lucide-react';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import EditCard, { EditForm, EditFormActions } from '@/components/edit-card';
 import NativeSelect from '@/components/forms/native-select';

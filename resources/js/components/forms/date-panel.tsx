@@ -1,5 +1,4 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { ChevronDown, ChevronLeft, ChevronRight, Clock } from 'lucide-react';
 import {
     useEffect,
     useLayoutEffect,
@@ -9,6 +8,12 @@ import {
     type KeyboardEvent,
     type RefObject,
 } from 'react';
+import {
+    ChevronDown,
+    ChevronLeft,
+    ChevronRight,
+    Clock,
+} from '@/components/icons';
 import MonthGrid from '@/components/month-grid';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';

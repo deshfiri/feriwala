@@ -1,6 +1,6 @@
+import { Boxes } from '@/components/icons';
 import { RestrictionNotices } from '@/components/restrictions/restricted-state';
 import { Head, Link } from '@inertiajs/react';
-import { Boxes } from 'lucide-react';
 import TablePagination from '@/components/data-table/table-pagination';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';

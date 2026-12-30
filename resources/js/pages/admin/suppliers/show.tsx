@@ -1,3 +1,16 @@
+import {
+    Activity,
+    BadgeCheck,
+    BookMarked,
+    Building2,
+    CalendarDays,
+    ExternalLink,
+    History,
+    KeyRound,
+    Lock,
+    Pencil,
+    ShieldCheck,
+} from '@/components/icons';
 import RestrictionsPanel, {
     RestrictedPill,
     type RestrictionPanelData,
@@ -8,19 +21,6 @@ import {
     update as updateRestriction,
 } from '@/routes/admin/suppliers/restrictions';
 import { Head } from '@inertiajs/react';
-import {
-    Activity,
-    BadgeCheck,
-    Building2,
-    CalendarDays,
-    ExternalLink,
-    History,
-    KeyRound,
-    Lock,
-    Package,
-    Pencil,
-    ShieldCheck,
-} from 'lucide-react';
 import { useState } from 'react';
 import CompleteSupplierDialog from './complete-supplier-dialog';
 import ContactVerificationCard, {
@@ -339,7 +339,7 @@ export default function AdminSupplierShow({
                             value: String(
                                 assigned_products?.offers.length ?? 0,
                             ),
-                            icon: Package,
+                            icon: BookMarked,
                             tone: 'brand',
                         },
                         {
@@ -373,7 +373,7 @@ export default function AdminSupplierShow({
                         {
                             key: 'products',
                             label: t('managed_accounts.tabs.products'),
-                            icon: Package,
+                            icon: BookMarked,
                         },
                         {
                             key: 'access',

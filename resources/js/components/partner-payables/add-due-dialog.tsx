@@ -1,6 +1,6 @@
 import { Form, router } from '@inertiajs/react';
-import { Plus } from 'lucide-react';
 import { useState } from 'react';
+import { Plus } from '@/components/icons';
 import FormField from '@/components/forms/form-field';
 import ReasonTextarea from '@/components/forms/reason-textarea';
 import SearchSelect from '@/components/forms/search-select';

@@ -1,5 +1,5 @@
-import { SearchX } from 'lucide-react';
 import type { ComponentProps } from 'react';
+import { SearchX } from '@/components/icons';
 import EmptyState from '@/components/states/empty-state';
 import { useTranslation } from '@/hooks/use-translation';
 

@@ -1,6 +1,6 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { CalendarClock, Lock, Unlock } from 'lucide-react';
 import { useState } from 'react';
+import { CalendarClock, Lock, Unlock } from '@/components/icons';
 import ReservationController from '@/actions/App/Http/Controllers/Admin/ReservationController';
 import DataTable from '@/components/data-table/data-table';
 import DateField from '@/components/forms/date-field';

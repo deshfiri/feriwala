@@ -1,5 +1,12 @@
-import { Check, Copy, Eye, EyeOff, KeyRound, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
+import {
+    Check,
+    Copy,
+    Eye,
+    EyeOff,
+    KeyRound,
+    RefreshCw,
+} from '@/components/icons';
 import FormField from '@/components/forms/form-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

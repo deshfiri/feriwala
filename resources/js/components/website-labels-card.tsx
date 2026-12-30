@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
-import { Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { Pencil, Trash2 } from '@/components/icons';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import InputError from '@/components/input-error';
 import ProductLabelPill from '@/components/product-label-pill';

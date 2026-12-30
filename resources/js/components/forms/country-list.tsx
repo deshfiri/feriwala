@@ -1,4 +1,3 @@
-import { Search } from 'lucide-react';
 import {
     useEffect,
     useId,
@@ -8,6 +7,7 @@ import {
     useState,
 } from 'react';
 import type { KeyboardEvent, RefObject } from 'react';
+import { Search } from '@/components/icons';
 import CountryFlag from '@/components/country-flag';
 import { plainText } from '@/components/forms/search-select';
 import { useTranslation } from '@/hooks/use-translation';

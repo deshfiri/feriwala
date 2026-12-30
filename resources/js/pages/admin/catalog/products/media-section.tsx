@@ -1,4 +1,5 @@
 import { Form, router } from '@inertiajs/react';
+import { useState } from 'react';
 import {
     ChevronLeft,
     ChevronRight,
@@ -6,8 +7,7 @@ import {
     ImagePlus,
     Pencil,
     Trash2,
-} from 'lucide-react';
-import { useState } from 'react';
+} from '@/components/icons';
 import ProductMediaController from '@/actions/App/Http/Controllers/Admin/ProductMediaController';
 import FormField from '@/components/forms/form-field';
 import SectionCard from '@/components/section-card';

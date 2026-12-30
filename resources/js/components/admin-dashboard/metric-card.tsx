@@ -1,7 +1,7 @@
+import type { LucideIcon } from '@/components/icons';
 import StatCard, { type StatCardTone } from '@/components/stat-card';
 import { useTranslation } from '@/hooks/use-translation';
 import type { MetricValue } from '@/types/admin-dashboard';
-import type { LucideIcon } from 'lucide-react';
 
 /**
  * One headline figure: the server's formatted value, the previous period

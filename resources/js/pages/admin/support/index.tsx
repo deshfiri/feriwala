@@ -1,6 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
-import { LifeBuoy, PenLine, Settings } from 'lucide-react';
 import { useState } from 'react';
+import { LifeBuoy, PenLine, Settings } from '@/components/icons';
 import DataTable from '@/components/data-table/data-table';
 import NativeSelect from '@/components/forms/native-select';
 import PageContainer from '@/components/page-container';

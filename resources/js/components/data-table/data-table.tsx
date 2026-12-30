@@ -1,3 +1,4 @@
+import { useRef, useState, type ReactNode } from 'react';
 import {
     ArrowDown,
     ArrowUp,
@@ -5,8 +6,7 @@ import {
     LayoutGrid,
     LayoutList,
     Search,
-} from 'lucide-react';
-import { useRef, useState, type ReactNode } from 'react';
+} from '@/components/icons';
 import ColumnVisibilityMenu from '@/components/data-table/column-visibility-menu';
 import DataTableCard, {
     cardLayout,

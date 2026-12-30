@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 
 import { render, screen } from '@testing-library/react';
-import { Wallet } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 import MoneyAmount from './money-amount';
 import StatCard, { StatCardGrid } from './stat-card';
+import { Wallet } from '@/components/icons';
 
 const taka = { amount: '1250.00', currency: 'BDT', formatted: '৳1,250.00' };
 

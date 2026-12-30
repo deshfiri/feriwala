@@ -5,7 +5,7 @@ import {
     Package as PackageIcon,
     Pencil,
     Plus,
-} from 'lucide-react';
+} from '@/components/icons';
 import PackageController from '@/actions/App/Http/Controllers/Admin/PackageController';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import { useCouponDrawer } from '@/components/coupons/coupon-form-sidebar';

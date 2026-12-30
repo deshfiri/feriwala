@@ -1,6 +1,6 @@
 import { Head, useForm } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { ArrowLeft } from '@/components/icons';
 import ShipmentController from '@/actions/App/Http/Controllers/Admin/ShipmentController';
 import BackLink from '@/components/back-link';
 import FormField from '@/components/forms/form-field';

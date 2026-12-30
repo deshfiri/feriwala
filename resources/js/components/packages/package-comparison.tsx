@@ -1,6 +1,6 @@
-import { Check, Infinity as InfinityIcon, Minus } from 'lucide-react';
 import { Fragment } from 'react';
 import type { ReactNode } from 'react';
+import { Check, Infinity as InfinityIcon, Minus } from '@/components/icons';
 import SectionCard from '@/components/section-card';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';

@@ -1,5 +1,5 @@
-import { ShieldCheck, UserRound } from 'lucide-react';
 import type { PropsWithChildren } from 'react';
+import { ShieldCheck, UserRound } from '@/components/icons';
 import { useTranslation } from '@/hooks/use-translation';
 import { SettingsFrame } from '@/layouts/settings/layout';
 import { edit as profile } from '@/routes/supplier/profile';

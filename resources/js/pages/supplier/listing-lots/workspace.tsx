@@ -1,6 +1,6 @@
 import { Form, Head, router } from '@inertiajs/react';
-import { Lock, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { Lock, Pencil, Plus, Trash2 } from '@/components/icons';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import SubmitButton from '@/components/forms/submit-button';
 import MoneyAmount from '@/components/money-amount';

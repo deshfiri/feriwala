@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { Hourglass, Send, Undo2 } from 'lucide-react';
+import { Hourglass, Send, Undo2 } from '@/components/icons';
 import DataTable from '@/components/data-table/data-table';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';

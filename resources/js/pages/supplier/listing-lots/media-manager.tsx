@@ -1,5 +1,5 @@
 import { Form, router } from '@inertiajs/react';
-import { ImagePlus, Star, Trash2 } from 'lucide-react';
+import { ImagePlus, Star, Trash2 } from '@/components/icons';
 import FormField from '@/components/forms/form-field';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';

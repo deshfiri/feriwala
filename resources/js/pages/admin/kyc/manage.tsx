@@ -1,6 +1,6 @@
 import { Form, Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
-import { ArrowUpRight, RotateCcw, UserCog } from 'lucide-react';
+import { ArrowUpRight, RotateCcw, UserCog } from '@/components/icons';
 import type { CountryOption } from '@/components/forms/country-list';
 import SubmitButton from '@/components/forms/submit-button';
 import BatchKycForm from '@/components/kyc/batch-form';

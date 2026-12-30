@@ -1,6 +1,6 @@
+import { Scale } from '@/components/icons';
 import EditCard, { EditForm } from '@/components/edit-card';
 import { Form, Head } from '@inertiajs/react';
-import { Scale } from 'lucide-react';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import DataTable from '@/components/data-table/data-table';
 import DateField from '@/components/forms/date-field';

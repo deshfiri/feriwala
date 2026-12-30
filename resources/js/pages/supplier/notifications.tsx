@@ -1,5 +1,5 @@
 import { Form, Head, Link, router } from '@inertiajs/react';
-import { Bell, Check } from 'lucide-react';
+import { Bell, Check } from '@/components/icons';
 import SubmitButton from '@/components/forms/submit-button';
 import { Button } from '@/components/ui/button';
 import PageContainer from '@/components/page-container';

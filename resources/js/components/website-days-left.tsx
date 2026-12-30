@@ -1,4 +1,4 @@
-import { Globe, Server } from 'lucide-react';
+import { Globe, Server } from '@/components/icons';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 import type { WebsiteTimeLeft } from '@/types/website';

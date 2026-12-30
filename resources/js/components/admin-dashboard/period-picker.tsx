@@ -1,18 +1,18 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import {
-    CalendarDays,
-    Check,
-    ChevronDown,
-    ChevronLeft,
-    ChevronRight,
-} from 'lucide-react';
-import {
     useCallback,
     useEffect,
     useRef,
     useState,
     type ReactNode,
 } from 'react';
+import {
+    CalendarDays,
+    Check,
+    ChevronDown,
+    ChevronLeft,
+    ChevronRight,
+} from '@/components/icons';
 import MonthGrid from '@/components/month-grid';
 import { Button } from '@/components/ui/button';
 import { usePhoneScreen } from '@/hooks/use-phone-screen';

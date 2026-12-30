@@ -6,11 +6,11 @@ import {
     EyeOff,
     Film,
     FolderTree,
-    MoreVertical,
+    MoreHorizontal,
     Pencil,
     Plus,
     Trash2,
-} from 'lucide-react';
+} from '@/components/icons';
 import LearningVideoController from '@/actions/App/Http/Controllers/Admin/LearningVideoController';
 import DataTable from '@/components/data-table/data-table';
 import NativeSelect from '@/components/forms/native-select';
@@ -188,7 +188,7 @@ export default function LearningVideos({
                                     title: row.title,
                                 })}
                             >
-                                <MoreVertical
+                                <MoreHorizontal
                                     className="size-4"
                                     aria-hidden="true"
                                 />

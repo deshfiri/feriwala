@@ -1,6 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
-import { PackageCheck, Unlock } from 'lucide-react';
 import { useState } from 'react';
+import { PackageCheck, Unlock } from '@/components/icons';
 import DataTable from '@/components/data-table/data-table';
 import NativeSelect from '@/components/forms/native-select';
 import PageContainer from '@/components/page-container';

@@ -1,4 +1,5 @@
 import { Link } from '@inertiajs/react';
+import type { ReactNode } from 'react';
 import {
     ArrowUpRight,
     CalendarClock,
@@ -7,8 +8,7 @@ import {
     ShieldCheck,
     Upload,
     type LucideIcon,
-} from 'lucide-react';
-import type { ReactNode } from 'react';
+} from '@/components/icons';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';

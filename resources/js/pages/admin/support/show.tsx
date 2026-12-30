@@ -1,4 +1,5 @@
 import { Form, Head, Link, usePoll } from '@inertiajs/react';
+import { useState, type ReactNode } from 'react';
 import {
     ArrowRightLeft,
     ArrowUpRight,
@@ -8,8 +9,7 @@ import {
     MessageSquare,
     MessageSquareText,
     UserCheck,
-} from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+} from '@/components/icons';
 import DetailList, { DetailItem } from '@/components/detail-list';
 import InputError from '@/components/input-error';
 import NativeSelect from '@/components/forms/native-select';

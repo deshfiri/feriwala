@@ -1,6 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
-import { Plus, Search, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { Plus, Search, X } from '@/components/icons';
 import ProductEligibilityController from '@/actions/App/Http/Controllers/Admin/ProductEligibilityController';
 import AlertError from '@/components/alert-error';
 import SectionCard from '@/components/section-card';

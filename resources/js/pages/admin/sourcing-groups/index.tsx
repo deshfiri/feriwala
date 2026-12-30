@@ -1,6 +1,6 @@
 ﻿import { Form, Head, Link } from '@inertiajs/react';
-import { Layers, Plus } from 'lucide-react';
 import { useState } from 'react';
+import { Layers, Plus } from '@/components/icons';
 import SourcingGroupController from '@/actions/App/Http/Controllers/Admin/SourcingGroupController';
 import DataTable from '@/components/data-table/data-table';
 import FormField from '@/components/forms/form-field';

@@ -1,8 +1,13 @@
+import {
+    AlertTriangle,
+    ImageOff,
+    ShoppingCart,
+    Trash2,
+} from '@/components/icons';
 import { RestrictedPage } from '@/components/restrictions/restricted-state';
 import type { RestrictedPageProp } from '@/lib/restrictions';
 import type { ComponentProps } from 'react';
 import { Form, Head, Link, useForm } from '@inertiajs/react';
-import { AlertTriangle, ImageOff, ShoppingBasket, Trash2 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import WholesaleCartController from '@/actions/App/Http/Controllers/Erp/WholesaleCartController';
 import ConfirmButton from '@/components/confirm/confirm-button';
@@ -75,7 +80,7 @@ function WholesaleCartPage({ facility_allowed, cart }: Props) {
 
                 {cart.lines.length === 0 ? (
                     <EmptyState
-                        icon={ShoppingBasket}
+                        icon={ShoppingCart}
                         title={t('wholesale.cart.empty')}
                         description={t('wholesale.cart.empty_help')}
                         action={

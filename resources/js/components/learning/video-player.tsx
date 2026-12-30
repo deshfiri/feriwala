@@ -1,5 +1,5 @@
-import { Play } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Play } from '@/components/icons';
 import NativeSelect from '@/components/forms/native-select';
 import Notice from '@/components/notice';
 import { useTranslation } from '@/hooks/use-translation';

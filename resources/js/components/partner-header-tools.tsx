@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { ShoppingCart } from 'lucide-react';
+import { ShoppingCart } from '@/components/icons';
 import {
     headerBadge,
     headerIcon,

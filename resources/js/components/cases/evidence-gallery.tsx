@@ -1,4 +1,4 @@
-import { Download, ExternalLink, FileText } from 'lucide-react';
+import { Download, ExternalLink, FileText } from '@/components/icons';
 import { useTranslation } from '@/hooks/use-translation';
 import type { EvidenceFile, LegacyEvidence } from '@/types/cases';
 

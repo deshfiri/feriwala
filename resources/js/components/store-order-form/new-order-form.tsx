@@ -1,4 +1,6 @@
 import { useForm, useHttp } from '@inertiajs/react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import {
     Banknote,
     CreditCard,
@@ -6,9 +8,7 @@ import {
     PackagePlus,
     Store,
     Trash2,
-} from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { FormEvent, ReactNode } from 'react';
+} from '@/components/icons';
 import AreaPicker from '@/components/address-book/area-picker';
 import type { AddressPlace } from '@/components/address-book/area-picker';
 import type { DiallingCode } from '@/components/forms/phone-field';

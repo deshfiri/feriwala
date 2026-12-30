@@ -1,27 +1,27 @@
 import { Link, router, usePage } from '@inertiajs/react';
+import type { ReactNode } from 'react';
 import {
+    Activity,
     Bell,
+    BookMarked,
     Check,
     ChevronDown,
     ChevronsUpDown,
+    ClipboardList,
     CreditCard,
     ExternalLink,
     GalleryHorizontalEnd,
     Info,
-    LayoutDashboard,
+    LayoutGrid,
+    Link2,
     Mail,
     Megaphone,
-    PackageSearch,
     Palette,
     Settings,
     Share2,
-    ShoppingBag,
     TicketPercent,
-    Activity,
-    Link2,
-} from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+    type LucideIcon,
+} from '@/components/icons';
 import PageContainer from '@/components/page-container';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -131,7 +131,7 @@ export default function WebsiteWorkspace({
     const here = groups
         .flatMap((group) => group.items)
         .find((item) => item.place === current);
-    const Here = here?.icon ?? LayoutDashboard;
+    const Here = here?.icon ?? LayoutGrid;
     // The same place on another of the account's websites.
     const samePlace = (id: string) =>
         menu(id, scope === 'admin', canManage)
@@ -417,7 +417,7 @@ function menu(
                 items: [
                     {
                         place: 'products',
-                        icon: PackageSearch,
+                        icon: BookMarked,
                         href: adminProducts.url(id),
                     },
                     {
@@ -469,10 +469,10 @@ function menu(
             items: [
                 {
                     place: 'products',
-                    icon: PackageSearch,
+                    icon: BookMarked,
                     href: products.url(id),
                 },
-                { place: 'orders', icon: ShoppingBag, href: orders.url(id) },
+                { place: 'orders', icon: ClipboardList, href: orders.url(id) },
                 {
                     place: 'coupons',
                     icon: TicketPercent,

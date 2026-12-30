@@ -1,12 +1,12 @@
 import { Head } from '@inertiajs/react';
+import { useState } from 'react';
 import {
     ArrowLeft,
     ArrowRightLeft,
     Container,
     History,
     Layers,
-} from 'lucide-react';
-import { useState } from 'react';
+} from '@/components/icons';
 import BackLink from '@/components/back-link';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';

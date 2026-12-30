@@ -1,6 +1,6 @@
 import { Form } from '@inertiajs/react';
-import { LockKeyhole } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { LockKeyhole } from '@/components/icons';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import DetailList, { DetailItem } from '@/components/detail-list';
 import SectionCard from '@/components/section-card';

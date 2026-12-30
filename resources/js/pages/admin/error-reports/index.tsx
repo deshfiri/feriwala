@@ -1,6 +1,6 @@
 import { Head } from '@inertiajs/react';
-import { Bug, ChevronDown } from 'lucide-react';
 import { useState } from 'react';
+import { Bug, ChevronDown } from '@/components/icons';
 import TablePagination from '@/components/data-table/table-pagination';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';

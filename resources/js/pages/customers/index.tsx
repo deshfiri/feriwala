@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { Users } from 'lucide-react';
+import { Contact } from '@/components/icons';
 import PhoneText from '@/components/phone-text';
 import DataTable from '@/components/data-table/data-table';
 import NativeSelect from '@/components/forms/native-select';
@@ -266,7 +266,7 @@ export default function CustomersIndex({ customers, filters, stores }: Props) {
                     )}
                     emptyState={
                         <EmptyState
-                            icon={Users}
+                            icon={Contact}
                             title={t('orders.customers.empty')}
                             description={t('orders.customers.empty_help')}
                         />

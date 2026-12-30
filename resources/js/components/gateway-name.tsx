@@ -1,5 +1,5 @@
-import { Wallet } from 'lucide-react';
 import { useState } from 'react';
+import { Wallet } from '@/components/icons';
 
 /**
  * Gateway name → logo file in `public/images`. A gateway with no entry, or whose

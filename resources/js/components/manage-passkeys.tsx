@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
-import { Plus, X } from 'lucide-react';
 import { useState } from 'react';
+import { Plus, X } from '@/components/icons';
 import { destroy } from '@/actions/Laravel/Passkeys/Http/Controllers/PasskeyRegistrationController';
 import PasskeyItem from '@/components/passkey-item';
 import PasskeyRegistration from '@/components/passkey-register';

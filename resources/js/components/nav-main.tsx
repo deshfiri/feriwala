@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { ChevronRight, Lock } from 'lucide-react';
+import { ChevronRight, Lock } from '@/components/icons';
 import {
     createContext,
     useContext,
@@ -101,6 +101,9 @@ const labelClasses = cn(cutClean, fadesWithRail);
 const itemClasses = cn(
     'text-foreground h-9 gap-2.5 rounded-lg px-2.5 font-medium',
     '[&>svg]:text-muted-foreground hover:[&>svg]:text-sidebar-accent-foreground',
+    // 18px, where these outlines are as heavy as the names (`icons.ts`), and
+    // still in the middle of the closed rail's 32px row.
+    'group-data-[collapsible=icon]:p-[0.4375rem]! [&>svg]:size-4.5',
     rowMotion,
     thumbRow,
 );
@@ -386,7 +389,7 @@ function NavBranch({
                         className={cn(
                             branchClasses,
                             fadesWithRail,
-                            'ml-[1.09375rem]',
+                            'ml-[1.15625rem]',
                         )}
                     >
                         {children.map((child) =>

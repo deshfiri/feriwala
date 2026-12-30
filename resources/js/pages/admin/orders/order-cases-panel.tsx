@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { Undo2 } from 'lucide-react';
+import { PackageReturn } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import MoneyAmount from '@/components/money-amount';
 import SectionCard from '@/components/section-card';
@@ -61,7 +61,10 @@ export default function OrderCasesPanel({
                 openUrl ? (
                     <Button asChild size="sm" variant="outline">
                         <Link href={openUrl} data-test="open-case">
-                            <Undo2 className="size-4" aria-hidden="true" />
+                            <PackageReturn
+                                className="size-4"
+                                aria-hidden="true"
+                            />
                             {t('orders.admin.order_cases.open')}
                         </Link>
                     </Button>

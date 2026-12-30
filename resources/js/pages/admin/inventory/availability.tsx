@@ -1,5 +1,5 @@
 import { Head } from '@inertiajs/react';
-import { Globe } from 'lucide-react';
+import { MonitorSmartphone } from '@/components/icons';
 import DataTable from '@/components/data-table/data-table';
 import NativeSelect from '@/components/forms/native-select';
 import PageContainer from '@/components/page-container';
@@ -172,7 +172,7 @@ export default function AdminAvailability({ products, filters }: Props) {
                     )}
                     emptyState={
                         <EmptyState
-                            icon={Globe}
+                            icon={MonitorSmartphone}
                             title={t(
                                 filtered
                                     ? 'inventory.availability.no_matches'

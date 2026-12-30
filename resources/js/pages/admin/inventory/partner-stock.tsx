@@ -6,7 +6,7 @@ import {
     Lock,
     PackageCheck,
     Warehouse,
-} from 'lucide-react';
+} from '@/components/icons';
 import DataTable from '@/components/data-table/data-table';
 import NativeSelect from '@/components/forms/native-select';
 import PageContainer from '@/components/page-container';

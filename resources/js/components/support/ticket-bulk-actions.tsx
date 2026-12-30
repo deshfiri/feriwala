@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
-import { ChevronDown, CircleDot, Flag, UserRound } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { ChevronDown, CircleDot, Flag, UserRound } from '@/components/icons';
 import Textarea from '@/components/forms/textarea';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';

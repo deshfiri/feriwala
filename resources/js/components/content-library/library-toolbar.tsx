@@ -1,5 +1,5 @@
-import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { useState } from 'react';
+import { Search, SlidersHorizontal, X } from '@/components/icons';
 import DateField from '@/components/forms/date-field';
 import NativeSelect from '@/components/forms/native-select';
 import ToggleSwitch from '@/components/toggle-switch';

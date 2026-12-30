@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
-import { RotateCcw } from 'lucide-react';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { RotateCw } from '@/components/icons';
 import { isStaleCode, reloadOnce } from '@/lib/reload-once';
 
 /** Outside the app's own pages, so its words cannot depend on them. */
@@ -83,7 +83,7 @@ export default class PageErrorBoundary extends Component<
                     onClick={() => window.location.reload()}
                     className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex h-9 items-center gap-2 rounded-md px-4 text-sm font-medium"
                 >
-                    <RotateCcw className="size-4" aria-hidden="true" />
+                    <RotateCw className="size-4" aria-hidden="true" />
                     {words.reload}
                 </button>
             </div>

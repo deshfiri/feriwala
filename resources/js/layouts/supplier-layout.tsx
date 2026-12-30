@@ -8,9 +8,9 @@ import {
     Settings,
     ShieldAlert,
     ShieldCheck,
-    ShoppingBag,
+    BookMarked,
     Wallet,
-} from 'lucide-react';
+} from '@/components/icons';
 import type { ReactNode } from 'react';
 import { usePage } from '@inertiajs/react';
 import { NotificationLink } from '@/components/notification-menu';
@@ -151,7 +151,7 @@ export default function SupplierLayout({
             items: [
                 ...section(
                     t('nav.groups.products'),
-                    ShoppingBag,
+                    BookMarked,
                     operational
                         ? [
                               // One screen holds each product and its own rate.
@@ -276,7 +276,7 @@ export default function SupplierLayout({
                 },
                 {
                     title: t('nav.groups.products'),
-                    icon: ShoppingBag,
+                    icon: BookMarked,
                     pages: [offers()],
                 },
                 {

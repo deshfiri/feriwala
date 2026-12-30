@@ -1,5 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { Lock } from 'lucide-react';
+import { Lock } from '@/components/icons';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import SubmitButton from '@/components/forms/submit-button';
 import MoneyAmount from '@/components/money-amount';

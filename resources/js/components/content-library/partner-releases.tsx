@@ -1,6 +1,6 @@
-import { Copy, Download, ExternalLink, Eye, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { Copy, Download, ExternalLink, Eye, X } from '@/components/icons';
 import {
     byRelease,
     GroupTabs,

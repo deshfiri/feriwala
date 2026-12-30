@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
-import { ArrowDown, ArrowUp, Search, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { ArrowDown, ArrowUp, Search, X } from '@/components/icons';
 import NativeSelect from '@/components/forms/native-select';
 import InputError from '@/components/input-error';
 import type { ProductLabel } from '@/components/product-label-pill';

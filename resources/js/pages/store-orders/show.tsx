@@ -1,6 +1,6 @@
+import { ArrowLeft, FileText, Repeat } from '@/components/icons';
 import { RestrictionNotices } from '@/components/restrictions/restricted-state';
 import { Head, Link, useForm } from '@inertiajs/react';
-import { ArrowLeft, FileText, Repeat } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import BackLink from '@/components/back-link';
 import { openedFrom, PARTNER_ORDER_LISTS } from '@/lib/back-navigation';

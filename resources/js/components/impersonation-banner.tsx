@@ -1,5 +1,5 @@
 import { Form, usePage } from '@inertiajs/react';
-import { UserCheck } from 'lucide-react';
+import { UserCheck } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
 import { stop } from '@/routes/impersonation';

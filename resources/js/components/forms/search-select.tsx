@@ -1,4 +1,3 @@
-import { Check, ChevronDown } from 'lucide-react';
 import {
     useEffect,
     useId,
@@ -9,6 +8,7 @@ import {
 } from 'react';
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { Check, ChevronDown } from '@/components/icons';
 import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';

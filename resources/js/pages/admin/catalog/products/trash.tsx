@@ -1,6 +1,6 @@
 import { Head, router } from '@inertiajs/react';
-import { ArchiveX, RotateCcw, ShieldAlert, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { ArchiveX, RotateCcw, ShieldAlert, Trash2 } from '@/components/icons';
 import ProductTrashController from '@/actions/App/Http/Controllers/Admin/ProductTrashController';
 import AlertError from '@/components/alert-error';
 import DataTable from '@/components/data-table/data-table';

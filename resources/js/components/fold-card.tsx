@@ -1,5 +1,5 @@
-import { ChevronDown } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { ChevronDown } from '@/components/icons';
 
 /**
  * A titled panel that opens when asked: for what most people never need to

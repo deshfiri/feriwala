@@ -1,6 +1,6 @@
 import { Link } from '@inertiajs/react';
-import { ExternalLink, Pencil, Power, UserPlus } from 'lucide-react';
 import { useState } from 'react';
+import { ExternalLink, Pencil, Power, UserPlus } from '@/components/icons';
 import MoneyAmount from '@/components/money-amount';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';

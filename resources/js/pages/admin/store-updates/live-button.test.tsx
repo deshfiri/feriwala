@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { RotateCw } from 'lucide-react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { RotateCw } from '@/components/icons';
 import { ConfirmProvider } from '@/components/confirm/confirm-provider';
 import { TooltipProvider } from '@/components/ui/tooltip';
 

@@ -4,8 +4,8 @@ import {
     MessageSquareLock,
     ShieldAlert,
     SlidersHorizontal,
-    Truck,
-} from 'lucide-react';
+    PackageSend,
+} from '@/components/icons';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -24,7 +24,7 @@ const icons = {
     orders: ShieldAlert,
     lists: ListChecks,
     rules: SlidersHorizontal,
-    couriers: Truck,
+    couriers: PackageSend,
     websites: MessageSquareLock,
 };
 

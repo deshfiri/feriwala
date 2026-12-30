@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react';
-import { ArrowLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
+import { ArrowLeft, ChevronRight } from '@/components/icons';
 import { BoardTiles } from '@/components/list-board';
 import BackLink from '@/components/back-link';
 import PageHeader from '@/components/page-header';

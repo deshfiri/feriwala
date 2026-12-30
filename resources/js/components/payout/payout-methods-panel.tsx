@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
-import { CreditCard } from 'lucide-react';
 import { useState } from 'react';
+import { CreditCard } from '@/components/icons';
 import PayoutMethodController from '@/actions/App/Http/Controllers/Erp/PayoutMethodController';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';

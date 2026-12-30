@@ -1,6 +1,6 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { AlertTriangle } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle } from '@/components/icons';
 import EvidenceDraftUploader from '@/components/cases/evidence-draft-uploader';
 import ChoiceGroup from '@/components/forms/choice-group';
 import FormField from '@/components/forms/form-field';

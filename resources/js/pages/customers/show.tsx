@@ -1,5 +1,11 @@
 import { Head, Link } from '@inertiajs/react';
-import { Ban, CircleCheck, ShoppingBag, Undo2, Wallet } from 'lucide-react';
+import {
+    Ban,
+    CircleCheck,
+    ClipboardList,
+    PackageReturn,
+    Wallet,
+} from '@/components/icons';
 import PhoneText from '@/components/phone-text';
 import { CustomerRestrictionsNotice } from '@/components/customer-history/customer-restrictions';
 import DetailList, { DetailItem } from '@/components/detail-list';
@@ -47,7 +53,7 @@ export default function CustomerShow({ customer }: Props) {
                     }
                 >
                     <StatCard
-                        icon={ShoppingBag}
+                        icon={ClipboardList}
                         tone="brand"
                         label={t('orders.customers.stats.total')}
                         value={count(customer.stats.total)}
@@ -79,7 +85,7 @@ export default function CustomerShow({ customer }: Props) {
                         value={count(customer.stats.cancelled)}
                     />
                     <StatCard
-                        icon={Undo2}
+                        icon={PackageReturn}
                         tone="warning"
                         label={t('orders.customers.stats.returned')}
                         value={count(customer.stats.returned)}

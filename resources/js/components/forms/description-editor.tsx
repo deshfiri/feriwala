@@ -7,6 +7,7 @@ import {
     type Editor,
 } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import {
     AlignCenter,
     AlignJustify,
@@ -30,8 +31,7 @@ import {
     Underline as UnderlineIcon,
     Undo2,
     Unlink,
-} from 'lucide-react';
-import { useState, type FormEvent, type ReactNode } from 'react';
+} from '@/components/icons';
 import FetchedSection from '@/components/skeleton/fetched-section';
 import type { Shape } from '@/components/skeleton/section-skeleton';
 import { Button } from '@/components/ui/button';

@@ -1,6 +1,6 @@
 import { useForm } from '@inertiajs/react';
-import { ImageOff } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { ImageOff } from '@/components/icons';
 import DateField from '@/components/forms/date-field';
 import InputError from '@/components/input-error';
 import MoneyField from '@/components/forms/money-field';

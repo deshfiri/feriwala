@@ -1,6 +1,6 @@
+import { ImageOff, Pencil } from '@/components/icons';
 import { RestrictionNotices } from '@/components/restrictions/restricted-state';
 import { Form, Head } from '@inertiajs/react';
-import { ImageOff, Pencil } from 'lucide-react';
 import { useState } from 'react';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import FormField from '@/components/forms/form-field';

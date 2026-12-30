@@ -1,5 +1,5 @@
 import { Form, Head } from '@inertiajs/react';
-import { Boxes } from 'lucide-react';
+import { Boxes } from '@/components/icons';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import SubmitButton from '@/components/forms/submit-button';
 import { Spinner } from '@/components/ui/spinner';

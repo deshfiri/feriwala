@@ -1,4 +1,5 @@
 import { Form, Head } from '@inertiajs/react';
+import { useMemo, useState } from 'react';
 import {
     Check,
     KeyRound,
@@ -8,8 +9,7 @@ import {
     Search,
     ShieldCheck,
     Users,
-} from 'lucide-react';
-import { useMemo, useState } from 'react';
+} from '@/components/icons';
 import InputError from '@/components/input-error';
 import ReasonDialog from '@/components/forms/reason-dialog';
 import ReasonTextarea from '@/components/forms/reason-textarea';

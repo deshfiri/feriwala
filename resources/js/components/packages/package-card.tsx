@@ -1,5 +1,5 @@
-import { Check, Sparkles } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Check, Sparkles } from '@/components/icons';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { useTranslation } from '@/hooks/use-translation';

@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { CreditCard } from 'lucide-react';
+import { CreditCard } from '@/components/icons';
 import DataTable from '@/components/data-table/data-table';
 import MoneyAmount from '@/components/money-amount';
 import Notice from '@/components/notice';

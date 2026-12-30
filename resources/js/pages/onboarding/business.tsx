@@ -1,6 +1,6 @@
 import { Head, Link, useForm, useHttp } from '@inertiajs/react';
-import { Check, TriangleAlert } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { Check, TriangleAlert } from '@/components/icons';
 import OnboardingApplicationController from '@/actions/App/Http/Controllers/Erp/OnboardingApplicationController';
 import AreaPicker, {
     type AddressPlace,

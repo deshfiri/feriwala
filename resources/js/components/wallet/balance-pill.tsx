@@ -1,5 +1,4 @@
 import { Link, type InertiaLinkProps } from '@inertiajs/react';
-import { Pointer } from 'lucide-react';
 import {
     useCallback,
     useEffect,
@@ -7,6 +6,7 @@ import {
     useRef,
     useState,
 } from 'react';
+import { Pointer } from '@/components/icons';
 import Bar from '@/components/skeleton/bar';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';

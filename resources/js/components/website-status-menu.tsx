@@ -1,4 +1,5 @@
 import { Form } from '@inertiajs/react';
+import { useState } from 'react';
 import {
     Ban,
     ChevronDown,
@@ -8,8 +9,7 @@ import {
     Trash2,
     Wrench,
     type LucideIcon,
-} from 'lucide-react';
-import { useState } from 'react';
+} from '@/components/icons';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import InputError from '@/components/input-error';
 import ReasonTextarea from '@/components/forms/reason-textarea';

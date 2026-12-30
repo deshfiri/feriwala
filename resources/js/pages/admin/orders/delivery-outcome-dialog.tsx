@@ -1,6 +1,6 @@
 import { useForm, useHttp } from '@inertiajs/react';
-import { Truck } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { PackageSend } from '@/components/icons';
 import FormField from '@/components/forms/form-field';
 import NativeSelect from '@/components/forms/native-select';
 import Textarea from '@/components/forms/textarea';
@@ -398,7 +398,7 @@ export default function DeliveryOutcomeDialog({
                 variant="outline"
                 onClick={() => setOpen(true)}
             >
-                <Truck aria-hidden />
+                <PackageSend aria-hidden />
                 {t(
                     counting
                         ? 'delivery_outcome.ui.count_open'

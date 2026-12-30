@@ -1,6 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
-import { Printer, Truck } from 'lucide-react';
 import { useState } from 'react';
+import { Printer, PackageSend } from '@/components/icons';
 import ShipmentController from '@/actions/App/Http/Controllers/Admin/ShipmentController';
 import DataTable from '@/components/data-table/data-table';
 import ListEmptyState from '@/components/data-table/list-empty-state';
@@ -244,7 +244,7 @@ export default function AdminShipments({
                     }
                     emptyState={
                         <ListEmptyState
-                            icon={Truck}
+                            icon={PackageSend}
                             title={t(
                                 filtered
                                     ? 'courier.admin.no_matches'

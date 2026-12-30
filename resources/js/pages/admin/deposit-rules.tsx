@@ -1,6 +1,6 @@
 import { Form, Head } from '@inertiajs/react';
-import { Scale } from 'lucide-react';
 import { useState } from 'react';
+import { Scale } from '@/components/icons';
 import DepositRuleController from '@/actions/App/Http/Controllers/Admin/DepositRuleController';
 import DataTable from '@/components/data-table/data-table';
 import DateField from '@/components/forms/date-field';

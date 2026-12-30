@@ -1,5 +1,11 @@
-import { Download, Eye, FileText, Hash, ImageIcon } from 'lucide-react';
 import { useState } from 'react';
+import {
+    Download,
+    Eye,
+    FileText,
+    Hash,
+    Image as ImageIcon,
+} from '@/components/icons';
 import BatchReview, { RevealableValue } from '@/components/kyc/batch-review';
 import DocumentViewer from '@/components/kyc/document-viewer';
 import SectionCard from '@/components/section-card';

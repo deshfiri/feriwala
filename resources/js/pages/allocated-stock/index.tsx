@@ -1,5 +1,5 @@
 import { Head } from '@inertiajs/react';
-import { PackageCheck } from 'lucide-react';
+import { PackageCheck } from '@/components/icons';
 import TablePagination from '@/components/data-table/table-pagination';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';

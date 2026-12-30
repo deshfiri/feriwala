@@ -1,5 +1,5 @@
 import { Head, Link, type InertiaLinkProps } from '@inertiajs/react';
-import { Ban, Lock, ShieldCheck } from 'lucide-react';
+import { Ban, Lock, ShieldCheck } from '@/components/icons';
 import PageContainer from '@/components/page-container';
 import {
     ContactSupportButton,

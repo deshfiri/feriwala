@@ -1,6 +1,6 @@
 import { Link, router, useForm } from '@inertiajs/react';
-import { FileText, Lock, PackageOpen } from 'lucide-react';
 import { useState } from 'react';
+import { Lock, PackageOpen, ReceiptText } from '@/components/icons';
 import CourierLogo from '@/components/courier/courier-logo';
 import InputError from '@/components/input-error';
 import SectionCard from '@/components/section-card';
@@ -364,7 +364,10 @@ function ProcessingTools({
                             rel="noopener noreferrer"
                             data-test="processing-print-invoice"
                         >
-                            <FileText className="size-4" aria-hidden="true" />
+                            <ReceiptText
+                                className="size-4"
+                                aria-hidden="true"
+                            />
                             {t('store_orders.print_invoice')}
                         </a>
                     </Button>

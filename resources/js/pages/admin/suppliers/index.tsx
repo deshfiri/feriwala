@@ -2,14 +2,15 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     BadgeCheck,
     Ban,
+    Check,
     ClipboardCheck,
+    Factory,
     FileClock,
     FileText,
     Lock,
     ShieldQuestion,
-    Store,
     Users,
-} from 'lucide-react';
+} from '@/components/icons';
 import ListBoard, { BoardTiles } from '@/components/list-board';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import MoreFilters from '@/components/data-table/more-filters';
@@ -230,11 +231,21 @@ export default function AdminSuppliersIndex({
                     <div className="truncate">{row.contact_person_name}</div>
                     <div className="text-muted-foreground truncate text-xs">
                         {row.email}
-                        {row.email_verified ? ' ✓' : ''}
+                        {row.email_verified && (
+                            <Check
+                                className="ml-1 inline size-3"
+                                aria-label={t('accounts.verified')}
+                            />
+                        )}
                     </div>
                     <div className="text-muted-foreground truncate text-xs">
                         {row.mobile}
-                        {row.mobile_verified ? ' ✓' : ''}
+                        {row.mobile_verified && (
+                            <Check
+                                className="ml-1 inline size-3"
+                                aria-label={t('accounts.verified')}
+                            />
+                        )}
                     </div>
                 </div>
             ),
@@ -528,7 +539,7 @@ export default function AdminSuppliersIndex({
                         }
                         emptyState={
                             <EmptyState
-                                icon={Store}
+                                icon={Factory}
                                 title={t(
                                     'supplier.admin.suppliers.empty_title',
                                 )}

@@ -1,6 +1,6 @@
+import { RotateCcw, Upload } from '@/components/icons';
 import EditCard, { EditForm } from '@/components/edit-card';
 import { Head, router } from '@inertiajs/react';
-import { RotateCcw, Upload } from 'lucide-react';
 import BrandingController from '@/actions/App/Http/Controllers/Admin/BrandingController';
 import AccentColorPicker, {
     type AccentState,

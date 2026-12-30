@@ -1,6 +1,6 @@
 import { Head } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { ArrowLeft } from '@/components/icons';
 import BackLink from '@/components/back-link';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';

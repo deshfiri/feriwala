@@ -1,6 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
-import { ImageOff, Package, Search } from 'lucide-react';
 import { useState } from 'react';
+import { BookMarked, ImageOff, Search } from '@/components/icons';
 import TablePagination from '@/components/data-table/table-pagination';
 import StorefrontRow from '@/components/my-products/storefront-row';
 import MoneyAmount from '@/components/money-amount';
@@ -294,7 +294,7 @@ export default function PartnerProducts({
 
                 {products.data.length === 0 ? (
                     <EmptyState
-                        icon={Package}
+                        icon={BookMarked}
                         title={t(
                             filtered
                                 ? 'catalog.browse.no_matches'

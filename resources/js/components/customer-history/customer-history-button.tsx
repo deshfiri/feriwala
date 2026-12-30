@@ -1,6 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
-import { UserSearch } from 'lucide-react';
 import { useState } from 'react';
+import { UserSearch } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
 import CustomerHistoryDrawer from './customer-history-drawer';

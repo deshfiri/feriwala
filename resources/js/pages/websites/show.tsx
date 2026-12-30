@@ -1,5 +1,5 @@
 import { Head } from '@inertiajs/react';
-import { CalendarCheck, Link2, PackageCheck, Store } from 'lucide-react';
+import { CalendarCheck, Link2, PackageCheck, Store } from '@/components/icons';
 import Notice from '@/components/notice';
 import PageHeader from '@/components/page-header';
 import StatCard, { type StatCardTone } from '@/components/stat-card';

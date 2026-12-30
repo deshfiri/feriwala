@@ -1,5 +1,4 @@
 import { shouldIntercept } from '@inertiajs/core';
-import { History, RotateCcw } from 'lucide-react';
 import {
     createContext,
     useCallback,
@@ -10,6 +9,7 @@ import {
     type ComponentProps,
     type ReactNode,
 } from 'react';
+import { History, RotateCcw } from '@/components/icons';
 import { RestrictedState } from '@/components/restrictions/restricted-state';
 import FetchedSection from '@/components/skeleton/fetched-section';
 import type { Shape } from '@/components/skeleton/section-skeleton';

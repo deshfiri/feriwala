@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { FileText } from 'lucide-react';
+import { ReceiptText } from '@/components/icons';
 import DataTable from '@/components/data-table/data-table';
 import ListEmptyState from '@/components/data-table/list-empty-state';
 import MoneyAmount from '@/components/money-amount';
@@ -96,7 +96,7 @@ export default function AdminSupplierPurchaseInvoicesIndex({
                     onlyReload={['invoices']}
                     emptyState={
                         <ListEmptyState
-                            icon={FileText}
+                            icon={ReceiptText}
                             title={t('supplier.purchase_invoices.empty_title')}
                             description={t(
                                 'supplier.purchase_invoices.empty_description',

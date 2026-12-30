@@ -1,5 +1,5 @@
-import { ExternalLink } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { ExternalLink } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,

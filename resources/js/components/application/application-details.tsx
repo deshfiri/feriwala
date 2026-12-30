@@ -1,5 +1,5 @@
-import { Pencil } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { Pencil } from '@/components/icons';
 import CountryText from '@/components/country-text';
 import DetailList, { DetailItem } from '@/components/detail-list';
 import PhoneText from '@/components/phone-text';

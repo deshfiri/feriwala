@@ -1,7 +1,7 @@
 import { Form, Head } from '@inertiajs/react';
-import { Pencil, X } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
+import { Pencil, X } from '@/components/icons';
 import SteadfastSettingsController from '@/actions/App/Http/Controllers/Admin/SteadfastSettingsController';
 import {
     CallbackLink,

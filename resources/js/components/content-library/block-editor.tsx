@@ -1,3 +1,5 @@
+import { useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import {
     AlertCircle,
     ArrowDown,
@@ -9,9 +11,7 @@ import {
     Trash2,
     Type,
     Video,
-} from 'lucide-react';
-import { useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+} from '@/components/icons';
 import DescriptionEditor from '@/components/forms/description-editor';
 import NativeSelect from '@/components/forms/native-select';
 import Textarea from '@/components/forms/textarea';

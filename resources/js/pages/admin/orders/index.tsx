@@ -1,7 +1,12 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { ClipboardList, Eye, SlidersHorizontal, TimerOff } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
+import {
+    ClipboardList,
+    Eye,
+    SlidersHorizontal,
+    TimerOff,
+} from '@/components/icons';
 import OrderStageBoard, {
     type OrderStageTab,
 } from '@/components/orders/order-stage-board';

@@ -1,6 +1,12 @@
 import { Link, usePage } from '@inertiajs/react';
-import { MapPin, Package, ShieldCheck, UserRound, Users } from 'lucide-react';
 import { useRef, type PropsWithChildren } from 'react';
+import {
+    MapPin,
+    Package,
+    ShieldCheck,
+    UserRound,
+    Users,
+} from '@/components/icons';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import { useKeepInView } from '@/components/section-tabs';

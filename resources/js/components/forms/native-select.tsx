@@ -1,5 +1,5 @@
-import { ChevronDown } from 'lucide-react';
 import { useRef, type ChangeEvent, type ComponentProps } from 'react';
+import { ChevronDown } from '@/components/icons';
 import { cn } from '@/lib/utils';
 
 /** What a select holds, the same for one choice and for several. */

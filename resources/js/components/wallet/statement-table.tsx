@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react';
-import { Receipt } from 'lucide-react';
+import { Receipt } from '@/components/icons';
 import DataTable from '@/components/data-table/data-table';
 import DateField from '@/components/forms/date-field';
 import MoneyAmount from '@/components/money-amount';

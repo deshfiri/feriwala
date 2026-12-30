@@ -1,6 +1,6 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { Check, PackageOpen, Sparkles } from 'lucide-react';
 import { useState } from 'react';
+import { Check, Package, Sparkles } from '@/components/icons';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
 import PagedList from '@/components/paged-list';
@@ -60,7 +60,7 @@ export default function Subscription({
             <div className="space-y-4 sm:space-y-6">
                 {current === null ? (
                     <EmptyState
-                        icon={PackageOpen}
+                        icon={Package}
                         title={t('package.subscription.none_title')}
                         description={t('package.subscription.none_description')}
                         action={

@@ -1,8 +1,8 @@
 import { router } from '@inertiajs/react';
-import type { LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import { toast } from 'sonner';
+import type { LucideIcon } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import {

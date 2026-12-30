@@ -1,6 +1,13 @@
 import { router, usePage } from '@inertiajs/react';
-import { ChevronDown, ChevronUp, Plus, Search, Star, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import {
+    ChevronDown,
+    ChevronUp,
+    Plus,
+    Search,
+    Star,
+    X,
+} from '@/components/icons';
 import ProductMerchandisingController from '@/actions/App/Http/Controllers/Admin/ProductMerchandisingController';
 import AlertError from '@/components/alert-error';
 import SectionCard from '@/components/section-card';

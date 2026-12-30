@@ -1,6 +1,6 @@
 import { Form, Head } from '@inertiajs/react';
-import { KeyRound, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { KeyRound, Pencil, Trash2 } from '@/components/icons';
 import type { DiallingCode } from '@/components/forms/phone-field';
 import PhoneFormInput from '@/components/forms/phone-form-input';
 import ReasonDialog from '@/components/forms/reason-dialog';

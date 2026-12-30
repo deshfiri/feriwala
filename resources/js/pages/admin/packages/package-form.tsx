@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import { ArrowDown, ArrowUp, Plus, Sparkles, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Plus, Sparkles, X } from '@/components/icons';
 import PackageController from '@/actions/App/Http/Controllers/Admin/PackageController';
 import CouponFormSidebar, {
     CouponFormSection,

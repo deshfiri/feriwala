@@ -1,6 +1,6 @@
 import { Form } from '@inertiajs/react';
-import { Ban, CalendarClock, RotateCcw } from 'lucide-react';
 import { useState, type ComponentProps } from 'react';
+import { Ban, CalendarClock, RotateCcw } from '@/components/icons';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import FormField from '@/components/forms/form-field';
 import ReasonTextarea from '@/components/forms/reason-textarea';

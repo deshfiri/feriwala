@@ -1,7 +1,13 @@
 import { Link, router } from '@inertiajs/react';
-import { ExternalLink, FileText, ImageOff, Pencil, Tag } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
+import {
+    ExternalLink,
+    ImageOff,
+    Pencil,
+    ReceiptText,
+    Tag,
+} from '@/components/icons';
 import Bar from '@/components/skeleton/bar';
 import FetchedSection from '@/components/skeleton/fetched-section';
 import type { Shape } from '@/components/skeleton/section-skeleton';
@@ -515,7 +521,7 @@ function Body({ data }: { data: OrderQuickViewData }) {
                         rel="noopener noreferrer"
                         data-test="quick-view-print-invoice"
                     >
-                        <FileText className="size-4" aria-hidden="true" />
+                        <ReceiptText className="size-4" aria-hidden="true" />
                         {t('orders.admin.quick_view.print_invoice')}
                     </a>
                 </Button>

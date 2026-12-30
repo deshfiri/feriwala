@@ -1,6 +1,6 @@
+import { BookMarked, Plus, Trash2 } from '@/components/icons';
 import { RestrictionNotices } from '@/components/restrictions/restricted-state';
 import { Form, Head, Link, router, setLayoutProps } from '@inertiajs/react';
-import { PackageSearch, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import DataTable from '@/components/data-table/data-table';
@@ -466,7 +466,7 @@ export default function WebsiteProducts({
                     )}
                     emptyState={
                         <EmptyState
-                            icon={PackageSearch}
+                            icon={BookMarked}
                             title={t('website.products.empty')}
                             description={t('website.products.empty_help')}
                             action={

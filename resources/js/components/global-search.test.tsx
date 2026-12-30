@@ -7,8 +7,8 @@ import {
     render,
     screen,
 } from '@testing-library/react';
-import { ClipboardList } from 'lucide-react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ClipboardList } from '@/components/icons';
 import type { NavGroup } from '@/types';
 
 const { page, visit } = vi.hoisted(() => ({

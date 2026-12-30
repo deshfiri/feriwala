@@ -1,6 +1,6 @@
 import type { Link } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
+import { ArrowLeft } from '@/components/icons';
 import BackLink from '@/components/back-link';
 import { cn } from '@/lib/utils';
 

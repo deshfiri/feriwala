@@ -1,5 +1,5 @@
 import { Head } from '@inertiajs/react';
-import { Plus } from 'lucide-react';
+import { Plus } from '@/components/icons';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import StoreOrderList from '@/components/store-order-list';

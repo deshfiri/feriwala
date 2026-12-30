@@ -1,6 +1,6 @@
 import { Form, router } from '@inertiajs/react';
-import { Info } from 'lucide-react';
 import { useState } from 'react';
+import { Info } from '@/components/icons';
 import FileField from '@/components/forms/file-field';
 import FormField from '@/components/forms/form-field';
 import SubmitButton from '@/components/forms/submit-button';

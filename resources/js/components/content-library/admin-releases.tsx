@@ -1,4 +1,6 @@
 import { Link } from '@inertiajs/react';
+import { useRef, useState } from 'react';
+import { toast } from 'sonner';
 import {
     Download,
     Eye,
@@ -8,9 +10,7 @@ import {
     RefreshCw,
     Send,
     Trash2,
-} from 'lucide-react';
-import { useRef, useState } from 'react';
-import { toast } from 'sonner';
+} from '@/components/icons';
 import {
     byRelease,
     GroupTabs,

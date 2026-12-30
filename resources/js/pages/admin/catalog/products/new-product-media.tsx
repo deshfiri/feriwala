@@ -1,5 +1,5 @@
-import { ImagePlus, Star, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ImagePlus, Star, X } from '@/components/icons';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';

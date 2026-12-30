@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { ArrowLeft, Eye } from 'lucide-react';
+import { ArrowLeft, Eye } from '@/components/icons';
 import BackLink from '@/components/back-link';
 import BatchKycForm from '@/components/kyc/batch-form';
 import Notice from '@/components/notice';

@@ -1,5 +1,11 @@
 import { Link } from '@inertiajs/react';
-import { CircleAlert, CircleCheck, Coins, Receipt, Undo2 } from 'lucide-react';
+import {
+    CircleAlert,
+    CircleCheck,
+    Coins,
+    Receipt,
+    Undo2,
+} from '@/components/icons';
 import DataTable from '@/components/data-table/data-table';
 import DateField from '@/components/forms/date-field';
 import MoneyAmount from '@/components/money-amount';

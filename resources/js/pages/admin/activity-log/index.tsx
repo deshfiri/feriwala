@@ -1,16 +1,16 @@
 import { Head, Link } from '@inertiajs/react';
+import { useRef, useState } from 'react';
 import {
     Activity,
     ChevronDown,
-    Cog,
     History,
     Search,
     ShieldAlert,
     Trash2,
     Users,
     X,
-} from 'lucide-react';
-import { useRef, useState } from 'react';
+    Settings,
+} from '@/components/icons';
 import TablePagination from '@/components/data-table/table-pagination';
 import DateField from '@/components/forms/date-field';
 import PageContainer from '@/components/page-container';
@@ -515,7 +515,7 @@ function PersonCard({
             >
                 {avatar ??
                     (system ? (
-                        <Cog className="size-5" />
+                        <Settings className="size-5" />
                     ) : (
                         <Users className="size-5" />
                     ))}
@@ -578,7 +578,11 @@ function EntryRow({ entry, last }: { entry: ActivityEntry; last: boolean }) {
                 )}
                 aria-hidden="true"
             >
-                {isSystem ? <Cog className="size-4" /> : initials(name) || '?'}
+                {isSystem ? (
+                    <Settings className="size-4" />
+                ) : (
+                    initials(name) || '?'
+                )}
             </span>
 
             <div className="hover:bg-surface-hover -mt-1 min-w-0 flex-1 rounded-lg px-3 py-1.5 transition-colors">

@@ -1,4 +1,4 @@
-import { Lock } from 'lucide-react';
+import { Lock } from '@/components/icons';
 import StateShell from '@/components/states/state-shell';
 import { useTranslation } from '@/hooks/use-translation';
 

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { Receipt } from 'lucide-react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { Receipt } from '@/components/icons';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import type { NavGroup } from '@/types';
 

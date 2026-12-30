@@ -1,6 +1,6 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { ExternalLink, ImageOff } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
+import { ExternalLink, ImageOff } from '@/components/icons';
 import Bar from '@/components/skeleton/bar';
 import FetchedSection from '@/components/skeleton/fetched-section';
 import type { Shape } from '@/components/skeleton/section-skeleton';

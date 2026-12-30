@@ -1,4 +1,5 @@
 import { Form, Head } from '@inertiajs/react';
+import { useState } from 'react';
 import {
     ArrowLeft,
     BellRing,
@@ -8,8 +9,7 @@ import {
     SlidersHorizontal,
     Trash2,
     Unlock,
-} from 'lucide-react';
-import { useState } from 'react';
+} from '@/components/icons';
 import StockController from '@/actions/App/Http/Controllers/Admin/StockController';
 import BackLink from '@/components/back-link';
 import DataTable from '@/components/data-table/data-table';

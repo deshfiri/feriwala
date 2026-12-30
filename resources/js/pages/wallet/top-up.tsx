@@ -1,6 +1,6 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
+import { ArrowLeft } from '@/components/icons';
 import BackLink from '@/components/back-link';
 import GatewayName from '@/components/gateway-name';
 import InputError from '@/components/input-error';

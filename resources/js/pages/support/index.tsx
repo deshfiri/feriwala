@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { LifeBuoy, Plus } from 'lucide-react';
+import { LifeBuoy, Plus } from '@/components/icons';
 import DataTable from '@/components/data-table/data-table';
 import MoreFilters from '@/components/data-table/more-filters';
 import { TOOLBAR_SELECT } from '@/components/data-table/toolbar-select';

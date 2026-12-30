@@ -1,6 +1,6 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { CalendarClock, Save, Send, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { CalendarClock, Save, Send, X } from '@/components/icons';
 import ChoiceGroup from '@/components/forms/choice-group';
 import DateField from '@/components/forms/date-field';
 import NativeSelect from '@/components/forms/native-select';

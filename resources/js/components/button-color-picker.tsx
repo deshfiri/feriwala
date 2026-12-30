@@ -1,6 +1,6 @@
+import { Check, RotateCcw, Save } from '@/components/icons';
 import EditCard, { EditForm, useCloseCard } from '@/components/edit-card';
 import { router } from '@inertiajs/react';
-import { Check, RotateCcw, Save } from 'lucide-react';
 import { useState } from 'react';
 import type { CSSProperties } from 'react';
 import BrandingController from '@/actions/App/Http/Controllers/Admin/BrandingController';

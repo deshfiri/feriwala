@@ -1,6 +1,6 @@
 import { usePage } from '@inertiajs/react';
-import { ChevronDown } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { ChevronDown } from '@/components/icons';
 import {
     barMenu,
     headerControl,

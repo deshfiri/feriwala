@@ -1,5 +1,11 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { Download, Eye, PackageOpen, Plus, ShoppingBag } from 'lucide-react';
+import {
+    Download,
+    Eye,
+    PackageOpen,
+    Plus,
+    ClipboardList,
+} from '@/components/icons';
 import DataTable from '@/components/data-table/data-table';
 import MoreFilters from '@/components/data-table/more-filters';
 import { TOOLBAR_SELECT } from '@/components/data-table/toolbar-select';
@@ -617,7 +623,7 @@ export default function OrdersIndex({
                     )}
                     emptyState={
                         <EmptyState
-                            icon={ShoppingBag}
+                            icon={ClipboardList}
                             title={
                                 filtered
                                     ? t('orders.unified.empty_filtered')

@@ -1,5 +1,5 @@
-import { Check, Plus, Search, X } from 'lucide-react';
 import { useState } from 'react';
+import { Check, Plus, Search, X } from '@/components/icons';
 import { ProductThumb } from '@/components/product-search-select';
 import FetchedSection from '@/components/skeleton/fetched-section';
 import type { Shape } from '@/components/skeleton/section-skeleton';

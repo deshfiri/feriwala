@@ -1,6 +1,6 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
-import { Eye, FileText, Upload } from 'lucide-react';
+import { Eye, FileText, Upload } from '@/components/icons';
 import type { KycStanding } from '@/components/admin/kyc-standing-card';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import FormField from '@/components/forms/form-field';

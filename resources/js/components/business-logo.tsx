@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
-import { Building2, ImageUp, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { Building2, ImageUp, Trash2 } from '@/components/icons';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';

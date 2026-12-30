@@ -1,4 +1,5 @@
 import { Form, Head, router } from '@inertiajs/react';
+import { useState } from 'react';
 import {
     ArrowDown,
     ArrowUp,
@@ -6,8 +7,7 @@ import {
     Pencil,
     Plus,
     Trash2,
-} from 'lucide-react';
-import { useState } from 'react';
+} from '@/components/icons';
 import LearningCategoryController from '@/actions/App/Http/Controllers/Admin/LearningCategoryController';
 import FormField from '@/components/forms/form-field';
 import PageContainer from '@/components/page-container';

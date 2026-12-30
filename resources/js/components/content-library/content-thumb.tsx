@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
     FileText,
     Film,
@@ -5,8 +6,7 @@ import {
     Link2,
     Play,
     Type,
-} from 'lucide-react';
-import { useState } from 'react';
+} from '@/components/icons';
 import { cn } from '@/lib/utils';
 import type { ContentKind } from '@/types/content-library';
 

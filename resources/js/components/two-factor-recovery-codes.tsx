@@ -1,6 +1,6 @@
 import { Form } from '@inertiajs/react';
-import { Eye, EyeOff, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Eye, EyeOff, RefreshCw } from '@/components/icons';
 import Bar from '@/components/skeleton/bar';
 import AlertError from '@/components/alert-error';
 import ConfirmButton from '@/components/confirm/confirm-button';

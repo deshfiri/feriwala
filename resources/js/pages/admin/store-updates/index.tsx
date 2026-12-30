@@ -1,9 +1,9 @@
 import { Head, router } from '@inertiajs/react';
+import { useEffect, useState } from 'react';
 import {
     ArrowUpCircle,
     CheckCircle2,
     Loader2,
-    MonitorSmartphone,
     Pause,
     Play,
     PowerOff,
@@ -12,8 +12,8 @@ import {
     Store,
     Undo2,
     Wrench,
-} from 'lucide-react';
-import { useEffect, useState } from 'react';
+    MonitorSmartphone,
+} from '@/components/icons';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import DataTable from '@/components/data-table/data-table';
 import NativeSelect from '@/components/forms/native-select';

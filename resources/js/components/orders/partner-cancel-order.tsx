@@ -1,6 +1,6 @@
 import { useForm } from '@inertiajs/react';
-import { Ban } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { Ban } from '@/components/icons';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import ReasonTextarea from '@/components/forms/reason-textarea';
 import InputError from '@/components/input-error';

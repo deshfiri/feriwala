@@ -1,3 +1,4 @@
+import { MessageSquare } from '@/components/icons';
 import EditCard, { EditForm } from '@/components/edit-card';
 import { Form, Head, router } from '@inertiajs/react';
 import { useState } from 'react';
@@ -24,7 +25,6 @@ import EmptyState from '@/components/states/empty-state';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Column, Paginator } from '@/types';
-import { MessageSquare } from 'lucide-react';
 import { updateStorefrontVerification } from '@/actions/App/Http/Controllers/Admin/SmsController';
 
 type ProviderRow = {

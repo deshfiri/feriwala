@@ -1,6 +1,6 @@
-import { Package, Search, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
+import { ImageOff, Search, X } from '@/components/icons';
 import MoneyAmount from '@/components/money-amount';
 import FetchedSection from '@/components/skeleton/fetched-section';
 import type { Shape } from '@/components/skeleton/section-skeleton';
@@ -370,7 +370,7 @@ export function ProductThumb({
                 className,
             )}
         >
-            <Package className="size-4" />
+            <ImageOff className="size-4" />
         </span>
     );
 }

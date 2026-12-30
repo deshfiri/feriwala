@@ -1,5 +1,5 @@
-import { X } from 'lucide-react';
 import { useId, useState } from 'react';
+import { X } from '@/components/icons';
 import SearchSelect from '@/components/forms/search-select';
 import { useTranslation } from '@/hooks/use-translation';
 import type { SupportOption } from '@/types/support';

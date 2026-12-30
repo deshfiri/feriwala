@@ -1,6 +1,6 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
+import { ArrowLeft } from '@/components/icons';
 import OrderController from '@/actions/App/Http/Controllers/Admin/OrderController';
 import AdminStorefrontProfitPanel, {
     type AdminStorefrontProfit,

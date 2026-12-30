@@ -1,6 +1,12 @@
+import {
+    History,
+    ImageOff,
+    PackagePlus,
+    Search,
+    PackageSend,
+} from '@/components/icons';
 import { RestrictionNotices } from '@/components/restrictions/restricted-state';
 import { Head, Link, router } from '@inertiajs/react';
-import { History, ImageOff, PackagePlus, Search, Truck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import WholesaleCartController from '@/actions/App/Http/Controllers/Erp/WholesaleCartController';
 import FetchedSection from '@/components/skeleton/fetched-section';
@@ -329,7 +335,7 @@ function ProductCard({
                             onClick={() => setSending(true)}
                             data-test="send-to-me"
                         >
-                            <Truck
+                            <PackageSend
                                 aria-hidden="true"
                                 className="max-sm:hidden"
                             />

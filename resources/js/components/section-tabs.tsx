@@ -1,4 +1,3 @@
-import { AlertCircle, type LucideIcon } from 'lucide-react';
 import {
     useEffect,
     useLayoutEffect,
@@ -6,6 +5,7 @@ import {
     type ReactNode,
     type RefObject,
 } from 'react';
+import { AlertCircle, type LucideIcon } from '@/components/icons';
 import { arrive } from '@/hooks/use-page-arrival';
 import { SWITCH_BAR, switchPill } from '@/components/switch-look';
 import { cn } from '@/lib/utils';

@@ -1,5 +1,5 @@
 import { Form } from '@inertiajs/react';
-import { ListChecks } from 'lucide-react';
+import { ListChecks } from '@/components/icons';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import DataTable from '@/components/data-table/data-table';
 import EditCard, { EditForm } from '@/components/edit-card';

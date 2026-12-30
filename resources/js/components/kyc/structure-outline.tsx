@@ -1,4 +1,4 @@
-import { Camera, FileText, Layers, ListChecks, Type } from 'lucide-react';
+import { Camera, FileText, Layers, ListChecks, Type } from '@/components/icons';
 import StatusPill from '@/components/status-pill';
 import { useTranslation } from '@/hooks/use-translation';
 import type { KycOutline, KycOutlineSlot } from '@/types';

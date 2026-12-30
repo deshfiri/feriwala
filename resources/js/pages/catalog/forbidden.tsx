@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft } from '@/components/icons';
 import PageContainer from '@/components/page-container';
 import PermissionDeniedState from '@/components/states/permission-denied-state';
 import { Button } from '@/components/ui/button';

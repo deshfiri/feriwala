@@ -1,5 +1,3 @@
-import { RestrictionNotices } from '@/components/restrictions/restricted-state';
-import { Form, Head, Link, useForm } from '@inertiajs/react';
 import {
     AlertTriangle,
     ArrowLeft,
@@ -11,10 +9,12 @@ import {
     FileText,
     MapPin,
     Receipt,
-    Truck,
+    PackageSend,
     XCircle,
-} from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+    type LucideIcon,
+} from '@/components/icons';
+import { RestrictionNotices } from '@/components/restrictions/restricted-state';
+import { Form, Head, Link, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import WholesaleOrderController from '@/actions/App/Http/Controllers/Erp/WholesaleOrderController';
 import BackLink from '@/components/back-link';
@@ -296,7 +296,7 @@ export default function WholesaleOrder({
                             />
                             <AddressCard
                                 title={t('orders.sections.shipping')}
-                                icon={Truck}
+                                icon={PackageSend}
                                 address={order.addresses.shipping}
                             />
                         </div>

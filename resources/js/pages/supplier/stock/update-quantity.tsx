@@ -1,6 +1,6 @@
 import { Form } from '@inertiajs/react';
-import { Lock, Pencil } from 'lucide-react';
 import { useState } from 'react';
+import { Lock, Pencil } from '@/components/icons';
 import FormField from '@/components/forms/form-field';
 import { Button } from '@/components/ui/button';
 import {

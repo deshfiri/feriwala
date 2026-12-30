@@ -1,6 +1,6 @@
 import { Form } from '@inertiajs/react';
-import { Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { Search } from '@/components/icons';
 import OrderController from '@/actions/App/Http/Controllers/Admin/OrderController';
 import FetchedSection from '@/components/skeleton/fetched-section';
 import type { Shape } from '@/components/skeleton/section-skeleton';

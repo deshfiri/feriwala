@@ -8,7 +8,7 @@ import {
     Coins,
     Undo2,
     type LucideIcon,
-} from 'lucide-react';
+} from '@/components/icons';
 import DataTable from '@/components/data-table/data-table';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';

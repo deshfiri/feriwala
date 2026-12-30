@@ -1,5 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft } from '@/components/icons';
 import BackLink from '@/components/back-link';
 import QuantityStepper from '@/components/forms/quantity-stepper';
 import ConfirmButton from '@/components/confirm/confirm-button';

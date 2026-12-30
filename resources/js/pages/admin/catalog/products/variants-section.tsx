@@ -1,6 +1,6 @@
 import { Form, Link, router, usePage } from '@inertiajs/react';
-import { Boxes, Layers, Pencil, Plus, Power, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { Boxes, Layers, Pencil, Plus, Power, Trash2 } from '@/components/icons';
 import ProductVariantController from '@/actions/App/Http/Controllers/Admin/ProductVariantController';
 import AlertError from '@/components/alert-error';
 import FormField from '@/components/forms/form-field';

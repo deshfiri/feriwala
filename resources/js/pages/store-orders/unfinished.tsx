@@ -1,4 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
+import { useState } from 'react';
+import { toast } from 'sonner';
 import {
     Check,
     MessageCircle,
@@ -8,12 +10,10 @@ import {
     PhoneCall,
     ShoppingCart,
     Settings,
-    ShoppingBag,
+    ClipboardList,
     Wallet,
     X,
-} from 'lucide-react';
-import { useState } from 'react';
-import { toast } from 'sonner';
+} from '@/components/icons';
 import UnfinishedOrderController from '@/actions/App/Http/Controllers/Erp/UnfinishedOrderController';
 import DataTable from '@/components/data-table/data-table';
 import NativeSelect from '@/components/forms/native-select';
@@ -430,7 +430,7 @@ export default function UnfinishedOrders({
                     <StatCard
                         label={t('unfinished_orders.figures.ordered')}
                         value={figures.ordered}
-                        icon={ShoppingBag}
+                        icon={ClipboardList}
                         tone="success"
                     />
                     <StatCard

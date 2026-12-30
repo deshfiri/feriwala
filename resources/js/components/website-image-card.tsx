@@ -1,7 +1,7 @@
+import { ImagePlus } from '@/components/icons';
 import EditCard, { EditForm } from '@/components/edit-card';
 import type { SummaryItem } from '@/components/edit-card';
 import { Form } from '@inertiajs/react';
-import { ImagePlus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import ConfirmButton from '@/components/confirm/confirm-button';

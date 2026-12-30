@@ -1,6 +1,6 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { Paperclip } from 'lucide-react';
 import { useState } from 'react';
+import { Paperclip } from '@/components/icons';
 import CaseActionDialog from '@/components/cases/case-action-dialog';
 import CaseTimeline from '@/components/cases/case-timeline';
 import LinkedRef from '@/components/cases/linked-ref';

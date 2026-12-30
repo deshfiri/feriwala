@@ -1,6 +1,6 @@
+import { MapPin, Pencil, Plus, Trash2 } from '@/components/icons';
 import type { DiallingCode } from '@/components/forms/phone-field';
 import { Form, Head } from '@inertiajs/react';
-import { MapPin, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import AddressController from '@/actions/App/Http/Controllers/Supplier/AddressController';
 import ArchiveAddressDialog from '@/components/address-book/archive-address-dialog';

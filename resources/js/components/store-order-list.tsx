@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { Eye, Store } from 'lucide-react';
+import { Eye, Store } from '@/components/icons';
 import CustomerHistoryButton from '@/components/customer-history/customer-history-button';
 import DataTable from '@/components/data-table/data-table';
 import DateField from '@/components/forms/date-field';

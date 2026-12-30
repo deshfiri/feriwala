@@ -1,6 +1,6 @@
 import { Form, Head, Link, router, usePage } from '@inertiajs/react';
-import { ArrowRight, History } from 'lucide-react';
 import { useState } from 'react';
+import { ArrowRight, History } from '@/components/icons';
 import SubmitButton from '@/components/forms/submit-button';
 import BatchKycForm from '@/components/kyc/batch-form';
 import {

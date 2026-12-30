@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
-import { PencilLine, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
+import { Pencil, Trash2 } from '@/components/icons';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import MoneyField from '@/components/forms/money-field';
 import StatusPill from '@/components/status-pill';
@@ -122,7 +122,7 @@ export default function StorefrontRow({
                             onClick={() => open('price')}
                             data-test="edit-price"
                         >
-                            <PencilLine aria-hidden="true" />
+                            <Pencil aria-hidden="true" />
                             {t('partner_products.ownership.edit_price')}
                         </Button>
                     )}

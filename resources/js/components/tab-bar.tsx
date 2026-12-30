@@ -1,5 +1,5 @@
 import { Link, type InertiaLinkProps } from '@inertiajs/react';
-import { Menu } from 'lucide-react';
+import { Menu } from '@/components/icons';
 import { useSidebar } from '@/components/ui/sidebar';
 import type { IsCurrentUrlFn } from '@/hooks/use-current-url';
 import { useTranslation } from '@/hooks/use-translation';

@@ -1,6 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ImageOff, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
+import { ImageOff, Plus, BookMarked, Trash2, X } from '@/components/icons';
 import ProductBulkController from '@/actions/App/Http/Controllers/Admin/ProductBulkController';
 import ProductController from '@/actions/App/Http/Controllers/Admin/ProductController';
 import AlertError from '@/components/alert-error';
@@ -567,7 +567,7 @@ export default function AdminProducts({
                     )}
                     emptyState={
                         <EmptyState
-                            icon={ShoppingBag}
+                            icon={BookMarked}
                             title={t(
                                 filtered
                                     ? 'catalog.products.no_matches'

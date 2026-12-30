@@ -1,6 +1,6 @@
 import { Form, Head } from '@inertiajs/react';
-import { Plus } from 'lucide-react';
 import { useState } from 'react';
+import { Plus } from '@/components/icons';
 import PermissionsController from '@/actions/App/Http/Controllers/Admin/PermissionsController';
 import { index as permissionsIndex } from '@/routes/admin/permissions';
 import ReasonDialog from '@/components/forms/reason-dialog';

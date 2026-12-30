@@ -1,7 +1,14 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ChevronDown, Eye, PenLine, Send, Plus, RefreshCw } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import {
+    ChevronDown,
+    Eye,
+    PenLine,
+    Send,
+    Plus,
+    RefreshCw,
+} from '@/components/icons';
 import BlockEditor from '@/components/content-library/block-editor';
 import BlockView from '@/components/content-library/block-view';
 import ProductPickerSheet from '@/components/content-library/product-picker-sheet';

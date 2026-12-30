@@ -1,6 +1,11 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { Package, PackageCheck, PackageMinus, PackageX } from 'lucide-react';
 import type { FormEvent } from 'react';
+import {
+    Package,
+    PackageCheck,
+    PackageMinus,
+    PackageX,
+} from '@/components/icons';
 import DetailList, { DetailItem } from '@/components/detail-list';
 import ChoiceGroup from '@/components/forms/choice-group';
 import FormField from '@/components/forms/form-field';

@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { PackageX } from 'lucide-react';
+import { PackageX } from '@/components/icons';
 import ListBoard, { BoardTiles } from '@/components/list-board';
 import OrderController from '@/actions/App/Http/Controllers/Admin/OrderController';
 import DataTable from '@/components/data-table/data-table';

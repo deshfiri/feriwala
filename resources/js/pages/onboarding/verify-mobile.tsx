@@ -1,7 +1,7 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { REGEXP_ONLY_DIGITS } from 'input-otp';
-import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
+import { ArrowLeft } from '@/components/icons';
 import MobileVerificationController from '@/actions/App/Http/Controllers/Erp/MobileVerificationController';
 import SubmitButton from '@/components/forms/submit-button';
 import InputError from '@/components/input-error';

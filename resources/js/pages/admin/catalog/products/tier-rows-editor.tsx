@@ -1,6 +1,6 @@
-import { Plus, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { Plus, Trash2 } from '@/components/icons';
 import AlertError from '@/components/alert-error';
 import InputError from '@/components/input-error';
 import StatusPill from '@/components/status-pill';

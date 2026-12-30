@@ -467,6 +467,14 @@ html:not(.dark) {
     }
 
     /*
+     * One weight for every icon, Banij's own (`components/icons.ts`) and
+     * Lucide's. One that asks for a heavier line by hand keeps it.
+     */
+    .lucide[stroke-width='2'] {
+        stroke-width: 1.75;
+    }
+
+    /*
      * Native controls — date pickers, select menus, scrollbars — follow the
      * theme before React has hydrated, not only after the hook runs.
      */

@@ -1,7 +1,3 @@
-import { RestrictedPage } from '@/components/restrictions/restricted-state';
-import type { RestrictedPageProp } from '@/lib/restrictions';
-import type { ComponentProps } from 'react';
-import { Form, Head, router, setLayoutProps } from '@inertiajs/react';
 import {
     Activity,
     CircleAlert,
@@ -9,7 +5,11 @@ import {
     Link2,
     RefreshCw,
     Send,
-} from 'lucide-react';
+} from '@/components/icons';
+import { RestrictedPage } from '@/components/restrictions/restricted-state';
+import type { RestrictedPageProp } from '@/lib/restrictions';
+import type { ComponentProps } from 'react';
+import { Form, Head, router, setLayoutProps } from '@inertiajs/react';
 import { useState } from 'react';
 import TablePagination from '@/components/data-table/table-pagination';
 import InputError from '@/components/input-error';

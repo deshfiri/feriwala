@@ -1,5 +1,4 @@
 import { router } from '@inertiajs/react';
-import { Lock, MoreHorizontal, Pencil, Plus, X } from 'lucide-react';
 import {
     createContext,
     useContext,
@@ -7,6 +6,7 @@ import {
     type FormEvent,
     type ReactNode,
 } from 'react';
+import { Lock, MoreHorizontal, Pencil, Plus, X } from '@/components/icons';
 import DetailList, { DetailItem } from '@/components/detail-list';
 import FormField from '@/components/forms/form-field';
 import ReasonTextarea from '@/components/forms/reason-textarea';

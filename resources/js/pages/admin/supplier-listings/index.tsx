@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { ClipboardList } from 'lucide-react';
+import { Tag } from '@/components/icons';
 import DataTable from '@/components/data-table/data-table';
 import ListEmptyState from '@/components/data-table/list-empty-state';
 import DateField from '@/components/forms/date-field';
@@ -189,7 +189,7 @@ export default function AdminSupplierListingsIndex({
                     }
                     emptyState={
                         <ListEmptyState
-                            icon={ClipboardList}
+                            icon={Tag}
                             title={t('supplier.admin.listings.empty_title')}
                             description={t(
                                 'supplier.admin.listings.empty_description',
