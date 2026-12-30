@@ -14,9 +14,9 @@ import {
 import PhoneText from '@/components/phone-text';
 import CopyableText from '@/components/copyable-text';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import EmptyState from '@/components/states/empty-state';
 import StatCard, { StatCardGrid } from '@/components/stat-card';
 import type { StatCardTone } from '@/components/stat-card';
 import StatusPill from '@/components/status-pill';
@@ -456,7 +456,7 @@ export default function AdminAccountsIndex({
                         </div>
                     }
                     emptyState={
-                        <EmptyState
+                        <ListEmptyState
                             icon={Building2}
                             title={t('accounts.empty_title')}
                             description={t('accounts.empty_description')}

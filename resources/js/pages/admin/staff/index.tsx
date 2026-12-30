@@ -1,9 +1,9 @@
 import { Head, Link } from '@inertiajs/react';
 import { ChevronRight, UserCog, UserPlus } from '@/components/icons';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
@@ -161,7 +161,7 @@ export default function PlatformStaffIndex({ staff, can }: Props) {
                         </Link>
                     )}
                     emptyState={
-                        <EmptyState
+                        <ListEmptyState
                             icon={UserCog}
                             title={t('access.staff.empty_title')}
                             description={t('access.staff.empty_description')}

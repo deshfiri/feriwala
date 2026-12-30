@@ -3970,6 +3970,7 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
     - **Not when Banij approves the goods:** until the parcel leaves, staff may give the line to another source, and it falls back on Banij's own units. **Not on delivery:** that may be days later, or never.
     - **Once for each hold, and for good.** A failed delivery, sending the order again, a cancellation, a partial delivery and a return leave them alone; from then on only the vendor's goods come back or go out again, and what is left of the hold.
     - **A parcel already out** is settled at its next delivery step. An order delivered before this is not.
+    - **Delivered before the fix:** `php artisan vendor-orders:stuck-stock` lists the units still set aside, by order and by product, with what staff added by hand since. It only reads. Units `courier-returns:bought-goods` lists are left out, so no unit is in both lists.
 - **No Delivery Success Fee** on a goods-approval payable.
 - **Claim back:** staff with `supplier_payable.approve` (and their password) take units back off a paid payable, with a reason, e.g. goods found faulty. A `vendor_claim` reversal, the units × the agreed rate, taken out of the vendor's withdrawable money; what the wallet does not hold is recorded as recovery and taken from the vendor's next earnings. The vendor is told.
 - **Wallet totals:** the vendor's wallet, dashboard and app show payable figures net of what was not approved or claimed back, plus Total earned and Total withdrawn (`SupplierEarnings`).

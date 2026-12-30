@@ -1,9 +1,9 @@
 import { Link, router } from '@inertiajs/react';
 import { Receipt } from '@/components/icons';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import DateField from '@/components/forms/date-field';
 import MoneyAmount from '@/components/money-amount';
-import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
@@ -299,7 +299,7 @@ export default function WalletStatementTable({
                 </>
             }
             emptyState={
-                <EmptyState
+                <ListEmptyState
                     icon={Receipt}
                     title={t('wallet.statement.empty_title')}
                     description={t('wallet.statement.empty_description')}

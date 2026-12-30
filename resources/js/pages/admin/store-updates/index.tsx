@@ -16,6 +16,7 @@ import {
 } from '@/components/icons';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import NativeSelect from '@/components/forms/native-select';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
@@ -23,7 +24,6 @@ import PageHeader from '@/components/page-header';
 import PagedList from '@/components/paged-list';
 import SectionCard from '@/components/section-card';
 import StatCard, { StatCardGrid } from '@/components/stat-card';
-import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import StoreUpdateProgress, {
     ago,
@@ -1014,7 +1014,7 @@ function Stores({ stores, filters, newest, can }: Props) {
                 </div>
             )}
             emptyState={
-                <EmptyState
+                <ListEmptyState
                     icon={MonitorSmartphone}
                     title={t('store_updates.empty')}
                 />

@@ -2,9 +2,9 @@ import { Head, Link } from '@inertiajs/react';
 import { UserCheck } from '@/components/icons';
 import CountryText from '@/components/country-text';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
@@ -133,7 +133,7 @@ export default function AdminActivationsIndex({
                     searchHelp={t('activation.queue.search_placeholder')}
                     onlyReload={['accounts']}
                     emptyState={
-                        <EmptyState
+                        <ListEmptyState
                             icon={UserCheck}
                             title={t('activation.queue.empty_title')}
                             description={t(

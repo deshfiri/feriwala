@@ -1,11 +1,11 @@
 import { Head, Link } from '@inertiajs/react';
 import { Network } from '@/components/icons';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import DateField from '@/components/forms/date-field';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTableQuery } from '@/hooks/use-table-query';
@@ -318,7 +318,7 @@ export default function ReferralCommissions({
                         </div>
                     )}
                     emptyState={
-                        <EmptyState
+                        <ListEmptyState
                             icon={Network}
                             title={t('referral.commissions.empty')}
                             description={t('referral.commissions.empty_help')}

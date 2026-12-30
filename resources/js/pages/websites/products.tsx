@@ -4,13 +4,13 @@ import { Form, Head, Link, router, setLayoutProps } from '@inertiajs/react';
 import { useState } from 'react';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
 import PageHeader from '@/components/page-header';
 import ProductLabelPill from '@/components/product-label-pill';
 import type { ProductLabel } from '@/components/product-label-pill';
 import ProductLabelsDialog from '@/components/product-labels-dialog';
-import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import WebsiteWorkspace from '@/components/website-workspace';
 import { Button } from '@/components/ui/button';
@@ -465,7 +465,7 @@ export default function WebsiteProducts({
                         </div>
                     )}
                     emptyState={
-                        <EmptyState
+                        <ListEmptyState
                             icon={BookMarked}
                             title={t('website.products.empty')}
                             description={t('website.products.empty_help')}

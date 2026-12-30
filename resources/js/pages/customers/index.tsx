@@ -2,11 +2,11 @@ import { Head, Link } from '@inertiajs/react';
 import { Contact } from '@/components/icons';
 import PhoneText from '@/components/phone-text';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import NativeSelect from '@/components/forms/native-select';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import MoneyAmount from '@/components/money-amount';
-import EmptyState from '@/components/states/empty-state';
 import { Button } from '@/components/ui/button';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
@@ -265,7 +265,7 @@ export default function CustomersIndex({ customers, filters, stores }: Props) {
                         </div>
                     )}
                     emptyState={
-                        <EmptyState
+                        <ListEmptyState
                             icon={Contact}
                             title={t('orders.customers.empty')}
                             description={t('orders.customers.empty_help')}

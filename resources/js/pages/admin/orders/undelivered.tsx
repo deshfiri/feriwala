@@ -3,10 +3,10 @@ import { PackageX } from '@/components/icons';
 import ListBoard, { BoardTiles } from '@/components/list-board';
 import OrderController from '@/actions/App/Http/Controllers/Admin/OrderController';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTableQuery } from '@/hooks/use-table-query';
@@ -210,7 +210,7 @@ export default function UndeliveredOrders({
                     searchHelp={t('undelivered.queue.search_placeholder')}
                     onlyReload={['orders', 'counts', 'filters']}
                     emptyState={
-                        <EmptyState
+                        <ListEmptyState
                             icon={PackageX}
                             title={t('undelivered.queue.empty_title')}
                             description={t(

@@ -1,9 +1,9 @@
 import { Head, Link } from '@inertiajs/react';
 import { ShieldCheck } from '@/components/icons';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import {
@@ -180,7 +180,7 @@ export default function AdminKycIndex({
                         </Select>
                     }
                     emptyState={
-                        <EmptyState
+                        <ListEmptyState
                             icon={ShieldCheck}
                             title={t('kyc.queue.empty_title')}
                             description={t('kyc.queue.empty_description')}

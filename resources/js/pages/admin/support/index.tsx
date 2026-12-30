@@ -2,10 +2,10 @@ import { Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
 import { LifeBuoy, PenLine, Settings } from '@/components/icons';
 import DataTable from '@/components/data-table/data-table';
+import ListEmptyState from '@/components/data-table/list-empty-state';
 import NativeSelect from '@/components/forms/native-select';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import {
     PersonAvatar,
@@ -498,7 +498,7 @@ export default function AdminSupportIndex({
                         </div>
                     )}
                     emptyState={
-                        <EmptyState
+                        <ListEmptyState
                             icon={LifeBuoy}
                             title={t('support.admin_empty')}
                             description={t('support.admin_empty_help')}
