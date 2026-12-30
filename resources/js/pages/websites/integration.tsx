@@ -17,7 +17,7 @@ import FoldCard from '@/components/fold-card';
 import Notice from '@/components/notice';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
-import SectionTabs from '@/components/section-tabs';
+import SectionTabs, { SectionTabPanel } from '@/components/section-tabs';
 import StatCard, { type StatCardTone } from '@/components/stat-card';
 import WebsiteStatCards from '@/components/website-stat-cards';
 import WebsiteWebhookSummary, {
@@ -459,230 +459,253 @@ function WebsiteIntegrationPage({
                         ]}
                     />
 
-                    {tab === 'failed' &&
-                        (failures.total === 0 ? (
-                            <p className="text-muted-foreground text-sm">
-                                {t('website.integration.no_failures')}
-                            </p>
-                        ) : (
-                            <>
-                                <ul className="divide-border divide-y">
-                                    {failures.data.map((failure) => (
-                                        <li
-                                            key={failure.id}
-                                            className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                                        >
-                                            <div className="min-w-0 space-y-1">
-                                                <div className="font-mono text-sm">
-                                                    {failure.event_type}
-                                                </div>
-                                                <div className="text-sm break-all">
-                                                    {failure.error}
-                                                </div>
-                                                <div className="text-muted-foreground text-xs">
-                                                    {t(
-                                                        'website.integration.failed_after',
-                                                        {
-                                                            attempts: String(
-                                                                failure.attempts,
-                                                            ),
-                                                            date: when(
-                                                                failure.failed_at,
-                                                            ),
-                                                        },
-                                                    )}
-                                                </div>
-                                            </div>
-
-                                            {failure.event_id && (
-                                                <Form
-                                                    {...api.retryDelivery.form({
-                                                        website: website.id,
-                                                        delivery:
-                                                            failure.event_id,
-                                                    })}
-                                                    options={{
-                                                        preserveScroll: true,
-                                                    }}
-                                                >
-                                                    {({
-                                                        processing,
-                                                        errors,
-                                                    }) => (
-                                                        <div className="space-y-1">
-                                                            <Button
-                                                                type="submit"
-                                                                size="sm"
-                                                                variant="outline"
-                                                                disabled={
-                                                                    processing
-                                                                }
-                                                            >
-                                                                {processing && (
-                                                                    <Spinner />
-                                                                )}
-                                                                {t(
-                                                                    'website.integration.retry',
-                                                                )}
-                                                            </Button>
-                                                            <InputError
-                                                                message={
-                                                                    errors.delivery
-                                                                }
-                                                            />
-                                                        </div>
-                                                    )}
-                                                </Form>
-                                            )}
-                                        </li>
-                                    ))}
-                                </ul>
-
-                                <TablePagination
-                                    paginator={failures}
-                                    onPageChange={showFailuresPage}
-                                    className="-mx-4 mt-4 -mb-4 sm:-mx-5 sm:mt-5 sm:-mb-5"
-                                />
-                            </>
-                        ))}
-
-                    {tab === 'sent' &&
-                        (deliveries.length === 0 ? (
-                            <p className="text-muted-foreground text-sm">
-                                {t('website.integration.no_deliveries')}
-                            </p>
-                        ) : (
-                            <div className="overflow-x-auto">
-                                <table className="w-full text-left text-sm">
-                                    <thead className="text-muted-foreground">
-                                        <tr>
-                                            <th className="py-2 pr-3 font-medium">
-                                                {t('website.integration.when')}
-                                            </th>
-                                            <th className="py-2 pr-3 font-medium">
-                                                {t('website.integration.event')}
-                                            </th>
-                                            <th className="py-2 pr-3 font-medium">
-                                                {t(
-                                                    'website.integration.status',
-                                                )}
-                                            </th>
-                                            <th className="py-2 font-medium">
-                                                {t(
-                                                    'website.integration.attempts',
-                                                )}
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-border divide-y">
-                                        {deliveries.map((delivery) => (
-                                            <tr key={delivery.event_id}>
-                                                <td className="py-2 pr-3 whitespace-nowrap">
-                                                    {when(delivery.created_at)}
-                                                </td>
-                                                <td className="py-2 pr-3 font-mono text-xs">
-                                                    {delivery.event_type}
-                                                </td>
-                                                <td className="py-2 pr-3">
-                                                    <StatusPill
-                                                        tone={
-                                                            deliveryTones[
-                                                                delivery.state
-                                                            ] ?? 'neutral'
-                                                        }
-                                                        label={t(
-                                                            `website.integration.delivery_states.${delivery.state}`,
-                                                        )}
-                                                    />
-                                                    {delivery.next_retry_at && (
-                                                        <div className="text-muted-foreground mt-1 text-xs">
-                                                            {t(
-                                                                'website.integration.next_retry',
-                                                                {
-                                                                    date: when(
-                                                                        delivery.next_retry_at,
+                    <SectionTabPanel
+                        tab={tab}
+                        active={tab}
+                        className="space-y-0 max-sm:space-y-0"
+                    >
+                        {tab === 'failed' &&
+                            (failures.total === 0 ? (
+                                <p className="text-muted-foreground text-sm">
+                                    {t('website.integration.no_failures')}
+                                </p>
+                            ) : (
+                                <>
+                                    <ul className="divide-border divide-y">
+                                        {failures.data.map((failure) => (
+                                            <li
+                                                key={failure.id}
+                                                className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                                            >
+                                                <div className="min-w-0 space-y-1">
+                                                    <div className="font-mono text-sm">
+                                                        {failure.event_type}
+                                                    </div>
+                                                    <div className="text-sm break-all">
+                                                        {failure.error}
+                                                    </div>
+                                                    <div className="text-muted-foreground text-xs">
+                                                        {t(
+                                                            'website.integration.failed_after',
+                                                            {
+                                                                attempts:
+                                                                    String(
+                                                                        failure.attempts,
                                                                     ),
-                                                                },
-                                                            )}
-                                                        </div>
+                                                                date: when(
+                                                                    failure.failed_at,
+                                                                ),
+                                                            },
+                                                        )}
+                                                    </div>
+                                                </div>
+
+                                                {failure.event_id && (
+                                                    <Form
+                                                        {...api.retryDelivery.form(
+                                                            {
+                                                                website:
+                                                                    website.id,
+                                                                delivery:
+                                                                    failure.event_id,
+                                                            },
+                                                        )}
+                                                        options={{
+                                                            preserveScroll: true,
+                                                        }}
+                                                    >
+                                                        {({
+                                                            processing,
+                                                            errors,
+                                                        }) => (
+                                                            <div className="space-y-1">
+                                                                <Button
+                                                                    type="submit"
+                                                                    size="sm"
+                                                                    variant="outline"
+                                                                    disabled={
+                                                                        processing
+                                                                    }
+                                                                >
+                                                                    {processing && (
+                                                                        <Spinner />
+                                                                    )}
+                                                                    {t(
+                                                                        'website.integration.retry',
+                                                                    )}
+                                                                </Button>
+                                                                <InputError
+                                                                    message={
+                                                                        errors.delivery
+                                                                    }
+                                                                />
+                                                            </div>
+                                                        )}
+                                                    </Form>
+                                                )}
+                                            </li>
+                                        ))}
+                                    </ul>
+
+                                    <TablePagination
+                                        paginator={failures}
+                                        onPageChange={showFailuresPage}
+                                        className="-mx-4 mt-4 -mb-4 sm:-mx-5 sm:mt-5 sm:-mb-5"
+                                    />
+                                </>
+                            ))}
+
+                        {tab === 'sent' &&
+                            (deliveries.length === 0 ? (
+                                <p className="text-muted-foreground text-sm">
+                                    {t('website.integration.no_deliveries')}
+                                </p>
+                            ) : (
+                                <div className="overflow-x-auto">
+                                    <table className="w-full text-left text-sm">
+                                        <thead className="text-muted-foreground">
+                                            <tr>
+                                                <th className="py-2 pr-3 font-medium">
+                                                    {t(
+                                                        'website.integration.when',
                                                     )}
-                                                </td>
-                                                <td className="py-2 tabular-nums">
-                                                    {delivery.attempt}
-                                                    {delivery.response_status
-                                                        ? ` · ${delivery.response_status}`
-                                                        : ''}
-                                                </td>
+                                                </th>
+                                                <th className="py-2 pr-3 font-medium">
+                                                    {t(
+                                                        'website.integration.event',
+                                                    )}
+                                                </th>
+                                                <th className="py-2 pr-3 font-medium">
+                                                    {t(
+                                                        'website.integration.status',
+                                                    )}
+                                                </th>
+                                                <th className="py-2 font-medium">
+                                                    {t(
+                                                        'website.integration.attempts',
+                                                    )}
+                                                </th>
                                             </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        ))}
+                                        </thead>
+                                        <tbody className="divide-border divide-y">
+                                            {deliveries.map((delivery) => (
+                                                <tr key={delivery.event_id}>
+                                                    <td className="py-2 pr-3 whitespace-nowrap">
+                                                        {when(
+                                                            delivery.created_at,
+                                                        )}
+                                                    </td>
+                                                    <td className="py-2 pr-3 font-mono text-xs">
+                                                        {delivery.event_type}
+                                                    </td>
+                                                    <td className="py-2 pr-3">
+                                                        <StatusPill
+                                                            tone={
+                                                                deliveryTones[
+                                                                    delivery
+                                                                        .state
+                                                                ] ?? 'neutral'
+                                                            }
+                                                            label={t(
+                                                                `website.integration.delivery_states.${delivery.state}`,
+                                                            )}
+                                                        />
+                                                        {delivery.next_retry_at && (
+                                                            <div className="text-muted-foreground mt-1 text-xs">
+                                                                {t(
+                                                                    'website.integration.next_retry',
+                                                                    {
+                                                                        date: when(
+                                                                            delivery.next_retry_at,
+                                                                        ),
+                                                                    },
+                                                                )}
+                                                            </div>
+                                                        )}
+                                                    </td>
+                                                    <td className="py-2 tabular-nums">
+                                                        {delivery.attempt}
+                                                        {delivery.response_status
+                                                            ? ` · ${delivery.response_status}`
+                                                            : ''}
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            ))}
 
-                    {tab === 'calls' &&
-                        (recentCalls.length === 0 ? (
-                            <p className="text-muted-foreground text-sm">
-                                {t('website.integration.no_calls')}
-                            </p>
-                        ) : (
-                            <div className="overflow-x-auto">
-                                <table className="w-full text-left text-sm">
-                                    <thead className="text-muted-foreground">
-                                        <tr>
-                                            <th className="py-2 pr-3 font-medium">
-                                                {t('website.integration.when')}
-                                            </th>
-                                            <th className="py-2 pr-3 font-medium">
-                                                {t('website.integration.call')}
-                                            </th>
-                                            <th className="py-2 pr-3 font-medium">
-                                                {t(
-                                                    'website.integration.status',
-                                                )}
-                                            </th>
-                                            <th className="py-2 font-medium">
-                                                {t(
-                                                    'website.integration.request_id',
-                                                )}
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-border divide-y">
-                                        {recentCalls.map((call) => (
-                                            <tr key={call.request_id}>
-                                                <td className="py-2 pr-3 whitespace-nowrap">
-                                                    {when(call.created_at)}
-                                                </td>
-                                                <td className="py-2 pr-3 font-mono text-xs">
-                                                    {call.method} {call.path}
-                                                </td>
-                                                <td className="py-2 pr-3">
-                                                    <StatusPill
-                                                        tone={
-                                                            call.status < 400
-                                                                ? 'success'
-                                                                : call.status <
-                                                                    500
-                                                                  ? 'warning'
-                                                                  : 'danger'
-                                                        }
-                                                        label={`${call.status}${call.error_code ? ` · ${call.error_code}` : ''}`}
-                                                    />
-                                                </td>
-                                                <td className="py-2 font-mono text-xs">
-                                                    {call.request_id}
-                                                </td>
+                        {tab === 'calls' &&
+                            (recentCalls.length === 0 ? (
+                                <p className="text-muted-foreground text-sm">
+                                    {t('website.integration.no_calls')}
+                                </p>
+                            ) : (
+                                <div className="overflow-x-auto">
+                                    <table className="w-full text-left text-sm">
+                                        <thead className="text-muted-foreground">
+                                            <tr>
+                                                <th className="py-2 pr-3 font-medium">
+                                                    {t(
+                                                        'website.integration.when',
+                                                    )}
+                                                </th>
+                                                <th className="py-2 pr-3 font-medium">
+                                                    {t(
+                                                        'website.integration.call',
+                                                    )}
+                                                </th>
+                                                <th className="py-2 pr-3 font-medium">
+                                                    {t(
+                                                        'website.integration.status',
+                                                    )}
+                                                </th>
+                                                <th className="py-2 font-medium">
+                                                    {t(
+                                                        'website.integration.request_id',
+                                                    )}
+                                                </th>
                                             </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        ))}
+                                        </thead>
+                                        <tbody className="divide-border divide-y">
+                                            {recentCalls.map((call) => (
+                                                <tr key={call.request_id}>
+                                                    <td className="py-2 pr-3 whitespace-nowrap">
+                                                        {when(call.created_at)}
+                                                    </td>
+                                                    <td className="py-2 pr-3 font-mono text-xs">
+                                                        {call.method}{' '}
+                                                        {call.path}
+                                                    </td>
+                                                    <td className="py-2 pr-3">
+                                                        <StatusPill
+                                                            tone={
+                                                                call.status <
+                                                                400
+                                                                    ? 'success'
+                                                                    : call.status <
+                                                                        500
+                                                                      ? 'warning'
+                                                                      : 'danger'
+                                                            }
+                                                            label={`${call.status}${call.error_code ? ` · ${call.error_code}` : ''}`}
+                                                        />
+                                                    </td>
+                                                    <td className="py-2 font-mono text-xs">
+                                                        {call.request_id}
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            ))}
 
-                    {tab === 'history' && (
-                        <WebsiteStatusHistory history={website.history} />
-                    )}
+                        {tab === 'history' && (
+                            <WebsiteStatusHistory history={website.history} />
+                        )}
+                    </SectionTabPanel>
                 </SectionCard>
             </WebsiteWorkspace>
         </>

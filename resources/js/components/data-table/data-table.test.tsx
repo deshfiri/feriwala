@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { readFileSync } from 'node:fs';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Column, Paginator } from '@/types';
@@ -63,6 +64,7 @@ vi.mock('@inertiajs/react', async () => {
 const { Link } = await import('@inertiajs/react');
 const { default: DataTable } = await import('./data-table');
 const { cardLayout } = await import('./data-table-card');
+const { default: MoreFilters } = await import('./more-filters');
 const { default: TablePagination } = await import('./table-pagination');
 
 type Row = {
@@ -522,6 +524,92 @@ describe('the board of a list', () => {
             'data-slot',
             'data-table-toolbar',
         );
+    });
+});
+
+/**
+ * The filters stand beside the search when all of them fit, else together on the
+ * next line (owner, 2026-12-31); the buttons at the end stay on the first.
+ */
+describe('the line over a list', () => {
+    beforeEach(() => {
+        phone = false;
+    });
+
+    it('holds the search and every filter together, before the buttons', () => {
+        const { container } = render(
+            <DataTable
+                columns={columns}
+                paginator={paginator()}
+                rowKey={(row) => row.id}
+                filters={
+                    <div className="flex flex-wrap gap-2">
+                        <select aria-label="State" />
+                        <select aria-label="Package" />
+                        <select aria-label="Wallet" />
+                    </div>
+                }
+                actions={<button type="button">Export</button>}
+            />,
+        );
+        const line = container.querySelector(
+            '[data-slot="data-table-controls"]',
+        )!;
+
+        expect(line.firstElementChild).toHaveAttribute(
+            'data-slot',
+            'data-table-search',
+        );
+        expect(line.querySelectorAll('select')).toHaveLength(3);
+        expect(line.nextElementSibling).toContainElement(
+            screen.getByRole('button', { name: 'Export' }),
+        );
+    });
+
+    it('opens the less used filters on a line of their own, outside the others', () => {
+        const { container } = render(
+            <DataTable
+                columns={columns}
+                paginator={paginator()}
+                rowKey={(row) => row.id}
+                filters={
+                    <>
+                        <select aria-label="State" />
+                        <MoreFilters active={0}>
+                            <input aria-label="From" />
+                        </MoreFilters>
+                    </>
+                }
+            />,
+        );
+
+        fireEvent.click(container.querySelector('[data-test="more-filters"]')!);
+
+        const from = screen.getByLabelText('From');
+        // Inside their line it would count as wide, and send them to the next.
+        expect(from.closest('[data-slot="data-table-filters"]')).toBeNull();
+        expect(
+            from.closest('[data-slot="data-table-under-filters"]')
+                ?.parentElement,
+        ).toBe(container.querySelector('[data-slot="data-table-toolbar"]'));
+    });
+
+    it('moves the filters as one, and never makes the search small for them', () => {
+        const styles = readFileSync('resources/css/app.css', 'utf8');
+        const rule = (selector: RegExp) =>
+            Array.from(styles.matchAll(/([^{}]+)\{([^{}]*)\}/g)).filter(
+                ([, name]) => selector.test(name.trim()),
+            );
+        const [box] = rule(/(^|\/)\s*\[data-slot='data-table-filters'\]$/);
+        const search = rule(/data-table-filters[^]*data-table-search'\]$/);
+
+        expect(box[2]).toMatch(/display: flex/);
+        // Always on a line of their own is what it was before.
+        expect(box[2]).not.toMatch(/flex-basis:\s*100%/);
+        expect(search).toHaveLength(1);
+        expect(search[0][2]).toContain('min-width: 20rem');
+        // A `:has()` in a `:has()` makes a browser drop the whole rule.
+        expect(search[0][1].match(/:has\(/g)).toHaveLength(1);
     });
 });
 

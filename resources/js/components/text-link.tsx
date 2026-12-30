@@ -12,7 +12,7 @@ export default function TextLink({
     return (
         <Link
             className={cn(
-                'text-foreground decoration-muted-foreground/40 underline underline-offset-4 transition-colors duration-200 ease-out hover:decoration-current!',
+                'text-foreground decoration-muted-foreground/40 underline underline-offset-4 transition-colors hover:decoration-current!',
                 className,
             )}
             {...props}

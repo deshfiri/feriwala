@@ -14,7 +14,6 @@ import {
 import ListBoard, { BoardTiles } from '@/components/list-board';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import MoreFilters from '@/components/data-table/more-filters';
-import { TOOLBAR_SELECT } from '@/components/data-table/toolbar-select';
 import DateField from '@/components/forms/date-field';
 import StatCard, { StatCardGrid } from '@/components/stat-card';
 import ManagedSupplierController from '@/actions/App/Http/Controllers/Admin/ManagedSupplierController';
@@ -176,7 +175,7 @@ export default function AdminSuppliersIndex({
         label: string,
         options: Option[],
         allLabel: string,
-        width = TOOLBAR_SELECT,
+        width?: string,
     ) => (
         <Select
             value={getFilter(key) ?? ALL}
@@ -403,7 +402,6 @@ export default function AdminSuppliersIndex({
                             ].filter((key) => getFilter(key) !== undefined)
                                 .length
                         }
-                        inlineFilters
                         filters={
                             <>
                                 <Select
@@ -417,7 +415,6 @@ export default function AdminSuppliersIndex({
                                 >
                                     <SelectTrigger
                                         size="sm"
-                                        className={TOOLBAR_SELECT}
                                         aria-label={t(
                                             'supplier.admin.suppliers.columns.status',
                                         )}

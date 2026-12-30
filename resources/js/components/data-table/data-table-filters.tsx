@@ -25,8 +25,9 @@ import { cn } from '@/lib/utils';
  */
 const STACKED_CONTROLS = cn(
     'flex flex-col gap-3 *:w-full',
-    // A screen's own row of filters becomes a column of them.
-    '[&>.flex]:flex-col [&>.flex]:items-stretch [&>.flex]:gap-3 [&>.flex>*]:w-full',
+    // A screen's own row of filters becomes a column of them; a tick box and
+    // its words stay side by side.
+    '[&>.flex:not(label)]:flex-col [&>.flex:not(label)]:items-stretch [&>.flex:not(label)]:gap-3 [&>.flex:not(label)>*]:w-full',
     '[&_div:has(>select)]:w-full [&_select]:h-10! [&_select]:w-full',
     '[&_[data-slot=select-trigger]]:h-10! [&_[data-slot=select-trigger]]:w-full',
     '[&_[data-slot=button]]:h-10! [&_[data-slot=button]]:w-full',

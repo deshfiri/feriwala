@@ -1,9 +1,10 @@
 import { Link, usePage } from '@inertiajs/react';
 import { useRef } from 'react';
 import { useKeepInView } from '@/components/section-tabs';
-import { SWITCH_BAR, switchPill } from '@/components/switch-look';
+import { EDGE_TAB, TAB_ROW, tabLook } from '@/components/tab-look';
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import { useOpeningPath } from '@/hooks/use-opening-path';
+import { useSlidingLine } from '@/hooks/use-sliding-line';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 import { index as supplierListingLots } from '@/routes/admin/supplier-listing-lots';
@@ -105,6 +106,7 @@ export default function SupplierPageTabs({ set }: { set: SupplierPageSet }) {
     )?.key;
 
     useKeepInView(rowRef, `[data-tab-key="${activeKey}"]`);
+    useSlidingLine(rowRef, `vendor-tabs-${set}`, activeKey);
 
     if (tabs.length < 2) {
         return null;
@@ -116,8 +118,8 @@ export default function SupplierPageTabs({ set }: { set: SupplierPageSet }) {
             data-stays={`vendor-tabs-${set}`}
             aria-label={t('nav.supplier_tabs.label')}
             className={cn(
-                SWITCH_BAR,
-                'max-w-full snap-x scroll-px-1 scrollbar-none gap-1 overflow-x-auto sm:w-fit',
+                TAB_ROW,
+                'max-w-full snap-x scrollbar-none gap-1 overflow-x-auto',
             )}
         >
             {tabs.map((tab) => {
@@ -132,8 +134,9 @@ export default function SupplierPageTabs({ set }: { set: SupplierPageSet }) {
                         cacheFor="5s"
                         aria-current={active ? 'page' : undefined}
                         className={cn(
-                            'focus-visible:ring-ring flex shrink-0 grow snap-start items-center justify-center px-3 text-sm focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset',
-                            switchPill(active),
+                            'focus-visible:ring-ring flex shrink-0 grow snap-start items-center justify-center text-sm focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset sm:grow-0',
+                            EDGE_TAB,
+                            tabLook(active),
                         )}
                     >
                         {t(`nav.supplier_tabs.${tab.key}`)}

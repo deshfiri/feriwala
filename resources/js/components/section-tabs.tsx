@@ -6,18 +6,22 @@ import {
     type RefObject,
 } from 'react';
 import { AlertCircle, type LucideIcon } from '@/components/icons';
+import { EDGE_TAB, TAB_ROW, tabLook } from '@/components/tab-look';
+import { useLitChoice } from '@/hooks/use-lit-choice';
 import { arrive } from '@/hooks/use-page-arrival';
-import { SWITCH_BAR, switchPill } from '@/components/switch-look';
+import { useSlidingLine } from '@/hooks/use-sliding-line';
 import { cn } from '@/lib/utils';
 
 /**
- * When a tab was last chosen. A panel that comes into view just after rises
- * into place as a page does (owner, 2026-12-25: "make the tabs switching
- * smooth like this"); one already showing when the page opens does not.
+ * The tab just chosen, until its panel is there: at once, or when the server has
+ * answered. That panel rises into place as a page does (owner, 2026-12-25:
+ * "make the tabs switching smooth like this"); one already showing when the
+ * page opens does not.
  */
-let lastSwitch = Number.NEGATIVE_INFINITY;
+let chosen: { key: string; at: number } | null = null;
 
-const SWITCH_WINDOW_MS = 500;
+/** An answer later than this is no longer what the press was for. */
+const ANSWER_WINDOW_MS = 10_000;
 
 export type SectionTabItem = {
     key: string;
@@ -54,11 +58,18 @@ export default function SectionTabs({
     className?: string;
 }) {
     const listRef = useRef<HTMLDivElement>(null);
+    // Lit from the press on, also where the server has to answer first.
+    const [lit, press] = useLitChoice(active);
 
-    useKeepInView(listRef, `[data-tab-key="${active}"]`);
+    useKeepInView(listRef, `[data-tab-key="${lit}"]`);
+    useSlidingLine(listRef, items.map(({ key }) => key).join(), lit);
 
     const choose = (key: string) => {
-        lastSwitch = performance.now();
+        if (key !== active) {
+            chosen = { key, at: performance.now() };
+        }
+
+        press(key);
         onChange(key);
     };
 
@@ -71,7 +82,7 @@ export default function SectionTabs({
     };
 
     const move = (delta: 1 | -1) => {
-        const index = items.findIndex((item) => item.key === active);
+        const index = items.findIndex((item) => item.key === lit);
         const next =
             items[(index + delta + items.length) % items.length] ?? items[0];
 
@@ -85,13 +96,13 @@ export default function SectionTabs({
             role="tablist"
             aria-orientation="horizontal"
             className={cn(
-                SWITCH_BAR,
-                'max-w-full snap-x scroll-px-1 scrollbar-none gap-1 overflow-x-auto sm:w-fit',
+                TAB_ROW,
+                'max-w-full snap-x scrollbar-none gap-1 overflow-x-auto',
                 className,
             )}
         >
             {items.map((item) => {
-                const isActive = item.key === active;
+                const isActive = item.key === lit;
                 const Icon = item.icon;
 
                 return (
@@ -123,8 +134,9 @@ export default function SectionTabs({
                             }
                         }}
                         className={cn(
-                            'focus-visible:ring-ring flex shrink-0 grow snap-start items-center justify-center gap-1.5 px-3 text-sm focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset',
-                            switchPill(isActive),
+                            'focus-visible:ring-ring flex shrink-0 grow snap-start items-center justify-center gap-1.5 text-sm focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset sm:grow-0',
+                            EDGE_TAB,
+                            tabLook(isActive),
                         )}
                     >
                         {Icon && <Icon className="size-4" aria-hidden="true" />}
@@ -143,24 +155,31 @@ export default function SectionTabs({
 }
 
 /**
- * One tab's content.
+ * One tab's content. A page whose tabs are answered by the server, or that draws
+ * its tabs' content in one place, has one panel for all: `tab` and `active` are
+ * then both the tab shown, and it rises each time that changes.
  *
  * `keepMounted` is for a panel whose fields belong to a form shared with
  * other tabs — hiding it with the `hidden` attribute keeps every field in
  * the DOM (and so in the submission) while only one tab's fields are shown
  * at a time. Omit it for a panel with its own independent form or state,
  * where unmounting on tab-away is cheaper and has no side effect.
+ *
+ * `alone` is for a page that shows no tabs to somebody with one part only: the
+ * same place on the page, but no tab's panel to a screen reader.
  */
 export function SectionTabPanel({
     tab,
     active,
     keepMounted = false,
+    alone = false,
     className,
     children,
 }: {
     tab: string;
     active: string;
     keepMounted?: boolean;
+    alone?: boolean;
     className?: string;
     children: ReactNode;
 }) {
@@ -168,10 +187,23 @@ export function SectionTabPanel({
     const panel = useRef<HTMLDivElement>(null);
 
     useLayoutEffect(() => {
-        if (isActive && performance.now() - lastSwitch < SWITCH_WINDOW_MS) {
+        const press = chosen;
+
+        if (!isActive || press?.key !== tab) {
+            return;
+        }
+
+        if (performance.now() - press.at < ANSWER_WINDOW_MS) {
             arrive([panel.current]);
         }
-    }, [isActive]);
+
+        // Once each press, but for every panel the tab has (a form's two columns).
+        queueMicrotask(() => {
+            if (chosen === press) {
+                chosen = null;
+            }
+        });
+    }, [isActive, tab]);
 
     if (!keepMounted && !isActive) {
         return null;
@@ -180,9 +212,11 @@ export function SectionTabPanel({
     return (
         <div
             ref={panel}
-            role="tabpanel"
-            id={`panel-${tab}`}
-            aria-labelledby={`tab-${tab}`}
+            {...(!alone && {
+                role: 'tabpanel',
+                id: `panel-${tab}`,
+                'aria-labelledby': `tab-${tab}`,
+            })}
             hidden={!isActive}
             className={cn('space-y-6 max-sm:space-y-4', className)}
         >

@@ -4277,3 +4277,24 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **Side by side means level.** Choices share one height with their labels level, and a field's line of help is under its box, so boxes in a row start at the same height.
 - **"Email a setup link" and "Set a password now"** are the two choices wherever staff open a login: for a Partner, a Vendor or staff.
 - **Nothing else changes:** no rule, permission, validation or amount.
+
+## D154 — Tabs are a line under the open one (2026-12-31)
+
+**Chosen by the Project Owner on 2026-12-31** from five designs shown on the orders list: "make it line 1 for all the banij software where is this UI".
+
+- **Every row of tabs, in all three panels, is plain words on a thin line,** with a thicker orange line under the open one. It takes the place of the grey bar with a white pill of 2026-12-29.
+- **On a list the tabs lie along the top edge of its card,** each with its count; the open one's count is on pale orange. The status boxes under them stay as they were.
+- **On a phone the tabs share the width of the card,** and a longer row still scrolls sideways.
+- **They all move alike** ("animation and smoothness consistent", Project Owner, 2026-12-31): the pressed tab lights at once, the orange line slides to it, and what is under it rises softly, in the 0.24 seconds every page takes. On the orders list and the other lists the row of tabs stands still while the list under it changes. Nothing moves for somebody who asked their device for less motion.
+- **Support tickets keep their design:** "Reply to partner" and "Internal note" stay a grey switch, as the Project Owner asked the same day.
+- **Nothing else changes:** the same tabs, in the same order, opening the same things.
+
+## D155 — Filters stand beside a full-size search, or all below it (2026-12-31)
+
+**Asked for by the Project Owner on 2026-12-31**, over the Partners list, whose filters took a second line with space left beside the search: "fix these in the all banij software". On a first version that made the search smaller: "do not make the search bar small", "if there is no proper space for everything fitting then no need to put in the top".
+
+- **On every list, in all three panels, the search keeps its full size** (320 pixels from a tablet up).
+- **When all the filters fit beside it, there is one line.** When they do not, all of them stand together on the next line; never some up and some down. Export, Columns and the other buttons at the end stay on the first line.
+- **This takes in the lists that always kept one line** by making the search smaller: orders, support tickets, returns, vendors, invoices and receipts.
+- **More filters opens on a full line of its own,** and the filters above it stay where they are.
+- **A phone is as it was:** the filters are behind the Filter button.

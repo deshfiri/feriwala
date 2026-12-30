@@ -16,6 +16,7 @@ import DataTableCard, {
 import DataTableFilters from '@/components/data-table/data-table-filters';
 import ListEmptyState from '@/components/data-table/list-empty-state';
 import TablePagination from '@/components/data-table/table-pagination';
+import { UnderFiltersPlace } from '@/components/data-table/under-filters';
 import { useCardMode } from '@/components/data-table/use-card-mode';
 import { useHiddenColumns } from '@/components/data-table/use-hidden-columns';
 import Traced from '@/components/skeleton/traced';
@@ -102,7 +103,6 @@ export default function DataTable<T>({
     actions,
     selection,
     bulkActions,
-    inlineFilters = false,
     renderCard,
     renderTile,
     tileGridClassName = 'grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4',
@@ -143,16 +143,11 @@ export default function DataTable<T>({
      */
     onSearchEnter?: (term: string, clear: () => void) => void;
     /**
-     * Filter controls: inline in the toolbar from `md` up, stacked full width
-     * in a bottom sheet behind a "Filter" button on a phone.
+     * Filter controls: from `md` up beside the search when all of them fit
+     * there, else together on the next line; stacked full width in a bottom
+     * sheet behind a "Filter" button on a phone.
      */
     filters?: ReactNode;
-    /**
-     * Keep many filters in the search's own row, beside it, rather than on a row
-     * of their own (the support queue, owner 2026-12-26). They still wrap when
-     * the screen is too narrow for them.
-     */
-    inlineFilters?: boolean;
     /**
      * How many of `filters` are in force. A phone shows it on the Filter
      * button, the only sign there that the list is narrowed while the
@@ -252,6 +247,7 @@ export default function DataTable<T>({
     // `null` until the width is known: both are drawn and the stylesheet
     // picks; after that, only the one on screen.
     const cardMode = useCardMode();
+    const [underFilters, setUnderFilters] = useState<HTMLElement | null>(null);
     const showCards = cardMode !== false;
     const showTable = cardMode !== true;
 
@@ -681,65 +677,81 @@ export default function DataTable<T>({
                     </>
                 ) : (
                     <>
-                        {searchable && (
-                            // From `sm` it keeps a readable width at every size:
-                            // wide filters wrap to a row of their own instead.
+                        {(searchable || filters) && (
+                            // The search and the filters fill the line up to the
+                            // buttons at its end, which stay there when some of the
+                            // filters go to the next one.
                             <div
-                                data-slot="data-table-search"
-                                className="relative w-full sm:w-auto sm:max-w-xs sm:min-w-56 sm:flex-1"
+                                data-slot="data-table-controls"
+                                className="contents md:flex md:min-w-80 md:flex-1 md:flex-wrap md:items-center md:gap-2"
                             >
-                                <Search
-                                    className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2"
-                                    aria-hidden="true"
-                                />
-                                <Input
-                                    value={search}
-                                    onChange={(event) =>
-                                        setSearch(event.target.value)
-                                    }
-                                    placeholder={
-                                        searchPlaceholder ??
-                                        t('common.table.search_placeholder')
-                                    }
-                                    title={searchHelp}
-                                    aria-label={
-                                        searchHelp ??
-                                        searchPlaceholder ??
-                                        t('common.table.search_placeholder')
-                                    }
-                                    onKeyDown={(event) => {
-                                        if (
-                                            event.key === 'Enter' &&
-                                            onSearchEnter &&
-                                            search.trim() !== ''
-                                        ) {
-                                            event.preventDefault();
-                                            onSearchEnter(search.trim(), () =>
-                                                setSearch(''),
-                                            );
-                                        }
-                                    }}
-                                    // A thumb's height on a phone, where it is a
-                                    // row of its own; the toolbar's from `md`.
-                                    className="h-10 pr-1.5 pl-8 md:h-8"
-                                    type="search"
-                                />
-                            </div>
-                        )}
+                                {searchable && (
+                                    // From `sm` it keeps a readable width at every size:
+                                    // filters with no room beside it go to the next line.
+                                    <div
+                                        data-slot="data-table-search"
+                                        className="relative w-full sm:w-auto sm:max-w-xs sm:min-w-56 sm:flex-1"
+                                    >
+                                        <Search
+                                            className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2"
+                                            aria-hidden="true"
+                                        />
+                                        <Input
+                                            value={search}
+                                            onChange={(event) =>
+                                                setSearch(event.target.value)
+                                            }
+                                            placeholder={
+                                                searchPlaceholder ??
+                                                t(
+                                                    'common.table.search_placeholder',
+                                                )
+                                            }
+                                            title={searchHelp}
+                                            aria-label={
+                                                searchHelp ??
+                                                searchPlaceholder ??
+                                                t(
+                                                    'common.table.search_placeholder',
+                                                )
+                                            }
+                                            onKeyDown={(event) => {
+                                                if (
+                                                    event.key === 'Enter' &&
+                                                    onSearchEnter &&
+                                                    search.trim() !== ''
+                                                ) {
+                                                    event.preventDefault();
+                                                    onSearchEnter(
+                                                        search.trim(),
+                                                        () => setSearch(''),
+                                                    );
+                                                }
+                                            }}
+                                            // A thumb's height on a phone, where it is a
+                                            // row of its own; the toolbar's from `md`.
+                                            className="h-10 pr-1.5 pl-8 md:h-8"
+                                            type="search"
+                                        />
+                                    </div>
+                                )}
 
-                        {filters && cardMode !== true && (
-                            <div
-                                data-slot="data-table-filters"
-                                data-inline={inlineFilters || undefined}
-                                className="contents max-md:hidden"
-                            >
-                                {filters}
+                                {filters && cardMode !== true && (
+                                    <div
+                                        data-slot="data-table-filters"
+                                        className="contents max-md:hidden"
+                                    >
+                                        <UnderFiltersPlace value={underFilters}>
+                                            {filters}
+                                        </UnderFiltersPlace>
+                                    </div>
+                                )}
                             </div>
                         )}
 
                         <div
                             className={cn(
-                                'ml-auto flex flex-wrap items-center gap-2 empty:hidden',
+                                'ml-auto flex flex-wrap items-center gap-2 empty:hidden md:self-start',
                                 PHONE_ROW,
                             )}
                         >
@@ -798,17 +810,20 @@ export default function DataTable<T>({
                             {/* A card shows what it shows; the menu is for the table. */}
                             {!tiled && cardMode !== true && (
                                 <ColumnVisibilityMenu
-                                    className={cn(
-                                        'max-md:hidden',
-                                        // One height with the board over it.
-                                        board && 'h-9',
-                                    )}
+                                    className="max-md:hidden"
                                     columns={columns}
                                     hidden={hidden}
                                     onToggle={toggleColumn}
                                 />
                             )}
                         </div>
+                        {filters && cardMode !== true && (
+                            <div
+                                ref={setUnderFilters}
+                                data-slot="data-table-under-filters"
+                                className="w-full empty:hidden max-md:hidden"
+                            />
+                        )}
                     </>
                 )}
             </div>

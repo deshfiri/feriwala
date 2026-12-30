@@ -167,7 +167,6 @@ export default function Receipts({
                         activeFilters={
                             [filters.from, filters.to].filter(Boolean).length
                         }
-                        inlineFilters
                         filters={
                             <>
                                 <DocumentDateRange

@@ -19,7 +19,7 @@ import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import WaitingRefundsNotice from '@/components/refunds/waiting-refunds-notice';
 import SectionCard from '@/components/section-card';
-import SectionTabs from '@/components/section-tabs';
+import SectionTabs, { SectionTabPanel } from '@/components/section-tabs';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import {
@@ -152,12 +152,7 @@ export default function AdminCase(props: AdminCaseProps) {
                     onChange={setTab}
                 />
 
-                <div
-                    role="tabpanel"
-                    id={`panel-${tab}`}
-                    aria-labelledby={`tab-${tab}`}
-                    className="space-y-4"
-                >
+                <SectionTabPanel tab={tab} active={tab} className="space-y-4">
                     {tab === 'overview' && (
                         <SectionCard title={t('cases.sections.overview')}>
                             <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
@@ -409,7 +404,7 @@ export default function AdminCase(props: AdminCaseProps) {
                             />
                         </SectionCard>
                     )}
-                </div>
+                </SectionTabPanel>
             </PageContainer>
 
             {acting && (

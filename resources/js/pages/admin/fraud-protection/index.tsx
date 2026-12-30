@@ -76,11 +76,13 @@ export default function FraudProtection(props: FraudProtectionProps) {
                     }
                 />
 
-                {!enabled && (tab === 'orders' || tab === 'rules') && (
-                    <Notice tone="info">{t('fraud.status.off_hint')}</Notice>
-                )}
-
                 <SectionTabPanel tab={tab} active={tab}>
+                    {!enabled && (tab === 'orders' || tab === 'rules') && (
+                        <Notice tone="info">
+                            {t('fraud.status.off_hint')}
+                        </Notice>
+                    )}
+
                     {props.orders && (
                         <OrdersToCheck
                             orders={props.orders}

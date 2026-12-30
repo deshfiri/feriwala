@@ -15,6 +15,12 @@ export function useLitChoice(
         over: string;
     } | null>(null);
 
+    // The page has moved on: what was pressed is done with, or coming back to
+    // the first choice (the browser's Back) would light it again.
+    if (pressed && pressed.over !== active) {
+        setPressed(null);
+    }
+
     useEffect(() => {
         if (!pressed) {
             return;
@@ -35,6 +41,8 @@ export function useLitChoice(
 
     return [
         pressed?.over === active ? pressed.choice : active,
-        (choice) => setPressed({ choice, over: active }),
+        // Pressing the one already open waits for nothing.
+        (choice) =>
+            setPressed(choice === active ? null : { choice, over: active }),
     ];
 }

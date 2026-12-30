@@ -628,7 +628,7 @@ export function ProductTile({
                 <ProductPhoto
                     url={product.image?.url}
                     label={t('catalog.browse.no_image')}
-                    className="transition-transform duration-300 group-hover/card:scale-[1.03]"
+                    className="transition-transform duration-[240ms] group-hover/card:scale-[1.03]"
                 />
                 {/* What it is for at the top, whether it is in stock at the
                     foot, so the photo's middle is never covered. */}

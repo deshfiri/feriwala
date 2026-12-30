@@ -18,6 +18,7 @@ import Textarea from '@/components/forms/textarea';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
+import SectionTabs, { SectionTabPanel } from '@/components/section-tabs';
 import ToggleSwitch from '@/components/toggle-switch';
 import { Button } from '@/components/ui/button';
 import {
@@ -33,10 +34,8 @@ import {
     useContentUploads,
     type Entry,
 } from '@/hooks/use-content-uploads';
-import { arriving } from '@/hooks/use-page-arrival';
 import { useTranslation } from '@/hooks/use-translation';
 import { formatBytes, libraryChanged, namesFor } from '@/lib/content-library';
-import { cn } from '@/lib/utils';
 import { uuid } from '@/lib/uuid';
 import { ProductPhoto } from '@/pages/catalog/products';
 import {
@@ -509,41 +508,29 @@ function Editor({
 
             <SectionCard title={t('content_library.form.content')}>
                 <div className="space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div
-                            role="tablist"
-                            className="bg-muted inline-flex rounded-lg p-1"
-                        >
-                            {(
-                                [
-                                    ['write', PenLine],
-                                    ['preview', Eye],
-                                ] as const
-                            ).map(([key, Icon]) => (
-                                <button
-                                    key={key}
-                                    type="button"
-                                    role="tab"
-                                    aria-selected={tab === key}
-                                    onClick={() => setTab(key)}
-                                    className={cn(
-                                        'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm',
-                                        tab === key
-                                            ? 'bg-background font-medium shadow-sm'
-                                            : 'text-muted-foreground',
-                                    )}
-                                >
-                                    <Icon
-                                        className="size-4"
-                                        aria-hidden="true"
-                                    />
-                                    {t(`content_library.tabs.${key}`)}
-                                </button>
-                            ))}
-                        </div>
+                    <div className="flex items-center gap-x-4 gap-y-2 max-sm:flex-col max-sm:items-stretch sm:shadow-[inset_0_-1px_0_var(--border)]">
+                        <SectionTabs
+                            className="sm:shadow-none"
+                            items={[
+                                {
+                                    key: 'write',
+                                    label: t('content_library.tabs.write'),
+                                    icon: PenLine,
+                                },
+                                {
+                                    key: 'preview',
+                                    label: t('content_library.tabs.preview'),
+                                    icon: Eye,
+                                },
+                            ]}
+                            active={tab}
+                            onChange={(key) =>
+                                setTab(key === 'preview' ? 'preview' : 'write')
+                            }
+                        />
                         {files.length > 0 && (
                             <p
-                                className="text-muted-foreground text-sm tabular-nums"
+                                className="text-muted-foreground min-w-0 text-sm tabular-nums sm:ml-auto sm:truncate"
                                 aria-live="polite"
                             >
                                 {[
@@ -569,7 +556,7 @@ function Editor({
                         )}
                     </div>
 
-                    {tab === 'write' ? (
+                    <SectionTabPanel tab="write" active={tab}>
                         <BlockEditor
                             entries={entries}
                             names={names}
@@ -582,25 +569,25 @@ function Editor({
                             onRetry={(key) => retry([key])}
                             onMove={move}
                         />
-                    ) : (
-                        <div
-                            ref={arriving}
-                            className="space-y-4 rounded-lg border p-4"
-                        >
-                            {products.length > 0 && (
-                                <p className="font-medium">
-                                    {products.map((one) => one.name).join(', ')}
-                                </p>
-                            )}
-                            {preview.length === 0 ? (
-                                <p className="text-muted-foreground text-sm">
-                                    {t('content_library.preview_empty')}
-                                </p>
-                            ) : (
-                                <BlockView blocks={preview} />
-                            )}
-                        </div>
-                    )}
+                    </SectionTabPanel>
+                    <SectionTabPanel
+                        tab="preview"
+                        active={tab}
+                        className="space-y-4 rounded-lg border p-4"
+                    >
+                        {products.length > 0 && (
+                            <p className="font-medium">
+                                {products.map((one) => one.name).join(', ')}
+                            </p>
+                        )}
+                        {preview.length === 0 ? (
+                            <p className="text-muted-foreground text-sm">
+                                {t('content_library.preview_empty')}
+                            </p>
+                        ) : (
+                            <BlockView blocks={preview} />
+                        )}
+                    </SectionTabPanel>
                 </div>
             </SectionCard>
 

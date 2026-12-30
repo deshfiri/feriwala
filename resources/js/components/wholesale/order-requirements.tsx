@@ -151,7 +151,7 @@ function Requirement({
                 >
                     <div
                         className={cn(
-                            'h-full transition-[width] duration-300',
+                            'h-full transition-[width] duration-[240ms]',
                             met ? 'bg-success' : 'bg-brand',
                         )}
                         style={{ width: `${percent}%` }}
