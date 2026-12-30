@@ -1852,12 +1852,14 @@ select.rounded-md:not([data-slot]) {
  * the root's own colour above the page. Under the brand bar that was the
  * page's white, a strip between the bar and the screen's edge (the owner,
  * 2026-12-26: "make it banij that orange colour … doesn't matter how much we
- * stretch"). So the root takes the bar's colour while the page is in its top
- * half, and its own ground again past half way (`data-past-half`, set by the
- * script in app.blade.php), so a bounce at the bottom stays the page's colour.
- * `:root` outranks the colours app.blade.php paints before this sheet loads.
+ * stretch"). So the root takes the bar's colour while the page is pulled
+ * (`data-pulled`, set by the script in app.blade.php), and never at rest: a
+ * browser fills the screen with this colour until it has painted the page, so
+ * coming back to a Banij tab was a full screen of orange (the owner,
+ * 2026-12-30). `:root` outranks the colours app.blade.php paints before this
+ * sheet loads.
  */
-:root:has(.banij-bar):not([data-past-half]) {
+:root[data-pulled]:has(.banij-bar) {
     background-color: var(--brand-base);
 }
 

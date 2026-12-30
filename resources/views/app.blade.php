@@ -115,32 +115,57 @@
         </script>
 
         {{--
-            A bounce past the top of the page shows the root's colour, which is
-            the top bar's while the page is in its top half; past half way it is
-            the page's own, so a bounce at the bottom is not orange
-            (`:root:has(.banij-bar)` in resources/css/app.css).
+            Pulled down past its top, the page shows the root's colour above the
+            top bar, so the root takes the bar's while that is going on
+            (`:root[data-pulled]` in resources/css/app.css), and only then. A
+            browser fills the whole screen with the root's colour when it has
+            nothing painted yet, as on coming back to its tab, and that was a
+            screen full of orange. It is marked before the page reaches its top,
+            and until the bounce has settled; a finger can hold it down.
         --}}
         <script>
             (function() {
                 const root = document.documentElement;
-                let queued = false;
+                const nearTop = () => window.scrollY < 200;
+                let settle = 0;
+                let from = null;
+                let letGo = 0;
+                let last = 0;
 
-                const mark = () => {
-                    queued = false;
-                    const room = root.scrollHeight - window.innerHeight;
+                const pulled = () => {
+                    root.setAttribute('data-pulled', '');
+                    window.clearTimeout(settle);
 
-                    root.toggleAttribute('data-past-half', room > 0 && window.scrollY > room / 2);
-                };
-
-                const queue = () => {
-                    if (!queued) {
-                        queued = true;
-                        requestAnimationFrame(mark);
+                    if (from === null) {
+                        settle = window.setTimeout(() => root.removeAttribute('data-pulled'), 1500);
                     }
                 };
 
-                window.addEventListener('scroll', queue, { passive: true });
-                window.addEventListener('resize', queue, { passive: true });
+                const release = () => {
+                    from = null;
+                    letGo = Date.now();
+
+                    if (root.hasAttribute('data-pulled')) {
+                        pulled();
+                    }
+                };
+
+                const on = (name, act) => window.addEventListener(name, act, { passive: true });
+
+                on('wheel', (event) => event.deltaY < 0 && nearTop() && pulled());
+                on('touchstart', (event) => (from = event.touches[0].clientY));
+                on('touchmove', (event) => event.touches[0].clientY > from && nearTop() && pulled());
+                on('touchend', release);
+                on('touchcancel', release);
+                {{-- A flick runs on to the top by itself after the finger has gone. --}}
+                on('scroll', () => {
+                    const up = window.scrollY < last;
+                    last = window.scrollY;
+
+                    if (up && nearTop() && Date.now() - letGo < 3000) {
+                        pulled();
+                    }
+                });
             })();
         </script>
 

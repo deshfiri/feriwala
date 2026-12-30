@@ -55,17 +55,31 @@ describe('the bounce past the top', function () {
     it('shows the top bar\'s colour, not the page\'s white, above the bar', function () {
         /*
          * The owner, 2026-12-26: pulled down past the top, the strip above the
-         * orange bar was white. The root takes the bar's colour in the page's
-         * top half, outranking the colours painted before the stylesheet, and
-         * the script marks the bottom half so a bounce there stays the page's.
+         * orange bar was white. The root takes the bar's colour while the page
+         * is pulled, outranking the colours painted before the stylesheet.
          */
         $css = File::get(resource_path('css/app.css'));
 
-        expect($css)->toMatch('/:root:has\(\.banij-bar\):not\(\[data-past-half\]\)\s*\{\s*background-color:\s*var\(--brand-base\);/');
+        expect($css)->toMatch('/:root\[data-pulled\]:has\(\.banij-bar\)\s*\{\s*background-color:\s*var\(--brand-base\);/');
 
         $this->get(route('login'))
             ->assertOk()
-            ->assertSee("toggleAttribute('data-past-half'", escape: false);
+            ->assertSee("setAttribute('data-pulled'", escape: false)
+            ->assertSee("removeAttribute('data-pulled')", escape: false);
+    });
+
+    it('never leaves the whole page behind it in the bar\'s colour', function () {
+        /*
+         * The owner, 2026-12-30: coming back to a Banij tab filled the screen
+         * with orange, as a browser paints the root's colour until it has the
+         * page. Only a page being pulled may have it.
+         */
+        $css = File::get(resource_path('css/app.css'));
+
+        preg_match_all('/^(:root[^{]*\.banij-bar[^{]*)\{/m', $css, $rules);
+
+        expect($rules[1])->not->toBeEmpty()
+            ->each->toContain('[data-pulled]');
     });
 });
 
