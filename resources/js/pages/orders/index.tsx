@@ -74,6 +74,8 @@ const SECTION_SOURCES: Record<Section, string[]> = {
 type Props = {
     orders: Paginator<BusinessOrderRow>;
     filters: Filters;
+    /** False for a business that only buys at wholesale: the wholesale list is all it has. */
+    sells_to_customers: boolean;
     /** How many orders each tab would show under the other filters. */
     section_counts: { all: number; store: number; wholesale: number };
     /** One tile per stage, and how many orders each would show. */
@@ -102,6 +104,7 @@ type Props = {
 export default function OrdersIndex({
     orders,
     filters,
+    sells_to_customers,
     section_counts,
     tabs,
     counts,
@@ -460,21 +463,25 @@ export default function OrdersIndex({
                             sectionsLabel={t(
                                 'orders.unified.list_sections.label',
                             )}
-                            sections={SECTIONS.map((section) => {
-                                const key = section ?? 'all';
+                            // One kind of order needs no switch between kinds.
+                            sections={(sells_to_customers ? SECTIONS : []).map(
+                                (section) => {
+                                    const key = section ?? 'all';
 
-                                return {
-                                    key,
-                                    label: t(
-                                        `orders.unified.list_sections.short.${key}`,
-                                    ),
-                                    count: section_counts[key],
-                                    active:
-                                        (filters.section ?? null) === section,
-                                    onSelect: () => openSection(section),
-                                    test: `order-section-${key}`,
-                                };
-                            })}
+                                    return {
+                                        key,
+                                        label: t(
+                                            `orders.unified.list_sections.short.${key}`,
+                                        ),
+                                        count: section_counts[key],
+                                        active:
+                                            (filters.section ?? null) ===
+                                            section,
+                                        onSelect: () => openSection(section),
+                                        test: `order-section-${key}`,
+                                    };
+                                },
+                            )}
                             stages={tabs}
                             counts={counts}
                             active={filters.status ?? 'all'}

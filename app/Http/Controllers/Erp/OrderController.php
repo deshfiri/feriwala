@@ -16,6 +16,7 @@ use App\Domain\Order\Queries\CreatableStorefronts;
 use App\Domain\Order\Queries\OrderTimeline;
 use App\Domain\Order\Queries\PartnerOrderEditor;
 use App\Domain\Order\Queries\PartnerOrderQuickView;
+use App\Domain\Order\Queries\SellsToCustomers;
 use App\Domain\Package\Entitlements;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Risk\Queries\CustomerSuccessRates;
@@ -58,7 +59,7 @@ class OrderController extends Controller
      * address — /orders/storefront and /orders/wholesale — and the older
      * ?section= address moves there.
      */
-    public function index(Request $request, CustomerSuccessRates $successRates, RiskSettings $risk, Entitlements $entitlements): Response|RedirectResponse
+    public function index(Request $request, CustomerSuccessRates $successRates, RiskSettings $risk, Entitlements $entitlements, SellsToCustomers $sellsToCustomers): Response|RedirectResponse
     {
         if ($request->route('section') === null && is_string($section = $request->query('section'))) {
             $route = ['store' => 'orders.storefront', 'wholesale' => 'orders.wholesale'][$section] ?? 'orders.index';
@@ -68,6 +69,12 @@ class OrderController extends Controller
 
         $account = $this->readerAccount($request);
         $filters = $this->filters($request);
+        $sells = $sellsToCustomers->allows($account);
+
+        // A business that only buys at wholesale has the one list, under its own name.
+        if (! $sells && $filters['section'] !== 'wholesale') {
+            return redirect()->route('orders.wholesale', $request->except(['section', 'source', 'store']));
+        }
 
         // A source from the other list is not this list's.
         if ($filters['section'] !== null && $filters['source'] !== null && ! in_array($filters['source'], BusinessOrderIndex::SECTIONS[$filters['section']], true)) {
@@ -92,6 +99,7 @@ class OrderController extends Controller
         return Inertia::render('orders/index', [
             'orders' => $orders,
             'filters' => $filters,
+            'sells_to_customers' => $sells,
             // All orders and each list, with how many each would show under the other filters.
             'section_counts' => $this->orders->sectionCounts($account, $filters),
             // One tile per stage (D50), as Banij staff's list has, with how many each would show.

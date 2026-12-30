@@ -36,6 +36,7 @@ use App\Domain\Order\Queries\OrderCustomerDetails;
 use App\Domain\Order\Queries\OrderLineReservation;
 use App\Domain\Order\Queries\PartnerOrderEditor;
 use App\Domain\Order\Queries\ReturnEligibility;
+use App\Domain\Order\Queries\SellsToCustomers;
 use App\Domain\Order\Queries\StorefrontProductOptions;
 use App\Domain\Order\Queries\StorefrontProfitSummary;
 use App\Domain\Order\Queries\StoreOrderIndex;
@@ -93,6 +94,7 @@ class StoreOrderController extends Controller
         protected ConfirmCodOrder $codConfirmation,
         protected SendCodConfirmationCode $codes,
         protected CreatableStorefronts $creatable,
+        protected SellsToCustomers $sellsToCustomers,
         protected DeliveryLocationSnapshot $places,
         protected AddressDirectory $directory,
     ) {}
@@ -208,8 +210,10 @@ class StoreOrderController extends Controller
                 'request_case' => $this->mayRequestCase($request, $record),
                 'report_damage' => $this->mayReportDamage($request, $record),
                 'confirm_with_code' => $record->status === OrderStatus::CustomerVerificationPending && $this->mayManageOrderStore($request, $record),
-                // Start a new order from this one's customer and products.
-                'repeat' => $record->source === OrderSource::Website && $this->mayManageOrderStore($request, $record),
+                // Start a new order from this one's customer and products, while the business still sells.
+                'repeat' => $record->source === OrderSource::Website
+                    && $this->mayManageOrderStore($request, $record)
+                    && $this->sellsToCustomers->allows($record->businessAccount),
             ],
         ]);
     }
