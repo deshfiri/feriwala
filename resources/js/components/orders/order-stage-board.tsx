@@ -29,6 +29,7 @@ export default function OrderStageBoard({
     active,
     onOpen,
 }: {
+    /** Empty when there is one kind of order only: no switch is drawn. */
     sections: BoardItem[];
     sectionsLabel: string;
     stages: OrderStageTab[];
@@ -78,7 +79,9 @@ export default function OrderStageBoard({
 
     return (
         <ListBoard>
-            <BoardSections label={sectionsLabel} items={sections} />
+            {sections.length > 0 && (
+                <BoardSections label={sectionsLabel} items={sections} />
+            )}
 
             <div className="flex flex-col gap-1 px-4 py-3 @min-[62rem]:grid @min-[62rem]:grid-cols-[repeat(8,minmax(0,auto))] @min-[62rem]:gap-1 @min-[76rem]:gap-1.5">
                 <div
