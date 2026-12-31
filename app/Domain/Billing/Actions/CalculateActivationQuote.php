@@ -6,6 +6,7 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Data\ActivationQuote;
 use App\Domain\Billing\Data\QuoteLine;
 use App\Domain\Billing\Enums\AllocationType;
+use App\Domain\Billing\Enums\CouponPurchase;
 use App\Domain\Billing\FeeRuleResolver;
 use App\Domain\Package\Models\Package;
 use App\Domain\Settings\SettingsRepository;
@@ -47,6 +48,10 @@ class CalculateActivationQuote
         protected TaxEngine $tax,
     ) {}
 
+    /**
+     * @param  bool  $withOffer  false for what it would cost without the package's
+     *                           offer (D156), to show beside what it does cost
+     */
     public function handle(
         Package $package,
         ?Money $walletDeposit = null,
@@ -54,6 +59,7 @@ class CalculateActivationQuote
         ?string $discountDescription = null,
         ?BusinessAccount $account = null,
         ?CarbonImmutable $at = null,
+        bool $withOffer = true,
     ): ActivationQuote {
         $currency = $package->fee->currency;
         $at ??= CarbonImmutable::now();
@@ -73,11 +79,15 @@ class CalculateActivationQuote
             $lines[] = new QuoteLine(AllocationType::RegistrationFee, $registrationFee);
         }
 
+        $price = $package->price(CouponPurchase::Activation, $at);
+        $onOffer = $withOffer && $price->isOnOffer();
+
         if ($package->fee->isPositive()) {
             $lines[] = new QuoteLine(
                 AllocationType::PackageFee,
-                $package->fee,
+                $onOffer ? $price->payable : $price->regular,
                 $package->name.' package',
+                regular: $onOffer ? $price->regular : null,
             );
         }
 

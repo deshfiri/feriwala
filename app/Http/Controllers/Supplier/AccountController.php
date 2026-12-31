@@ -39,7 +39,8 @@ class AccountController extends Controller
 
         $notifications = $supplier->notifications()->latest()->limit(50)->get()->map(fn ($notification) => [
             'id' => $notification->id,
-            'title' => SupplierLifecycleNotification::line((string) ($notification->data['event'] ?? 'unknown'), 'title'),
+            // One staff wrote is titled in the language they wrote it in (D157).
+            'title' => SupplierLifecycleNotification::line((string) ($notification->data['event'] ?? 'unknown'), 'title', $notification->data['locale'] ?? null),
             'description' => RestrictionNotice::isRestrictionEvent((string) ($notification->data['event'] ?? ''))
                 ? (string) RestrictionNotice::description((array) $notification->data)
                 : trim(

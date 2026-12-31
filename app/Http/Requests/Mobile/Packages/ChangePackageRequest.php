@@ -4,6 +4,7 @@ namespace App\Http\Requests\Mobile\Packages;
 
 use App\Integrations\Payment\PaymentGatewayManager;
 use App\Support\Money\Currency;
+use App\Support\Money\Rules\DecimalAmountRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -31,6 +32,8 @@ class ChangePackageRequest extends FormRequest
             'coupon' => ['nullable', 'string', 'max:40'],
             /** True once the partner removed the coupon that applied itself. */
             'skip_automatic' => ['nullable', 'boolean'],
+            /** The total the app was showing, as `quote.total.amount`. Sent, the payment is refused when it is now higher, and never charged from this. @example 25000.00 */
+            'shown_total' => ['nullable', new DecimalAmountRule],
         ];
     }
 }

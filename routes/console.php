@@ -36,6 +36,7 @@ use App\Domain\Order\Actions\ReleaseDueStorefrontProfits;
 use App\Domain\Order\Actions\RemindShoppersByThemselves;
 use App\Domain\Order\Actions\RetryCodConfirmationCodes;
 use App\Domain\Order\Actions\SettleExchangeShare;
+use App\Domain\Package\Actions\ManagePackageOffer;
 use App\Domain\Package\Actions\SweepSubscriptionLifecycle;
 use App\Domain\Referral\Actions\ReleaseDueReferralCommissions;
 use App\Domain\Restriction\Actions\ExpireFeatureRestrictions;
@@ -696,6 +697,18 @@ Schedule::call(fn () => app(AnnouncePromotionWindows::class)->handle())
     ->onOneServer()
     ->withoutOverlapping()
     ->description('Announce storefront promotions that have opened or closed (C4)');
+
+/*
+ * Package offers starting and ending by themselves (D156). The price follows
+ * the clock on its own; this only writes each change down once, for the audit
+ * log, so a late or missed run never charges anybody the wrong price.
+ */
+Schedule::call(fn () => app(ManagePackageOffer::class)->recordClockChanges())
+    ->name('package-offer-changes')
+    ->everyMinute()
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Record package offers that started or ended by themselves (D156)');
 
 /*
  * The referral commission outbox (D24, P7-43). Pays commissions whose holding

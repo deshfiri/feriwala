@@ -10,6 +10,7 @@ use App\Domain\Notification\Enums\AnnouncementPanel;
 use App\Domain\Notification\Enums\AnnouncementStatus;
 use App\Domain\Notification\Models\Announcement;
 use App\Models\User;
+use App\Support\Localization\Locale;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -26,7 +27,7 @@ class SaveAnnouncement
     ) {}
 
     /**
-     * @param  array{kind: AnnouncementKind, channels: list<string>, audience: AnnouncementAudience, account_ids: list<int>, email_subject: ?string, email_body: ?string, sms_body: ?string, scheduled_at: ?CarbonImmutable}  $input
+     * @param  array{kind: AnnouncementKind, locale: Locale, channels: list<string>, audience: AnnouncementAudience, account_ids: list<int>, email_subject: ?string, email_body: ?string, sms_body: ?string, scheduled_at: ?CarbonImmutable}  $input
      */
     public function handle(User $actor, AnnouncementPanel $panel, array $input, ?Announcement $announcement = null): Announcement
     {
@@ -39,10 +40,11 @@ class SaveAnnouncement
                 }
             }
 
-            $before = $announcement?->only(['kind', 'channels', 'audience', 'email_subject', 'status', 'scheduled_at']);
+            $before = $announcement?->only(['kind', 'locale', 'channels', 'audience', 'email_subject', 'status', 'scheduled_at']);
 
             $values = [
                 'kind' => $input['kind'],
+                'locale' => $input['locale'],
                 'channels' => array_values(array_intersect(Announcement::CHANNELS, $input['channels'])),
                 'audience' => $input['audience'],
                 'account_ids' => $input['audience'] === AnnouncementAudience::Selected ? $input['account_ids'] : null,
@@ -69,6 +71,7 @@ class SaveAnnouncement
                 after: [
                     'panel' => $panel->value,
                     'kind' => $announcement->kind->value,
+                    'locale' => $announcement->locale->value,
                     'status' => $announcement->status->value,
                     'scheduled_at' => $announcement->scheduled_at?->toIso8601String(),
                     'subject' => $announcement->email_subject,

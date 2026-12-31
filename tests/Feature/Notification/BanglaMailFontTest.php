@@ -7,9 +7,9 @@ use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Notifications\Messages\MailMessage;
 
 /*
- * A Bangla email is set in Li Ador Noirrit, the Bangla face of the Banij
- * software, with fallbacks for the mail apps that load no web font. English
- * emails keep the faces they had.
+ * Every email is set in the two faces of the Banij software: Bangla in Li Ador
+ * Noirrit and English in Poppins, whatever the email's language (D157), with
+ * fallbacks for the mail apps that load no web font.
  */
 
 function banglaMailFontBanijEmail(string $locale): string
@@ -44,17 +44,17 @@ test('a Bangla email from Banij is set in Li Ador Noirrit, loaded where the mail
         ->toContain(route('email-fonts.show', 'bold'))
         ->toContain('unicode-range: '.MailFonts::BANGLA_RANGE)
         // Outlook on Windows gets faces it has.
-        ->toContain('<!--[if mso]><style>body, table, td, th, p, a, span, h1, h2, h3, li { font-family: '.MailFonts::OUTLOOK_BANGLA.' !important; }');
+        ->toContain('<!--[if mso]><style>'.MailFonts::ELEMENTS.' { font-family: '.MailFonts::OUTLOOK_BANGLA.' !important; }');
 });
 
-test('an English email from Banij is set in Poppins, and loads no Bangla face (2026-12-26)', function () {
+test('an English email from Banij is set in Poppins, with Li Ador Noirrit for any Bangla in it (D157)', function () {
     $html = banglaMailFontBanijEmail('en');
 
     expect($html)->toContain('font-family: '.MailFonts::ENGLISH)
-        ->and(MailFonts::ENGLISH)->toStartWith("'Poppins', -apple-system")
+        ->and(MailFonts::ENGLISH)->toStartWith("'Poppins', 'Li Ador Noirrit', -apple-system")
         ->and($html)->toContain("@font-face { font-family: 'Poppins'; src: url('".route('email-fonts.poppins', 'regular')."')")
-        ->not->toContain('Li Ador Noirrit')
-        ->not->toContain('[if mso]');
+        ->toContain("@font-face { font-family: 'Li Ador Noirrit'; src: url('".route('email-fonts.show', 'regular')."')")
+        ->toContain('<!--[if mso]><style>'.MailFonts::ELEMENTS.' { font-family: '.MailFonts::OUTLOOK_ENGLISH.' !important; }');
 });
 
 test('Poppins is sent as a font any mail app may load, without a session', function () {
@@ -68,7 +68,7 @@ test('Poppins is sent as a font any mail app may load, without a session', funct
     $this->get('/email-fonts/poppins/heavy')->assertNotFound();
 });
 
-test('a partner shop\'s Bangla email is set in Li Ador Noirrit too, and its English one is not', function () {
+test('a partner shop\'s emails are set in the same two faces, the code to type in included', function () {
     $bangla = banglaMailFontShopEmail(Locale::Bangla);
     $english = banglaMailFontShopEmail(Locale::English);
 
@@ -76,8 +76,19 @@ test('a partner shop\'s Bangla email is set in Li Ador Noirrit too, and its Engl
         ->toContain(e(MailFonts::BANGLA))
         ->toContain(route('email-fonts.show', 'regular'))
         ->and($english)->toContain(e(MailFonts::ENGLISH))
-        ->not->toContain('Li Ador Noirrit');
+        ->toContain(route('email-fonts.show', 'regular'))
+        ->and($bangla.$english)->not->toContain('monospace');
 });
+
+test('nothing inside an email can bring a face of its own', function (string $locale, string $stack) {
+    $forced = '@media screen {'."\n".MailFonts::ELEMENTS.' { font-family: '.$stack.' !important; }';
+
+    expect(banglaMailFontBanijEmail($locale))->toContain($forced)
+        ->and(banglaMailFontShopEmail(Locale::from($locale)))->toContain($forced);
+})->with([
+    'Bangla' => ['bn', MailFonts::BANGLA],
+    'English' => ['en', MailFonts::ENGLISH],
+]);
 
 test('the email font is sent as a font any mail app may load, without a session', function () {
     $response = $this->get(route('email-fonts.show', 'regular'))

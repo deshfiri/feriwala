@@ -21,6 +21,45 @@ export type PackageBlockers = {
     subscriptions?: string[];
 };
 
+/** What comes off a package in one kind of purchase (D156), as typed and in words. */
+export type PackageDiscountRow = {
+    type: 'percentage' | 'fixed';
+    value: string;
+    /** "50% off", "৳5,000.00 off". */
+    label: string;
+    /** What a new partner pays with it; null for an upgrade, which depends on the package held. */
+    price: Money | null;
+    percent_off: number | null;
+};
+
+/** A package's offer, for staff (D156). Null on a package that never had one. */
+export type PackageOfferRow = {
+    status: 'scheduled' | 'active' | 'expired' | 'disabled';
+    status_label: string;
+    status_tone: StatusTone;
+    /** Running, or set to start. */
+    is_live: boolean;
+    /** Null when it is not for new registrations, or not for upgrades. */
+    registration: PackageDiscountRow | null;
+    upgrade: PackageDiscountRow | null;
+    /** As the date box holds them, in Banij's timezone. */
+    starts_at: string | null;
+    ends_at: string | null;
+    starts_label: string | null;
+    ends_label: string | null;
+    /** The offer as it is stored, sent back so a stale form cannot undo a newer change. */
+    version: string;
+};
+
+/** A package's offer price in force, for partners (D156). */
+export type PackageOffer = {
+    price: Money;
+    percent_off: number;
+    ends_at: string | null;
+    /** Its last day, a date with no time. */
+    ends_label: string | null;
+};
+
 /** One package in the admin catalogue (§8.1). */
 export type PackageRow = {
     /** The slug. §34.2 keeps database ids out of the client. */
@@ -38,8 +77,9 @@ export type PackageRow = {
     builds_on: string | null;
     builds_on_name: string | null;
 
-    /** Formatted server-side, for display, and the form's own default value. */
+    /** The regular price. Formatted server-side, and the form's own default value. */
     fee: Money;
+    offer: PackageOfferRow | null;
     registration_fee: Money | null;
     renewal_fee: Money | null;
     /** The least it may be sold for; no coupon goes below it (D124). */

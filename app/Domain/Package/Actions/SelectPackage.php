@@ -8,6 +8,8 @@ use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Enums\OnboardingStep;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Account\OnboardingState;
+use App\Domain\Billing\Actions\PreparePackageCheckout;
+use App\Domain\Billing\Enums\CouponPurchase;
 use App\Domain\Package\Data\SubscriptionTerms;
 use App\Domain\Package\Enums\SubscriptionSource;
 use App\Domain\Package\Enums\UserPackageStatus;
@@ -64,6 +66,8 @@ class SelectPackage
                 ->lockForUpdate()
                 ->update(['status' => UserPackageStatus::Superseded]);
 
+            $soldAt = $package->price(CouponPurchase::Activation)->payable;
+
             $subscription = UserPackage::create([
                 'business_account_id' => $account->id,
                 'package_id' => $package->id,
@@ -71,10 +75,11 @@ class SelectPackage
                 'source' => SubscriptionSource::Purchase,
                 'currency_code' => $package->fee->currency->value,
 
-                // The price at the moment of choosing. An administrator editing
-                // the package afterwards must not silently change what this
-                // applicant was quoted.
-                'paid_fee' => $package->fee,
+                // The price at the moment of choosing, its offer included
+                // (D156). The checkout asks for the price on the day it is
+                // paid, and writes that here before it does
+                // ({@see PreparePackageCheckout}).
+                'paid_fee' => $soldAt,
 
                 /*
                  * And everything else the package says, for the same reason
@@ -82,7 +87,7 @@ class SelectPackage
                  * an administrator lowering a staff limit changes what future
                  * buyers get — not what this account already agreed to.
                  */
-                'terms' => SubscriptionTerms::capture($package->load(['features', 'charges']))->toArray(),
+                'terms' => SubscriptionTerms::capture($package->load(['features', 'charges']), $soldAt)->toArray(),
                 'terms_captured_at' => now(),
             ]);
 

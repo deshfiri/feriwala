@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\CouponReportController;
 use App\Http\Controllers\Admin\IdentityAccessController;
 use App\Http\Controllers\Admin\PackageAssignmentController;
 use App\Http\Controllers\Admin\PackageController;
+use App\Http\Controllers\Admin\PackageDiscountController;
 use App\Http\Controllers\Admin\PackageRemovalController;
 use App\Http\Controllers\Admin\WholesaleProfitRuleController;
 use Illuminate\Support\Facades\Route;
@@ -67,6 +68,11 @@ Route::get('coupons/reports/export', [CouponReportController::class, 'export'])-
 Route::put('coupons/profit-rules/general', [WholesaleProfitRuleController::class, 'general'])->name('coupons.profit-rules.general');
 Route::post('coupons/profit-rules', [WholesaleProfitRuleController::class, 'store'])->name('coupons.profit-rules.store');
 Route::delete('coupons/profit-rules/{rule:public_id}', [WholesaleProfitRuleController::class, 'destroy'])->name('coupons.profit-rules.destroy');
+// Discounts on packages (D156), a tab of the same page: before {coupon} for the same reason.
+Route::get('coupons/discounts', [PackageDiscountController::class, 'index'])->name('coupons.discounts.index');
+Route::post('coupons/discounts', [PackageDiscountController::class, 'store'])->name('coupons.discounts.store');
+Route::post('coupons/discounts/preview', [PackageDiscountController::class, 'preview'])->name('coupons.discounts.preview');
+Route::delete('coupons/discounts/{package}', [PackageDiscountController::class, 'end'])->name('coupons.discounts.end');
 Route::post('coupons', [CouponController::class, 'store'])->name('coupons.store');
 Route::get('coupons/{coupon:public_id}', [CouponController::class, 'show'])->name('coupons.show');
 Route::put('coupons/{coupon:public_id}', [CouponController::class, 'update'])->name('coupons.update');

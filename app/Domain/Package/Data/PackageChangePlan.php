@@ -40,6 +40,9 @@ readonly class PackageChangePlan
 
         /** The terms the new subscription would be taken on. */
         public SubscriptionTerms $terms,
+
+        /** An upgrade's: what is left after the credit, with and without the offer (D156). */
+        public ?PackagePrice $price = null,
     ) {}
 
     public function isUpgrade(): bool
@@ -48,7 +51,7 @@ readonly class PackageChangePlan
     }
 
     /**
-     * What is payable now, after the credit and never below zero.
+     * What is payable now, after the credit and any offer, and never below zero.
      *
      * A credit larger than the fee does not become a payout. Refunds are their
      * own workflow with their own approval (§27), and turning a package change
@@ -57,6 +60,10 @@ readonly class PackageChangePlan
      */
     public function payable(): Money
     {
+        if ($this->price !== null) {
+            return $this->price->payable;
+        }
+
         $net = $this->grossFee->minus($this->credit);
 
         return $net->isNegative()
@@ -84,6 +91,9 @@ readonly class PackageChangePlan
             'expires_at' => $this->expiresAt?->toIso8601String(),
             'credit' => $this->credit->jsonSerialize(),
             'gross_fee' => $this->grossFee->jsonSerialize(),
+            // The offer, and what would be payable without it; both null when none applies.
+            'offer' => $this->price?->offer(),
+            'regular_payable' => $this->price?->isOnOffer() === true ? $this->price->regular->jsonSerialize() : null,
             'additional_deposit' => $this->additionalDeposit->jsonSerialize(),
             'payable' => $this->payable()->jsonSerialize(),
             'is_allowed' => $this->isAllowed(),

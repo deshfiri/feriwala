@@ -42,6 +42,8 @@ Staff may restrict single features of a business or vendor without suspending it
 
 Vendors have the same support ticket endpoints as partners, under `/supplier/support/tickets` (list, `create` form, open, show, `replies`, `close`, `reopen`, `rating`, `attachments/{id}`), open to any signed-in vendor, approved or not. A vendor's own messages have `from: vendor`; a ticket may point at a catalogue product only (`related_kind=product`, `related_id` its BPC). Notifications about a ticket carry `ticket` (its id).
 
+A message in a ticket, a partner's or a vendor's, carries `edited_at`: when the Banij agent who wrote it last changed its words, or `null` (D157). Show "Edited" beside its time. The app cannot edit a message.
+
 ## Vendor orders that end (D131)
 
 When Banij no longer needs the goods, it cancels the vendor's order. `GET /supplier/fulfilment/{id}` tells that apart from an order the vendor turned down itself: both have `status: cancelled` with the reason in `cancelled_reason`, and `was_declined` is `true` only when the vendor turned it down. Show "Declined" or "Cancelled" by it. A step sent after Banij cancelled the order is refused with a message to show as it is; load the order again then.
@@ -72,6 +74,17 @@ Confirming or placing an order whose delivery has no price answers `422` with `e
 ## Exchanging an order the partner took (D144)
 
 An order a partner took by hand can be exchanged for any product they may sell, not only what their storefront publishes. `replacements` in `GET /cases/request/{order}` then holds the first 100, the storefront's own first. For the rest, search with `GET /cases/request/{order}/products?search=…`: up to 40 products as `{ sku, label, price, image, stock }`. It works for a storefront's own orders too, with what that storefront publishes.
+
+## Package offers
+
+A package may be sold at an offer price for a while (D156). Every total the API returns has it in already; the app only shows it, and works out no price or percentage itself.
+
+An offer may be for new registrations, for upgrades, or both, with a different discount for each; each address below only carries the one that applies to it.
+
+- `GET /packages` (new registrations): `fee` is the regular price. `offer` is `null`, or `{ price, percent_off, ends_at, ends_label }` while an offer runs: show `price`, with `fee` struck through and "`percent_off`% OFF". `ends_at` is `null` when it has no end date; `ends_label` is its last day, ready to show beside the discount.
+- `GET /subscription/change` (upgrades): each option carries the same `offer`, worked out on what is left to pay after the credit for the current package. `payable` is what the upgrade costs and `regular_payable` what it would cost without the offer (`null` when there is none): show `payable`, with `regular_payable` struck through. An offer or a coupon never brings an upgrade to 0.
+- **Quotes:** a line sold on offer carries `regular` and `percent_off`. Both are `null` on every other line. In an upgrade's quote the offer is a `discount` line of its own, after the credit.
+- **Paying** (`POST /checkout`, `POST /subscription/change`): send `shown_total`, the total on the screen, as `quote.total.amount`. If the offer or a coupon has ended meanwhile, the answer is `422` and nothing is taken: load the quote again and show the new total. Without `shown_total` today's price is charged.
 
 ## Errors
 

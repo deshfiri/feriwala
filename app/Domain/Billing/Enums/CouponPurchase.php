@@ -7,7 +7,8 @@ namespace App\Domain\Billing\Enums;
  *
  * Banij sells a package four ways: the first one, at onboarding; moving up to
  * a bigger one; renewing the term; and renewing after the term ran out, which
- * is the partner coming back. A coupon names the ones it is for.
+ * is the partner coming back. A coupon names the ones it is for, and a
+ * package's offer covers the first two (D156).
  */
 enum CouponPurchase: string
 {

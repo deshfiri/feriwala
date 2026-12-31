@@ -7,6 +7,7 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Catalog\Policies\CatalogPolicy;
 use App\Domain\Supplier\Models\Supplier;
 use App\Domain\SupportTicket\Models\SupportTicket;
+use App\Domain\SupportTicket\Models\SupportTicketMessage;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -79,6 +80,18 @@ class SupportTicketAccess
     public function staffMayReply(User $user, SupportTicket $ticket): bool
     {
         return $this->staffSees($user, $ticket) && $user->can('support.create');
+    }
+
+    /**
+     * An agent changes only what they wrote themselves, a supervisor included,
+     * and only while they may still answer on the ticket (D157).
+     */
+    public function staffMayEditMessage(User $user, SupportTicket $ticket, SupportTicketMessage $message): bool
+    {
+        return $message->support_ticket_id === $ticket->id
+            && $message->author_type === SupportTicketMessage::BY_STAFF
+            && $message->author_id === $user->id
+            && $this->staffMayReply($user, $ticket);
     }
 
     public function staffMayEdit(User $user, SupportTicket $ticket): bool

@@ -10,6 +10,7 @@ import PackageController from '@/actions/App/Http/Controllers/Admin/PackageContr
 import ConfirmButton from '@/components/confirm/confirm-button';
 import { useCouponDrawer } from '@/components/coupons/coupon-form-sidebar';
 import MoneyAmount from '@/components/money-amount';
+import { OfferBadge, RegularPrice } from '@/components/packages/package-offer';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import EmptyState from '@/components/states/empty-state';
@@ -182,7 +183,7 @@ function PackageCard({
 
     return (
         <li className="flex flex-col gap-3 p-4 lg:flex-row lg:items-start lg:justify-between">
-            <div className="min-w-0 space-y-1">
+            <div className="min-w-0 space-y-1 lg:min-w-80 lg:flex-1">
                 <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
                     <span>
                         {row.name}
@@ -208,7 +209,12 @@ function PackageCard({
                     <span>
                         {t('package.meta.fee')}:{' '}
                         {/* Rendered, never computed, in the browser (§36.1). */}
-                        <MoneyAmount amount={row.fee} direction="credit" />
+                        {row.offer?.status === 'active' &&
+                        row.offer.registration ? (
+                            <RegularPrice amount={row.fee} />
+                        ) : (
+                            <MoneyAmount amount={row.fee} direction="credit" />
+                        )}
                     </span>
                     <span>
                         {row.validity_days
@@ -224,6 +230,58 @@ function PackageCard({
                     </span>
                 </p>
 
+                {row.offer && (
+                    <p
+                        className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs"
+                        data-test={`offer-${row.id}`}
+                    >
+                        {row.offer.registration?.price && (
+                            <span>
+                                {t('package.offer.price')}:{' '}
+                                <MoneyAmount
+                                    amount={row.offer.registration.price}
+                                    direction={
+                                        row.offer.is_live ? 'credit' : 'neutral'
+                                    }
+                                />
+                            </span>
+                        )}
+                        {row.offer.is_live && row.offer.registration && (
+                            <OfferBadge
+                                percent={
+                                    row.offer.registration.percent_off ?? 0
+                                }
+                            />
+                        )}
+                        {row.offer.upgrade && (
+                            <span>
+                                {t('package.offer.for.upgrade')}:{' '}
+                                {row.offer.upgrade.label}
+                            </span>
+                        )}
+                        <StatusPill
+                            tone={row.offer.status_tone}
+                            label={t('package.offer.status', {
+                                status: row.offer.status_label,
+                            })}
+                        />
+                        {row.offer.status === 'scheduled' && (
+                            <span>
+                                {t('package.offer.from', {
+                                    date: row.offer.starts_label ?? '',
+                                })}
+                            </span>
+                        )}
+                        {row.offer.is_live && row.offer.ends_label && (
+                            <span>
+                                {t('package.offer.ends', {
+                                    date: row.offer.ends_label,
+                                })}
+                            </span>
+                        )}
+                    </p>
+                )}
+
                 {blockers.length > 0 && (
                     <div className="text-muted-foreground space-y-0.5 text-xs">
                         <p className="font-medium">
@@ -237,7 +295,7 @@ function PackageCard({
                 )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5 lg:justify-end">
                 <StatusPill
                     tone={
                         row.is_archived

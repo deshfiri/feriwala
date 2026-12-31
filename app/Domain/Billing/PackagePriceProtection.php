@@ -3,6 +3,7 @@
 namespace App\Domain\Billing;
 
 use App\Domain\Billing\Data\PackagePurchase;
+use App\Domain\Billing\Enums\CouponPurchase;
 use App\Domain\Billing\Enums\CouponScope;
 use App\Domain\Package\Models\Package;
 use App\Support\Money\Money;
@@ -80,8 +81,8 @@ class PackagePriceProtection
 
     /**
      * Whether a package can take a coupon at all, read for the staff screen:
-     * `missing` without a minimum price, `below` when its own fee is already
-     * under it, null when it is fine.
+     * `missing` without a minimum price, `below` when its own fee
+     * or running offer price (D156) is under it, null when it is fine.
      */
     public function problem(Package $package): ?string
     {
@@ -92,6 +93,11 @@ class PackagePriceProtection
         $lowest = $package->renewal_fee !== null && $package->renewal_fee->lessThan($package->fee)
             ? $package->renewal_fee
             : $package->fee;
+
+        foreach (CouponPurchase::cases() as $purchase) {
+            $today = $package->price($purchase)->payable;
+            $lowest = $today->lessThan($lowest) ? $today : $lowest;
+        }
 
         return $lowest->lessThan($package->minimum_price) ? 'below' : null;
     }

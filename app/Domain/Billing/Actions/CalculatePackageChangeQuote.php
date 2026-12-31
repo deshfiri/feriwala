@@ -7,6 +7,7 @@ use App\Domain\Billing\Data\ActivationQuote;
 use App\Domain\Billing\Data\QuoteLine;
 use App\Domain\Billing\Enums\AllocationType;
 use App\Domain\Package\Data\PackageChangePlan;
+use App\Domain\Package\Data\PackagePrice;
 use App\Domain\Tax\Data\TaxBreakdown;
 use App\Domain\Tax\TaxEngine;
 use App\Support\Money\Money;
@@ -66,6 +67,15 @@ class CalculatePackageChangeQuote
             );
         }
 
+        if ($plan->price?->isOnOffer() === true) {
+            $percent = PackagePrice::percentOff($plan->price->regular, $plan->price->payable);
+            $lines[] = new QuoteLine(
+                AllocationType::Discount,
+                $plan->price->regular->minus($plan->price->payable),
+                $percent < 1 ? __('package.offer.title') : __('package.change.offer', ['percent' => $percent]),
+            );
+        }
+
         $taxable = $plan->payable();
 
         if ($discount !== null && $discount->isPositive() && $taxable->isPositive()) {
@@ -74,7 +84,7 @@ class CalculatePackageChangeQuote
             $taxable = $taxable->minus($applied);
         }
 
-        // Tax on what is actually being charged for the package, after credit and coupon.
+        // Tax on what is actually being charged for the package, after credit, offer and coupon.
         $charge = $this->tax->charge(
             amount: $taxable,
             feeType: $plan->isUpgrade() ? AllocationType::PackageFee : AllocationType::RenewalFee,
