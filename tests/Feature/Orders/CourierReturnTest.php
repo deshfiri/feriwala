@@ -4,6 +4,8 @@ use App\Domain\Access\Enums\PermissionAction;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Account\VerificationCodes;
+use App\Domain\Billing\Enums\PaymentStatus;
+use App\Domain\Billing\Enums\RefundStatus;
 use App\Domain\Catalog\Models\ProductMedia;
 use App\Domain\Courier\Enums\CourierProviderCode;
 use App\Domain\Courier\Models\CourierProvider;
@@ -13,9 +15,11 @@ use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\StockReservations;
 use App\Domain\Order\Actions\AdvanceOrderDeliveryStatus;
 use App\Domain\Order\Actions\ConfirmCodOrder;
+use App\Domain\Order\Actions\ConfirmOrderPayment;
 use App\Domain\Order\Actions\PlaceWebsiteOrder;
 use App\Domain\Order\Actions\ReceiveCourierReturn;
 use App\Domain\Order\Actions\RecordDeliveryOutcome;
+use App\Domain\Order\Actions\RequestUndeliveredRefund;
 use App\Domain\Order\Actions\ResendUndeliveredOrder;
 use App\Domain\Order\Actions\SendCodConfirmationCode;
 use App\Domain\Order\Actions\TrackCourierReturn;
@@ -28,6 +32,8 @@ use App\Domain\Order\Enums\DeliveryChargeKind;
 use App\Domain\Order\Enums\DeliveryOutcome;
 use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
+use App\Domain\Order\Enums\OrderPaymentState;
+use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\ReturnProgress;
 use App\Domain\Order\Exceptions\ReturnRefused;
@@ -35,6 +41,11 @@ use App\Domain\Order\Models\CourierReturn;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderDeliveryCharge;
 use App\Domain\Order\Models\OrderDeliveryOutcome;
+use App\Domain\Order\Queries\StoreOrderTimeline;
+use App\Domain\Order\Queries\WebsiteOrderPayload;
+use App\Domain\Order\StuckOrderThresholds;
+use App\Domain\Settings\Enums\SettingType;
+use App\Domain\Settings\SettingsRepository;
 use App\Domain\Website\Data\WebsiteCustomerDetails;
 use App\Domain\Website\Enums\WebsiteProductStatus;
 use App\Domain\Website\Enums\WebsiteSyncStatus;
@@ -42,6 +53,8 @@ use App\Domain\Website\Models\WebsiteProduct;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use App\Support\StatusHistory\StatusChange;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use InvalidArgumentException;
@@ -61,7 +74,7 @@ beforeEach(function () {
 });
 
 /** An order for `$quantity`, confirmed, its stock committed, and handed to a courier. */
-function courierReturnShipped(?WebsiteProduct $selection = null, int $quantity = 3, bool $withShipment = true): Order
+function courierReturnShipped(?WebsiteProduct $selection = null, int $quantity = 3, bool $withShipment = true, string $method = 'cod'): Order
 {
     $selection ??= test()->selection;
     $money = fn (string $amount) => Money::fromDecimal($amount, Currency::BDT);
@@ -84,11 +97,19 @@ function courierReturnShipped(?WebsiteProduct $selection = null, int $quantity =
             'tax' => $money('0.00'),
             'grand_total' => $money(bcadd($subtotal, '80.00', 2)),
         ],
-        paymentMethod: 'cod',
+        paymentMethod: $method,
     ));
 
-    $code = app(VerificationCodes::class)->issue(SendCodConfirmationCode::PURPOSE, $order->public_id);
-    app(ConfirmCodOrder::class)->handle($order, $code);
+    if ($method === 'online') {
+        $payment = $order->refresh()->payment;
+        $payment->transitionTo(PaymentStatus::Initiated)->save();
+        $payment->transitionTo(PaymentStatus::Paid);
+        $payment->forceFill(['completed_at' => now(), 'gateway_reference' => 'sp-'.Str::random(8)])->save();
+        app(ConfirmOrderPayment::class)->handle($payment->refresh());
+    } else {
+        $code = app(VerificationCodes::class)->issue(SendCodConfirmationCode::PURPOSE, $order->public_id);
+        app(ConfirmCodOrder::class)->handle($order, $code);
+    }
 
     foreach ($order->refresh()->items()->with('stockReservation')->get() as $line) {
         if ($line->stockReservation->status === StockReservationStatus::Active) {
@@ -114,6 +135,41 @@ function courierReturnShipped(?WebsiteProduct $selection = null, int $quantity =
     }
 
     return $order->refresh();
+}
+
+/** A product of Banij's own on the warehouse's shelf, so an order for it can be sent again. */
+function courierReturnFromWarehouse(): WebsiteProduct
+{
+    $selection = WebsiteProduct::create([
+        'website_id' => test()->website->id,
+        'business_account_id' => test()->account->id,
+        'product_id' => websiteTestProduct()->id,
+        'status' => WebsiteProductStatus::Published,
+        'sync_status' => WebsiteSyncStatus::Pending,
+        'currency_code' => 'BDT',
+        'price' => Money::fromDecimal('2600.00'),
+        'published_at' => now(),
+    ]);
+    StockItem::create(['warehouse_id' => test()->warehouse->id, 'product_id' => $selection->product_id, 'available' => 10]);
+
+    return $selection;
+}
+
+/** Banij's own gateway is set up, so an order can be paid online. */
+function courierReturnTakesOnlinePayment(): void
+{
+    $settings = app(SettingsRepository::class);
+    $settings->define('payment.sslcommerz.mode', 'payment', SettingType::String, 'sandbox');
+    $settings->define('payment.sslcommerz.sandbox.store_id', 'payment', SettingType::String, 'store', isEncrypted: true);
+    $settings->define('payment.sslcommerz.sandbox.store_password', 'payment', SettingType::String, 'pass', isEncrypted: true);
+    Http::fake(fn () => Http::response(['status' => 'SUCCESS', 'GatewayPageURL' => 'https://pay.test/go', 'sessionkey' => 'session-1']));
+}
+
+function courierReturnReceive(Order $order, int $units): void
+{
+    $return = courierReturnFor($order);
+
+    app(ReceiveCourierReturn::class)->handle(test()->orderManager, $return, courierReturnCounts($return, $units, 0));
 }
 
 function courierReturnMove(Order $order, OrderDeliveryStatus $to): void
@@ -426,5 +482,96 @@ describe('confirming the return on receipt', function () {
 
         expect(OrderDeliveryOutcome::query()->where('order_id', $order->id)->orderByDesc('revision')->first()->responsibility)->toBe(ChargeResponsibility::Banij)
             ->and($return->refresh()->status)->toBe(CourierReturnStatus::Received);
+    });
+});
+
+describe('what the order reads as once its parcel is back', function () {
+    it('is Returned, and no longer stuck, once a failed cash on delivery parcel is received', function () {
+        $order = courierReturnShipped();
+        courierReturnMove($order, OrderDeliveryStatus::FailedDelivery);
+
+        $this->travel(5)->days();
+        expect($order->refresh()->stage)->toBe(OrderStage::DeliveryFailed)
+            ->and(app(StuckOrderThresholds::class)->counts()['stages']['delivery_failed'] ?? 0)->toBe(1);
+
+        courierReturnReceive($order, 3);
+
+        $this->travel(20)->days();
+        expect($order->refresh()->stage)->toBe(OrderStage::Returned)
+            ->and(app(StuckOrderThresholds::class)->stuckFor($order))->toBeNull()
+            ->and(app(StuckOrderThresholds::class)->scope(Order::query())->whereKey($order->id)->exists())->toBeFalse()
+            // Only the words change: what may be done next, and that nothing is owed, do not.
+            ->and($order->delivery_status)->toBe(OrderDeliveryStatus::FailedDelivery)
+            ->and(OrderPaymentState::forOrder($order))->toBe(OrderPaymentState::NothingToPay);
+    });
+
+    it('is never shown as having reached the customer', function () {
+        $order = courierReturnShipped();
+        courierReturnMove($order, OrderDeliveryStatus::FailedDelivery);
+        courierReturnReceive($order, 3);
+        $order->refresh();
+
+        $lastDone = fn (array $steps) => collect($steps)->where('state', 'done')->pluck('key')->last();
+        $timeline = app(StoreOrderTimeline::class)->for($order);
+
+        expect($lastDone($timeline['steps']))->toBe('shipped')
+            ->and($timeline['exception'])->toBe('returned_to_origin')
+            ->and($lastDone(app(WebsiteOrderPayload::class)->for($order)['tracking']['steps']))->toBe('shipped');
+
+        // A return or an exchange is for goods the customer had.
+        $this->actingAs($this->orderManager)->get(route('admin.orders.show', $order->public_id))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('order.stage', 'returned')->where('open_case_url', null));
+    });
+
+    it('stays Delivery failed while Banij holds the customer\'s money, until it is refunded', function () {
+        courierReturnTakesOnlinePayment();
+        $order = courierReturnShipped(method: 'online');
+        courierReturnMove($order, OrderDeliveryStatus::FailedDelivery);
+        courierReturnReceive($order, 3);
+
+        $this->travel(5)->days();
+        expect($order->refresh()->stage)->toBe(OrderStage::DeliveryFailed)
+            ->and(app(StuckOrderThresholds::class)->stuckFor($order))->toBe(5);
+
+        $refund = app(RequestUndeliveredRefund::class)->handle($this->orderManager, $order, 'Customer cancelled')->refundRequest;
+        $refund->transitionTo(RefundStatus::Approved)->save();
+        $refund->transitionTo(RefundStatus::Processed)->save();
+
+        expect($order->refresh()->stage)->toBe(OrderStage::Returned)
+            ->and(app(StuckOrderThresholds::class)->stuckFor($order))->toBeNull();
+    });
+
+    it('goes on when it is sent again, and a second failure waits for its own parcel', function () {
+        $order = courierReturnShipped(courierReturnFromWarehouse(), 2);
+        courierReturnMove($order, OrderDeliveryStatus::FailedDelivery);
+        courierReturnReceive($order, 2);
+        expect($order->refresh()->stage)->toBe(OrderStage::Returned);
+
+        $this->travel(1)->hours();
+        app(ResendUndeliveredOrder::class)->handle($this->orderManager, $order, Money::zero(Currency::BDT), null, [], 'Customer confirmed by phone');
+        expect($order->refresh()->stage)->not->toBeIn([OrderStage::Returned, OrderStage::DeliveryFailed]);
+
+        $this->travel(1)->hours();
+        $order->refresh()->moveDeliveryTo(OrderDeliveryStatus::Shipped, new StatusChange(reason: 'Handed to the courier by the test.'), OrderStatusChangeSource::Staff);
+        courierReturnMove($order, OrderDeliveryStatus::FailedDelivery);
+        expect($order->refresh()->stage)->toBe(OrderStage::DeliveryFailed);
+
+        courierReturnReceive($order, 2);
+        expect($order->refresh()->stage)->toBe(OrderStage::Returned);
+    });
+
+    it('puts right the orders whose parcel was received before this', function () {
+        $received = courierReturnShipped();
+        courierReturnMove($received, OrderDeliveryStatus::FailedDelivery);
+        courierReturnReceive($received, 3);
+        $waiting = courierReturnShipped();
+        courierReturnMove($waiting, OrderDeliveryStatus::FailedDelivery);
+        DB::table('orders')->where('id', $received->id)->update(['stage' => 'delivery_failed']);
+
+        (require database_path('migrations/2027_04_03_100000_show_a_failed_order_as_returned_once_its_parcel_is_back.php'))->up();
+
+        expect($received->refresh()->stage)->toBe(OrderStage::Returned)
+            ->and($waiting->refresh()->stage)->toBe(OrderStage::DeliveryFailed);
     });
 });
