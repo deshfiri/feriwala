@@ -156,7 +156,7 @@ class PostSupportMessage
 
                     // Resolving with a reply: the reply is the resolution.
                     if ($target === SupportTicketStatus::Resolved) {
-                        $locked->resolution_summary = mb_substr(trim($body), 0, 2000);
+                        $locked->resolution_summary = self::asResolution($body);
                     }
                 }
 
@@ -179,6 +179,12 @@ class PostSupportMessage
         }
 
         return $message;
+    }
+
+    /** A reply as the ticket's resolution, which is kept shorter than a message may be. */
+    public static function asResolution(string $body): string
+    {
+        return mb_substr(trim($body), 0, 2000);
     }
 
     protected function lock(SupportTicket $ticket): SupportTicket

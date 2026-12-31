@@ -75,6 +75,10 @@ function renderNotificationForm(
             <NotificationForm
                 panel="partners"
                 notification={notification}
+                languages={[
+                    { value: 'en', label: 'English' },
+                    { value: 'bn', label: 'বাংলা' },
+                ]}
                 kinds={[
                     { value: 'announcement', label: 'Announcement' },
                     { value: 'notice', label: 'Important notice' },
@@ -103,6 +107,23 @@ describe('the notification form', () => {
 
         expect(post).toHaveBeenCalledWith('/admin/notifications/partners');
         expect(sent).toMatchObject({ intent: 'draft', scheduled_at: null });
+    });
+
+    it('is English until Bangla is chosen, then sends and spells the text as Bangla', () => {
+        renderNotificationForm();
+
+        const subject = screen.getByLabelText('announcements.email_subject');
+
+        expect(screen.getByLabelText('English')).toBeChecked();
+        expect(subject).toHaveAttribute('lang', 'en');
+
+        fireEvent.click(screen.getByLabelText('বাংলা'));
+        fireEvent.click(
+            screen.getByRole('button', { name: 'announcements.save.draft' }),
+        );
+
+        expect(subject).toHaveAttribute('lang', 'bn');
+        expect(sent).toMatchObject({ locale: 'bn' });
     });
 
     it('asks before publishing, and sends nothing until confirmed', async () => {
@@ -158,6 +179,7 @@ describe('the notification form', () => {
         renderNotificationForm({
             id: '01NOTE',
             kind: 'notice',
+            locale: 'en',
             channels: ['bell'],
             audience: 'all',
             email_subject: 'Eid hours',

@@ -48,6 +48,7 @@ return [
     'new' => 'New notification',
     'edit' => 'Edit notification',
     'not_delivering' => 'Emailed notifications are not being delivered: the Banij email server is not set up, so email is only written to the server log. Set it up in Settings → Messaging first.',
+    'language' => 'Language',
     'kind' => 'Kind',
     'kind_help' => 'A label only: every kind is delivered the same way, and shows its label in the bell and the email.',
     'audience' => 'Send to',

@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 import {
     ArrowRightLeft,
     CircleDot,
@@ -6,9 +6,13 @@ import {
     Flag,
     History,
     Lock,
+    Pencil,
     UserCheck,
     type LucideIcon,
 } from '@/components/icons';
+import MessageEditor, {
+    type MessageEditForm,
+} from '@/components/support/message-editor';
 import { PersonAvatar, useAgo } from '@/components/support/support-ui';
 import { cn } from '@/lib/utils';
 import { useTranslation } from '@/hooks/use-translation';
@@ -27,6 +31,9 @@ const SAME_TURN_MS = 5 * 60 * 1000;
  * is passed in is already what the reader may see — the server never sends a
  * partner an internal note.
  *
+ * An agent changes the words of their own messages here (`editForm`), one at a
+ * time; everybody then sees "Edited" beside its time.
+ *
  * Bringing the newest message into view is the page's work
  * ({@see TicketWorkspace}), as it knows where the reader is.
  */
@@ -35,14 +42,18 @@ export default function TicketConversation({
     history,
     olderMessages,
     viewer,
+    editForm,
 }: {
     messages: SupportMessage[];
     history: SupportHistoryEntry[];
     olderMessages: number;
     viewer: 'partner' | 'vendor' | 'staff';
+    /** Staff only: where a message's new words are sent, by its id. */
+    editForm?: (messageId: string) => MessageEditForm;
 }) {
     const { t, locale } = useTranslation();
     const ago = useAgo();
+    const [editing, setEditing] = useState<string | null>(null);
 
     const when = (iso: string) =>
         new Date(iso).toLocaleString(locale, {
@@ -145,6 +156,9 @@ export default function TicketConversation({
                 const images = message.attachments.filter((file) =>
                     file.mime_type.startsWith('image/'),
                 );
+                const mayEdit =
+                    editForm !== undefined && message.can_edit === true;
+                const beingEdited = mayEdit && editing === message.id;
                 const others = message.attachments.filter(
                     (file) => !file.mime_type.startsWith('image/'),
                 );
@@ -154,7 +168,7 @@ export default function TicketConversation({
                         {day}
                         <li
                             className={cn(
-                                'flex items-start gap-2.5',
+                                'group/message flex items-start gap-2.5',
                                 own && 'flex-row-reverse',
                                 continues ? 'pt-0.5' : 'pt-3',
                             )}
@@ -172,6 +186,7 @@ export default function TicketConversation({
                                 className={cn(
                                     'grid max-w-[min(85%,42rem)] min-w-0 gap-1',
                                     own && 'justify-items-end',
+                                    beingEdited && 'w-full',
                                 )}
                             >
                                 {!continues && (
@@ -215,12 +230,22 @@ export default function TicketConversation({
                                             : own
                                               ? 'bg-brand-subtle border-brand/20'
                                               : 'bg-muted/50',
+                                        beingEdited && 'w-full',
                                     )}
                                 >
-                                    {message.body !== '' && (
-                                        <p className="break-words whitespace-pre-wrap">
-                                            {message.body}
-                                        </p>
+                                    {beingEdited ? (
+                                        <MessageEditor
+                                            form={editForm(message.id)}
+                                            body={message.body}
+                                            internal={message.internal}
+                                            onDone={() => setEditing(null)}
+                                        />
+                                    ) : (
+                                        message.body !== '' && (
+                                            <p className="break-words whitespace-pre-wrap">
+                                                {message.body}
+                                            </p>
+                                        )
                                     )}
                                     {images.length > 0 && (
                                         <ul
@@ -266,13 +291,47 @@ export default function TicketConversation({
                                         </ul>
                                     )}
                                 </article>
-                                <time
-                                    dateTime={message.created_at}
-                                    title={when(message.created_at)}
-                                    className="text-muted-foreground px-1 text-[11px]"
-                                >
-                                    {clock(message.created_at)}
-                                </time>
+                                <div className="text-muted-foreground flex items-center gap-1.5 px-1 text-[11px]">
+                                    {mayEdit && !beingEdited && (
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setEditing(message.id)
+                                            }
+                                            aria-label={t(
+                                                'support.edit_message',
+                                            )}
+                                            className={cn(
+                                                'hover:text-foreground focus-visible:ring-ring inline-flex items-center gap-1 rounded-sm font-medium focus-visible:ring-2 focus-visible:outline-none',
+                                                // Out of the way until pointed at. On a touch screen always there,
+                                                // as the pencil alone with room for a finger.
+                                                'opacity-0 group-hover/message:opacity-100 focus-visible:opacity-100 pointer-coarse:-m-2.5 pointer-coarse:p-2.5 pointer-coarse:opacity-100',
+                                            )}
+                                        >
+                                            <Pencil
+                                                className="size-3 pointer-coarse:size-3.5"
+                                                aria-hidden
+                                            />
+                                            <span className="pointer-coarse:sr-only">
+                                                {t('common.actions.edit')}
+                                            </span>
+                                        </button>
+                                    )}
+                                    {message.edited_at && (
+                                        <span
+                                            title={when(message.edited_at)}
+                                            data-test="ticket-message-edited"
+                                        >
+                                            {t('support.edited')} ·
+                                        </span>
+                                    )}
+                                    <time
+                                        dateTime={message.created_at}
+                                        title={when(message.created_at)}
+                                    >
+                                        {clock(message.created_at)}
+                                    </time>
+                                </div>
                             </div>
                         </li>
                     </Fragment>

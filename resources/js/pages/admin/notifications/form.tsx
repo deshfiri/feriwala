@@ -30,6 +30,7 @@ import {
 import type {
     NotificationAudience,
     NotificationChannel,
+    NotificationLanguage,
     NotificationOption,
     NotificationPanel,
     NotificationRecipient,
@@ -39,6 +40,7 @@ import type {
 type Editing = {
     id: string;
     kind: string;
+    locale: NotificationLanguage;
     channels: NotificationChannel[];
     audience: NotificationAudience;
     email_subject: string | null;
@@ -52,6 +54,8 @@ type Editing = {
 type Props = {
     panel: NotificationPanel;
     notification: Editing | null;
+    /** English and Bangla, each by its own name. */
+    languages: { value: NotificationLanguage; label: string }[];
     kinds: NotificationOption[];
     /** How many each audience reaches right now. */
     audiences: Record<'all' | 'activated' | 'onboarding', number>;
@@ -71,13 +75,14 @@ const AUDIENCES: NotificationAudience[] = [
 ];
 
 /**
- * Write or change a notification for partners or vendors: its kind (a label
- * only), who it goes to, by which channels, the email and SMS wording, and
+ * Write or change a notification for partners or vendors: the language it is
+ * sent in (greeting, label and sign-off included), its kind (a label only), who it goes to, by which channels, the email and SMS wording, and
  * whether it goes out now or at a set time. "Save draft" keeps it unfinished.
  */
 export default function NotificationForm({
     panel,
     notification,
+    languages,
     kinds,
     audiences,
     sms_max,
@@ -100,6 +105,7 @@ export default function NotificationForm({
     );
 
     const form = useForm<{
+        locale: NotificationLanguage;
         kind: string;
         channels: NotificationChannel[];
         audience: NotificationAudience;
@@ -108,6 +114,7 @@ export default function NotificationForm({
         email_body: string;
         sms_body: string;
     }>({
+        locale: notification?.locale ?? 'en',
         kind: notification?.kind ?? kinds[0]?.value ?? 'announcement',
         channels: notification?.channels ?? ['email', 'bell'],
         audience: notification?.audience ?? 'activated',
@@ -249,6 +256,19 @@ export default function NotificationForm({
 
                 <SectionCard title={t('announcements.details')}>
                     <div className="space-y-6">
+                        <div className="space-y-2">
+                            <ChoiceGroup<NotificationLanguage>
+                                name="locale"
+                                label={t('announcements.language')}
+                                value={form.data.locale}
+                                onChange={(locale) =>
+                                    form.setData('locale', locale)
+                                }
+                                choices={languages}
+                            />
+                            <InputError message={form.errors.locale} />
+                        </div>
+
                         <div className="grid gap-2">
                             <Label htmlFor="notification-kind">
                                 {t('announcements.kind')}
@@ -436,6 +456,7 @@ export default function NotificationForm({
                                 </Label>
                                 <Input
                                     id="notification-subject"
+                                    lang={form.data.locale}
                                     value={form.data.email_subject}
                                     maxLength={200}
                                     onChange={(event) =>
@@ -463,6 +484,7 @@ export default function NotificationForm({
                                     <RichTextEditor
                                         id="notification-body"
                                         name="email_body"
+                                        lang={form.data.locale}
                                         defaultValue={notification?.email_body}
                                         maxLength={50000}
                                         invalid={Boolean(
@@ -490,6 +512,7 @@ export default function NotificationForm({
                             </Label>
                             <Textarea
                                 id="notification-sms"
+                                lang={form.data.locale}
                                 rows={3}
                                 value={form.data.sms_body}
                                 maxLength={sms_max}

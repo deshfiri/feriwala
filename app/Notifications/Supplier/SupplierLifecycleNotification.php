@@ -77,7 +77,7 @@ abstract class SupplierLifecycleNotification extends Notification implements Sho
     }
 
     /**
-     * The wording for one event, in the active locale.
+     * The wording for one event, in the active locale unless another is given.
      *
      * The whole `events` array is fetched and indexed rather than asking the
      * translator for `notification.events.supplier.approved.title`: event
@@ -85,9 +85,9 @@ abstract class SupplierLifecycleNotification extends Notification implements Sho
      * `supplier` array that does not exist and quietly return the key —
      * exactly what `RecentNotifications::line()` already guards against.
      */
-    public static function line(string $event, string $part): string
+    public static function line(string $event, string $part, ?string $locale = null): string
     {
-        $events = __('notification.events');
+        $events = __('notification.events', [], $locale);
 
         $line = is_array($events) ? ($events[$event][$part] ?? null) : null;
 
