@@ -690,12 +690,13 @@ describe('a partial delivery nobody has counted', function () {
         app(ReceiveCourierReturn::class)->handle($this->staff, $return, [$return->items()->sole()->public_id => ['restock' => 2, 'damaged' => 0]]);
         expect(partialCharges($order))->toBe(['return_charge:partner:60.00'])
             ->and(partialBalance())->toBe('440.00')
-            ->and($order->refresh()->stage)->toBe(OrderStage::DeliveryFailed);
+            // Its parcel is back, and there is nothing left to do about it (D158).
+            ->and($order->refresh()->stage)->toBe(OrderStage::Returned);
 
         // Counted before this was so: worked out again when it goes live.
         DB::table('orders')->where('id', $order->id)->update(['stage' => 'partially_delivered']);
         (require database_path('migrations/2027_03_29_100000_read_a_partly_delivered_order_by_what_was_kept.php'))->up();
-        expect($order->refresh()->stage)->toBe(OrderStage::DeliveryFailed);
+        expect($order->refresh()->stage)->toBe(OrderStage::Returned);
     });
 
     it('is paid after all once staff correct a count of nothing, and has no payment due again when that was wrong', function () {

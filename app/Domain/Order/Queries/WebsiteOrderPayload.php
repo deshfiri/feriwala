@@ -4,6 +4,7 @@ namespace App\Domain\Order\Queries;
 
 use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Order\Enums\OrderPaymentState;
+use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderReturn;
@@ -38,7 +39,7 @@ class WebsiteOrderPayload
             'stage' => $order->stage->value,
             'stage_label' => $order->stage->label(),
             // Additive (D50): the seven steps as a tracking page draws them.
-            'tracking' => $order->stage->tracking(),
+            'tracking' => $order->stage->tracking($order->cameBackUndelivered() ? OrderStage::Shipped : null),
             'fulfillment_status' => $order->fulfillment_status->value,
             'courier_status' => $order->courier_status->value,
             'delivery_status' => $order->delivery_status->value,

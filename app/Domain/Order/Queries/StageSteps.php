@@ -29,6 +29,7 @@ class StageSteps
         // Where the steps stand: the stage itself, or the last step reached before the exception.
         $at = match (true) {
             $stage->isStep() => $stage->position(),
+            $order->cameBackUndelivered() => OrderStage::Shipped->position(),
             in_array($stage, [OrderStage::PartiallyDelivered, OrderStage::ExchangeRequested, OrderStage::Exchanged, OrderStage::Returned], true) => OrderStage::Delivered->position(),
             $stage === OrderStage::DeliveryFailed => OrderStage::Shipped->position(),
             default => self::lastMarked($marks),
