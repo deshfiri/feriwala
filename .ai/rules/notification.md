@@ -15,3 +15,9 @@ A missing line falls back to the raw event name, deliberately — a visible `wal
 
 ## Case notifications come from the models' moveTo(), after commit
 Return/exchange/damage notifications are sent by AnnounceCaseEvent, called from OrderReturn::moveTo, OrderDamage::moveTo, a few actions and Order::moveTo (exchange shipped). Never add a second sender in an action. Ids are uuid5 of event+case+recipient so repeats write one row; sending is wrapped in DB::afterCommit. Bell links for case events are computed at read time in RecentNotifications::caseHref (permission/ownership checked), never stored.
+
+## An email's font comes from MailFonts, never from the template
+Owner instruction (2026-12-31, D157): Bangla is Li Ador Noirrit and English is Poppins in every email, a partner shop's to its customers included. A template takes `MailFonts::stack($locale)` and puts `MailFonts::head($locale)` in its `<head>`; never write a `font-family` by hand, not even a monospace one for a code. `BanglaMailFontTest` guards it. Gmail and Outlook load no web font, whatever the email says.
+
+## A notification staff write is worded in its own language
+`announcements.locale` is what staff chose. `AnnouncementMessage` sets it as its locale and stores it in the bell entry, and whoever words that entry passes it on (`RecentNotifications::line`, `SupplierLifecycleNotification::line`). Every other event is still worded in the reader's language.

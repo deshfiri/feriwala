@@ -158,7 +158,7 @@ class SupportTicketController extends MobileController
      * `reply`, `close`, `reopen`, `rate`. Each file's `url` opens it with the
      * bearer token.
      *
-     * @response array{data: array{ticket: array<string, mixed>, messages: list<array{id: string, author: string, from: string, internal: bool, body: string, created_at: string, attachments: list<array{id: string, name: string, mime_type: string, size_bytes: int, url: string}>}>, older_messages: int, history: list<array<string, mixed>>}, limits: array{max_files: int, accept: list<string>}}
+     * @response array{data: array{ticket: array<string, mixed>, messages: list<array{id: string, author: string, from: string, internal: bool, body: string, created_at: string, edited_at: string|null, attachments: list<array{id: string, name: string, mime_type: string, size_bytes: int, url: string}>}>, older_messages: int, history: list<array<string, mixed>>}, limits: array{max_files: int, accept: list<string>}}
      */
     public function show(Request $request, string $ticket): JsonResponse
     {

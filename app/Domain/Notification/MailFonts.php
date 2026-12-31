@@ -3,34 +3,34 @@
 namespace App\Domain\Notification;
 
 use App\Http\Controllers\EmailFontController;
+use App\Support\Media\PageFonts;
 
 /**
- * The fonts every email is written in, Banij's own and a partner shop's alike.
+ * The fonts every email is written in, Banij's own and a partner shop's alike:
+ * Bangla in Li Ador Noirrit and English in Poppins, the two faces of the Banij
+ * software (D132), forced on every email (Project Owner, 2026-12-31, D157).
  *
- * A Bangla email is set in Li Ador Noirrit, the Bangla face of the Banij
- * software itself (resources/views/app.blade.php), served from `public/fonts`.
- * It comes first, limited by its `unicode-range` to the Bengali block, so the
- * English words and digits in it keep the system faces English emails use. It
- * has to come first: Apple's mail apps fill a character the system face lacks
- * from that face's own cascade before trying the next family named, so a
- * Bengali face listed after `-apple-system` would never be reached there.
- * The face is loaded from {@see EmailFontController}, which sends it as a font
+ * Each character takes its own face, whatever the email's language: a Bangla
+ * product name in an English email is Li Ador Noirrit, an English word or a
+ * digit in a Bangla one is Poppins. So every email names and loads both, each
+ * limited by its `unicode-range`; a mail app fetches only the one it needs.
+ * The email's own face stands first, and both before any system face: Apple's
+ * mail apps fill a character the system face lacks from that face's own cascade
+ * before trying the next family named, so a face listed after `-apple-system`
+ * would never be reached there.
+ *
+ * The faces come from {@see EmailFontController}, which sends them as fonts
  * other origins may use; the web server's own copy in `public/fonts` does not.
+ * Beside them stands a rule with `!important` over every element
+ * ({@see ELEMENTS}), so nothing inside an email can bring a face of its own.
  *
- * Not every client loads a web font. Gmail and Outlook drop it, so the list
- * falls back to the Bangla faces the app names (Noto Sans Bengali, Hind
- * Siliguri), then to those phones and computers carry (Kohinoor Bangla on Apple
- * devices, Nirmala UI and Vrinda on Windows). Outlook on Windows, which draws a
- * family it does not have as Times New Roman, is told its own list in a
- * conditional comment, and the `@font-face` is kept from it inside
- * `@media screen`, which it ignores.
- *
- * English is set in Poppins, the English face of the Banij software, in every
- * email (Project Owner, 2026-12-26: Poppins for English and Li Ador Noirrit for
- * Bangla, everywhere). A Bangla email names Poppins right after Li Ador
- * Noirrit, so its English words and digits are Poppins too. Poppins is loaded
- * the same way, from {@see EmailFontController}; a client that drops web fonts
- * falls back to the system faces as before.
+ * Not every client loads a web font. Gmail and Outlook drop it and nothing an
+ * email says can change that, so the list falls back to the Bangla faces the app
+ * names (Noto Sans Bengali, Hind Siliguri), then to those phones and computers
+ * carry (Kohinoor Bangla on Apple devices, Nirmala UI and Vrinda on Windows).
+ * Outlook on Windows, which draws a family it does not have as Times New Roman,
+ * is told its own list in a conditional comment, and everything else is kept
+ * from it inside `@media screen`, which it ignores.
  */
 final class MailFonts
 {
@@ -49,12 +49,18 @@ final class MailFonts
      */
     public const POPPINS_WEIGHTS = [400 => 'regular', 600 => 'semibold', 700 => 'bold'];
 
-    public const ENGLISH = "'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans Bengali', sans-serif";
+    public const ENGLISH = "'Poppins', 'Li Ador Noirrit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Nirmala UI', Vrinda, sans-serif";
 
     public const BANGLA = "'Li Ador Noirrit', 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Nirmala UI', Vrinda, sans-serif";
 
     /** Outlook on Windows: faces it has, Nirmala UI first for the Bangla. */
     public const OUTLOOK_BANGLA = "'Nirmala UI', 'Segoe UI', Arial, sans-serif";
+
+    /** The same for an English email: Segoe UI has no Bangla, so Nirmala UI is next. */
+    public const OUTLOOK_ENGLISH = "'Segoe UI', 'Nirmala UI', Arial, sans-serif";
+
+    /** Every element an email may hold words in. */
+    public const ELEMENTS = 'body, table, td, th, p, a, span, div, h1, h2, h3, h4, ul, ol, li, blockquote, strong, b, em, i, u, code';
 
     /**
      * The weights the emails use, as the app declares them: weight => the
@@ -78,9 +84,9 @@ final class MailFonts
     }
 
     /**
-     * What an email's `<head>` needs: Poppins for its English, and for a
-     * Bangla email Li Ador Noirrit and Outlook's own list. A face whose files
-     * are missing is left out, so the list simply moves on.
+     * What an email's `<head>` needs: both faces, the rule that puts every
+     * element in them, and Outlook's own list. A face whose files are missing
+     * is left out, so the list simply moves on.
      */
     public static function head(?string $locale = null): string
     {
@@ -92,11 +98,7 @@ final class MailFonts
             }
 
             $url = route('email-fonts.poppins', $style);
-            $faces .= "@font-face { font-family: '".self::ENGLISH_FACE."'; src: url('{$url}') format('woff2'); font-weight: {$weight}; font-style: normal; font-display: swap; }\n";
-        }
-
-        if (! self::isBangla($locale)) {
-            return $faces === '' ? '' : "<style>\n@media screen {\n{$faces}}\n</style>\n";
+            $faces .= "@font-face { font-family: '".self::ENGLISH_FACE."'; src: url('{$url}') format('woff2'); font-weight: {$weight}; font-style: normal; font-display: swap; unicode-range: ".PageFonts::LATIN."; }\n";
         }
 
         foreach (self::WEIGHTS as $weight => [, $style]) {
@@ -108,9 +110,13 @@ final class MailFonts
             $faces .= "@font-face { font-family: '".self::BANGLA_FACE."'; src: url('{$url}') format('truetype'); font-weight: {$weight}; font-style: normal; font-display: swap; unicode-range: ".self::BANGLA_RANGE."; }\n";
         }
 
-        $face = $faces === '' ? '' : "<style>\n@media screen {\n{$faces}}\n</style>\n";
+        $forced = self::ELEMENTS.' { font-family: '.self::stack($locale).' !important; }';
+        $outlook = self::ELEMENTS.' { font-family: '.(self::isBangla($locale) ? self::OUTLOOK_BANGLA : self::OUTLOOK_ENGLISH).' !important; }';
 
-        return $face.'<!--[if mso]><style>body, table, td, th, p, a, span, h1, h2, h3, li { font-family: '.self::OUTLOOK_BANGLA." !important; }</style><![endif]-->\n";
+        // Two blocks: a mail app that refuses the faces may drop the whole block they are in.
+        return ($faces === '' ? '' : "<style>\n@media screen {\n{$faces}}\n</style>\n")
+            ."<style>\n@media screen {\n{$forced}\n}\n</style>\n"
+            ."<!--[if mso]><style>{$outlook}</style><![endif]-->\n";
     }
 
     /**

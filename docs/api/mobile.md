@@ -42,6 +42,8 @@ Staff may restrict single features of a business or vendor without suspending it
 
 Vendors have the same support ticket endpoints as partners, under `/supplier/support/tickets` (list, `create` form, open, show, `replies`, `close`, `reopen`, `rating`, `attachments/{id}`), open to any signed-in vendor, approved or not. A vendor's own messages have `from: vendor`; a ticket may point at a catalogue product only (`related_kind=product`, `related_id` its BPC). Notifications about a ticket carry `ticket` (its id).
 
+A message in a ticket, a partner's or a vendor's, carries `edited_at`: when the Banij agent who wrote it last changed its words, or `null` (D157). Show "Edited" beside its time. The app cannot edit a message.
+
 ## Vendor orders that end (D131)
 
 When Banij no longer needs the goods, it cancels the vendor's order. `GET /supplier/fulfilment/{id}` tells that apart from an order the vendor turned down itself: both have `status: cancelled` with the reason in `cancelled_reason`, and `was_declined` is `true` only when the vendor turned it down. Show "Declined" or "Cancelled" by it. A step sent after Banij cancelled the order is refused with a message to show as it is; load the order again then.

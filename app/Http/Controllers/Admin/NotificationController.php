@@ -23,6 +23,7 @@ use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Supplier\Queries\VendorSearch;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Localization\Locale;
 use App\Support\Search\Search;
 use App\Support\Security\SafeHtml;
 use Carbon\CarbonImmutable;
@@ -268,6 +269,7 @@ class NotificationController extends Controller
             'notification' => $announcement === null ? null : [
                 'id' => $announcement->public_id,
                 'kind' => $announcement->kind->value,
+                'locale' => $announcement->locale->value,
                 'channels' => $announcement->channels,
                 'audience' => $announcement->audience->value,
                 'email_subject' => $announcement->email_subject,
@@ -277,6 +279,7 @@ class NotificationController extends Controller
                 'scheduled_at' => $announcement->scheduled_at?->toIso8601String(),
                 'selected' => $this->selected($announcement),
             ],
+            'languages' => Locale::options(),
             'kinds' => $this->options(AnnouncementKind::cases()),
             'audiences' => $this->audiences($side, $publish),
             'sms_max' => self::SMS_MAX,
@@ -290,7 +293,7 @@ class NotificationController extends Controller
      * or publish now. A draft may be unfinished; a scheduled or published one
      * must be complete for every channel it uses.
      *
-     * @return array{0: array{kind: AnnouncementKind, channels: list<string>, audience: AnnouncementAudience, account_ids: list<int>, email_subject: ?string, email_body: ?string, sms_body: ?string, scheduled_at: ?CarbonImmutable}, 1: string}
+     * @return array{0: array{kind: AnnouncementKind, locale: Locale, channels: list<string>, audience: AnnouncementAudience, account_ids: list<int>, email_subject: ?string, email_body: ?string, sms_body: ?string, scheduled_at: ?CarbonImmutable}, 1: string}
      */
     protected function validated(Request $request, AnnouncementPanel $panel): array
     {
@@ -300,6 +303,7 @@ class NotificationController extends Controller
         $validated = $request->validate([
             'intent' => ['required', Rule::in(['draft', 'schedule', 'publish'])],
             'kind' => ['required', Rule::enum(AnnouncementKind::class)],
+            'locale' => ['required', Rule::enum(Locale::class)],
             'channels' => ['required', 'array', 'min:1'],
             'channels.*' => ['string', Rule::in(Announcement::CHANNELS)],
             'audience' => ['required', Rule::enum(AnnouncementAudience::class)],
@@ -343,6 +347,7 @@ class NotificationController extends Controller
 
         return [[
             'kind' => AnnouncementKind::from((string) $validated['kind']),
+            'locale' => Locale::from((string) $validated['locale']),
             'channels' => array_values(array_unique(array_map(fn (mixed $channel): string => (string) $channel, (array) $validated['channels']))),
             'audience' => $audience,
             'account_ids' => $ids,
@@ -405,6 +410,7 @@ class NotificationController extends Controller
             'id' => $one->public_id,
             'kind' => ['value' => $one->kind->value, 'label' => $one->kind->label(), 'tone' => $one->kind->tone()],
             'status' => ['value' => $one->status->value, 'label' => $one->status->label(), 'tone' => $one->status->tone()],
+            'locale' => ['value' => $one->locale->value, 'label' => $one->locale->nativeName()],
             'editable' => $one->status->isEditable(),
             'archivable' => in_array($one->status, [AnnouncementStatus::Sending, AnnouncementStatus::Sent], true),
             'subject' => $one->email_subject,

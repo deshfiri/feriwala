@@ -10,7 +10,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Notifications\DatabaseNotification;
 
 /**
- * One of a Supplier's own notifications, worded in the request language.
+ * One of a Supplier's own notifications, worded in the request language; one
+ * Banij's staff wrote is titled in the language they wrote it in (D157).
  *
  * @mixin DatabaseNotification
  */
@@ -31,7 +32,7 @@ class SupplierNotificationResource extends JsonResource
             'id' => $this->id,
             /** What happened, e.g. `supplier.approved`; the app may use it to choose where a tap leads. */
             'event' => $event,
-            'title' => SupplierLifecycleNotification::line($event, 'title'),
+            'title' => SupplierLifecycleNotification::line($event, 'title', $this->data['locale'] ?? null),
             'description' => RestrictionNotice::isRestrictionEvent($event)
                 ? (string) RestrictionNotice::description((array) $this->data)
                 : trim(

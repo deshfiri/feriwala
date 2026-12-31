@@ -3563,7 +3563,7 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 **Instructed by the Project Owner on 2026-12-22:** "বণিজ use this for bangla".
 
 - **Every Bangla line names Banij বণিজ**, with Bangla endings: বণিজের, বণিজে, বণিজকে. Before, 169 lines wrote it in English letters beside 71 that already used বণিজ.
-- **Left in English letters:** the company's legal trading name as typed in Settings, "Powered by Banij" on printed courier labels, and Banij-Webhooks, the name a store's host sees in its logs.
+- **Left in English letters:** the company's legal trading name as typed in Settings (in a Bangla email it is বণিজ too, D157), "Powered by Banij" on printed courier labels, and Banij-Webhooks, the name a store's host sees in its logs.
 
 ## D102 — One business ID for every partner and vendor (2026-12-22) — **replaces the BJ and BJV numbers**
 
@@ -4322,3 +4322,15 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **This takes in the lists that always kept one line** by making the search smaller: orders, support tickets, returns, vendors, invoices and receipts.
 - **More filters opens on a full line of its own,** and the filters above it stay where they are.
 - **A phone is as it was:** the filters are behind the Filter button.
+
+## D157 — Agents edit their own support messages, a notification has a language, and emails have two fonts (2026-12-31) — **amends D132**
+
+**Asked for by the Project Owner on 2026-12-31:** "our support agent can edit their chat"; "if we select Bangla, we can send our Bangla message and everything will be in Bangla"; and for every email, customers' included: "if it's in Bangla, force it to be our Li Ador Noirrit font, if it's English force it to be the Poppins font".
+
+- **A support agent changes the words of a message they sent,** a reply or an internal note, for as long as they may answer on the ticket. Only their own: not a colleague's, a Partner's or a Vendor's, and a supervisor is no exception. Files, order and who may see it do not change.
+- **An edited message says "Edited"** to staff, the Partner and the Vendor, on the web and in the app (`edited_at`). What it said before is in the audit log (`support.message_edited`).
+- **Nobody is notified again,** and an email or SMS already sent keeps the old words. A reply that resolved the ticket is also its resolution, so that is corrected with it.
+- **A notification to Partners or Vendors is written in English or Bangla,** chosen on its form. The label, greeting, sign-off and footer of the email, the SMS and the bell's title are in that language, whatever language the reader uses Banij in. The message itself is sent as typed, never translated.
+- **Every email Banij sends loads both fonts and names nothing else first,** a shop's emails to its customers included, and a rule with `!important` keeps every element in them. It goes by the character: a Bangla product name in an English email is Li Ador Noirrit, an English word in a Bangla one is Poppins. The one-time code of a shop's email, until now in a typewriter face, follows.
+- **In a Bangla email Banij signs itself বণিজ,** in the sign-off and the footer, support ticket emails and SMS included ("in Bangla it's বণিজ", 2026-12-31). **Amends D101**, which left the trading name as typed. A company name other than Banij stays as typed in Company details; so do the logo, which is a picture, and the sender's name set with the mail server.
+- **What an email cannot force:** Gmail and Outlook load no font from an email, so there the reader's device shows its own. An SMS has no font at all.

@@ -233,6 +233,9 @@ export default function NotificationShow({
 
                 <SectionCard title={t('announcements.details')}>
                     <DetailList>
+                        <DetailItem label={t('announcements.language')}>
+                            {notification.locale.label}
+                        </DetailItem>
                         <DetailItem label={t('announcements.audience')}>
                             {t(
                                 `announcements.audiences.${panel}.${notification.audience}`,
