@@ -290,6 +290,12 @@ class ApplyPackageTerms
             return $stored;
         }
 
+        // What this customer paid on an offer stays theirs; an offer running
+        // now is not one they bought at (D156).
+        if ($held->offerFee !== null) {
+            $stored['offer_fee'] = $held->offerFee->toDecimal();
+        }
+
         foreach (PackageFeature::cases() as $feature) {
             $stored['features'][$feature->value] = $this->higher(
                 $feature,

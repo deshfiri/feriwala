@@ -60,6 +60,17 @@ When the rate changed after an order was placed and before it was paid, `POST /w
 
 An order a partner took by hand can be exchanged for any product they may sell, not only what their storefront publishes. `replacements` in `GET /cases/request/{order}` then holds the first 100, the storefront's own first. For the rest, search with `GET /cases/request/{order}/products?search=…`: up to 40 products as `{ sku, label, price, image, stock }`. It works for a storefront's own orders too, with what that storefront publishes.
 
+## Package offers
+
+A package may be sold at an offer price for a while (D156). Every total the API returns has it in already; the app only shows it, and works out no price or percentage itself.
+
+An offer may be for new registrations, for upgrades, or both, with a different discount for each; each address below only carries the one that applies to it.
+
+- `GET /packages` (new registrations): `fee` is the regular price. `offer` is `null`, or `{ price, percent_off, ends_at, ends_label }` while an offer runs: show `price`, with `fee` struck through and "`percent_off`% OFF". `ends_at` is `null` when it has no end date; `ends_label` is its last day, ready to show beside the discount.
+- `GET /subscription/change` (upgrades): each option carries the same `offer`, worked out on what is left to pay after the credit for the current package. `payable` is what the upgrade costs and `regular_payable` what it would cost without the offer (`null` when there is none): show `payable`, with `regular_payable` struck through. An offer or a coupon never brings an upgrade to 0.
+- **Quotes:** a line sold on offer carries `regular` and `percent_off`. Both are `null` on every other line. In an upgrade's quote the offer is a `discount` line of its own, after the credit.
+- **Paying** (`POST /checkout`, `POST /subscription/change`): send `shown_total`, the total on the screen, as `quote.total.amount`. If the offer or a coupon has ended meanwhile, the answer is `422` and nothing is taken: load the quote again and show the new total. Without `shown_total` today's price is charged.
+
 ## Errors
 
 | Status | Meaning                                                                       |

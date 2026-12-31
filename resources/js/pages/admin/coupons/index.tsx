@@ -15,6 +15,7 @@ import {
     Wallet,
 } from '@/components/icons';
 import { useCouponDrawer } from '@/components/coupons/coupon-form-sidebar';
+import CouponTabs, { type CouponTab } from '@/components/coupons/coupon-tabs';
 import CouponForm, {
     type CouponChoices,
     type CouponRow,
@@ -26,7 +27,7 @@ import NativeSelect from '@/components/forms/native-select';
 import SearchSelect from '@/components/forms/search-select';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import SectionTabs, { SectionTabPanel } from '@/components/section-tabs';
+import { SectionTabPanel } from '@/components/section-tabs';
 import StatCard, { StatCardGrid } from '@/components/stat-card';
 import Notice from '@/components/notice';
 import ProfitProtectionPanel, {
@@ -55,7 +56,7 @@ import { index as packagesIndex } from '@/routes/admin/packages';
 
 type Props = {
     module: 'package' | 'wholesale';
-    modules: Option[];
+    tabs: CouponTab[];
     coupons: Paginator<CouponRow>;
     figures: { on: number; uses: number; given: Money; ended: number };
     filters: {
@@ -87,7 +88,7 @@ type Editing =
  */
 export default function Coupons({
     module,
-    modules,
+    tabs,
     coupons,
     figures,
     filters,
@@ -428,29 +429,12 @@ export default function Coupons({
                     }
                 />
 
-                {modules.length > 1 && (
-                    <SectionTabs
-                        items={modules.map((one) => ({
-                            key: one.value,
-                            label: one.label,
-                        }))}
-                        active={module}
-                        onChange={(key) =>
-                            router.get(
-                                CouponController.index.url({
-                                    query: { module: key },
-                                }),
-                                {},
-                                { preserveScroll: true },
-                            )
-                        }
-                    />
-                )}
+                <CouponTabs tabs={tabs} active={module} />
 
                 <SectionTabPanel
                     tab={module}
                     active={module}
-                    alone={modules.length < 2}
+                    alone={tabs.length < 2}
                 >
                     {pricing.length > 0 && (
                         <Notice

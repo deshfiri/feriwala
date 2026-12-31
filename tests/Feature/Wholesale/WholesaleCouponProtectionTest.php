@@ -222,7 +222,7 @@ describe('managing wholesale coupons', function () {
         $this->actingAs($this->admin)->get(route('admin.coupons.index', ['module' => 'wholesale']))
             ->assertInertia(fn (Assert $page) => $page
                 ->where('module', 'wholesale')
-                ->has('modules', 2)
+                ->has('tabs', 3)
                 ->where('protection.configured', false));
 
         $this->actingAs($this->admin)->put(route('admin.coupons.profit-rules.general'), [

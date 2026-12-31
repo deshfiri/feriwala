@@ -64,8 +64,8 @@ final readonly class SplitPaymentQuote implements PaymentQuote
             $index = array_search($line, $line->type->isDeduction() ? $deducted : $added, true);
             $share = ($line->type->isDeduction() ? $deductedShares : $addedShares)[$index];
 
-            $parts['online'][] = new QuoteLine($line->type, $share, $line->description);
-            $parts['wallet'][] = new QuoteLine($line->type, $line->amount->minus($share), $line->description);
+            $parts['online'][] = new QuoteLine($line->type, $share, $line->recordedDescription());
+            $parts['wallet'][] = new QuoteLine($line->type, $line->amount->minus($share), $line->recordedDescription());
         }
 
         $taxOnline = array_reduce($parts['online'], fn (Money $sum, QuoteLine $line) => $line->type === AllocationType::Tax ? $sum->plus($line->amount) : $sum, $zero);

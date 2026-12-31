@@ -11,6 +11,7 @@ use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Package\Enums\PackageFeatureType;
 use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Package\Exceptions\PackageInUse;
+use App\Domain\Package\Exceptions\PackageOfferRefused;
 use App\Domain\Package\Models\Package;
 use App\Domain\Package\Models\UserPackage;
 use App\Models\User;
@@ -46,6 +47,7 @@ class ManagePackages
     public function __construct(
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
+        protected ManagePackageOffer $offers,
     ) {}
 
     /**
@@ -77,6 +79,8 @@ class ManagePackages
      * @param  array<string, mixed>  $attributes
      * @param  array<string, mixed>|null  $features
      * @param  array<int, array<string, mixed>>|null  $charges
+     *
+     * @throws PackageOfferRefused when the offer it is sold at no longer fits the new price
      */
     public function update(
         Package $package,
@@ -106,6 +110,10 @@ class ManagePackages
                 after: $package->getChanges(),
             );
 
+            if ($package->wasChanged(['fee', 'minimum_price', 'currency_code'])) {
+                $this->offers->assertFits($package);
+            }
+
             return $package->refresh();
         });
     }
@@ -113,15 +121,19 @@ class ManagePackages
     /**
      * Start a new package from this one (D136): every setting, charge and
      * card line copied, under a new name, off sale and not listed until
-     * someone has looked it over. Subscribers, coupons and rules naming the
-     * original stay with the original.
+     * someone has looked it over. Subscribers, coupons, rules naming the
+     * original, and its offer (D156), stay with the original.
      */
     public function copy(Package $package, User $by): Package
     {
         return $this->database->transaction(function () use ($package, $by) {
             $package->loadMissing(['features', 'charges']);
 
-            $copy = $package->replicate(['public_id', 'slug', 'sort_order', 'subscriptions_count']);
+            $copy = $package->replicate([
+                'public_id', 'slug', 'sort_order', 'subscriptions_count',
+                'offer_enabled', 'offer_registration_percent', 'offer_registration_amount', 'offer_upgrade_percent', 'offer_upgrade_amount',
+                'offer_starts_at', 'offer_ends_at', 'offer_logged_status',
+            ]);
             $copy->forceFill([
                 'name' => __('package.copy.name', ['name' => $package->name]),
                 'slug' => $this->freeSlug($package->slug.'-copy'),
@@ -175,6 +187,7 @@ class ManagePackages
     {
         return $this->database->transaction(function () use ($package, $by) {
             $this->refuseIfReferenced($package);
+            $this->offers->end($package, $by);
 
             $package->forceFill(['is_active' => false, 'is_public' => false])->save();
             $package->delete();

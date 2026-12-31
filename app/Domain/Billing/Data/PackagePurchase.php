@@ -36,8 +36,8 @@ final readonly class PackagePurchase
     }
 
     /**
-     * @param  Money  $grossFee  the new package's whole fee
-     * @param  Money  $payable  what is owed for it after the credit
+     * @param  Money  $grossFee  the new package's whole fee, an offer taken off
+     * @param  Money  $payable  what is owed for it after the credit and the offer
      */
     public static function upgrade(Package $package, Money $grossFee, Money $payable): self
     {

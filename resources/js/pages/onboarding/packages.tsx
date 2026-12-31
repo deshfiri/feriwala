@@ -3,6 +3,7 @@ import SubmitButton from '@/components/forms/submit-button';
 import MoneyAmount from '@/components/money-amount';
 import OnboardingSteps from '@/components/onboarding/onboarding-steps';
 import PackageCard from '@/components/packages/package-card';
+import { OfferPrice, RegularPrice } from '@/components/packages/package-offer';
 import PackageComparison, {
     type ComparisonRow,
 } from '@/components/packages/package-comparison';
@@ -20,6 +21,12 @@ type PackageOption = {
     description?: string | null;
     fee: Money;
     activation_total: Money;
+    /** The offer already in `activation_total`, with the total without it (D156). */
+    offer?: {
+        regular_total: Money;
+        percent_off: number;
+        ends_label: string | null;
+    } | null;
     /** Parts of today's total besides the package itself, when there are any. */
     registration_fee?: Money | null;
     wallet_deposit?: Money | null;
@@ -92,10 +99,21 @@ export default function Packages({
                                             ? option.slug === selected_slug
                                             : Boolean(option.card.badge),
                                     price: (
-                                        <MoneyAmount
-                                            amount={option.activation_total}
-                                            size="inherit"
-                                        />
+                                        <>
+                                            <MoneyAmount
+                                                amount={option.activation_total}
+                                                size="inherit"
+                                            />
+                                            {option.offer && (
+                                                <RegularPrice
+                                                    amount={
+                                                        option.offer
+                                                            .regular_total
+                                                    }
+                                                    className="max-sm:text-2xs block text-sm"
+                                                />
+                                            )}
+                                        </>
                                     ),
                                     term: option.card.is_lifetime
                                         ? t('package.compare.lifetime')
@@ -156,7 +174,19 @@ function Option({
             anySelected={anySelected}
             data-test={`package-${option.slug}`}
             price={
-                <MoneyAmount amount={option.activation_total} size="inherit" />
+                option.offer ? (
+                    <OfferPrice
+                        amount={option.activation_total}
+                        regular={option.offer.regular_total}
+                        percent={option.offer.percent_off}
+                        ends={option.offer.ends_label}
+                    />
+                ) : (
+                    <MoneyAmount
+                        amount={option.activation_total}
+                        size="inherit"
+                    />
+                )
             }
             priceNote={
                 (option.registration_fee || option.wallet_deposit) && (

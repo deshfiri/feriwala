@@ -22,7 +22,7 @@ class QuoteResource extends JsonResource
 
     /**
      * @return array{
-     *     lines: list<array{type: string, label: string, amount: MoneyResource, is_deduction: bool}>,
+     *     lines: list<array{type: string, label: string, amount: MoneyResource, is_deduction: bool, regular: MoneyResource|null, percent_off: int|null}>,
      *     subtotal: MoneyResource,
      *     total: MoneyResource,
      *     is_payable: bool,
@@ -35,12 +35,17 @@ class QuoteResource extends JsonResource
         $quote = $this->resource;
 
         return [
-            /** Each component. A deduction (a coupon) is shown positive with `is_deduction` true and is taken off the total. */
+            /**
+             * Each component. A deduction (a coupon) is shown positive with `is_deduction` true and is taken off the total.
+             * A package sold on offer carries its `regular` price and `percent_off`; both are null on every other line.
+             */
             'lines' => array_values(array_map(fn (QuoteLine $line) => [
                 'type' => $line->type->value,
                 'label' => $line->label(),
                 'amount' => new MoneyResource($line->amount),
                 'is_deduction' => $line->type->isDeduction(),
+                'regular' => $line->regular === null ? null : new MoneyResource($line->regular),
+                'percent_off' => $line->percentOff(),
             ], $quote->lines)),
             'subtotal' => new MoneyResource($quote->subtotal()),
             /** What the payer actually pays. */

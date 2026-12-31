@@ -16,5 +16,6 @@ return [
     'checkout' => [
         'reconciling_title' => 'We are checking a payment',
         'reconciling_body' => 'A payment for this order reached us after the checkout expired. Do not pay again — our team will contact you once it has been sorted out.',
+        'confirming' => 'Your last payment is still being confirmed. Wait for it before paying again.',
     ],
 ];

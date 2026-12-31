@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Admin;
 use App\Domain\Package\Actions\ManagePackages;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Package\Exceptions\PackageInUse;
+use App\Domain\Package\Exceptions\PackageOfferRefused;
 use App\Domain\Package\Models\Package;
 use App\Domain\Package\Models\PackageCharge;
+use App\Http\Controllers\Concerns\DescribesPackageOffers;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Package\SavePackageRequest;
 use App\Models\User;
@@ -27,6 +29,8 @@ use Inertia\Response;
  */
 class PackageController extends Controller
 {
+    use DescribesPackageOffers;
+
     public function index(Request $request, ManagePackages $manage): Response
     {
         Gate::authorize('viewAny', Package::class);
@@ -66,6 +70,7 @@ class PackageController extends Controller
                 'required_deposit' => $package->required_deposit->jsonSerialize(),
                 'minimum_balance' => $package->minimum_balance->jsonSerialize(),
                 'currency_code' => $package->currency_code,
+                'offer' => $this->offerRow($package),
 
                 'validity_days' => $package->validity_days,
                 'renewal_frequency' => $package->renewal_frequency,
@@ -147,13 +152,17 @@ class PackageController extends Controller
     ): RedirectResponse {
         Gate::authorize('update', $package);
 
-        $manage->update(
-            $package,
-            $request->packageAttributes(),
-            $request->featureValues(),
-            $request->chargeRows(),
-            $this->actor($request),
-        );
+        try {
+            $manage->update(
+                $package,
+                $request->packageAttributes(),
+                $request->featureValues(),
+                $request->chargeRows(),
+                $this->actor($request),
+            );
+        } catch (PackageOfferRefused $refused) {
+            throw ValidationException::withMessages($refused->errors);
+        }
 
         return back()->with('success', __('Package updated.'));
     }

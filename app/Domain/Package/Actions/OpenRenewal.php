@@ -83,7 +83,8 @@ class OpenRenewal
                 // What renewing costs, at the price quoted. The renewal fee
                 // where the package sets one; the package fee where it does not
                 // (§8.1) — silence there means no separate renewal price, not a
-                // free year.
+                // free year. An offer is for buying a package, so it is not
+                // taken off a renewal (D156).
                 'paid_fee' => $package->renewal_fee ?? $package->fee,
 
                 'terms' => $terms->toArray(),
