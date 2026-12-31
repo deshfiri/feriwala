@@ -218,7 +218,7 @@ export default function AdminSupplierPayablesIndex({
                                 }
                             />
                             <Input
-                                className="h-8 w-36"
+                                className="h-8 w-40"
                                 placeholder={t(
                                     'supplier.admin.allocations.order_filter',
                                 )}

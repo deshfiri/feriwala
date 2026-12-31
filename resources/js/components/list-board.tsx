@@ -1,7 +1,14 @@
 import { Link } from '@inertiajs/react';
-import type { ComponentProps, MouseEvent, ReactNode } from 'react';
-import { SWITCH_BAR, switchPill } from '@/components/switch-look';
+import {
+    useRef,
+    type ComponentProps,
+    type MouseEvent,
+    type ReactNode,
+    type RefObject,
+} from 'react';
+import { TAB_ROW, tabLook } from '@/components/tab-look';
 import { useLitChoice } from '@/hooks/use-lit-choice';
+import { useSlidingLine } from '@/hooks/use-sliding-line';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 
@@ -24,7 +31,7 @@ type BoardKind = 'tabs' | 'nav' | 'toggles';
 /**
  * Which part of a list is shown, at the top of the list's own card (the
  * `board` of a `DataTable`; owner, 2026-12-29):
- * the sections of a list in a switch ({@see BoardSections}), and a
+ * the sections of a list as tabs ({@see BoardSections}), and a
  * thin tile for each status with how many it holds ({@see BoardTiles}). The
  * same board on every panel, for staff, partners and vendors alike: no icons,
  * nothing that scrolls sideways, and the open choice in the brand colour.
@@ -76,9 +83,9 @@ export function BoardCount({ value }: { value: number }) {
 }
 
 /**
- * The sections of a list at the top of the board, as one switch: a grey bar in
- * the card, the open one white on it (owner, 2026-12-29). On a phone it runs
- * the width of the card.
+ * The sections of a list along the top edge of the card, as tabs: a line in the
+ * brand colour under the open one, and its count on the brand's own pale ground
+ * (owner, 2026-12-31). On a phone they share the width of the card.
  */
 export function BoardSections({
     items,
@@ -93,14 +100,23 @@ export function BoardSections({
     'data-stays'?: string;
 }) {
     const lit = useLitItems(items);
+    const row = useRef<HTMLElement>(null);
+
+    useSlidingLine(
+        row,
+        items.map(({ key }) => key).join(),
+        lit.find((item) => item.active)?.key,
+    );
 
     return (
         <BoardRow
+            rowRef={row}
             kind={kind}
             label={label}
             className={cn(
-                SWITCH_BAR,
-                'mx-4 mt-3 gap-0.5 last:mb-3 @min-[44rem]:w-fit @min-[44rem]:gap-1',
+                TAB_ROW,
+                // The first word stands over the first tile.
+                'px-4 last:shadow-none @min-[44rem]:gap-1 @min-[44rem]:px-1',
             )}
             {...props}
         >
@@ -110,15 +126,18 @@ export function BoardSections({
                     item={item}
                     kind={kind}
                     className={cn(
-                        'focus-visible:ring-ring flex grow items-center justify-center gap-1 px-1 text-xs focus-visible:ring-2 focus-visible:outline-none @min-[22rem]:text-[13px] @min-[44rem]:gap-2 @min-[44rem]:px-3 @min-[44rem]:text-sm',
-                        switchPill(item.active),
+                        'focus-visible:ring-ring flex grow items-center justify-center gap-1 px-1 text-xs after:inset-x-1 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset @min-[22rem]:text-[13px] @min-[44rem]:grow-0 @min-[44rem]:gap-2 @min-[44rem]:px-3 @min-[44rem]:text-sm @min-[44rem]:after:inset-x-3',
+                        tabLook(item.active),
                     )}
                 >
                     {item.label}
                     {item.count !== undefined && (
                         <span
                             className={cn(
-                                '@min-[22rem]:bg-muted-foreground/10 rounded-full text-xs font-normal tabular-nums @min-[22rem]:px-1 @min-[44rem]:px-1.5',
+                                'rounded-full text-xs tabular-nums transition-colors @min-[22rem]:px-1 @min-[44rem]:px-1.5',
+                                item.active
+                                    ? 'text-brand-strong @min-[22rem]:bg-brand-subtle'
+                                    : '@min-[22rem]:bg-muted-foreground/10 font-normal',
                                 // No room for three of them on the smallest phones.
                                 item.count >= 10_000 && '@max-[19rem]:hidden',
                             )}
@@ -230,11 +249,13 @@ export function BoardTile({
 }
 
 function BoardRow({
+    rowRef,
     kind,
     label,
     children,
     ...props
 }: {
+    rowRef?: RefObject<HTMLElement | null>;
     kind: BoardKind;
     label: string;
     children: ReactNode;
@@ -242,7 +263,7 @@ function BoardRow({
 }) {
     if (kind === 'nav') {
         return (
-            <nav aria-label={label} {...props}>
+            <nav ref={rowRef} aria-label={label} {...props}>
                 {children}
             </nav>
         );
@@ -250,6 +271,7 @@ function BoardRow({
 
     return (
         <div
+            ref={rowRef as RefObject<HTMLDivElement | null>}
             role={kind === 'tabs' ? 'tablist' : 'group'}
             aria-label={label}
             {...props}

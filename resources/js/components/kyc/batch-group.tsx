@@ -333,7 +333,7 @@ export function StepCard({
                     <ChevronDown
                         aria-hidden="true"
                         className={cn(
-                            'text-muted-foreground ml-1 size-5 shrink-0 transition-transform duration-200 max-sm:mt-0.5',
+                            'text-muted-foreground ml-1 size-5 shrink-0 transition-transform duration-[240ms] max-sm:mt-0.5',
                             open && 'rotate-180',
                         )}
                     />
@@ -400,7 +400,7 @@ function GroupProgress({ group }: { group: KycBatchGroup }) {
                     aria-label={`${group.name}: ${words}`}
                 >
                     <div
-                        className="bg-brand h-full transition-[width] duration-200"
+                        className="bg-brand h-full transition-[width] duration-[240ms]"
                         style={{ width: `${percent}%` }}
                     />
                 </div>
@@ -1183,7 +1183,7 @@ function SlotField({
                             aria-label={`${t('kyc.batch_form.uploading')}: ${slot.label}`}
                         >
                             <div
-                                className="bg-brand h-full transition-[width] duration-200"
+                                className="bg-brand h-full transition-[width] duration-[240ms]"
                                 style={{ width: `${request.progress}%` }}
                             />
                         </div>

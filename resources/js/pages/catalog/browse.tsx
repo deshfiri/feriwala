@@ -41,7 +41,7 @@ const priceClass =
     'border-input bg-background focus-visible:ring-ring h-9 w-full min-w-0 rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none sm:w-36';
 
 const selectClass =
-    'border-input bg-background focus-visible:ring-ring h-9 w-full min-w-0 rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none sm:w-56';
+    'border-input bg-background focus-visible:ring-ring h-9 w-full min-w-0 rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none sm:w-36 sm:max-w-56 sm:grow';
 
 /**
  * The central catalogue as a business account browses it (§10, §13).
@@ -124,7 +124,7 @@ export default function BrowseCatalogue({
                     {/* On a phone the filters are a tidy two-column grid under
                         the search; from `sm` they sit in the toolbar's own
                         row again. */}
-                    <div className="grid grid-cols-2 gap-2 sm:contents">
+                    <div className="grid grid-cols-2 gap-2 sm:flex sm:min-w-0 sm:flex-auto sm:flex-wrap">
                         <select
                             aria-label={t('catalog.browse.category')}
                             value={filters.category ?? ''}

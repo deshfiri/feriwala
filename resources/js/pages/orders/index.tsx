@@ -8,7 +8,6 @@ import {
 } from '@/components/icons';
 import DataTable from '@/components/data-table/data-table';
 import MoreFilters from '@/components/data-table/more-filters';
-import { TOOLBAR_SELECT } from '@/components/data-table/toolbar-select';
 import DateField from '@/components/forms/date-field';
 import NativeSelect from '@/components/forms/native-select';
 import MoneyAmount from '@/components/money-amount';
@@ -200,7 +199,6 @@ export default function OrdersIndex({
             onChange={(event) =>
                 setFilter(key, event.target.value || undefined)
             }
-            className={TOOLBAR_SELECT}
         >
             <option value="">{all}</option>
             {choices.map((choice) => (
@@ -510,7 +508,6 @@ export default function OrdersIndex({
                         'counts',
                     ]}
                     activeFilters={activeFilters}
-                    inlineFilters
                     filters={
                         <>
                             {sectionSources.length > 1 &&

@@ -4,12 +4,15 @@ import { useLayoutEffect, useRef, type RefObject } from 'react';
 /**
  * Short enough never to be waited for, at the pace Search's panel and every
  * menu open at (owner, 2026-12-25: "make the page transitions smooth like
- * this"): 0.24s on the same gentle curve.
+ * this"): 0.24s on the same gentle curve. The line under the tabs moves at it
+ * too ({@see useSlidingLine}).
  */
-const ARRIVAL: KeyframeAnimationOptions = {
+export const SETTLE = {
     duration: 240,
     easing: 'cubic-bezier(0.2, 0, 0, 1)',
 };
+
+const ARRIVAL: KeyframeAnimationOptions = SETTLE;
 
 /**
  * Faint at first, never blank, and a short rise into place, as a menu rises
@@ -61,16 +64,20 @@ function stuttered(): void {
 }
 
 /**
- * Whether anything may rise now: never for somebody who asked for less motion,
- * nor on a device that has the lite look (short of power or data), nor while
- * this device is resting from stutters.
+ * For somebody who asked for less motion, and on a device that has the lite look
+ * (short of power or data), nothing moves.
  */
-function mayRise(): boolean {
-    if (
+export function movesLess(): boolean {
+    return (
         typeof window === 'undefined' ||
         window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
         document.documentElement.hasAttribute('data-lite')
-    ) {
+    );
+}
+
+/** Whether anything may rise now: nor does it while this device is resting from stutters. */
+function mayRise(): boolean {
+    if (movesLess()) {
         return false;
     }
 

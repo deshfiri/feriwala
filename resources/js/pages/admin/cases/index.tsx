@@ -3,7 +3,6 @@ import { PackageSearch, PackageReturn } from '@/components/icons';
 import ListBoard, { BoardTiles } from '@/components/list-board';
 import DataTable from '@/components/data-table/data-table';
 import MoreFilters from '@/components/data-table/more-filters';
-import { TOOLBAR_SELECT } from '@/components/data-table/toolbar-select';
 import DateField from '@/components/forms/date-field';
 import NativeSelect from '@/components/forms/native-select';
 import PageContainer from '@/components/page-container';
@@ -299,7 +298,6 @@ export default function AdminCases({
                 onChange={(event) =>
                     setFilter('status', event.target.value || undefined)
                 }
-                className={TOOLBAR_SELECT}
             >
                 <option value="">{t('cases.filters.all_statuses')}</option>
                 {statusOptions.map((option) => (
@@ -319,7 +317,6 @@ export default function AdminCases({
                 onChange={(event) =>
                     setFilter('partner', event.target.value || undefined)
                 }
-                className={TOOLBAR_SELECT}
             >
                 <option value="">{t('cases.filters.all_partners')}</option>
                 {options.partners.map((partner) => (
@@ -336,7 +333,6 @@ export default function AdminCases({
                 onChange={(event) =>
                     setFilter('store', event.target.value || undefined)
                 }
-                className={TOOLBAR_SELECT}
             >
                 <option value="">{t('cases.filters.all_stores')}</option>
                 {options.stores.map((store) => (
@@ -426,7 +422,6 @@ export default function AdminCases({
                         'counts',
                         'waiting_to_receive',
                     ]}
-                    inlineFilters
                     filters={filterBar}
                     activeFilters={activeFilters}
                     renderCard={(row) => (

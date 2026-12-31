@@ -11,7 +11,7 @@ import OrderStageBoard, {
     type OrderStageTab,
 } from '@/components/orders/order-stage-board';
 import DataTable from '@/components/data-table/data-table';
-import { TOOLBAR_SELECT } from '@/components/data-table/toolbar-select';
+import UnderFilters from '@/components/data-table/under-filters';
 import DateField from '@/components/forms/date-field';
 import NativeSelect from '@/components/forms/native-select';
 import MoneyAmount from '@/components/money-amount';
@@ -592,11 +592,9 @@ export default function AdminOrders({
         label: string,
         anyLabel: string,
         options: Option[],
-        className?: string,
     ) => (
         <NativeSelect
             size="sm"
-            className={className}
             aria-label={label}
             value={filters[key] ?? ''}
             onChange={(event) =>
@@ -620,123 +618,125 @@ export default function AdminOrders({
     );
 
     const advancedPanel = showAdvanced && (
-        <div
-            id="order-advanced-filters"
-            // A line of its own under the search; a phone shows it in the filter sheet.
-            className="bg-muted/40 order-last grid basis-full gap-3 rounded-lg border p-3 sm:grid-cols-2 lg:grid-cols-4"
-        >
-            <Field label={t('orders.admin.filters.payment')}>
-                {select(
-                    'payment',
-                    t('orders.admin.filters.payment'),
-                    t('orders.admin.filters.any_payment'),
-                    payment_states.map((value) => ({
-                        value,
-                        label: t(`orders.payment_states.${value}`),
-                    })),
-                )}
-            </Field>
-            <Field label={t('orders.admin.filters.method')}>
-                {select(
-                    'method',
-                    t('orders.admin.filters.method'),
-                    t('orders.admin.filters.any_method'),
-                    payment_methods.map((value) => ({
-                        value,
-                        label: t(`orders.admin.payment_methods.${value}`),
-                    })),
-                )}
-            </Field>
-            <Field label={t('orders.admin.filters.courier')}>
-                {select(
-                    'courier',
-                    t('orders.admin.filters.courier'),
-                    t('orders.admin.filters.any_courier'),
-                    couriers,
-                )}
-            </Field>
-            <Field label={t('orders.admin.filters.tracking')}>
-                <TextFilter
-                    value={filters.tracking}
-                    label={t('orders.admin.filters.tracking')}
-                    onApply={(value) => setFilter('tracking', value)}
-                />
-            </Field>
-            <Field label={t('orders.admin.filters.product')}>
-                <TextFilter
-                    value={filters.product}
-                    label={t('orders.admin.filters.product')}
-                    onApply={(value) => setFilter('product', value)}
-                />
-            </Field>
-            <Field label={t('orders.admin.filters.district')}>
-                {select(
-                    'district',
-                    t('orders.admin.filters.district'),
-                    t('orders.admin.filters.any_district'),
-                    districts,
-                )}
-            </Field>
-            <Field label={t('orders.admin.filters.area')}>
-                {select(
-                    'area',
-                    t('orders.admin.filters.area'),
-                    t('orders.admin.filters.any_area'),
-                    areas,
-                )}
-            </Field>
-            <Field label={t('orders.admin.printing.filter')}>
-                {select(
-                    'printing',
-                    t('orders.admin.printing.filter'),
-                    t('orders.admin.printing.any'),
-                    printing_options.map((value) => ({
-                        value,
-                        label: t(`orders.admin.printing.${value}`),
-                    })),
-                )}
-            </Field>
-            <div className="grid grid-cols-2 gap-2 sm:contents">
-                <Field label={t('orders.admin.filters.from')}>
-                    <DateField
-                        size="sm"
-                        value={filters.from ?? ''}
-                        max={filters.to ?? undefined}
-                        onChange={(value) =>
-                            setFilter('from', value || undefined)
-                        }
+        <UnderFilters>
+            <div
+                id="order-advanced-filters"
+                // Every field fills its column, menus as well.
+                className="bg-muted/40 grid w-full gap-3 rounded-lg border p-3 sm:grid-cols-2 lg:grid-cols-4 [&_div:has(>select)]:w-full [&_div:has(>select)]:max-w-none"
+            >
+                <Field label={t('orders.admin.filters.payment')}>
+                    {select(
+                        'payment',
+                        t('orders.admin.filters.payment'),
+                        t('orders.admin.filters.any_payment'),
+                        payment_states.map((value) => ({
+                            value,
+                            label: t(`orders.payment_states.${value}`),
+                        })),
+                    )}
+                </Field>
+                <Field label={t('orders.admin.filters.method')}>
+                    {select(
+                        'method',
+                        t('orders.admin.filters.method'),
+                        t('orders.admin.filters.any_method'),
+                        payment_methods.map((value) => ({
+                            value,
+                            label: t(`orders.admin.payment_methods.${value}`),
+                        })),
+                    )}
+                </Field>
+                <Field label={t('orders.admin.filters.courier')}>
+                    {select(
+                        'courier',
+                        t('orders.admin.filters.courier'),
+                        t('orders.admin.filters.any_courier'),
+                        couriers,
+                    )}
+                </Field>
+                <Field label={t('orders.admin.filters.tracking')}>
+                    <TextFilter
+                        value={filters.tracking}
+                        label={t('orders.admin.filters.tracking')}
+                        onApply={(value) => setFilter('tracking', value)}
                     />
                 </Field>
-                <Field label={t('orders.admin.filters.to')}>
-                    <DateField
-                        size="sm"
-                        value={filters.to ?? ''}
-                        min={filters.from ?? undefined}
-                        onChange={(value) =>
-                            setFilter('to', value || undefined)
-                        }
+                <Field label={t('orders.admin.filters.product')}>
+                    <TextFilter
+                        value={filters.product}
+                        label={t('orders.admin.filters.product')}
+                        onApply={(value) => setFilter('product', value)}
                     />
                 </Field>
-            </div>
-            {advancedOn > 0 && (
-                <div className="sm:col-span-2 lg:col-span-4">
-                    <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() =>
-                            setFilters(
-                                Object.fromEntries(
-                                    ADVANCED.map((key) => [key, undefined]),
-                                ),
-                            )
-                        }
-                    >
-                        {t('orders.admin.filters.clear')}
-                    </Button>
+                <Field label={t('orders.admin.filters.district')}>
+                    {select(
+                        'district',
+                        t('orders.admin.filters.district'),
+                        t('orders.admin.filters.any_district'),
+                        districts,
+                    )}
+                </Field>
+                <Field label={t('orders.admin.filters.area')}>
+                    {select(
+                        'area',
+                        t('orders.admin.filters.area'),
+                        t('orders.admin.filters.any_area'),
+                        areas,
+                    )}
+                </Field>
+                <Field label={t('orders.admin.printing.filter')}>
+                    {select(
+                        'printing',
+                        t('orders.admin.printing.filter'),
+                        t('orders.admin.printing.any'),
+                        printing_options.map((value) => ({
+                            value,
+                            label: t(`orders.admin.printing.${value}`),
+                        })),
+                    )}
+                </Field>
+                <div className="grid grid-cols-2 gap-2 sm:contents">
+                    <Field label={t('orders.admin.filters.from')}>
+                        <DateField
+                            size="sm"
+                            value={filters.from ?? ''}
+                            max={filters.to ?? undefined}
+                            onChange={(value) =>
+                                setFilter('from', value || undefined)
+                            }
+                        />
+                    </Field>
+                    <Field label={t('orders.admin.filters.to')}>
+                        <DateField
+                            size="sm"
+                            value={filters.to ?? ''}
+                            min={filters.from ?? undefined}
+                            onChange={(value) =>
+                                setFilter('to', value || undefined)
+                            }
+                        />
+                    </Field>
                 </div>
-            )}
-        </div>
+                {advancedOn > 0 && (
+                    <div className="sm:col-span-2 lg:col-span-4">
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() =>
+                                setFilters(
+                                    Object.fromEntries(
+                                        ADVANCED.map((key) => [key, undefined]),
+                                    ),
+                                )
+                            }
+                        >
+                            {t('orders.admin.filters.clear')}
+                        </Button>
+                    </div>
+                )}
+            </div>
+        </UnderFilters>
     );
 
     return (
@@ -755,7 +755,6 @@ export default function AdminOrders({
                     searchPlaceholder={t('common.search.orders_or_scan')}
                     searchHelp={t('orders.admin.search')}
                     onSearchEnter={scanned}
-                    inlineFilters
                     onlyReload={[
                         'orders',
                         'filters',
@@ -793,7 +792,6 @@ export default function AdminOrders({
                             {(statuses.length > 1 || filters.status) && (
                                 <NativeSelect
                                     size="sm"
-                                    className={TOOLBAR_SELECT}
                                     aria-label={t('orders.admin.filter_status')}
                                     data-test="order-status-filter"
                                     value={filters.status ?? ''}
@@ -837,7 +835,6 @@ export default function AdminOrders({
                                             `orders.admin.sources.${value}`,
                                         ),
                                     })),
-                                    TOOLBAR_SELECT,
                                 )}
                             {storefrontOrders && (
                                 <>
@@ -846,14 +843,12 @@ export default function AdminOrders({
                                         t('orders.admin.filter_partner'),
                                         t('orders.admin.all_partners'),
                                         partners,
-                                        TOOLBAR_SELECT,
                                     )}
                                     {select(
                                         'website',
                                         t('orders.admin.filter_storefront'),
                                         t('orders.admin.all_storefronts'),
                                         storefronts,
-                                        TOOLBAR_SELECT,
                                     )}
                                 </>
                             )}

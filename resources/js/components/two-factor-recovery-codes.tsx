@@ -101,7 +101,7 @@ export default function TwoFactorRecoveryCodes({
                 id="recovery-codes-section"
                 // Slides open: a height of `auto` cannot be moved to, a row
                 // of a grid can.
-                className={`grid transition-[grid-template-rows,opacity] duration-200 ${codesAreVisible ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
+                className={`grid transition-[grid-template-rows,opacity] duration-[240ms] ${codesAreVisible ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
                 aria-hidden={!codesAreVisible}
             >
                 <div className="min-h-0 space-y-3 overflow-hidden pt-3">

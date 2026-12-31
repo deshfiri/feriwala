@@ -35,7 +35,7 @@ export function VideoThumbnail({
                     alt=""
                     loading={eager ? 'eager' : 'lazy'}
                     decoding="async"
-                    className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                    className="size-full object-cover transition-transform duration-[240ms] group-hover:scale-[1.02]"
                 />
             ) : (
                 <div className="text-muted-foreground flex size-full items-center justify-center">

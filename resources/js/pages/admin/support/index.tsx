@@ -94,11 +94,9 @@ export default function AdminSupportIndex({
         choices: SupportOption[],
         allLabel: string,
         extra: SupportOption[] = [],
-        width = 'md:max-w-36 md:min-w-28 md:flex-1',
     ) => (
         <NativeSelect
             size="sm"
-            className={width}
             aria-label={label}
             value={(filters[key] as string | null) ?? ''}
             onChange={(event) =>
@@ -337,7 +335,6 @@ export default function AdminSupportIndex({
                     paginator={tickets}
                     rowKey={(row) => row.id}
                     selection={{ selected, onChange: setSelected }}
-                    inlineFilters
                     bulkActions={(ids) => (
                         <TicketBulkActions
                             ids={[...ids].map(String)}
@@ -374,7 +371,6 @@ export default function AdminSupportIndex({
                                         label: t('support.active'),
                                     },
                                 ],
-                                'md:max-w-32 md:min-w-23.5 md:flex-1',
                             )}
                             {select(
                                 'priority',
@@ -382,7 +378,6 @@ export default function AdminSupportIndex({
                                 options.priorities,
                                 t('support.filter.priority'),
                                 [],
-                                'md:max-w-32 md:min-w-24.5 md:flex-1',
                             )}
                             {select(
                                 'category',
@@ -390,7 +385,6 @@ export default function AdminSupportIndex({
                                 options.categories,
                                 t('support.filter.category'),
                                 [],
-                                'md:max-w-36 md:min-w-29 md:flex-1',
                             )}
                             {select(
                                 'department',
@@ -403,7 +397,6 @@ export default function AdminSupportIndex({
                                         label: t('support.no_department'),
                                     },
                                 ],
-                                'md:max-w-40 md:min-w-34 md:flex-1',
                             )}
                             {select(
                                 'assignee',
@@ -420,7 +413,6 @@ export default function AdminSupportIndex({
                                         label: t('support.unassigned'),
                                     },
                                 ],
-                                'md:max-w-28 md:min-w-23 md:flex-1',
                             )}
                             <label className="flex items-center gap-2 text-sm whitespace-nowrap">
                                 <input
