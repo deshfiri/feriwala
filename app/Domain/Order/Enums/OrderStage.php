@@ -193,7 +193,8 @@ enum OrderStage: string
      * to come, and the exception standing in the way, if any.
      *
      * An exception after delivery (partly delivered, an exchange, a return)
-     * keeps every step done; a failed delivery keeps the steps up to Shipped;
+     * keeps every step done, unless the caller says a returned order never got
+     * that far; a failed delivery keeps the steps up to Shipped;
      * a hold or a cancellation keeps the steps the caller says were reached
      * (none when it does not say).
      *
@@ -204,7 +205,9 @@ enum OrderStage: string
         // Where the steps stand: this step itself, or the last one reached before the exception.
         $base = match (true) {
             $this->isStep() => $this,
-            in_array($this, [self::PartiallyDelivered, self::ExchangeRequested, self::Exchanged, self::Returned], true) => self::Delivered,
+            // Back without having reached the customer, when the caller says how far it got.
+            $this === self::Returned => $reached ?? self::Delivered,
+            in_array($this, [self::PartiallyDelivered, self::ExchangeRequested, self::Exchanged], true) => self::Delivered,
             // A failed attempt was on its way.
             $this === self::DeliveryFailed => self::Shipped,
             // Paid and kept at Banij Warehouse: confirmed, and nothing after it.

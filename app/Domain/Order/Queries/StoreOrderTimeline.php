@@ -202,6 +202,7 @@ class StoreOrderTimeline
     protected function exception(Order $order): ?string
     {
         return match (true) {
+            $order->cameBackUndelivered() => 'returned_to_origin',
             $order->status === OrderStatus::DeliveryFailed || $order->courier_status === OrderCourierStatus::FailedDelivery || $order->shownDeliveryStatus() === OrderDeliveryStatus::FailedDelivery => 'delivery_failed',
             $order->courier_status === OrderCourierStatus::ReturnedToOrigin => 'returned_to_origin',
             $order->status === OrderStatus::OnHold => 'on_hold',

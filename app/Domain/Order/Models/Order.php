@@ -16,6 +16,7 @@ use App\Domain\Courier\Models\Shipment;
 use App\Domain\Notification\Actions\AnnounceCaseEvent;
 use App\Domain\Order\Actions\AnnounceWebsiteOrderStatus;
 use App\Domain\Order\Actions\HoldOrder;
+use App\Domain\Order\DispatchGate;
 use App\Domain\Order\Enums\ExchangePaymentMethod;
 use App\Domain\Order\Enums\IntendedResaleChannel;
 use App\Domain\Order\Enums\OrderCourierStatus;
@@ -259,12 +260,50 @@ class Order extends Model
         $replacementDelivered = $case?->exchange_order_id !== null
             && static::query()->toBase()->where('id', $case->exchange_order_id)->value('stage') === OrderStage::Delivered->value;
 
-        return OrderStage::of($this, $case?->case_type, $case?->status, $replacementDelivered);
+        $stage = OrderStage::of($this, $case?->case_type, $case?->status, $replacementDelivered);
+
+        return $stage === OrderStage::DeliveryFailed && $this->isBackForGood() ? OrderStage::Returned : $stage;
+    }
+
+    /**
+     * A failed delivery with nothing left to do about it (D158): its parcel was received
+     * since it was last sent, and Banij holds no money of the customer's for it. While it
+     * does, staff still have to send it again or give the money back (D56), and the refund
+     * is what ends it.
+     */
+    protected function isBackForGood(): bool
+    {
+        if (! $this->exists || ! DispatchGate::parcelBackSinceLastSent($this)) {
+            return false;
+        }
+
+        // Partly delivered with nothing kept (D74): its refund opened by itself, so nobody has to choose.
+        if ($this->delivery_status === OrderDeliveryStatus::PartiallyDelivered) {
+            return true;
+        }
+
+        $payment = $this->payment()->first();
+
+        // The money that can be given back here, as RequestUndeliveredRefund reads it.
+        return $payment === null
+            || $payment->gateway === null
+            || $payment->isPartnerOwned()
+            || ! $payment->status->isSettled();
+    }
+
+    /**
+     * Returned without ever having reached the customer: its delivery failed and the
+     * courier brought it back (D158). Its steps stop at Shipped.
+     */
+    public function cameBackUndelivered(): bool
+    {
+        return $this->stage === OrderStage::Returned && $this->shownDeliveryStatus() === OrderDeliveryStatus::FailedDelivery;
     }
 
     /**
      * Write the stage again from the order's tracks and cases: called when a
-     * return or exchange case moves, which the order's own save does not see.
+     * return or exchange case moves, or a parcel is received back from the
+     * courier, which the order's own save does not see.
      * Touches nothing but the stage.
      */
     public function refreshStage(): OrderStage
