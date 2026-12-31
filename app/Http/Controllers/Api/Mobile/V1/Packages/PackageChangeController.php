@@ -24,9 +24,11 @@ use App\Domain\Package\Models\UserPackage;
 use App\Domain\Package\PackageChangePlanner;
 use App\Domain\Package\Queries\AccountHoldings;
 use App\Http\Controllers\Api\Mobile\V1\MobileController;
+use App\Http\Controllers\Concerns\ChargesNoMoreThanShown;
 use App\Http\Requests\Mobile\Packages\ChangePackageRequest;
 use App\Integrations\Payment\PaymentGatewayManager;
 use App\Support\Money\Currency;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -47,6 +49,7 @@ use RuntimeException;
  */
 class PackageChangeController extends MobileController
 {
+    use ChargesNoMoreThanShown;
     use ResolvesBusinessAccount;
 
     public function __construct(
@@ -139,8 +142,9 @@ class PackageChangeController extends MobileController
      * settled by the gateway's notification. When there is nothing to pay (a credit covers it
      * in full) `redirect_url` is `null` and `message` says so. `409 no_current_package` without
      * a running term; `404` for an unknown package; `422` when the move is blocked (the message
-     * says what stands in the way) or the gateway is unavailable, and on `address.*` when the
-     * account has no complete billing address and the one sent is incomplete.
+     * says what stands in the way) or the gateway is unavailable, on `coupon` when the total is
+     * now higher than the `shown_total` sent (an offer or a coupon ended), and on `address.*`
+     * when the account has no complete billing address and the one sent is incomplete.
      *
      * @response array{redirect_url: string|null, payment_id: string|null, message?: string}
      */
@@ -161,8 +165,15 @@ class PackageChangeController extends MobileController
 
         $target = Package::query()->where('slug', $request->validated('package'))->firstOrFail();
 
+        // One moment for the whole payment, as on the web (D156). Compared
+        // before anything is opened, so a refusal leaves nothing behind.
+        $at = CarbonImmutable::now();
+        $plan = $this->planner->plan($current, $target, $this->holdings->counts($account), $at);
+        $coupon = $this->couponOutcome($request->validated('coupon'), $request->boolean('skip_automatic'), $account, $target, $plan);
+        $this->assertTotalAsShown($request, $this->quoteFor($plan, $account, $coupon)->total(), $coupon);
+
         try {
-            $change = $this->open->handle($account, $current, $target, $this->holdings->counts($account));
+            $change = $this->open->handle($account, $current, $target, $this->holdings->counts($account), $at);
         } catch (RuntimeException $exception) {
             // The guard's refusal is a legitimate answer to a request, not an
             // error page: D16 wants the account holder told what is in the way.
@@ -170,7 +181,7 @@ class PackageChangeController extends MobileController
         }
 
         // Recalculated from the stored plan rather than trusting the request.
-        $plan = $this->planner->plan($current, $target, $this->holdings->counts($account));
+        $plan = $this->planner->plan($current, $target, $this->holdings->counts($account), $at);
         $coupon = $this->couponOutcome($request->validated('coupon'), $request->boolean('skip_automatic'), $account, $target, $plan);
         $quote = $this->quoteFor($plan, $account, $coupon);
 
@@ -215,7 +226,7 @@ class PackageChangeController extends MobileController
             return null;
         }
 
-        return $this->picker->forCode($code, $skipAutomatic, $account, PackagePurchase::upgrade($target, $plan->grossFee, $plan->payable()));
+        return $this->picker->forCode($code, $skipAutomatic, $account, PackagePurchase::upgrade($target, $plan->terms->soldAt(), $plan->payable()));
     }
 
     protected function quoteFor(PackageChangePlan $plan, BusinessAccount $account, ?CouponOutcome $coupon): ActivationQuote

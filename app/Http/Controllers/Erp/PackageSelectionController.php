@@ -5,13 +5,16 @@ namespace App\Http\Controllers\Erp;
 use App\Concerns\ResolvesBusinessAccount;
 use App\Domain\Billing\Actions\CalculateActivationQuote;
 use App\Domain\Billing\Enums\AllocationType;
+use App\Domain\Billing\Enums\CouponPurchase;
 use App\Domain\Package\Actions\SelectPackage;
+use App\Domain\Package\Data\PackagePrice;
 use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Package\Models\Package;
 use App\Domain\Package\PackageCard;
 use App\Domain\Package\PackageComparison;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -50,7 +53,13 @@ class PackageSelectionController extends Controller
 
         $packages = $listed
             ->map(function (Package $package) use ($quotes, $account, $cards) {
-                $quote = $quotes->handle($package, account: $account);
+                $at = CarbonImmutable::now();
+                $quote = $quotes->handle($package, account: $account, at: $at);
+                $price = $package->price(CouponPurchase::Activation, $at);
+                // The same total without the offer, to strike through beside it (D156).
+                $regular = $price->isOnOffer()
+                    ? $quotes->handle($package, account: $account, at: $at, withOffer: false)->total()
+                    : null;
                 $registration = $quote->amountFor(AllocationType::RegistrationFee);
                 $deposit = $quote->amountFor(AllocationType::WalletDeposit);
 
@@ -65,6 +74,14 @@ class PackageSelectionController extends Controller
 
                     // What they will actually pay today.
                     'activation_total' => $quote->total()->jsonSerialize(),
+
+                    // The offer, with the percentage off the total shown, so
+                    // the badge is true of the two figures beside it.
+                    'offer' => $regular === null ? null : [
+                        'regular_total' => $regular->jsonSerialize(),
+                        'percent_off' => PackagePrice::percentOff($regular, $quote->total()),
+                        'ends_label' => $price->offer()['ends_label'] ?? null,
+                    ],
 
                     // The parts of today's total besides the package itself,
                     // so the card can say what the figure is made of.

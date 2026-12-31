@@ -89,7 +89,8 @@ class RecentNotifications
 
         return new HeaderNotification(
             id: $notification->id,
-            title: $this->line($event, 'title') ?? $event,
+            // One staff wrote in Bangla or English is titled in that language too (D157).
+            title: $this->line($event, 'title', is_string($data['locale'] ?? null) ? $data['locale'] : null) ?? $event,
             description: $this->description($event, $data),
             href: $this->href($event, $data, $user),
             createdAt: $notification->created_at?->diffForHumans(),
@@ -180,10 +181,12 @@ class RecentNotifications
      * A missing title falls back to the raw event name at the call site rather
      * than to an empty string. A visible `kyc.deadline_missed` in the bell is an
      * obvious bug someone fixes; a blank row is one nobody notices.
+     *
+     * `$locale` is the reader's own unless given.
      */
-    protected function line(string $event, string $attribute): ?string
+    protected function line(string $event, string $attribute, ?string $locale = null): ?string
     {
-        $events = __('notification.events');
+        $events = __('notification.events', [], $locale);
 
         if (! is_array($events)) {
             return null;

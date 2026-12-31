@@ -104,6 +104,7 @@ class DeliverAnnouncement implements ShouldQueue
                 subject: $announcement->email_subject,
                 body: $announcement->email_body,
                 smsBody: $announcement->sms_body,
+                language: $announcement->locale,
             ));
 
             $claim->forceFill(['status' => 'sent', 'reason' => null])->save();

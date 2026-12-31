@@ -5,6 +5,9 @@ export type NotificationPanel = 'partners' | 'vendors';
 
 export type NotificationChannel = 'email' | 'sms' | 'bell';
 
+/** The language a notification is written and sent in. */
+export type NotificationLanguage = 'en' | 'bn';
+
 export type NotificationAudience =
     | 'all'
     | 'activated'
@@ -47,6 +50,7 @@ export type NotificationRow = {
     id: string;
     kind: TaggedValue;
     status: TaggedValue<NotificationStatus>;
+    locale: { value: NotificationLanguage; label: string };
     editable: boolean;
     archivable: boolean;
     subject: string | null;

@@ -10,6 +10,7 @@ use App\Domain\Billing\Data\WholesaleLine;
 use App\Domain\Billing\Data\WholesalePurchase;
 use App\Domain\Billing\Enums\CouponModule;
 use App\Domain\Billing\Enums\CouponOverLimit;
+use App\Domain\Billing\Enums\CouponPurchase;
 use App\Domain\Billing\Enums\CouponScope;
 use App\Domain\Billing\Models\Coupon;
 use App\Domain\Billing\Models\CouponCategory;
@@ -141,13 +142,19 @@ class CouponValidator
             return CouponOutcome::refused('billing.coupons.refused.not_on_package', $coupon);
         }
 
-        return $this->settle($coupon, $account, $purchase->eligible(), $base, $at, $ceiling, [
+        $outcome = $this->settle($coupon, $account, $purchase->eligible(), $base, $at, $ceiling, [
             'purchase' => $purchase->kind->value,
             'package' => $purchase->package->slug,
             'price' => $purchase->price->toDecimal(),
             'minimum_price' => $purchase->package->minimum_price?->toDecimal(),
             'most_off' => $ceiling->toDecimal(),
         ]);
+
+        // Moving up is never free (D156): a coupon as big as what is left to
+        // pay is not used, just as an offer that big is not.
+        return $purchase->kind === CouponPurchase::Upgrade && $outcome->discount?->lessThan($purchase->eligible()) === false
+            ? CouponOutcome::refused('billing.coupons.refused.not_on_package', $coupon)
+            : $outcome;
     }
 
     /**

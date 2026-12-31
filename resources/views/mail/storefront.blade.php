@@ -27,7 +27,8 @@
     ];
     [$badgeText, $badgeBg] = $tones[$badge['tone'] ?? 'info'] ?? $tones['info'];
     $t = fn (string $key, array $replace = []) => __('messaging.storefront_mail.'.$key, $replace, $lang ?? null);
-    // Li Ador Noirrit for a Bangla email, as in the Banij software (MailFonts).
+    // Li Ador Noirrit for Bangla and Poppins for English, as in the Banij software (MailFonts).
+    // On the tables too: some mail apps throw the body's own style away.
     $font = \App\Domain\Notification\MailFonts::stack($lang ?? null);
     $muted = '#71717a';
     $line = '#ececef';
@@ -43,9 +44,9 @@
 {!! \App\Domain\Notification\MailFonts::head($lang ?? null) !!}
 </head>
 <body style="margin:0; padding:0; background:#f4f4f5; font-family:{{ $font }}; color:#18181b; -webkit-text-size-adjust:100%;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5; padding:16px 8px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5; padding:16px 8px; font-family:{{ $font }};">
 <tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px; background:#ffffff; border-radius:12px; overflow:hidden; border:1px solid #e4e4e7;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px; font-family:{{ $font }}; background:#ffffff; border-radius:12px; overflow:hidden; border:1px solid #e4e4e7;">
 
     {{-- The shop, on its own colour: logo (on a white chip, so any logo reads) or name, and the order number. --}}
     <tr>
@@ -96,7 +97,7 @@
         {{-- A one-time code, large and easy to copy. --}}
         <tr>
             <td style="padding:6px 20px 10px;" align="center">
-                <div style="display:inline-block; padding:10px 22px; border:2px dashed {{ $color }}; border-radius:10px; font-size:26px; font-weight:700; letter-spacing:6px; color:#18181b; font-family:'SFMono-Regular', Menlo, Consolas, monospace;">{{ $code }}</div>
+                <div style="display:inline-block; padding:10px 22px; border:2px dashed {{ $color }}; border-radius:10px; font-size:26px; font-weight:700; letter-spacing:6px; color:#18181b; font-family:{{ $font }};">{{ $code }}</div>
             </td>
         </tr>
     @endif

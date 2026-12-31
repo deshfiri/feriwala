@@ -63,6 +63,7 @@ class PublishAnnouncement
                 after: [
                     'panel' => $locked->panel->value,
                     'kind' => $locked->kind->value,
+                    'locale' => $locked->locale->value,
                     'channels' => $locked->channels,
                     'audience' => $locked->audience->value,
                     'recipients' => $locked->recipients,

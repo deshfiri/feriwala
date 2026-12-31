@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Mobile\Packages;
 
 use App\Domain\Billing\Data\ActivationQuote;
+use App\Domain\Billing\Enums\CouponPurchase;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Package\Models\Package;
 use App\Domain\Package\Models\UserPackage;
@@ -25,6 +26,7 @@ class PackageResource extends JsonResource
      *     name: string,
      *     short_description: string|null,
      *     fee: MoneyResource,
+     *     offer: array{price: MoneyResource, percent_off: int, ends_at: string|null, ends_label: string|null}|null,
      *     activation_total: MoneyResource,
      *     validity_days: int|null,
      *     required_deposit: MoneyResource,
@@ -39,13 +41,28 @@ class PackageResource extends JsonResource
         /** @var Package $package */
         $package = $this->resource['package'];
         $term = $this->resource['active_term'];
+        $price = $package->price(CouponPurchase::Activation);
+        $offer = $price->offer();
 
         return [
             /** Identifies the package in `POST /packages/{package}/select`. */
             'slug' => $package->slug,
             'name' => $package->name,
             'short_description' => $package->short_description,
+            /** The regular price. While `offer` is set, show this one struck through. */
             'fee' => new MoneyResource($package->fee),
+            /**
+             * The offer price in force now for a new partner, or null when `fee` applies. `percent_off` is a whole
+             * number rounded down ("50% OFF"). `ends_at` is null when the offer has no end date;
+             * `ends_label` is its last day in Banij's timezone, ready to show. Every total is
+             * worked out with it already.
+             */
+            'offer' => $offer === null ? null : [
+                'price' => new MoneyResource($price->payable),
+                'percent_off' => $offer['percent_off'],
+                'ends_at' => $offer['ends_at'],
+                'ends_label' => $offer['ends_label'],
+            ],
             /** What would actually be paid today: the registration fee plus this package, after tax. */
             'activation_total' => new MoneyResource($this->resource['quote']->total()),
             'validity_days' => $package->validity_days,

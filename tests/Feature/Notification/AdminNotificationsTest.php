@@ -5,12 +5,15 @@ use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Notification\Actions\PublishAnnouncement;
 use App\Domain\Notification\Enums\AnnouncementPanel;
 use App\Domain\Notification\Enums\AnnouncementStatus;
+use App\Domain\Notification\MailFonts;
 use App\Domain\Notification\Models\Announcement;
 use App\Domain\Notification\Models\AnnouncementDelivery;
 use App\Domain\Notification\Models\SmsMessageRecord;
 use App\Domain\Supplier\Models\Supplier;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /*
@@ -31,6 +34,7 @@ function adminNotificationsPayload(array $overrides = []): array
 {
     return [
         'intent' => 'publish',
+        'locale' => 'en',
         'kind' => 'announcement',
         'channels' => ['bell'],
         'audience' => 'all',
@@ -260,4 +264,89 @@ it('lets staff who may only read open the lists but change nothing', function ()
 
     $this->actingAs($reader)->get(route('admin.notifications.create', 'vendors'))->assertForbidden();
     $this->actingAs($reader)->post(route('admin.notifications.store', 'vendors'), adminNotificationsPayload())->assertForbidden();
+});
+
+describe('the language it is sent in (D157)', function () {
+    /**
+     * Publishes one to every channel and returns the email's HTML.
+     */
+    function adminNotificationsEmailIn(string $locale, string $panel, array $texts): string
+    {
+        $html = '';
+        Event::listen(MessageSent::class, function (MessageSent $sent) use (&$html): void {
+            $html = (string) $sent->message->getHtmlBody();
+        });
+
+        test()->actingAs(test()->admin)
+            ->post(route('admin.notifications.store', $panel), adminNotificationsPayload([
+                'locale' => $locale, 'kind' => 'notice', 'channels' => ['email', 'sms', 'bell'], ...$texts,
+            ]))
+            ->assertSessionHasNoErrors();
+
+        return $html;
+    }
+
+    it('sends a Bangla one in Bangla from greeting to footer, though the partner reads Banij in English', function () {
+        $partner = testBusinessAccount(AccountStatus::Active);
+        $partner->owner->forceFill(['locale' => 'en', 'mobile' => '+8801712345678', 'mobile_verified_at' => now()])->save();
+
+        $html = adminNotificationsEmailIn('bn', 'partners', [
+            'email_subject' => 'ঈদের ছুটি', 'email_body' => '<p>শুক্রবার বন্ধ।</p>', 'sms_body' => 'শুক্রবার বন্ধ।',
+        ]);
+
+        expect($html)->toContain('<html xmlns="http://www.w3.org/1999/xhtml" lang="bn">')
+            ->toContain('গুরুত্বপূর্ণ নোটিশ')
+            ->toContain('প্রিয় '.$partner->owner->name)
+            ->toContain('শুক্রবার বন্ধ।')
+            ->toContain('শুভেচ্ছান্তে')
+            ->toContain('সর্বস্বত্ব সংরক্ষিত।')
+            ->toContain('font-family: '.MailFonts::BANGLA)
+            ->not->toContain('Best regards')
+            ->not->toContain('All rights reserved')
+            ->and(SmsMessageRecord::query()->sole()->locale)->toBe('bn');
+
+        // The bell's own title too, on the web and in the app.
+        $this->actingAs($partner->owner)->get(route('dashboard'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('notifications.0.title', 'বণিজ থেকে গুরুত্বপূর্ণ নোটিশ')
+                ->where('notifications.0.description', 'ঈদের ছুটি'));
+    });
+
+    it('sends an English one in English, though the vendor reads Banij in Bangla', function () {
+        $vendor = Supplier::factory()->create(['locale' => 'bn']);
+
+        $html = adminNotificationsEmailIn('en', 'vendors', [
+            'email_subject' => 'Eid holiday', 'email_body' => '<p>Closed on Friday.</p>', 'sms_body' => 'Closed on Friday.',
+        ]);
+
+        expect($html)->toContain('Important notice')
+            ->toContain('Best regards,')
+            ->toContain('font-family: '.MailFonts::ENGLISH)
+            ->not->toContain('শুভেচ্ছান্তে')
+            ->and(SmsMessageRecord::query()->sole()->locale)->toBe('en');
+
+        $this->actingAs($vendor, 'supplier')
+            ->withSession(['locale' => 'bn'])
+            ->get(route('supplier.notifications.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('notifications.0.title', 'Important notice from Banij'));
+    });
+
+    it('asks for a language, and keeps the one a draft was written in', function () {
+        $this->actingAs($this->admin)
+            ->post(route('admin.notifications.store', 'partners'), adminNotificationsPayload(['intent' => 'draft', 'locale' => 'fr']))
+            ->assertSessionHasErrors('locale');
+
+        $this->actingAs($this->admin)->post(route('admin.notifications.store', 'partners'), adminNotificationsPayload(['intent' => 'draft', 'locale' => 'bn']));
+        $draft = Announcement::query()->sole();
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.notifications.edit', ['partners', $draft]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('notification.locale', 'bn')
+                ->where('languages', [['value' => 'en', 'label' => 'English'], ['value' => 'bn', 'label' => 'বাংলা']]));
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.notifications.show', ['partners', $draft]))
+            ->assertInertia(fn (Assert $page) => $page->where('notification.locale.label', 'বাংলা'));
+    });
 });

@@ -11,6 +11,7 @@ use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Package\Models\Package;
 use App\Domain\Package\Models\UserPackage;
 use App\Domain\Package\PackageChangePlanner;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\DatabaseManager;
 use RuntimeException;
 
@@ -42,18 +43,21 @@ class OpenPackageChange
 
     /**
      * @param  array<string, int>  $currentCounts  what the account holds today
+     * @param  CarbonImmutable|null  $at  the moment the caller quoted at, so an offer ending
+     *                                    in between cannot part the record from the charge
      */
     public function handle(
         BusinessAccount $account,
         UserPackage $current,
         Package $target,
         array $currentCounts = [],
+        ?CarbonImmutable $at = null,
     ): UserPackage {
         if (! $target->isAvailable()) {
             throw new RuntimeException('That package is not currently available.');
         }
 
-        return $this->database->transaction(function () use ($account, $current, $target, $currentCounts) {
+        return $this->database->transaction(function () use ($account, $current, $target, $currentCounts, $at) {
             /** @var UserPackage $locked */
             $locked = UserPackage::query()->lockForUpdate()->findOrFail($current->id);
 
@@ -71,7 +75,7 @@ class OpenPackageChange
                 throw new RuntimeException('That account is already on this package.');
             }
 
-            $plan = $this->planner->plan($locked, $target, $currentCounts);
+            $plan = $this->planner->plan($locked, $target, $currentCounts, $at);
 
             // From a paid package the only way is up (owner, 2026-12-26, D136).
             if (! $plan->isUpgrade() && $locked->isPaidPackage()) {

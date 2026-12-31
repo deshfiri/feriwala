@@ -10,6 +10,7 @@ use App\Domain\SupportTicket\Models\SupportTicketAttachment;
 use App\Domain\SupportTicket\Models\SupportTicketEvent;
 use App\Domain\SupportTicket\Models\SupportTicketFeedback;
 use App\Domain\SupportTicket\Models\SupportTicketMessage;
+use App\Domain\SupportTicket\SupportTicketAccess;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -23,6 +24,8 @@ class SupportTicketThread
 {
     /** The newest messages shown; older ones are summarised as a count. */
     public const MESSAGE_LIMIT = 200;
+
+    public function __construct(protected SupportTicketAccess $access) {}
 
     /**
      * `$attachmentRoute` names the route each file is opened through: the web's
@@ -51,14 +54,16 @@ class SupportTicketThread
                         && in_array($ticket->status, [SupportTicketStatus::Resolved, SupportTicketStatus::Closed], true),
                 ],
             ],
-            ...$this->conversation($ticket, staff: false, attachmentRoute: $attachmentRoute),
+            ...$this->conversation($ticket, attachmentRoute: $attachmentRoute),
         ];
     }
 
     /**
+     * `$reader` is told which messages are theirs to edit (`can_edit`).
+     *
      * @return array<string, mixed>
      */
-    public function forStaff(SupportTicket $ticket): array
+    public function forStaff(SupportTicket $ticket, User $reader): array
     {
         $ticket->loadMissing(['category', 'website', 'assignee', 'department', 'account', 'creator', 'supplier']);
 
@@ -90,7 +95,7 @@ class SupportTicketThread
                     'comment' => $row->comment,
                 ])->values()->all(),
             ],
-            ...$this->conversation($ticket, staff: true),
+            ...$this->conversation($ticket, staff: $reader),
         ];
     }
 
@@ -121,13 +126,17 @@ class SupportTicketThread
     }
 
     /**
+     * `$staff` is the member of staff reading it, or null for the partner side.
+     *
      * @return array{messages: list<array<string, mixed>>, older_messages: int, history: list<array<string, mixed>>}
      */
-    protected function conversation(SupportTicket $ticket, bool $staff, string $attachmentRoute = 'support.attachments.show'): array
+    protected function conversation(SupportTicket $ticket, ?User $staff = null, string $attachmentRoute = 'support.attachments.show'): array
     {
+        $mayReply = $staff !== null && $this->access->staffMayReply($staff, $ticket);
+
         $messages = SupportTicketMessage::query()
             ->where('support_ticket_id', $ticket->id)
-            ->when(! $staff, fn (Builder $q) => $q->where('visibility', SupportTicketMessage::PUBLIC))
+            ->when($staff === null, fn (Builder $q) => $q->where('visibility', SupportTicketMessage::PUBLIC))
             ->with(['author:id,name', 'attachments'])
             ->orderByDesc('id')
             ->limit(self::MESSAGE_LIMIT + 1)
@@ -135,13 +144,13 @@ class SupportTicketThread
 
         $older = $messages->count() > self::MESSAGE_LIMIT
             ? SupportTicketMessage::query()->where('support_ticket_id', $ticket->id)
-                ->when(! $staff, fn (Builder $q) => $q->where('visibility', SupportTicketMessage::PUBLIC))
+                ->when($staff === null, fn (Builder $q) => $q->where('visibility', SupportTicketMessage::PUBLIC))
                 ->count() - self::MESSAGE_LIMIT
             : 0;
 
         $events = SupportTicketEvent::query()
             ->where('support_ticket_id', $ticket->id)
-            ->when(! $staff, fn (Builder $q) => $q->where('is_public', true))
+            ->when($staff === null, fn (Builder $q) => $q->where('is_public', true))
             ->with('actor:id,name')
             ->orderBy('id')
             ->get();
@@ -155,12 +164,17 @@ class SupportTicketThread
                 'internal' => $message->isInternal(),
                 'body' => $message->body,
                 'created_at' => $message->created_at->toIso8601String(),
+                'edited_at' => $message->edited_at?->toIso8601String(),
+                // Only their own, so the ticket's access is asked once and not per message.
+                ...($staff === null ? [] : [
+                    'can_edit' => $mayReply && $message->author_id === $staff->id && $this->access->staffMayEditMessage($staff, $ticket, $message),
+                ]),
                 'attachments' => $message->attachments->map(fn (SupportTicketAttachment $file) => [
                     'id' => $file->public_id,
                     'name' => $file->display_name,
                     'mime_type' => $file->mime_type,
                     'size_bytes' => $file->size_bytes,
-                    'url' => $staff
+                    'url' => $staff !== null
                         ? route('admin.support.attachments.show', [$ticket->public_id, $file->public_id])
                         : route($attachmentRoute, [$ticket->public_id, $file->public_id]),
                 ])->values()->all(),
@@ -170,8 +184,8 @@ class SupportTicketThread
                 'type' => $event->type,
                 'from' => $this->eventValue($event, $event->from_value),
                 'to' => $this->eventValue($event, $event->to_value),
-                'reason' => $staff || $event->type === SupportTicketEvent::STATUS ? $event->reason : null,
-                'actor' => $staff ? $event->actor?->name : null,
+                'reason' => $staff !== null || $event->type === SupportTicketEvent::STATUS ? $event->reason : null,
+                'actor' => $staff !== null ? $event->actor?->name : null,
                 'at' => $event->created_at->toIso8601String(),
             ])->all()),
         ];

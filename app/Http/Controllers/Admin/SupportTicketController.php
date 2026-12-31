@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Domain\SupportTicket\Actions\BulkUpdateSupportTickets;
 use App\Domain\SupportTicket\Actions\ChangeSupportTicketStatus;
+use App\Domain\SupportTicket\Actions\EditSupportMessage;
 use App\Domain\SupportTicket\Actions\PostSupportMessage;
 use App\Domain\SupportTicket\Actions\RouteSupportTicket;
 use App\Domain\SupportTicket\Enums\SupportTicketPriority;
@@ -14,6 +15,7 @@ use App\Domain\SupportTicket\Models\SupportDepartment;
 use App\Domain\SupportTicket\Models\SupportNotificationDelivery;
 use App\Domain\SupportTicket\Models\SupportSavedReply;
 use App\Domain\SupportTicket\Models\SupportTicket;
+use App\Domain\SupportTicket\Models\SupportTicketMessage;
 use App\Domain\SupportTicket\Queries\SupportAttachmentResponse;
 use App\Domain\SupportTicket\Queries\SupportPartnerPanel;
 use App\Domain\SupportTicket\Queries\SupportStaffDirectory;
@@ -79,7 +81,7 @@ class SupportTicketController extends Controller
         $record->reads()->updateOrCreate(['user_id' => $user->id], ['last_read_at' => CarbonImmutable::now()]);
 
         return Inertia::render('admin/support/show', [
-            ...$thread->forStaff($record),
+            ...$thread->forStaff($record, $user),
             // The partner beside the conversation, with a way into their account.
             'partner' => $partner->for($record, $user),
             'me' => $user->public_id,
@@ -168,6 +170,29 @@ class SupportTicketController extends Controller
         }
 
         return back()->with('success', ($validated['internal'] ?? false) ? __('support.flash.noted') : __('support.flash.replied'));
+    }
+
+    /**
+     * New words for a message the agent sent themselves (D157). A colleague's,
+     * a partner's or a vendor's is refused.
+     */
+    public function editMessage(Request $request, string $ticket, string $message, EditSupportMessage $edit): RedirectResponse
+    {
+        $user = $this->staff($request);
+        $record = $this->ticket($user, $ticket);
+        /** @var SupportTicketMessage $written */
+        $written = $record->messages()->where('public_id', $message)->firstOrFail();
+        abort_unless($this->access->staffMayEditMessage($user, $record, $written), 403);
+
+        $validated = $request->validate(['body' => ['nullable', 'string', 'max:10000']]);
+
+        try {
+            $edit->handle($user, $written, (string) ($validated['body'] ?? ''));
+        } catch (SupportTicketRefused $refused) {
+            throw ValidationException::withMessages([$refused->field => $refused->getMessage()]);
+        }
+
+        return back()->with('success', __('support.flash.message_edited'));
     }
 
     public function status(Request $request, string $ticket, ChangeSupportTicketStatus $status): RedirectResponse

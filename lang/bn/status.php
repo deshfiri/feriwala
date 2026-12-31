@@ -413,6 +413,13 @@ return [
         'reversed' => 'বিপরীত করা হয়েছে',
     ],
 
+    'package_offer' => [
+        'scheduled' => 'নির্ধারিত',
+        'active' => 'সক্রিয়',
+        'expired' => 'মেয়াদ শেষ',
+        'disabled' => 'বন্ধ',
+    ],
+
     'user_package' => [
         'pending_payment' => 'পেমেন্টের অপেক্ষায়',
         'active' => 'সক্রিয়',

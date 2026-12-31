@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $visibility
  * @property string $body
  * @property CarbonImmutable $created_at
+ * @property CarbonImmutable|null $edited_at when its agent last changed its words (D157)
  * @property-read User|null $author
  * @property-read SupportTicket $ticket
  */
@@ -44,7 +45,7 @@ class SupportTicketMessage extends Model
 
     protected function casts(): array
     {
-        return ['created_at' => 'immutable_datetime', 'updated_at' => 'immutable_datetime'];
+        return ['created_at' => 'immutable_datetime', 'updated_at' => 'immutable_datetime', 'edited_at' => 'immutable_datetime'];
     }
 
     /**

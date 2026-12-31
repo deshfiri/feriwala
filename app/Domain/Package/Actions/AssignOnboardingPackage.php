@@ -9,6 +9,7 @@ use App\Domain\Account\ActivationRequirements;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\Billing\Enums\CouponPurchase;
 use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Models\Payment;
@@ -114,7 +115,11 @@ class AssignOnboardingPackage
 
             $replaced = $this->replaceEarlierChoices($locked);
 
-            $terms = SubscriptionTerms::capture($package->load(['features', 'charges']));
+            // Sold at today's price, an offer included; given, no offer applies.
+            $terms = SubscriptionTerms::capture(
+                $package->load(['features', 'charges']),
+                $payment === self::PAYMENT_WAIVED ? null : $package->price(CouponPurchase::Activation)->payable,
+            );
             // Sold (to be paid, or paid outside), or given: a revenue report
             // tells them apart by the source.
             $source = match (true) {
@@ -131,7 +136,7 @@ class AssignOnboardingPackage
                 'currency_code' => $terms->currencyCode,
                 // The price the partner pays or paid, or nothing when Banij
                 // gives it: the record never carries a price nobody paid.
-                'paid_fee' => $payment === self::PAYMENT_WAIVED ? Money::zero(Currency::from($terms->currencyCode)) : $package->fee,
+                'paid_fee' => $payment === self::PAYMENT_WAIVED ? Money::zero(Currency::from($terms->currencyCode)) : $terms->soldAt(),
                 'terms' => $terms->toArray(),
                 'terms_captured_at' => now(),
                 'assigned_by' => $actor->id,

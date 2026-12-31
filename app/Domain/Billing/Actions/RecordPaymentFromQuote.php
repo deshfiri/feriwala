@@ -96,7 +96,7 @@ class RecordPaymentFromQuote
                 'type' => $line->type,
                 'currency_code' => $line->amount->currency->value,
                 'amount' => $line->amount,
-                'description' => $line->description,
+                'description' => $line->recordedDescription(),
                 // Preserves the order shown at checkout, so the receipt reads
                 // the same as the quote did.
                 'sort_order' => $index,
