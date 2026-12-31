@@ -34,6 +34,6 @@ class ProductImage
         /** @var ProductMedia|null $image */
         $image = $product->media()->where('type', ProductMedia::TYPE_IMAGE)->first();
 
-        return $image === null ? null : ['url' => $this->media->url($image->path), 'alt' => $image->alt_text];
+        return $image === null ? null : ['url' => $this->media->url($image->path, $image->disk), 'alt' => $image->alt_text];
     }
 }

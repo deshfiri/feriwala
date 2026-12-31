@@ -50,6 +50,7 @@ type Line = {
     product: string;
     variant: string | null;
     sku: string;
+    image: { url: string; alt: string | null } | null;
     source: 'partner' | 'vendor' | 'warehouse';
     quantity_sent: number;
     restocked: number;
@@ -318,6 +319,7 @@ export default function CourierReturnPage({
                                                 <div className="flex min-w-0 items-center gap-3">
                                                     <LineThumb
                                                         name={line.product}
+                                                        image={line.image?.url}
                                                         className="size-10 text-sm"
                                                     />
                                                     <div className="min-w-0">

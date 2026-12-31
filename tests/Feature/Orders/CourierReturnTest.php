@@ -4,6 +4,7 @@ use App\Domain\Access\Enums\PermissionAction;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Account\VerificationCodes;
+use App\Domain\Catalog\Models\ProductMedia;
 use App\Domain\Courier\Enums\CourierProviderCode;
 use App\Domain\Courier\Models\CourierProvider;
 use App\Domain\Courier\Models\Shipment;
@@ -320,6 +321,28 @@ describe('receiving the parcel', function () {
 
         expect(OrderDeliveryCharge::query()->count())->toBe($charges)
             ->and($return->refresh()->status)->toBe(CourierReturnStatus::Received);
+    });
+
+    it('shows each item with its product\'s photo, and none when the product has no photo', function () {
+        $order = courierReturnShipped();
+        courierReturnMove($order, OrderDeliveryStatus::FailedDelivery);
+        $return = courierReturnFor($order);
+        $show = fn () => $this->actingAs($this->orderManager)->get(route('admin.cases.courier-returns.show', $return->public_id))->assertOk();
+
+        $show()->assertInertia(fn (Assert $page) => $page->where('courier_return.lines.0.image', null));
+
+        ProductMedia::create([
+            'product_id' => $order->items()->firstOrFail()->product_id,
+            'type' => ProductMedia::TYPE_IMAGE,
+            'disk' => 'public',
+            'path' => 'catalog/products/returned-parcel.png',
+            'mime_type' => 'image/png',
+            'size_bytes' => 100,
+            'position' => 1,
+        ]);
+
+        $show()->assertInertia(fn (Assert $page) => $page
+            ->where('courier_return.lines.0.image.url', fn (string $url) => str_ends_with($url, '/catalog/products/returned-parcel.png')));
     });
 
     it('does not send the Partner\'s own units out again once their parcel was counted back in', function () {

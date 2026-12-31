@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Domain\Access\Enums\PermissionAction;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
+use App\Domain\Cases\Queries\ProductImage;
 use App\Domain\Order\Actions\ReceiveCourierReturn;
 use App\Domain\Order\Enums\ChargeParty;
 use App\Domain\Order\Enums\ChargeResponsibility;
@@ -33,6 +34,7 @@ class CourierReturnController extends Controller
 
     public function __construct(
         protected ReceiveCourierReturn $receive,
+        protected ProductImage $images,
     ) {}
 
     public function show(Request $request, string $courierReturn): Response
@@ -42,7 +44,7 @@ class CourierReturnController extends Controller
         abort_unless($viewer->can(PermissionCatalogue::name(PermissionModule::ReturnCase, PermissionAction::View)), 403);
 
         $record = $this->find($courierReturn);
-        $record->load(['order', 'businessAccount', 'website', 'receiver', 'items.orderItem.stockReservation']);
+        $record->load(['order', 'businessAccount', 'website', 'receiver', 'items.orderItem.stockReservation', 'items.orderItem.product']);
 
         return Inertia::render('admin/cases/courier-return', [
             'courier_return' => [
@@ -70,6 +72,7 @@ class CourierReturnController extends Controller
                     'product' => $item->orderItem->product_name,
                     'variant' => $item->orderItem->variant_label,
                     'sku' => $item->orderItem->sku,
+                    'image' => $this->images->for($item->orderItem),
                     'source' => match (true) {
                         $item->orderItem->stockReservation?->isPartnerSourced() === true => 'partner',
                         // Banij bought them, so they come back into its own warehouse (D131).
