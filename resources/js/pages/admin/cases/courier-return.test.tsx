@@ -51,6 +51,7 @@ const line = (overrides: Partial<Return['lines'][number]> = {}) => ({
     product: 'Basic Crew-neck T-Shirt',
     variant: null,
     sku: 'DEMO-TSHIRT',
+    image: null,
     source: 'warehouse' as const,
     quantity_sent: 2,
     restocked: 0,
@@ -245,6 +246,31 @@ describe('Back from courier', () => {
         expect(
             screen.getByText('The bottle came back dented.'),
         ).toBeInTheDocument();
+    });
+
+    it('shows the photo of a product that has one, and its first letter otherwise', () => {
+        render(
+            <CourierReturnPage
+                courier_return={parcel({
+                    lines: [
+                        line({
+                            image: { url: '/storage/t-shirt.png', alt: null },
+                        }),
+                        line({ id: '01LINE2', product: 'Pique Polo Shirt' }),
+                    ],
+                })}
+                can={{ receive: true }}
+            />,
+        );
+
+        const [withPhoto, without] = document.querySelectorAll('tbody tr');
+
+        expect(withPhoto.querySelector('img')).toHaveAttribute(
+            'src',
+            '/storage/t-shirt.png',
+        );
+        expect(without.querySelector('img')).toBeNull();
+        expect(within(without as HTMLElement).getByText('P')).toBeVisible();
     });
 
     it('says why nothing is coming back, without counting figures', () => {
