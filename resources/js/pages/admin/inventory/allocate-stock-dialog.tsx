@@ -172,6 +172,7 @@ export default function AllocateStockDialog({
                                     max={1000000}
                                     step={1}
                                     required
+                                    placeholder="0"
                                 />
                                 <p className="text-muted-foreground text-xs">
                                     {t('inventory.allocations.available_now', {

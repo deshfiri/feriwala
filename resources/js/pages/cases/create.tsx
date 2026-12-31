@@ -867,6 +867,9 @@ export default function CreateCase({
                                                     name="description"
                                                     rows={4}
                                                     maxLength={2000}
+                                                    placeholder={t(
+                                                        'placeholder.happened',
+                                                    )}
                                                 />
                                             )}
                                         </FormField>

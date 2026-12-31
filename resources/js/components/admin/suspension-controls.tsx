@@ -195,6 +195,7 @@ function SuspensionForm({
                                 {...field}
                                 name={noteName}
                                 maxLength={1000}
+                                placeholder={t('placeholder.their_note')}
                             />
                         )}
                     </FormField>

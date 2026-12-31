@@ -132,6 +132,7 @@ export default function PartnerEditDialog({
             key,
             facts?.[key]?.preview,
             t('account.profile_edit.kyc.given'),
+            t('placeholder.as_on_document'),
         );
 
         return (
@@ -249,6 +250,7 @@ export default function PartnerEditDialog({
                                     {...field}
                                     name="legal_name"
                                     defaultValue={v.legal_name}
+                                    placeholder={t('placeholder.legal_name')}
                                 />
                             )}
                         </FormField>
@@ -388,6 +390,7 @@ export default function PartnerEditDialog({
                                         type="email"
                                         name="email"
                                         defaultValue={v.email}
+                                        placeholder="email@example.com"
                                     />
                                 )}
                             </FormField>
@@ -418,6 +421,7 @@ export default function PartnerEditDialog({
                                     {...field}
                                     name="business_name"
                                     defaultValue={v.business_name}
+                                    placeholder={t('placeholder.business')}
                                 />
                             )}
                         </FormField>
@@ -447,6 +451,9 @@ export default function PartnerEditDialog({
                                             v.business_address
                                                 ?.detailed_address ?? ''
                                         }
+                                        placeholder={t(
+                                            'address.banij.detailed_placeholder',
+                                        )}
                                     />
                                 )}
                             </FormField>
@@ -552,6 +559,7 @@ export default function PartnerEditDialog({
                                                             v.business_email ??
                                                             ''
                                                         }
+                                                        placeholder="email@example.com"
                                                     />
                                                 )}
                                             </FormField>

@@ -188,6 +188,7 @@ function BackgroundForm({ background }: { background: BackgroundColorState }) {
                                     autoComplete="off"
                                     className="font-mono uppercase"
                                     required
+                                    placeholder="#ca6330"
                                 />
                             )}
                         </FormField>

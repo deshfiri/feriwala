@@ -99,6 +99,7 @@ export default function UpdateQuantity({ offer }: { offer: StockOffer }) {
                                                 offer.reserved_quantity
                                             }
                                             required
+                                            placeholder="0"
                                         />
                                     )}
                                 </FormField>
@@ -107,7 +108,11 @@ export default function UpdateQuantity({ offer }: { offer: StockOffer }) {
                                     error={errors.note}
                                 >
                                     {(field) => (
-                                        <Input {...field} name="note" />
+                                        <Input
+                                            {...field}
+                                            name="note"
+                                            placeholder={t('placeholder.note')}
+                                        />
                                     )}
                                 </FormField>
 

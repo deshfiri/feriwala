@@ -359,6 +359,7 @@ export default function WebsiteSelectionDialog({
                                         }
                                         maxLength={120}
                                         disabled={locked('promo_title')}
+                                        placeholder={t('placeholder.headline')}
                                     />
                                     <InputError
                                         message={form.errors.promo_title}
@@ -382,6 +383,7 @@ export default function WebsiteSelectionDialog({
                                             )
                                         }
                                         disabled={locked('display_order')}
+                                        placeholder="1"
                                     />
                                     <InputError
                                         message={form.errors.display_order}
@@ -425,6 +427,7 @@ export default function WebsiteSelectionDialog({
                                     }
                                     className="border-input bg-background w-full rounded-lg border px-3 py-2 text-sm disabled:opacity-50"
                                     disabled={locked('marketing_description')}
+                                    placeholder={t('placeholder.marketing')}
                                 />
                                 <InputError
                                     message={form.errors.marketing_description}

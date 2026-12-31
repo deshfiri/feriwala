@@ -152,6 +152,7 @@ export default function ShipmentSettings({
                                                 defaultValue={
                                                     settings.volumetric_divisor
                                                 }
+                                                placeholder="5000"
                                             />
                                         )}
                                     </FormField>
@@ -468,6 +469,7 @@ export default function ShipmentSettings({
                                                 min={0}
                                                 step={1}
                                                 defaultValue={0}
+                                                placeholder="0"
                                             />
                                         )}
                                     </FormField>
@@ -488,6 +490,9 @@ export default function ShipmentSettings({
                                                 inputMode="numeric"
                                                 min={1}
                                                 step={1}
+                                                placeholder={t(
+                                                    'placeholder.no_limit',
+                                                )}
                                             />
                                         )}
                                     </FormField>
@@ -537,7 +542,13 @@ export default function ShipmentSettings({
                                         error={errors.area}
                                     >
                                         {(field) => (
-                                            <Input {...field} name="area" />
+                                            <Input
+                                                {...field}
+                                                name="area"
+                                                placeholder={t(
+                                                    'placeholder.area',
+                                                )}
+                                            />
                                         )}
                                     </FormField>
                                     <FormField
@@ -597,7 +608,11 @@ export default function ShipmentSettings({
                                     error={errors.note}
                                 >
                                     {(field) => (
-                                        <Input {...field} name="note" />
+                                        <Input
+                                            {...field}
+                                            name="note"
+                                            placeholder={t('placeholder.note')}
+                                        />
                                     )}
                                 </FormField>
 

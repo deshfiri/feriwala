@@ -218,6 +218,7 @@ function LabelForm({
                     onChange={(event) =>
                         setDraft({ ...draft, [field]: event.target.value })
                     }
+                    placeholder="#ca6330"
                 />
             </div>
             <InputError message={errors[field]} />
@@ -245,6 +246,7 @@ function LabelForm({
                         onChange={(event) =>
                             setDraft({ ...draft, name: event.target.value })
                         }
+                        placeholder={t('placeholder.label')}
                     />
                     <InputError message={errors.name} />
                 </div>

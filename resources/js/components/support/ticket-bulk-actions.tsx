@@ -167,6 +167,7 @@ export default function TicketBulkActions({
                         onChange={(event) => setSummary(event.target.value)}
                         rows={4}
                         maxLength={5000}
+                        placeholder={t('placeholder.resolution')}
                     />
                     <InputError message={error ?? undefined} />
                     <DialogFooter>

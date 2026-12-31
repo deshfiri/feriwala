@@ -137,6 +137,7 @@ export default function AdjustStockDialog({
                                     max={1000000}
                                     step={1}
                                     required
+                                    placeholder="0"
                                 />
                                 <InputError message={errors.quantity} />
                             </div>

@@ -39,7 +39,7 @@ type Group = {
         type?: 'text' | 'email' | 'tel' | 'url';
         multiline?: boolean;
         required?: boolean;
-        placeholder?: string;
+        placeholder: string;
     }[];
 };
 
@@ -70,23 +70,40 @@ export default function CompanyProfile({ company, fallback, limits }: Props) {
         {
             key: 'contact',
             fields: [
-                { name: 'address', multiline: true },
-                { name: 'phone', type: 'tel' },
-                { name: 'email', type: 'email' },
+                {
+                    name: 'address',
+                    multiline: true,
+                    placeholder: t('address.banij.detailed_placeholder'),
+                },
+                { name: 'phone', type: 'tel', placeholder: '01XXXXXXXXX' },
+                {
+                    name: 'email',
+                    type: 'email',
+                    placeholder: 'email@example.com',
+                },
                 { name: 'website', type: 'url', placeholder: 'https://' },
             ],
         },
         {
             key: 'registration',
             fields: [
-                { name: 'bin' },
-                { name: 'tin' },
-                { name: 'trade_licence' },
+                { name: 'bin', placeholder: t('placeholder.as_on_document') },
+                { name: 'tin', placeholder: t('placeholder.as_on_document') },
+                {
+                    name: 'trade_licence',
+                    placeholder: t('placeholder.as_on_document'),
+                },
             ],
         },
         {
             key: 'document',
-            fields: [{ name: 'document_note', multiline: true }],
+            fields: [
+                {
+                    name: 'document_note',
+                    multiline: true,
+                    placeholder: t('placeholder.document_note'),
+                },
+            ],
         },
     ];
 
@@ -161,6 +178,9 @@ export default function CompanyProfile({ company, fallback, limits }: Props) {
                                                         {field.multiline ? (
                                                             <Textarea
                                                                 id={id}
+                                                                placeholder={
+                                                                    field.placeholder
+                                                                }
                                                                 name={
                                                                     field.name
                                                                 }

@@ -143,6 +143,7 @@ function WholesaleCheckoutPage({ checkout }: Props) {
                                     rows={3}
                                     maxLength={1000}
                                     aria-label={t('orders.pay.note')}
+                                    placeholder={t('placeholder.customer_note')}
                                 />
                             </SectionCard>
                         )}

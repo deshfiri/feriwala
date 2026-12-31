@@ -112,6 +112,7 @@ export default function ReturnChargeRateCard({
                                     aria-invalid={
                                         errors.percent ? true : undefined
                                     }
+                                    placeholder="50"
                                 />
                                 <InputError message={errors.percent} />
                             </div>

@@ -132,7 +132,7 @@ return [
         'fields' => [
             'name' => 'Product name',
             'slug' => 'URL slug',
-            'slug_placeholder' => 'Left blank, one is made from the name',
+            'slug_placeholder' => 'Made from the name',
             'slug_help' => 'Not changed automatically when the name changes, so storefront links keep working.',
             'sku' => 'BPC',
             'sku_help' => 'Exactly 9 letters or digits. Blank makes one.',
@@ -673,7 +673,7 @@ return [
 
         'name' => 'Name',
         'slug' => 'URL slug',
-        'slug_placeholder' => 'Left blank, one is made from the name',
+        'slug_placeholder' => 'Made from the name',
         'slug_help' => 'Not changed when the name changes.',
         'parent' => 'Parent category',
         'no_parent' => 'None — a top-level category',
@@ -734,7 +734,7 @@ return [
         'name' => 'Name',
         'name_taken' => 'A brand with that name already exists, whatever the capitals.',
         'slug' => 'URL slug',
-        'slug_placeholder' => 'Left blank, one is made from the name',
+        'slug_placeholder' => 'Made from the name',
         'slug_help' => 'Not changed when the name changes.',
         'field_description' => 'Description',
 

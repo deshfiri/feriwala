@@ -66,6 +66,7 @@ export default function DeliveryAttemptLimitCard({
                                 aria-invalid={
                                     errors.attempts ? true : undefined
                                 }
+                                placeholder="3"
                             />
                             <InputError message={errors.attempts} />
                         </div>

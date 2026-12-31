@@ -82,6 +82,7 @@ export default function StuckOrderThresholdsCard({
                                             aria-invalid={
                                                 error ? true : undefined
                                             }
+                                            placeholder="3"
                                         />
                                         <InputError message={error} />
                                     </div>

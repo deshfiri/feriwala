@@ -568,7 +568,7 @@ export default function NewOrderForm({
     const field = (
         name: 'customer_name' | 'customer_email' | 'line1',
         label: string,
-        props: { type?: string; required?: boolean } = {},
+        props: { type?: string; required?: boolean; placeholder: string },
     ) => (
         <div className="grid gap-2">
             <Label htmlFor={`new-order-${name}`}>{label}</Label>
@@ -722,7 +722,10 @@ export default function NewOrderForm({
                     {field(
                         'customer_name',
                         t('store_orders.create.customer_name'),
-                        { required: true },
+                        {
+                            required: true,
+                            placeholder: t('placeholder.person'),
+                        },
                     )}
                 </div>
                 <OrderPhoneField
@@ -741,7 +744,7 @@ export default function NewOrderForm({
                     {field(
                         'customer_email',
                         t('store_orders.create.customer_email'),
-                        { type: 'email' },
+                        { type: 'email', placeholder: 'email@example.com' },
                     )}
                 </div>
                 {/* District and area share a row in this card, however narrow it is. */}
@@ -765,6 +768,7 @@ export default function NewOrderForm({
                 </div>
                 <div className="col-span-2">
                     {field('line1', t('store_orders.create.line1'), {
+                        placeholder: t('address.banij.detailed_placeholder'),
                         required: true,
                     })}
                 </div>
@@ -1089,6 +1093,7 @@ export default function NewOrderForm({
                             form.setData('note', event.target.value)
                         }
                         maxLength={1000}
+                        placeholder={t('placeholder.customer_note')}
                     />
                     <InputError message={errors.note} />
                 </div>

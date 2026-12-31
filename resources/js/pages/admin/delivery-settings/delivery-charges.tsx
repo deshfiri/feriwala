@@ -174,6 +174,7 @@ export default function DeliveryCharges({
                                         {...field}
                                         name="note"
                                         maxLength={500}
+                                        placeholder={t('placeholder.note')}
                                     />
                                 )}
                             </FormField>
@@ -283,6 +284,7 @@ export default function DeliveryCharges({
                                             inputMode="decimal"
                                             className="tabular-nums"
                                             defaultValue={weight.included_kg}
+                                            placeholder="1"
                                         />
                                     )}
                                 </FormField>
@@ -305,6 +307,7 @@ export default function DeliveryCharges({
                                             defaultValue={
                                                 weight.default_item_kg
                                             }
+                                            placeholder="0.5"
                                         />
                                     )}
                                 </FormField>

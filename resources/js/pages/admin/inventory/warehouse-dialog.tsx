@@ -24,6 +24,7 @@ function WarehouseCourierField({
     defaultValue,
     maxLength,
     inputMode,
+    placeholder,
     error,
 }: {
     name: string;
@@ -31,6 +32,7 @@ function WarehouseCourierField({
     defaultValue: string | null | undefined;
     maxLength: number;
     inputMode?: 'tel';
+    placeholder: string;
     error?: string;
 }) {
     const id = `warehouse-${name}`;
@@ -44,6 +46,7 @@ function WarehouseCourierField({
                 maxLength={maxLength}
                 inputMode={inputMode}
                 defaultValue={defaultValue ?? ''}
+                placeholder={placeholder}
             />
             <InputError message={error} />
         </div>
@@ -110,6 +113,7 @@ export default function WarehouseDialog({
                                         autoCapitalize="characters"
                                         className="font-mono uppercase"
                                         defaultValue={warehouse?.code ?? ''}
+                                        placeholder="DHK-1"
                                     />
                                     <InputError message={errors.code} />
                                 </div>
@@ -124,6 +128,7 @@ export default function WarehouseDialog({
                                         required
                                         maxLength={120}
                                         defaultValue={warehouse?.name ?? ''}
+                                        placeholder={t('placeholder.warehouse')}
                                     />
                                     <InputError message={errors.name} />
                                 </div>
@@ -146,6 +151,9 @@ export default function WarehouseDialog({
                                     maxLength={500}
                                     defaultValue={warehouse?.address ?? ''}
                                     className="border-input bg-background focus-visible:ring-ring w-full rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
+                                    placeholder={t(
+                                        'address.banij.detailed_placeholder',
+                                    )}
                                 />
                                 <InputError message={errors.address} />
                             </div>
@@ -162,6 +170,7 @@ export default function WarehouseDialog({
                                     max={10000}
                                     step={1}
                                     defaultValue={warehouse?.priority ?? 0}
+                                    placeholder="0"
                                 />
                                 <p className="text-muted-foreground text-xs">
                                     {t('inventory.warehouses.priority_help')}
@@ -177,7 +186,7 @@ export default function WarehouseDialog({
                                     {t('inventory.warehouses.courier.help')}
                                 </p>
 
-                                <div className="grid gap-3 sm:grid-cols-2">
+                                <div className="grid gap-3">
                                     <WarehouseCourierField
                                         name="courier_contact_name"
                                         label={t(
@@ -188,6 +197,7 @@ export default function WarehouseDialog({
                                         }
                                         maxLength={120}
                                         error={errors.courier_contact_name}
+                                        placeholder={t('placeholder.person')}
                                     />
                                     <div className="grid content-start gap-2">
                                         <Label htmlFor="warehouse-courier-phone">
@@ -223,6 +233,9 @@ export default function WarehouseDialog({
                                     }
                                     maxLength={255}
                                     error={errors.return_address_line}
+                                    placeholder={t(
+                                        'address.banij.detailed_placeholder',
+                                    )}
                                 />
 
                                 <div className="grid gap-3 sm:grid-cols-3">
@@ -234,6 +247,7 @@ export default function WarehouseDialog({
                                         defaultValue={warehouse?.return_area}
                                         maxLength={120}
                                         error={errors.return_area}
+                                        placeholder={t('placeholder.area')}
                                     />
                                     <WarehouseCourierField
                                         name="return_district"
@@ -245,6 +259,7 @@ export default function WarehouseDialog({
                                         }
                                         maxLength={120}
                                         error={errors.return_district}
+                                        placeholder={t('placeholder.district')}
                                     />
                                     <WarehouseCourierField
                                         name="return_postcode"
@@ -256,6 +271,7 @@ export default function WarehouseDialog({
                                         }
                                         maxLength={20}
                                         error={errors.return_postcode}
+                                        placeholder="1216"
                                     />
                                 </div>
 

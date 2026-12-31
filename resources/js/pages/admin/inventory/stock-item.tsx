@@ -264,6 +264,9 @@ export default function AdminStockItem({
                                                     ? true
                                                     : undefined
                                             }
+                                            placeholder={t(
+                                                'placeholder.no_alert',
+                                            )}
                                         />
                                         <InputError
                                             message={errors.low_stock_threshold}

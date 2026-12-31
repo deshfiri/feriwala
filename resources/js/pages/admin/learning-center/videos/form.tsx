@@ -498,6 +498,9 @@ export default function LearningVideoForm({
                                                     setTitle(event.target.value)
                                                 }
                                                 maxLength={200}
+                                                placeholder={t(
+                                                    'placeholder.video',
+                                                )}
                                             />
                                         )}
                                     </FormField>
@@ -515,6 +518,9 @@ export default function LearningVideoForm({
                                             maxLength={20000}
                                             invalid={Boolean(
                                                 errors.description,
+                                            )}
+                                            placeholder={t(
+                                                'placeholder.lesson_notes',
                                             )}
                                         />
                                         <InputError
@@ -581,6 +587,7 @@ export default function LearningVideoForm({
                                                     }
                                                     min={-1000}
                                                     max={1000}
+                                                    placeholder="0"
                                                 />
                                             )}
                                         </FormField>
@@ -602,6 +609,9 @@ export default function LearningVideoForm({
                                                     video?.keywords ?? ''
                                                 }
                                                 maxLength={500}
+                                                placeholder={t(
+                                                    'placeholder.video_keywords',
+                                                )}
                                             />
                                         )}
                                     </FormField>

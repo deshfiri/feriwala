@@ -298,6 +298,7 @@ export default function StorefrontCredentials({
                                     issue.setData('name', event.target.value)
                                 }
                                 required
+                                placeholder={t('placeholder.credential')}
                             />
                         )}
                     </FormField>

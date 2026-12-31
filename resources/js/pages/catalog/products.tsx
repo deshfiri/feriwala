@@ -254,7 +254,7 @@ export default function PartnerProducts({
                                             applyPrice('price_min', priceMin)
                                         }
                                         placeholder={t(
-                                            'catalog.browse.price_min',
+                                            'placeholder.price_from',
                                         )}
                                         aria-label={t(
                                             'catalog.browse.price_min',
@@ -275,9 +275,7 @@ export default function PartnerProducts({
                                             event.key === 'Enter' &&
                                             applyPrice('price_max', priceMax)
                                         }
-                                        placeholder={t(
-                                            'catalog.browse.price_max',
-                                        )}
+                                        placeholder={t('placeholder.price_to')}
                                         aria-label={t(
                                             'catalog.browse.price_max',
                                         )}

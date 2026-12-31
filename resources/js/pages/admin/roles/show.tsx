@@ -421,6 +421,7 @@ export default function RoleShow({
                                             defaultValue={role.key}
                                             required
                                             autoComplete="off"
+                                            placeholder="order_manager"
                                         />
                                         <InputError message={errors.name} />
                                     </div>
@@ -437,6 +438,9 @@ export default function RoleShow({
                                                 role.description ?? ''
                                             }
                                             className={controlClass}
+                                            placeholder={t(
+                                                'placeholder.purpose',
+                                            )}
                                         />
                                         <InputError
                                             message={errors.description}
@@ -517,6 +521,7 @@ export default function RoleShow({
                                             name="name"
                                             required
                                             autoComplete="off"
+                                            placeholder="order_manager"
                                         />
                                         <InputError message={errors.name} />
                                     </div>
@@ -530,6 +535,9 @@ export default function RoleShow({
                                             name="description"
                                             rows={2}
                                             className={controlClass}
+                                            placeholder={t(
+                                                'placeholder.purpose',
+                                            )}
                                         />
                                         <InputError
                                             message={errors.description}

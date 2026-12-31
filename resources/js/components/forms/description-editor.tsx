@@ -90,6 +90,15 @@ function contentOf(editor: Editor): string {
     return editor.isEmpty ? '' : editor.getHTML();
 }
 
+/** Nothing in it, and no list, heading or table begun: room for the hint. */
+function isBlank(editor: Editor): boolean {
+    return (
+        editor.isEmpty &&
+        editor.state.doc.childCount === 1 &&
+        editor.state.doc.firstChild?.type.name === 'paragraph'
+    );
+}
+
 /**
  * The product description editor: headings, emphasis, lists, quotes, links,
  * tables, dividers and alignment, written the way customers will read it.
@@ -126,6 +135,7 @@ export default function DescriptionEditor({
     onChange?: (html: string) => void;
 }) {
     const [html, setHtml] = useState(defaultValue ?? '');
+    const [blank, setBlank] = useState((defaultValue ?? '') === '');
 
     const editor = useEditor({
         // Rendered after mount, so a server-rendered page never disagrees.
@@ -163,6 +173,7 @@ export default function DescriptionEditor({
         },
         onUpdate: ({ editor: current }) => {
             setHtml(contentOf(current));
+            setBlank(isBlank(current));
             onChange?.(contentOf(current));
         },
     });
@@ -182,10 +193,20 @@ export default function DescriptionEditor({
             >
                 {editor && <Toolbar editor={editor} />}
             </FetchedSection>
-            <EditorContent editor={editor} />
-            {editor === null && (
-                <div className="min-h-48 px-3 py-2.5 text-sm" />
-            )}
+            <div className="relative">
+                {blank && placeholder && (
+                    <p
+                        aria-hidden="true"
+                        className="text-muted-foreground pointer-events-none absolute inset-x-3 top-2.5 text-sm leading-relaxed"
+                    >
+                        {placeholder}
+                    </p>
+                )}
+                <EditorContent editor={editor} />
+                {editor === null && (
+                    <div className="min-h-48 px-3 py-2.5 text-sm" />
+                )}
+            </div>
             <input type="hidden" name={name} value={html} />
         </div>
     );

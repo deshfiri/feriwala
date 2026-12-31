@@ -136,6 +136,9 @@ export default function ApplicationEditDialog({
                                             defaultValue={
                                                 form.personal.legal_name
                                             }
+                                            placeholder={t(
+                                                'placeholder.legal_name',
+                                            )}
                                         />
                                     </Field>
                                     <div className="grid gap-4 sm:grid-cols-2">
@@ -232,6 +235,7 @@ export default function ApplicationEditDialog({
                                                     defaultValue={
                                                         form.personal.email
                                                     }
+                                                    placeholder="email@example.com"
                                                 />
                                             </Field>
                                             {!form.personal.email_verified &&
@@ -265,6 +269,9 @@ export default function ApplicationEditDialog({
                                             name="name"
                                             required
                                             defaultValue={form.business.name}
+                                            placeholder={t(
+                                                'placeholder.business',
+                                            )}
                                         />
                                     </Field>
                                     <div className="grid gap-4 border-t pt-4 sm:grid-cols-2">
@@ -352,6 +359,7 @@ export default function ApplicationEditDialog({
                                                             form.business
                                                                 .email ?? ''
                                                         }
+                                                        placeholder="email@example.com"
                                                     />
                                                 </Field>
                                             )}
@@ -414,6 +422,9 @@ export default function ApplicationEditDialog({
                                                                 ?.detailed_address ??
                                                             ''
                                                         }
+                                                        placeholder={t(
+                                                            'address.banij.detailed_placeholder',
+                                                        )}
                                                     />
                                                 </Field>
                                             </>
@@ -435,6 +446,7 @@ export default function ApplicationEditDialog({
                                             required
                                             className="font-mono"
                                             defaultValue={form.domain.name}
+                                            placeholder="myshop.com"
                                         />
                                     </Field>
                                     <Field

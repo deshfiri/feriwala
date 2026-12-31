@@ -23,19 +23,21 @@ export type KycFill = {
 /**
  * Whether a KYC field may be typed in, and what its box shows: what is on
  * record now, or that the KYC already holds it (D134). Only a value the KYC
- * holds and cannot take a change to is locked.
+ * holds and cannot take a change to is locked. With nothing on record it says
+ * `empty`, what to type.
  */
 export function kycInput(
     kyc: KycFill,
     key: string,
     now: string | null | undefined,
     given: string,
+    empty: string,
 ): { disabled: boolean; placeholder: string } {
     const locked = (kyc.modes?.[key] ?? 'manual') === 'locked';
 
     return {
         disabled: locked,
-        placeholder: now ?? (locked ? given : ''),
+        placeholder: now ?? (locked ? given : empty),
     };
 }
 
@@ -71,6 +73,7 @@ export default function IdDocumentFields({
         'id_number',
         now,
         t('account.profile_edit.kyc.given'),
+        t('placeholder.as_on_document'),
     );
 
     return (

@@ -108,6 +108,9 @@ export default function AdminWebsiteCreate({ accounts }: Props) {
                                             name="name"
                                             maxLength={120}
                                             required
+                                            placeholder={t(
+                                                'placeholder.website',
+                                            )}
                                         />
                                     )}
                                 </FormField>

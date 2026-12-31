@@ -994,6 +994,7 @@ function TextFilter({
                     apply();
                 }
             }}
+            placeholder={label}
         />
     );
 }

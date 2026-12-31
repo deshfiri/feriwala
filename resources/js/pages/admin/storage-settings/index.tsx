@@ -301,6 +301,9 @@ export default function StorageSettingsIndex({ settings, files, can }: Props) {
                                                             e.target.value,
                                                         )
                                                     }
+                                                    placeholder={t(
+                                                        'placeholder.cloudflare',
+                                                    )}
                                                 />
                                             )}
                                         </FormField>
@@ -323,6 +326,7 @@ export default function StorageSettingsIndex({ settings, files, can }: Props) {
                                                             e.target.value,
                                                         )
                                                     }
+                                                    placeholder="banij-files"
                                                 />
                                             )}
                                         </FormField>
@@ -346,7 +350,9 @@ export default function StorageSettingsIndex({ settings, files, can }: Props) {
                                                     autoComplete="new-password"
                                                     placeholder={
                                                         settings.access_key_id_masked ??
-                                                        undefined
+                                                        t(
+                                                            'placeholder.cloudflare',
+                                                        )
                                                     }
                                                     value={data.access_key_id}
                                                     onChange={(e) =>
@@ -434,6 +440,7 @@ export default function StorageSettingsIndex({ settings, files, can }: Props) {
                                                             e.target.value,
                                                         )
                                                     }
+                                                    placeholder="auto"
                                                 />
                                             )}
                                         </FormField>
@@ -460,6 +467,7 @@ export default function StorageSettingsIndex({ settings, files, can }: Props) {
                                                             e.target.value,
                                                         )
                                                     }
+                                                    placeholder="files.example.com"
                                                 />
                                             )}
                                         </FormField>
@@ -530,6 +538,10 @@ export default function StorageSettingsIndex({ settings, files, can }: Props) {
                                                         Number(e.target.value),
                                                     )
                                                 }
+                                                placeholder={t(
+                                                    'placeholder.example',
+                                                    { value: '60' },
+                                                )}
                                             />
                                         )}
                                     </FormField>

@@ -216,6 +216,7 @@ function Reason({
                     minLength={minLength ?? undefined}
                     maxLength={1000}
                     className={controlClass}
+                    placeholder={t('reasons.write')}
                 />
             )}
         </FormField>
@@ -415,6 +416,7 @@ function SettlementFields({ errors }: { errors: Record<string, string> }) {
                         rows={2}
                         maxLength={1000}
                         className={controlClass}
+                        placeholder={t('reasons.write')}
                     />
                 )}
             </FormField>
@@ -534,6 +536,7 @@ function ReturnInspectionFields({
                                 {...field}
                                 name={`lines[${item.id}][note]`}
                                 maxLength={500}
+                                placeholder={t('placeholder.note')}
                             />
                         )}
                     </FormField>
@@ -551,6 +554,7 @@ function ReturnInspectionFields({
                         rows={2}
                         maxLength={1000}
                         className={controlClass}
+                        placeholder={t('placeholder.inspection')}
                     />
                 )}
             </FormField>
@@ -705,6 +709,7 @@ function DamageInspectionFields({
                         rows={2}
                         maxLength={1000}
                         className={controlClass}
+                        placeholder={t('placeholder.inspection')}
                     />
                 )}
             </FormField>
@@ -810,6 +815,7 @@ function DispatchFields({
                         name="tracking_number"
                         required
                         maxLength={120}
+                        placeholder={t('placeholder.tracking')}
                     />
                 )}
             </FormField>

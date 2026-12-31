@@ -126,6 +126,7 @@ export default function MailSettingsCard({
                                                 name="test_email"
                                                 type="email"
                                                 required
+                                                placeholder="email@example.com"
                                             />
                                         )}
                                     </FormField>
@@ -204,6 +205,7 @@ export default function MailSettingsCard({
                                         max={65535}
                                         defaultValue={mail.port}
                                         disabled={!canManage}
+                                        placeholder="587"
                                     />
                                 )}
                             </FormField>
@@ -244,6 +246,7 @@ export default function MailSettingsCard({
                                         defaultValue={mail.username}
                                         disabled={!canManage}
                                         autoComplete="off"
+                                        placeholder="email@example.com"
                                     />
                                 )}
                             </FormField>
@@ -259,7 +262,9 @@ export default function MailSettingsCard({
                                         autoComplete="new-password"
                                         disabled={!canManage}
                                         placeholder={
-                                            mail.password_set ? '••••••••' : ''
+                                            mail.password_set
+                                                ? '••••••••'
+                                                : t('placeholder.mail_password')
                                         }
                                     />
                                 )}
@@ -282,6 +287,7 @@ export default function MailSettingsCard({
                                         type="email"
                                         defaultValue={mail.from_address}
                                         disabled={!canManage}
+                                        placeholder="email@example.com"
                                     />
                                 )}
                             </FormField>
@@ -295,6 +301,7 @@ export default function MailSettingsCard({
                                         name="from_name"
                                         defaultValue={mail.from_name}
                                         disabled={!canManage}
+                                        placeholder="Banij"
                                     />
                                 )}
                             </FormField>

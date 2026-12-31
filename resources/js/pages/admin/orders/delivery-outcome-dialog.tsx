@@ -500,6 +500,9 @@ export default function DeliveryOutcomeDialog({
                                                             event.target.value,
                                                         )
                                                     }
+                                                    placeholder={t(
+                                                        'placeholder.tracking',
+                                                    )}
                                                 />
                                             )}
                                         </FormField>
@@ -679,6 +682,9 @@ export default function DeliveryOutcomeDialog({
                                                             event.target.value,
                                                         )
                                                     }
+                                                    placeholder={t(
+                                                        'placeholder.less_collected',
+                                                    )}
                                                 />
                                             )}
                                         </FormField>
@@ -783,6 +789,9 @@ export default function DeliveryOutcomeDialog({
                                                             event.target.value,
                                                         )
                                                     }
+                                                    placeholder={t(
+                                                        'placeholder.remarks',
+                                                    )}
                                                 />
                                             )}
                                         </FormField>

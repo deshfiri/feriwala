@@ -517,6 +517,7 @@ export default function AdminSms({
                                                             required
                                                             maxLength={20}
                                                             className="border-input bg-background focus-visible:ring-ring w-48 rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
+                                                            placeholder="01XXXXXXXXX"
                                                         />
                                                         <InputError
                                                             message={

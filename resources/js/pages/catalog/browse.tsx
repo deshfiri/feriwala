@@ -208,7 +208,7 @@ export default function BrowseCatalogue({
                                         event.key === 'Enter' &&
                                         applyPrice('price_min', priceMin)
                                     }
-                                    placeholder={t('catalog.browse.price_min')}
+                                    placeholder={t('placeholder.price_from')}
                                     aria-label={t('catalog.browse.price_min')}
                                     className={priceClass}
                                 />
@@ -227,7 +227,7 @@ export default function BrowseCatalogue({
                                         event.key === 'Enter' &&
                                         applyPrice('price_max', priceMax)
                                     }
-                                    placeholder={t('catalog.browse.price_max')}
+                                    placeholder={t('placeholder.price_to')}
                                     aria-label={t('catalog.browse.price_max')}
                                     className={priceClass}
                                 />

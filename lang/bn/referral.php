@@ -137,7 +137,6 @@ return [
         'all_statuses' => 'সব অবস্থা',
         'all_triggers' => 'সব ট্রিগার',
         'level_filter' => 'স্তর',
-        'any_level' => 'যেকোনো স্তর',
         'from' => 'থেকে',
         'to' => 'পর্যন্ত',
         'when' => 'কখন',

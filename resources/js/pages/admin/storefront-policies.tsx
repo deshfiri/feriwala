@@ -117,6 +117,9 @@ export default function StorefrontPolicies({
                                                     invalid={Boolean(
                                                         errors[field],
                                                     )}
+                                                    placeholder={t(
+                                                        'placeholder.policy',
+                                                    )}
                                                 />
                                                 <InputError
                                                     message={errors[field]}

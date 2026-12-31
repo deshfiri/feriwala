@@ -53,6 +53,7 @@ function SupplierListingLotCreatePage() {
                                     onChange={(e) =>
                                         form.setData('title', e.target.value)
                                     }
+                                    placeholder={t('placeholder.batch')}
                                 />
                             )}
                         </FormField>

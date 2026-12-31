@@ -114,6 +114,9 @@ export default function AddressDialog({
                                             defaultValue={address?.contact_name}
                                             required
                                             maxLength={150}
+                                            placeholder={t(
+                                                'placeholder.person',
+                                            )}
                                         />
                                         <InputError
                                             message={errors.contact_name}
@@ -164,6 +167,9 @@ export default function AddressDialog({
                                         maxLength={500}
                                         defaultValue={address?.detailed_address}
                                         className={`${controlClass} min-h-24`}
+                                        placeholder={t(
+                                            'address.banij.detailed_placeholder',
+                                        )}
                                     />
                                     <InputError
                                         message={errors.detailed_address}
@@ -182,6 +188,9 @@ export default function AddressDialog({
                                                 address?.landmark ?? ''
                                             }
                                             maxLength={150}
+                                            placeholder={t(
+                                                'placeholder.landmark',
+                                            )}
                                         />
                                         <InputError message={errors.landmark} />
                                     </div>

@@ -113,6 +113,9 @@ export default function SupportCreate({
                                             minLength={5}
                                             required
                                             autoComplete="off"
+                                            placeholder={t(
+                                                'placeholder.subject',
+                                            )}
                                         />
                                     )}
                                 </FormField>
@@ -131,6 +134,9 @@ export default function SupportCreate({
                                             minLength={10}
                                             maxLength={10000}
                                             required
+                                            placeholder={t(
+                                                'placeholder.happened',
+                                            )}
                                         />
                                     )}
                                 </FormField>
@@ -232,6 +238,12 @@ export default function SupportCreate({
                                                             maxLength={80}
                                                             required
                                                             autoComplete="off"
+                                                            placeholder={t(
+                                                                'placeholder.example',
+                                                                {
+                                                                    value: 'A1B2C3D4E',
+                                                                },
+                                                            )}
                                                         />
                                                     ) : (
                                                         <NativeSelect

@@ -168,6 +168,7 @@ export default function SignatureForm({
                                 id="signature-custom"
                                 rows={4}
                                 maxLength={1000}
+                                placeholder={t('placeholder.signature')}
                                 {...field('custom_signature')}
                             />
                             <p className="text-muted-foreground text-xs">

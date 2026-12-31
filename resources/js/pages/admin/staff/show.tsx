@@ -482,6 +482,9 @@ export default function PlatformStaffShow({
                                             defaultValue={staffMember.name}
                                             required
                                             autoComplete="off"
+                                            placeholder={t(
+                                                'placeholder.person',
+                                            )}
                                         />
                                         <InputError message={errors.name} />
                                     </div>
@@ -496,6 +499,7 @@ export default function PlatformStaffShow({
                                             defaultValue={staffMember.email}
                                             required
                                             autoComplete="off"
+                                            placeholder="email@example.com"
                                         />
                                         <InputError message={errors.email} />
                                     </div>
@@ -588,6 +592,9 @@ export default function PlatformStaffShow({
                                             name="password"
                                             required
                                             autoComplete="new-password"
+                                            placeholder={t(
+                                                'placeholder.password_new',
+                                            )}
                                         />
                                         <InputError message={errors.password} />
                                     </div>
@@ -602,6 +609,9 @@ export default function PlatformStaffShow({
                                             name="password_confirmation"
                                             required
                                             autoComplete="new-password"
+                                            placeholder={t(
+                                                'placeholder.password_again',
+                                            )}
                                         />
                                     </div>
                                     <div className="grid gap-2">
@@ -742,6 +752,9 @@ function ChangeRequests({ requests }: { requests: ChangeRequest[] }) {
                                                 name="note"
                                                 rows={2}
                                                 className={controlClass}
+                                                placeholder={t(
+                                                    'placeholder.note',
+                                                )}
                                             />
                                             <InputError
                                                 message={errors.request}
@@ -797,6 +810,8 @@ function ReasonForm({
     label: string;
     submit: string;
 }) {
+    const { t } = useTranslation();
+
     return (
         <Form
             {...form}
@@ -813,6 +828,7 @@ function ReasonForm({
                         required
                         minLength={5}
                         className={controlClass}
+                        placeholder={t('reasons.write')}
                     />
                     <InputError message={errors.reason ?? errors.request} />
                     <Button

@@ -334,6 +334,7 @@ export default function SendBackPanel({
                                             event.target.value,
                                         )
                                     }
+                                    placeholder={t('support.note_placeholder')}
                                 />
                             </div>
                             <div className="flex items-center justify-between gap-2 pt-1">

@@ -119,6 +119,7 @@ export default function QuantityStepper({
                 inputMode="numeric"
                 autoComplete="off"
                 value={text}
+                placeholder={String(min)}
                 onChange={(event) =>
                     setText(event.target.value.replace(/[^0-9]/g, ''))
                 }

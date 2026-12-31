@@ -596,6 +596,7 @@ function StatusForm({ ticket }: { ticket: Ticket }) {
                                 rows={3}
                                 maxLength={5000}
                                 required
+                                placeholder={t('placeholder.resolution')}
                             />
                             <InputError message={errors.resolution_summary} />
                         </div>

@@ -293,6 +293,10 @@ export default function AdminDepositRules({
                                                 name="scope_id"
                                                 type="number"
                                                 min={1}
+                                                placeholder={t(
+                                                    'placeholder.example',
+                                                    { value: '12' },
+                                                )}
                                             />
                                             <p className="text-muted-foreground text-xs">
                                                 {t(
@@ -352,6 +356,10 @@ export default function AdminDepositRules({
                                                 type="number"
                                                 min={0}
                                                 max={365}
+                                                placeholder={t(
+                                                    'placeholder.example',
+                                                    { value: '7' },
+                                                )}
                                             />
                                         </div>
 

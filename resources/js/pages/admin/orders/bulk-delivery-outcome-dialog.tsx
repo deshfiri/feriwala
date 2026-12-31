@@ -297,6 +297,7 @@ export default function BulkDeliveryOutcomeDialog({
                             onChange={(event) => setRemarks(event.target.value)}
                             maxLength={2000}
                             rows={2}
+                            placeholder={t('placeholder.remarks')}
                         />
                         <InputError message={errors.remarks} />
                     </div>

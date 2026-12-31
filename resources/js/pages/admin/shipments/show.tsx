@@ -437,6 +437,7 @@ function CourierReferencesForm({
                                     )
                                 }
                                 autoComplete="off"
+                                placeholder={t('placeholder.tracking')}
                             />
                         )}
                     </FormField>
@@ -457,6 +458,7 @@ function CourierReferencesForm({
                                     )
                                 }
                                 autoComplete="off"
+                                placeholder={t('placeholder.tracking')}
                             />
                         )}
                     </FormField>

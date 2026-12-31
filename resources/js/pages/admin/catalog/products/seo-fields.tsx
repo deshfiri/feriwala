@@ -46,6 +46,7 @@ export default function SeoFields({ product, media, preview, errors }: Props) {
                                 name="meta_title"
                                 maxLength={70}
                                 defaultValue={product?.meta_title ?? ''}
+                                placeholder={t('placeholder.seo_title')}
                             />
                         )}
                     </FormField>
@@ -64,6 +65,7 @@ export default function SeoFields({ product, media, preview, errors }: Props) {
                                 maxLength={200}
                                 className={controlClass}
                                 defaultValue={product?.meta_description ?? ''}
+                                placeholder={t('placeholder.seo_description')}
                             />
                         )}
                     </FormField>
@@ -79,6 +81,7 @@ export default function SeoFields({ product, media, preview, errors }: Props) {
                                 name="meta_keywords"
                                 maxLength={255}
                                 defaultValue={product?.meta_keywords ?? ''}
+                                placeholder={t('placeholder.keywords')}
                             />
                         )}
                     </FormField>
@@ -95,6 +98,9 @@ export default function SeoFields({ product, media, preview, errors }: Props) {
                                 maxLength={70}
                                 className="font-mono"
                                 defaultValue={product?.mpn ?? ''}
+                                placeholder={t('placeholder.example', {
+                                    value: 'AB-1234',
+                                })}
                             />
                         )}
                     </FormField>

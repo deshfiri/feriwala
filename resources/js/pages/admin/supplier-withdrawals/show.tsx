@@ -370,6 +370,7 @@ function MarkPaidForm({
                             required
                             maxLength={120}
                             className="h-9 w-56"
+                            placeholder={t('placeholder.transaction')}
                         />
                         <InputError message={errors.external_reference} />
                     </div>

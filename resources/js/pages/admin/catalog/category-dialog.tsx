@@ -81,6 +81,7 @@ export default function CategoryDialog({
                                         required
                                         maxLength={120}
                                         defaultValue={category?.name ?? ''}
+                                        placeholder={t('placeholder.category')}
                                     />
                                     <InputError message={errors.name} />
                                 </div>
@@ -144,6 +145,9 @@ export default function CategoryDialog({
                                             category?.description ?? ''
                                         }
                                         className="border-input bg-background focus-visible:ring-ring w-full rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
+                                        placeholder={t(
+                                            'placeholder.category_about',
+                                        )}
                                     />
                                     <InputError message={errors.description} />
                                 </div>
@@ -219,6 +223,9 @@ export default function CategoryDialog({
                                             defaultValue={
                                                 category?.meta_title ?? ''
                                             }
+                                            placeholder={t(
+                                                'placeholder.seo_title',
+                                            )}
                                         />
                                         <InputError
                                             message={errors.meta_title}
@@ -238,6 +245,9 @@ export default function CategoryDialog({
                                             defaultValue={
                                                 category?.meta_keywords ?? ''
                                             }
+                                            placeholder={t(
+                                                'placeholder.keywords',
+                                            )}
                                         />
                                         <InputError
                                             message={errors.meta_keywords}
@@ -259,6 +269,9 @@ export default function CategoryDialog({
                                                 category?.meta_description ?? ''
                                             }
                                             className="border-input bg-background focus-visible:ring-ring w-full rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
+                                            placeholder={t(
+                                                'placeholder.seo_description',
+                                            )}
                                         />
                                         <InputError
                                             message={errors.meta_description}
@@ -276,6 +289,9 @@ export default function CategoryDialog({
                                             defaultValue={
                                                 category?.image_alt ?? ''
                                             }
+                                            placeholder={t(
+                                                'placeholder.picture',
+                                            )}
                                         />
                                         <p className="text-muted-foreground text-xs">
                                             {t(

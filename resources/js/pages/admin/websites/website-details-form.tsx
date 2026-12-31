@@ -58,6 +58,7 @@ export default function WebsiteDetailsForm({
                                     name="domain"
                                     defaultValue={website.domain ?? ''}
                                     maxLength={253}
+                                    placeholder="myshop.com"
                                 />
                             )}
                         </FormField>
@@ -77,6 +78,7 @@ export default function WebsiteDetailsForm({
                                     }
                                     maxLength={500}
                                     rows={3}
+                                    placeholder={t('placeholder.shop_message')}
                                 />
                             )}
                         </FormField>

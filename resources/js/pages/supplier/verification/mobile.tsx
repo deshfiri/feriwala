@@ -82,6 +82,9 @@ export default function SupplierMobileVerification({
                                                     autoComplete="one-time-code"
                                                     maxLength={6}
                                                     required
+                                                    placeholder={t(
+                                                        'placeholder.code',
+                                                    )}
                                                 />
                                             )}
                                         </FormField>

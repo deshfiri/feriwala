@@ -1410,6 +1410,7 @@ export default function AdminOrder({
                                                     ?.amount
                                             }
                                             className={controlClass}
+                                            placeholder="0.00"
                                         />
                                         <p className="text-muted-foreground text-xs">
                                             {t(

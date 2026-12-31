@@ -89,6 +89,9 @@ export default function AreaDialog({
                                             onSelect={(option) =>
                                                 setDistrict(option.id)
                                             }
+                                            placeholder={t(
+                                                'address.select.district',
+                                            )}
                                         />
                                         <input
                                             type="hidden"
@@ -110,6 +113,7 @@ export default function AreaDialog({
                                         name="name_en"
                                         maxLength={120}
                                         defaultValue={area?.name.en ?? ''}
+                                        placeholder={t('placeholder.area')}
                                     />
                                 )}
                             </FormField>
@@ -124,6 +128,7 @@ export default function AreaDialog({
                                         name="name_bn"
                                         maxLength={120}
                                         defaultValue={area?.name_bn ?? ''}
+                                        placeholder={t('placeholder.area_bn')}
                                     />
                                 )}
                             </FormField>

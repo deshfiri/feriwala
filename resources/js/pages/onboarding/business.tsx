@@ -186,6 +186,7 @@ export default function OnboardingBusiness({
                                     onChange={(event) =>
                                         form.setData('name', event.target.value)
                                     }
+                                    placeholder={t('placeholder.website')}
                                 />
                             )}
                         </FormField>
@@ -284,6 +285,9 @@ export default function OnboardingBusiness({
                                                 event.target.value,
                                             )
                                         }
+                                        placeholder={t(
+                                            'address.banij.detailed_placeholder',
+                                        )}
                                     />
                                 )}
                             </FormField>
@@ -582,6 +586,7 @@ function BusinessEmail({
                                     send.clearErrors();
                                     onChange(event.target.value);
                                 }}
+                                placeholder="email@example.com"
                             />
                         )}
                     </VerifyStrip>

@@ -319,7 +319,11 @@ function ChangePrice({ offer }: { offer: Offer }) {
                                     error={errors.note}
                                 >
                                     {(field) => (
-                                        <Input {...field} name="note" />
+                                        <Input
+                                            {...field}
+                                            name="note"
+                                            placeholder={t('placeholder.note')}
+                                        />
                                     )}
                                 </FormField>
 

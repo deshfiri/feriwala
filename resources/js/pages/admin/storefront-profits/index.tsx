@@ -241,7 +241,9 @@ export default function StorefrontProfits({
                                 }
                                 className={`${controlClass} w-44`}
                             >
-                                <option value="">—</option>
+                                <option value="">
+                                    {t('orders.admin.all_statuses')}
+                                </option>
                                 {statuses.map((option) => (
                                     <option
                                         key={option.value}

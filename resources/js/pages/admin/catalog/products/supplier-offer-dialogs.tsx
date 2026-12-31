@@ -56,6 +56,7 @@ function TakaInput({
                 value={value}
                 onChange={(event) => onChange(event.target.value)}
                 className="pl-7"
+                placeholder="0.00"
             />
         </div>
     );
@@ -248,6 +249,7 @@ export function AssignDialog({
                                     onChange={(event) =>
                                         setQuantity(event.target.value)
                                     }
+                                    placeholder="0"
                                 />
                             </div>
                         )}
@@ -262,6 +264,7 @@ export function AssignDialog({
                                 onChange={(event) =>
                                     setCapacity(event.target.value)
                                 }
+                                placeholder={t('placeholder.no_limit')}
                             />
                         </div>
                         <div className="grid content-start gap-2">
@@ -275,6 +278,9 @@ export function AssignDialog({
                                 onChange={(event) =>
                                     setLead(event.target.value)
                                 }
+                                placeholder={t('placeholder.example', {
+                                    value: '3',
+                                })}
                             />
                         </div>
                     </div>

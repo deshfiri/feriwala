@@ -52,6 +52,7 @@ import { isPositive, type Money } from '@/lib/money';
 import type { PlatformFeeLine } from '@/types/orders';
 import { cn } from '@/lib/utils';
 import { uuid } from '@/lib/uuid';
+import { orderFieldExample } from '@/lib/order-field-example';
 
 type Fields = Record<string, string | null>;
 
@@ -786,6 +787,7 @@ export default function OrderEditorDialog({
                 }
                 aria-invalid={errors[`customer.${field}`] ? true : undefined}
                 autoComplete="off"
+                placeholder={orderFieldExample(field, t)}
             />
             <InputError
                 message={
@@ -963,6 +965,9 @@ export default function OrderEditorDialog({
                                             onChange={(event) =>
                                                 setNote(event.target.value)
                                             }
+                                            placeholder={t(
+                                                'placeholder.customer_note',
+                                            )}
                                         />
                                         <InputError
                                             message={errors.customer_note}
@@ -1165,6 +1170,9 @@ export default function OrderEditorDialog({
                                                                         .value,
                                                                 )
                                                             }
+                                                            placeholder={t(
+                                                                'placeholder.extra_charge',
+                                                            )}
                                                         />
                                                         <InputError
                                                             message={
@@ -1360,6 +1368,9 @@ export default function OrderEditorDialog({
                                                     event.target.value,
                                                 )
                                             }
+                                            placeholder={t(
+                                                'support.note_placeholder',
+                                            )}
                                         />
                                     </div>
                                 )}

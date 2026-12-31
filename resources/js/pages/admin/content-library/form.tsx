@@ -659,6 +659,9 @@ function Editor({
                                         onChange={(event) =>
                                             setNotes(event.target.value)
                                         }
+                                        placeholder={t(
+                                            'placeholder.release_notes',
+                                        )}
                                     />
                                 )}
                             </FormField>
@@ -676,6 +679,9 @@ function Editor({
                                         onChange={(event) =>
                                             setInternal(event.target.value)
                                         }
+                                        placeholder={t(
+                                            'support.note_placeholder',
+                                        )}
                                     />
                                 )}
                             </FormField>

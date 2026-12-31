@@ -51,6 +51,7 @@ export default function SmsPriceCard({
                                     inputMode="decimal"
                                     defaultValue={price.amount}
                                     disabled={!canManage}
+                                    placeholder="0.50"
                                 />
                             )}
                         </FormField>

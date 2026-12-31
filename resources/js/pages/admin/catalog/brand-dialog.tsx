@@ -72,6 +72,7 @@ export default function BrandDialog({ open, onClose, brand, limits }: Props) {
                                         required
                                         maxLength={120}
                                         defaultValue={brand?.name ?? ''}
+                                        placeholder={t('placeholder.brand')}
                                     />
                                     <InputError message={errors.name} />
                                 </div>
@@ -106,6 +107,9 @@ export default function BrandDialog({ open, onClose, brand, limits }: Props) {
                                         maxLength={5000}
                                         defaultValue={brand?.description ?? ''}
                                         className="border-input bg-background focus-visible:ring-ring w-full rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
+                                        placeholder={t(
+                                            'placeholder.brand_about',
+                                        )}
                                     />
                                     <InputError message={errors.description} />
                                 </div>
@@ -165,6 +169,7 @@ export default function BrandDialog({ open, onClose, brand, limits }: Props) {
                                         name="logo_alt"
                                         maxLength={255}
                                         defaultValue={brand?.logo_alt ?? ''}
+                                        placeholder={t('placeholder.logo')}
                                     />
                                     <p className="text-muted-foreground text-xs">
                                         {t('catalog.brands.logo_alt_help')}

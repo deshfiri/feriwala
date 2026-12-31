@@ -164,6 +164,7 @@ export default function ListingLotMediaManager({
                                     {...field}
                                     name="alt_text"
                                     maxLength={255}
+                                    placeholder={t('placeholder.picture')}
                                 />
                             )}
                         </FormField>

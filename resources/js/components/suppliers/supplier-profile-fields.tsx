@@ -71,6 +71,7 @@ export default function SupplierProfileFields({
                     values={values}
                     errors={errors}
                     required={required}
+                    placeholder={t('placeholder.legal_name')}
                 />
                 <FormField
                     label={t('supplier.onboarding.fields.email')}
@@ -91,6 +92,7 @@ export default function SupplierProfileFields({
                             defaultValue={values.email ?? ''}
                             disabled={editing}
                             required={required && !editing}
+                            placeholder="email@example.com"
                         />
                     )}
                 </FormField>
@@ -124,6 +126,7 @@ export default function SupplierProfileFields({
                     values={values}
                     errors={errors}
                     required={required}
+                    placeholder={t('placeholder.business')}
                 />
                 <FormField
                     label={t('supplier.onboarding.fields.business_type')}
@@ -144,7 +147,9 @@ export default function SupplierProfileFields({
                             }}
                             required={required}
                         >
-                            <option value="">—</option>
+                            <option value="">
+                                {t('common.actions.select')}
+                            </option>
                             {options.business_types.map((option) => (
                                 <option key={option.value} value={option.value}>
                                     {option.label}
@@ -182,12 +187,14 @@ export default function SupplierProfileFields({
                     )}
                     values={values}
                     errors={errors}
+                    placeholder={t('placeholder.as_on_document')}
                 />
                 <TextInput
                     name="trade_licence_number"
                     label={t('supplier.onboarding.fields.trade_licence_number')}
                     values={values}
                     errors={errors}
+                    placeholder={t('placeholder.as_on_document')}
                 />
                 <TextInput
                     name="tax_identification_number"
@@ -196,6 +203,7 @@ export default function SupplierProfileFields({
                     )}
                     values={values}
                     errors={errors}
+                    placeholder={t('placeholder.as_on_document')}
                 />
                 <Phone
                     name="business_phone"
@@ -211,6 +219,7 @@ export default function SupplierProfileFields({
                     label={t('supplier.onboarding.fields.business_email')}
                     values={values}
                     errors={errors}
+                    placeholder="email@example.com"
                 />
                 <TextInput
                     name="website_url"
@@ -225,6 +234,7 @@ export default function SupplierProfileFields({
                     values={values}
                     errors={errors}
                     wide
+                    placeholder={t('placeholder.business_about')}
                 />
             </fieldset>
 
@@ -265,7 +275,7 @@ export function TextInput({
     errors: Errors;
     required?: boolean;
     type?: string;
-    placeholder?: string;
+    placeholder: string;
 }) {
     return (
         <FormField label={label} error={errors[name]} required={required}>
@@ -290,6 +300,7 @@ export function TextAreaInput({
     errors,
     required = false,
     wide = false,
+    placeholder,
 }: {
     name: string;
     label: string;
@@ -297,6 +308,7 @@ export function TextAreaInput({
     errors: Errors;
     required?: boolean;
     wide?: boolean;
+    placeholder: string;
 }) {
     return (
         <FormField
@@ -312,6 +324,7 @@ export function TextAreaInput({
                     rows={wide ? 3 : 2}
                     defaultValue={values[name] ?? ''}
                     required={required}
+                    placeholder={placeholder}
                 />
             )}
         </FormField>
