@@ -46,16 +46,15 @@ test('new users can register', function () {
         'privacy_accepted' => '1',
     ]);
 
+    // No account yet: the address is verified first (D152).
+    $response->assertRedirect(route('verification.show'));
+    $this->assertGuest();
+    expect(User::where('email', 'test@example.com')->exists())->toBeFalse();
+
+    testVerifyRegistration('test@example.com');
     $this->assertAuthenticated();
 
-    $user = User::where('email', 'test@example.com')->first();
-
-    expect($user)->not->toBeNull()
-        ->and($user->businessAccount->status)->toBe(AccountStatus::Registered);
-
-    // Not the dashboard: §5.1 confirms the address first, and every ERP
-    // destination sits behind the `verified` middleware (P1-8).
-    $response->assertRedirect(route('verification.notice'));
+    expect(User::where('email', 'test@example.com')->firstOrFail()->businessAccount->status)->toBe(AccountStatus::Registered);
 });
 
 describe('the form and the validator agree', function () {
@@ -153,6 +152,7 @@ describe('the form and the validator agree', function () {
             'terms_accepted' => '1',
             'privacy_accepted' => '1',
         ])->assertSessionHasNoErrors();
+        testVerifyRegistration('karim@example.com');
 
         $user = User::where('email', 'karim@example.com')->firstOrFail();
 
@@ -219,6 +219,7 @@ describe('the form and the validator agree', function () {
             'privacy_accepted' => '1',
         ]);
 
+        testVerifyRegistration('default@example.com');
         expect(User::where('email', 'default@example.com')->value('country'))->toBe('BD');
     });
 });
@@ -268,6 +269,7 @@ describe('registering to accept an invitation', function () {
             'invitation' => $invitation->token,
         ]);
 
+        testVerifyRegistration('joiner@example.com');
         $joiner = User::where('email', 'joiner@example.com')->firstOrFail();
 
         expect($joiner->businessAccount->id)->toBe($account->id)
@@ -295,7 +297,8 @@ describe('registering to accept an invitation', function () {
             'terms_accepted' => '1',
             'privacy_accepted' => '1',
             'invitation' => $invitation->token,
-        ])->assertSessionHasErrors('invitation');
+        ])->assertSessionHasNoErrors();
+        testVerifyRegistration('late@example.com')->assertSessionHasErrors('invitation');
 
         expect(User::where('email', 'late@example.com')->exists())->toBeFalse();
     });
@@ -323,6 +326,7 @@ describe('registering to accept an invitation', function () {
             'invitation' => $invitation->token,
         ]);
 
+        testVerifyRegistration('someone-else@example.com');
         $other = User::where('email', 'someone-else@example.com')->firstOrFail();
 
         expect($other->ownsBusinessAccount())->toBeTrue()

@@ -21,11 +21,10 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 
 /**
- * A business mobile or email of its own, proved before it is used (D113): a
- * code by SMS to the mobile, a link by email to the address. Only once proved
- * is it written on the account, with when; until then the business setup step
- * will not save with it. The owner's own mobile and email need nothing more:
- * they were proved at registration.
+ * A business mobile or email of its own, proved by a code by SMS or a link by
+ * email (D113), and then written on the account with when. Nothing needs it any
+ * more: Business setup takes one as it is typed (D153). Kept for the mobile
+ * app, whose published contract has it.
  */
 class VerifyBusinessContact
 {
@@ -117,16 +116,6 @@ class VerifyBusinessContact
         $account->forceFill(['business_email' => mb_strtolower(trim($email)), 'business_email_verified_at' => now()])->save();
 
         $this->audited($account, 'onboarding.business_email_verified');
-    }
-
-    public static function mobileProved(BusinessAccount $account, string $mobile): bool
-    {
-        return $account->business_mobile === $mobile && $account->business_mobile_verified_at !== null;
-    }
-
-    public static function emailProved(BusinessAccount $account, string $email): bool
-    {
-        return $account->business_email === mb_strtolower(trim($email)) && $account->business_email_verified_at !== null;
     }
 
     protected function identifier(BusinessAccount $account, string $mobile): string

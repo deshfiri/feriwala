@@ -1,18 +1,18 @@
 import { Form, Head } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import CountryPicker from '@/components/forms/country-picker';
 import PhoneField from '@/components/forms/phone-field';
 import type { DiallingCode } from '@/components/forms/phone-field';
-import InputError from '@/components/input-error';
+import FormField from '@/components/forms/form-field';
+import SubmitButton from '@/components/forms/submit-button';
 import PasswordInput from '@/components/password-input';
 import StaffInvitationAlert from '@/components/staff-invitation-alert';
 import TextLink from '@/components/text-link';
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
+import { AuthFootnote } from '@/layouts/auth/auth-frame';
+import { authLink } from '@/lib/auth-link';
+import { warmPage } from '@/lib/warm-next-page';
 import { login } from '@/routes';
 import { store } from '@/routes/register';
 import type { StaffInvitationContext } from '@/components/staff-invitation-alert';
@@ -27,6 +27,14 @@ type Props = {
     genders: Option[];
     diallingCodes: DiallingCode[];
     referralCode?: string | null;
+    /** What was typed, for somebody who came back from verifying to correct it. */
+    prefill?: {
+        name: string;
+        email: string;
+        country: string;
+        mobile: string;
+        mobile_country: string;
+    } | null;
 };
 
 /**
@@ -39,7 +47,7 @@ type Props = {
  *
  * D39 keeps it to what the specification asks at the door: legal full name as
  * on the ID, country of residence, a mobile from any country (calling code plus
- * number), email, password, and the two acceptances. Date of birth and
+ * number), email and password; creating it accepts the terms. Date of birth and
  * nationality are asked at the personal-details step, once the package is paid.
  */
 export default function Register({
@@ -49,11 +57,16 @@ export default function Register({
     defaultCountry,
     diallingCodes,
     referralCode,
+    prefill,
 }: Props) {
     const { t } = useTranslation();
-    const [country, setCountry] = useState(defaultCountry);
-    const [mobileCountry, setMobileCountry] = useState(defaultCountry);
-    const [mobile, setMobile] = useState('');
+    const [country, setCountry] = useState(prefill?.country ?? defaultCountry);
+    const [mobileCountry, setMobileCountry] = useState(
+        prefill?.mobile_country ?? defaultCountry,
+    );
+    const [mobile, setMobile] = useState(prefill?.mobile ?? '');
+
+    useEffect(() => warmPage('auth/verify'), []);
 
     // The country of residence chooses the calling code; the calling code never
     // changes the country: people keep a number from another country.
@@ -72,7 +85,7 @@ export default function Register({
                 {...store.form()}
                 resetOnSuccess={['password', 'password_confirmation']}
                 disableWhileProcessing
-                className="flex flex-col gap-6"
+                className="grid gap-6"
             >
                 {({ processing, errors }) => (
                     <>
@@ -97,101 +110,109 @@ export default function Register({
                             </>
                         )}
 
-                        {/* Who they are on the left, the password and what they
-                            agree to on the right; one column on a phone.
-                            `items-start`, or an error in one section stretches
-                            the fields of the other. */}
-                        <div className="grid grid-cols-1 items-start gap-x-10 gap-y-5 md:grid-cols-2">
-                            <div className="grid gap-5">
-                                <div className="grid content-start gap-2">
-                                    <Label htmlFor="name">
-                                        {t('auth.register.name')}
-                                    </Label>
+                        {/* Pairs that belong together share a row; one column
+                            on a phone, in the same order. */}
+                        <div className="grid grid-cols-1 items-start gap-x-4 gap-y-5 md:grid-cols-2">
+                            <FormField
+                                label={t('auth.register.name')}
+                                error={errors.name}
+                                required
+                            >
+                                {(props) => (
                                     <Input
-                                        id="name"
+                                        {...props}
                                         type="text"
                                         required
                                         autoFocus
                                         autoComplete="name"
                                         name="name"
+                                        defaultValue={prefill?.name}
                                         placeholder={t(
                                             'auth.register.name_placeholder',
                                         )}
                                     />
-                                    <InputError message={errors.name} />
-                                </div>
+                                )}
+                            </FormField>
 
-                                <div className="grid content-start gap-2">
-                                    <Label htmlFor="country">
-                                        {t('auth.register.country')}
-                                    </Label>
-                                    {/* From the supported registry, never free
-                                    text — a country nobody can resolve is a
-                                    scope rule that matches nobody. */}
+                            {/* From the supported registry, never free text: a
+                                country nobody can resolve is a scope rule that
+                                matches nobody. */}
+                            <FormField
+                                label={t('auth.register.country')}
+                                error={errors.country}
+                                required
+                            >
+                                {(props) => (
                                     <CountryPicker
-                                        id="country"
+                                        id={props.id}
+                                        aria-describedby={
+                                            props['aria-describedby']
+                                        }
+                                        aria-invalid={props['aria-invalid']}
                                         name="country"
                                         label={t('auth.register.country')}
                                         value={country}
                                         options={countries}
                                         onChange={chooseCountry}
                                     />
-                                    <InputError message={errors.country} />
-                                </div>
+                                )}
+                            </FormField>
 
-                                <div className="grid content-start gap-2">
-                                    <Label htmlFor="email">
-                                        {t('auth.register.email')}
-                                    </Label>
+                            <FormField
+                                label={t('auth.register.email')}
+                                error={errors.email}
+                                required
+                            >
+                                {(props) => (
                                     <Input
-                                        id="email"
+                                        {...props}
                                         type="email"
                                         required
                                         autoComplete="email"
                                         name="email"
+                                        defaultValue={prefill?.email}
                                         placeholder="email@example.com"
                                     />
-                                    <InputError message={errors.email} />
-                                </div>
+                                )}
+                            </FormField>
 
-                                <div className="grid content-start gap-2">
-                                    <Label htmlFor="mobile">
-                                        {t('auth.register.mobile')}
-                                    </Label>
-                                    {/* Any country (D39): the code, then the
-                                        number without it. */}
-                                    <input
-                                        type="hidden"
-                                        name="mobile_country"
-                                        value={mobileCountry}
-                                    />
-                                    <PhoneField
-                                        id="mobile"
-                                        name="mobile"
-                                        required
-                                        codes={diallingCodes}
-                                        country={mobileCountry}
-                                        number={mobile}
-                                        onCountryChange={setMobileCountry}
-                                        onNumberChange={setMobile}
-                                    />
-                                    {/* §5.2 makes this the second identity
-                                        factor, and OTP verification depends on
-                                        reaching it. */}
-                                    <p className="text-muted-foreground text-xs">
-                                        {t('auth.register.mobile_hint')}
-                                    </p>
-                                    <InputError message={errors.mobile} />
-                                </div>
-                            </div>
+                            {/* Any country (D39): the code, then the number
+                                without it. §5.2 makes this the second identity
+                                factor, and its code depends on reaching it. */}
+                            <FormField
+                                label={t('auth.register.mobile')}
+                                error={errors.mobile}
+                                required
+                            >
+                                {(props) => (
+                                    <>
+                                        <input
+                                            type="hidden"
+                                            name="mobile_country"
+                                            value={mobileCountry}
+                                        />
+                                        <PhoneField
+                                            {...props}
+                                            name="mobile"
+                                            required
+                                            codes={diallingCodes}
+                                            country={mobileCountry}
+                                            number={mobile}
+                                            onCountryChange={setMobileCountry}
+                                            onNumberChange={setMobile}
+                                        />
+                                    </>
+                                )}
+                            </FormField>
 
-                            <div className="grid gap-5">
-                                <div className="grid gap-2">
-                                    <Label htmlFor="password">
-                                        {t('auth.register.password')}
-                                    </Label>
+                            <FormField
+                                label={t('auth.register.password')}
+                                error={errors.password}
+                                required
+                            >
+                                {(props) => (
                                     <PasswordInput
-                                        id="password"
+                                        {...props}
                                         required
                                         autoComplete="new-password"
                                         name="password"
@@ -200,17 +221,17 @@ export default function Register({
                                         )}
                                         passwordrules={passwordRules}
                                     />
-                                    <InputError message={errors.password} />
-                                </div>
+                                )}
+                            </FormField>
 
-                                <div className="grid gap-2">
-                                    <Label htmlFor="password_confirmation">
-                                        {t(
-                                            'auth.register.password_confirmation',
-                                        )}
-                                    </Label>
+                            <FormField
+                                label={t('auth.register.password_confirmation')}
+                                error={errors.password_confirmation}
+                                required
+                            >
+                                {(props) => (
                                     <PasswordInput
-                                        id="password_confirmation"
+                                        {...props}
                                         required
                                         autoComplete="new-password"
                                         name="password_confirmation"
@@ -219,81 +240,32 @@ export default function Register({
                                         )}
                                         passwordrules={passwordRules}
                                     />
-                                    <InputError
-                                        message={errors.password_confirmation}
-                                    />
-                                </div>
-
-                                <div className="grid gap-2">
-                                    <Label htmlFor="referral_code">
-                                        {t('auth.register.referral_code')}
-                                    </Label>
-                                    <Input
-                                        id="referral_code"
-                                        type="text"
-                                        name="referral_code"
-                                        defaultValue={referralCode ?? ''}
-                                        placeholder={t(
-                                            'auth.register.referral_placeholder',
-                                        )}
-                                    />
-                                    {/* A wrong code never blocks registration
-                                    (§25.1) — it simply credits nobody. */}
-                                    <InputError
-                                        message={errors.referral_code}
-                                    />
-                                </div>
-
-                                <div className="grid gap-3">
-                                    <div className="flex items-start gap-3">
-                                        <Checkbox
-                                            id="terms_accepted"
-                                            name="terms_accepted"
-                                            value="1"
-                                            required
-                                        />
-                                        <Label
-                                            htmlFor="terms_accepted"
-                                            className="text-sm font-normal"
-                                        >
-                                            {t('auth.register.terms')}
-                                        </Label>
-                                    </div>
-                                    <InputError
-                                        message={errors.terms_accepted}
-                                    />
-
-                                    <div className="flex items-start gap-3">
-                                        <Checkbox
-                                            id="privacy_accepted"
-                                            name="privacy_accepted"
-                                            value="1"
-                                            required
-                                        />
-                                        <Label
-                                            htmlFor="privacy_accepted"
-                                            className="text-sm font-normal"
-                                        >
-                                            {t('auth.register.privacy')}
-                                        </Label>
-                                    </div>
-                                    <InputError
-                                        message={errors.privacy_accepted}
-                                    />
-                                </div>
-                            </div>
-
-                            <Button
-                                type="submit"
-                                className="mt-2 w-full md:col-span-2 md:mx-auto md:max-w-sm"
-                                data-test="register-user-button"
-                            >
-                                {processing && <Spinner />}
-                                {t('auth.register.submit')}
-                            </Button>
+                                )}
+                            </FormField>
                         </div>
 
-                        <div className="text-muted-foreground text-center text-sm">
+                        {/* From a partner's link only (D24): there is no box to
+                            type a code in. A wrong one never blocks registration
+                            (§25.1), it simply credits nobody. */}
+                        {referralCode && (
+                            <input
+                                type="hidden"
+                                name="referral_code"
+                                value={referralCode}
+                            />
+                        )}
+
+                        <Agreement />
+
+                        <SubmitButton
+                            className="w-full md:mx-auto md:max-w-80"
+                            processing={processing}
+                            data-test="register-user-button"
+                        >
+                            {t('auth.register.submit')}
+                        </SubmitButton>
+
+                        <AuthFootnote>
                             {t('auth.register.have_account')}{' '}
                             <TextLink
                                 href={
@@ -306,14 +278,62 @@ export default function Register({
                                           })
                                         : login()
                                 }
+                                className={authLink}
                                 data-test="staff-invitation-login-link"
                             >
                                 {t('auth.register.log_in')}
                             </TextLink>
-                        </div>
+                        </AuthFootnote>
                     </>
                 )}
             </Form>
+        </>
+    );
+}
+
+const policies = {
+    ':terms': {
+        words: 'auth.register.terms',
+        href: 'https://www.banij.co/policies/terms',
+    },
+    ':privacy': {
+        words: 'auth.register.privacy',
+        href: 'https://www.banij.co/policies/privacy',
+    },
+};
+
+/**
+ * Creating the account accepts both (the owner, 2026-12-30), with no boxes to
+ * tick: the line above the button says so, and each opens beside the form.
+ */
+function Agreement() {
+    const { t } = useTranslation();
+
+    return (
+        <>
+            <input type="hidden" name="terms_accepted" value="1" />
+            <input type="hidden" name="privacy_accepted" value="1" />
+            <p className="text-muted-foreground text-center text-sm text-balance">
+                {t('auth.register.agree')
+                    .split(/(:terms|:privacy)/)
+                    .map((part) => {
+                        const policy = policies[part as keyof typeof policies];
+
+                        return policy ? (
+                            <a
+                                key={part}
+                                href={policy.href}
+                                target="_blank"
+                                rel="noopener"
+                                className={authLink}
+                            >
+                                {t(policy.words)}
+                            </a>
+                        ) : (
+                            part
+                        );
+                    })}
+            </p>
         </>
     );
 }

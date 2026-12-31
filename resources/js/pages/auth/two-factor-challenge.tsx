@@ -1,16 +1,13 @@
 import { Form, Head, setLayoutProps } from '@inertiajs/react';
-import { REGEXP_ONLY_DIGITS } from 'input-otp';
 import { useEffect, useState } from 'react';
-import InputError from '@/components/input-error';
-import { Button } from '@/components/ui/button';
+import CodeField from '@/components/forms/code-field';
+import FormField from '@/components/forms/form-field';
+import SubmitButton from '@/components/forms/submit-button';
 import { Input } from '@/components/ui/input';
-import {
-    InputOTP,
-    InputOTPGroup,
-    InputOTPSlot,
-} from '@/components/ui/input-otp';
 import { useTranslation } from '@/hooks/use-translation';
 import { OTP_MAX_LENGTH } from '@/hooks/use-two-factor-auth';
+import { AuthFootnote } from '@/layouts/auth/auth-frame';
+import { authLink } from '@/lib/auth-link';
 import { store } from '@/routes/two-factor/login';
 
 export default function TwoFactorChallenge() {
@@ -53,83 +50,64 @@ export default function TwoFactorChallenge() {
         <>
             <Head title={t('auth.two_factor.title')} />
 
-            <div className="space-y-6">
-                <Form
-                    {...store.form()}
-                    className="space-y-4"
-                    resetOnError
-                    resetOnSuccess={!showRecoveryInput}
-                >
-                    {({ errors, processing, clearErrors }) => (
-                        <>
-                            {showRecoveryInput ? (
-                                <>
+            <Form
+                {...store.form()}
+                className="grid gap-5"
+                resetOnError
+                resetOnSuccess={!showRecoveryInput}
+            >
+                {({ errors, processing, clearErrors }) => (
+                    <>
+                        {showRecoveryInput ? (
+                            <FormField
+                                label={t('auth.two_factor.code')}
+                                error={errors.recovery_code}
+                                required
+                            >
+                                {(props) => (
                                     <Input
+                                        {...props}
                                         name="recovery_code"
                                         type="text"
                                         placeholder={t(
                                             'auth.two_factor.recovery_placeholder',
                                         )}
-                                        autoFocus={showRecoveryInput}
+                                        autoFocus
                                         required
                                     />
-                                    <InputError
-                                        message={errors.recovery_code}
-                                    />
-                                </>
-                            ) : (
-                                <div className="flex flex-col items-center justify-center space-y-3 text-center">
-                                    <div className="flex w-full items-center justify-center">
-                                        <InputOTP
-                                            name="code"
-                                            maxLength={OTP_MAX_LENGTH}
-                                            value={code}
-                                            onChange={(value) => setCode(value)}
-                                            disabled={processing}
-                                            pattern={REGEXP_ONLY_DIGITS}
-                                            autoFocus
-                                        >
-                                            <InputOTPGroup>
-                                                {Array.from(
-                                                    { length: OTP_MAX_LENGTH },
-                                                    (_, index) => (
-                                                        <InputOTPSlot
-                                                            key={index}
-                                                            index={index}
-                                                        />
-                                                    ),
-                                                )}
-                                            </InputOTPGroup>
-                                        </InputOTP>
-                                    </div>
-                                    <InputError message={errors.code} />
-                                </div>
-                            )}
+                                )}
+                            </FormField>
+                        ) : (
+                            <CodeField
+                                label={t('auth.two_factor.code')}
+                                error={errors.code}
+                                name="code"
+                                length={OTP_MAX_LENGTH}
+                                value={code}
+                                onChange={setCode}
+                                checking={processing}
+                            />
+                        )}
 
-                            <Button
-                                type="submit"
-                                className="w-full"
-                                disabled={processing}
+                        <SubmitButton
+                            className="w-full"
+                            processing={processing}
+                        >
+                            {t('auth.two_factor.submit')}
+                        </SubmitButton>
+
+                        <AuthFootnote>
+                            <button
+                                type="button"
+                                className={authLink}
+                                onClick={() => toggleRecoveryMode(clearErrors)}
                             >
-                                {t('auth.two_factor.submit')}
-                            </Button>
-
-                            <div className="text-muted-foreground text-center text-sm">
-                                <span>{t('auth.two_factor.or_you_can')} </span>
-                                <button
-                                    type="button"
-                                    className="text-foreground cursor-pointer underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
-                                    onClick={() =>
-                                        toggleRecoveryMode(clearErrors)
-                                    }
-                                >
-                                    {authConfigContent.toggleText}
-                                </button>
-                            </div>
-                        </>
-                    )}
-                </Form>
-            </div>
+                                {authConfigContent.toggleText}
+                            </button>
+                        </AuthFootnote>
+                    </>
+                )}
+            </Form>
         </>
     );
 }

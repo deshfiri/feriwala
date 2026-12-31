@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Domain\Account\ContactVerification\ContactVerifications;
+use App\Domain\Account\Exceptions\CodeNotSent;
 use App\Domain\Account\Exceptions\ResendTooSoon;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Account\Models\ContactVerificationEvent;
@@ -93,6 +94,8 @@ class ContactVerificationController extends Controller
             throw ValidationException::withMessages(['contact' => __('contact_verification.errors.too_soon', ['seconds' => $wait->secondsRemaining])]);
         } catch (SmsEventSwitchedOff) {
             throw ValidationException::withMessages(['contact' => __('contact_verification.errors.sms_off')]);
+        } catch (CodeNotSent) {
+            throw ValidationException::withMessages(['contact' => __('auth.verify.text_not_sent')]);
         } catch (InvalidArgumentException $refused) {
             throw ValidationException::withMessages(['contact' => $refused->getMessage()]);
         }

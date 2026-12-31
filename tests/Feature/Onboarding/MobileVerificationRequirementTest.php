@@ -111,7 +111,7 @@ describe('the mobile verification screen with the requirement off', function () 
 
         $this->actingAs($user)
             ->get(route('verification.mobile'))
-            ->assertRedirect(route('onboarding.status'));
+            ->assertRedirect(route('verification.show', absolute: false));
     });
 
     it('advances the account on the way through, without sending anything', function () {
@@ -129,21 +129,25 @@ describe('the mobile verification screen with the requirement off', function () 
 
         $this->actingAs($user)
             ->post(route('verification.mobile.send'))
-            ->assertRedirect(route('onboarding.status'));
+            ->assertRedirect(route('verification.notice', absolute: false));
 
         $this->actingAs($user)
             ->post(route('verification.mobile.verify'), ['code' => '000000'])
-            ->assertRedirect(route('onboarding.status'));
+            ->assertRedirect(route('verification.notice', absolute: false));
     });
 
-    it('shows the onboarding stepper pointing at the next real step, not mobile verification', function () {
+    it('asks for the email alone, and not the mobile', function () {
         $user = mobileRequirementOwner(emailVerified: false);
 
         $this->actingAs($user)
             ->get(route('onboarding.status'))
+            ->assertRedirect(route('verification.show'));
+
+        $this->get(route('verification.show'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('progress.action.url', route('verification.notice', absolute: false)),
+                ->component('auth/verify')
+                ->where('step', 'email'),
             );
     });
 });

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Mobile\V1\Account;
 use App\Domain\Account\Actions\SendMobileVerificationCode;
 use App\Domain\Account\Actions\SkipMobileVerificationIfNotRequired;
 use App\Domain\Account\Actions\VerifyMobile;
+use App\Domain\Account\Exceptions\CodeNotSent;
 use App\Domain\Account\Exceptions\ResendTooSoon;
 use App\Domain\Account\MobileVerificationRequirement;
 use App\Domain\Account\VerificationCodes;
@@ -65,8 +66,8 @@ class MobileVerificationController extends MobileController
      * Send a mobile verification code
      *
      * Texts a six-digit code to the number on file. `422` on `resend` while the
-     * cooldown (60 seconds) has not passed, or when an administrator has switched
-     * these texts off; `409` with `code: nothing_to_verify` when there is no
+     * cooldown (60 seconds) has not passed, when an administrator has switched
+     * these texts off, or when the text could not go out; `409` with `code: nothing_to_verify` when there is no
      * unconfirmed number or the requirement is off. Limited to three requests a
      * minute.
      *
@@ -87,6 +88,8 @@ class MobileVerificationController extends MobileController
             throw ValidationException::withMessages(['resend' => __('common.verify_mobile.wait')]);
         } catch (SmsEventSwitchedOff) {
             throw ValidationException::withMessages(['resend' => __('sms.event_switch.code_off')]);
+        } catch (CodeNotSent) {
+            throw ValidationException::withMessages(['resend' => __('auth.verify.text_not_sent')]);
         }
 
         $mobile = $this->mask((string) $user->mobile);

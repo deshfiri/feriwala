@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\DashboardAccessController;
+use App\Http\Controllers\Auth\VerificationController;
 use App\Http\Controllers\CaseEvidenceController;
 use App\Http\Controllers\ContactVerificationPageController;
 use App\Http\Controllers\DashboardController;
@@ -24,15 +25,14 @@ use App\Http\Controllers\Webhook\GatewayReturnController;
 use App\Http\Controllers\Webhook\PaymentWebhookController;
 use App\Http\Controllers\Webhook\SteadfastWebhookController;
 use App\Support\Security\SignInPortal;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
 use Laravel\Fortify\Http\Controllers\PasswordResetLinkController;
 use Laravel\Passkeys\Http\Controllers\PasskeyLoginController;
 
-// The login screen is the landing page — no separate public marketing page. Staff
-// get their own, in a browser they have signed in on ({@see SignInPortal}).
-Route::get('/', fn (Request $request) => redirect()->route(SignInPortal::remembered($request)->loginRoute()))->name('home');
+// The Partner's login screen is the landing page, whoever signed in on the browser
+// before (D69) — no separate public marketing page.
+Route::get('/', fn () => redirect()->route('login'))->name('home');
 
 // A text message's short link (support tickets): only redirects; the page behind it checks who is signed in.
 Route::get('t/{code}', [ShortLinkController::class, 'show'])
@@ -79,6 +79,28 @@ Route::get('interface-lines/{key}', InterfaceLinesController::class)
 Route::get('onboarding/business-email', BusinessEmailConfirmationController::class)
     ->middleware(['signed', 'throttle:10,1', 'noindex'])
     ->name('onboarding.business.email.confirm');
+
+/*
+ * Verifying an email address and then a mobile number after registering, on one
+ * screen (D152). Open to guests: there is no account until the address is
+ * verified. The link in the email checks its own signature, so an old one says
+ * so. The mobile's own routes are with the rest of onboarding.
+ */
+Route::prefix('verify')
+    ->middleware('noindex')
+    ->name('verification.')
+    ->group(function () {
+        Route::get('/', [VerificationController::class, 'show'])->name('show');
+        Route::post('email/code', [VerificationController::class, 'sendEmail'])
+            ->middleware('throttle:verification-send')->name('email.send');
+        Route::post('email', [VerificationController::class, 'verifyEmail'])
+            ->middleware('throttle:verification-check')->name('email.verify');
+        Route::post('start-over', [VerificationController::class, 'startOver'])->name('start-over');
+        Route::get('email/{registration}', [VerificationController::class, 'openLink'])
+            ->whereUlid('registration')->middleware('throttle:verification-check')->name('registration');
+        Route::post('email/{registration}', [VerificationController::class, 'confirmLink'])
+            ->whereUlid('registration')->middleware('throttle:verification-check')->name('registration.confirm');
+    });
 
 /*
  * Verifying an email address or mobile number from an emailed link, without

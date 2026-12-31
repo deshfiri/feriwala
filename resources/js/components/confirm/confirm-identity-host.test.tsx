@@ -86,7 +86,7 @@ startConfirmingInPlace([]);
 const pay = () =>
     http.getClient().request({ method: 'post', url: '/admin/pay' });
 const type = (password: string) => {
-    fireEvent.change(screen.getByLabelText('auth.confirm.password'), {
+    fireEvent.change(screen.getByLabelText(/^auth\.confirm\.password/), {
         target: { value: password },
     });
     fireEvent.click(

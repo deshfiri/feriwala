@@ -36,21 +36,6 @@ Route::get('onboarding/business', [OnboardingApplicationController::class, 'busi
     ->name('onboarding.business.edit');
 Route::put('onboarding/business', [OnboardingApplicationController::class, 'updateBusiness'])
     ->name('onboarding.business.update');
-// A mobile or email of the business's own is proved before it counts (D113).
-// Each counts on its own: the page asks for the state every few seconds, and
-// that must not use up the codes.
-Route::post('onboarding/business/mobile/code', [OnboardingApplicationController::class, 'sendBusinessMobileCode'])
-    ->middleware('throttle:6,1,business-mobile-code')
-    ->name('onboarding.business.mobile.code');
-Route::post('onboarding/business/mobile', [OnboardingApplicationController::class, 'confirmBusinessMobile'])
-    ->middleware('throttle:10,1,business-mobile-confirm')
-    ->name('onboarding.business.mobile.confirm');
-Route::post('onboarding/business/email/link', [OnboardingApplicationController::class, 'sendBusinessEmailLink'])
-    ->middleware('throttle:6,1,business-email-link')
-    ->name('onboarding.business.email.link');
-Route::get('onboarding/business/contact', [OnboardingApplicationController::class, 'businessContactState'])
-    ->middleware('throttle:60,1,business-contact')
-    ->name('onboarding.business.contact');
 Route::get('onboarding/review', [OnboardingApplicationController::class, 'review'])
     ->name('onboarding.review.show');
 Route::post('onboarding/review', [OnboardingApplicationController::class, 'submit'])

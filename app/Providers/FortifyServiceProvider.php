@@ -5,15 +5,20 @@ namespace App\Providers;
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\EnsureSignInPortalAdmits;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Actions\Fortify\ResumeRegistration;
 use App\Domain\Account\Actions\AcceptStaffInvitation;
 use App\Domain\Account\Enums\Gender;
 use App\Domain\Account\Models\AccountInvitation;
+use App\Domain\Account\Registration\RegistrationInProgress;
+use App\Http\Controllers\Auth\RegistrationController;
 use App\Http\Controllers\Auth\TwoFactorChallengeController;
+use App\Http\Controllers\Auth\VerificationController;
 use App\Http\Middleware\LimitSignUps;
 use App\Http\Responses\FailedPasswordResetLinkResponse;
 use App\Http\Responses\FailedPasswordResetResponse;
 use App\Http\Responses\LockoutResponse;
 use App\Http\Responses\LoginResponse;
+use App\Http\Responses\LogoutResponse;
 use App\Http\Responses\PasskeyLoginResponse;
 use App\Http\Responses\PasswordResetResponse;
 use App\Http\Responses\RegisterResponse;
@@ -31,6 +36,7 @@ use Illuminate\Auth\Events\Logout;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Auth\CanResetPassword;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
@@ -44,6 +50,7 @@ use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse as FailedPa
 use Laravel\Fortify\Contracts\FailedPasswordResetResponse as FailedPasswordResetResponseContract;
 use Laravel\Fortify\Contracts\LockoutResponse as LockoutResponseContract;
 use Laravel\Fortify\Contracts\LoginResponse as LoginResponseContract;
+use Laravel\Fortify\Contracts\LogoutResponse as LogoutResponseContract;
 use Laravel\Fortify\Contracts\PasswordResetResponse as PasswordResetResponseContract;
 use Laravel\Fortify\Contracts\RedirectsIfTwoFactorAuthenticatable;
 use Laravel\Fortify\Contracts\RegisterResponse as RegisterResponseContract;
@@ -51,6 +58,7 @@ use Laravel\Fortify\Contracts\TwoFactorLoginResponse as TwoFactorLoginResponseCo
 use Laravel\Fortify\Contracts\VerifyEmailResponse as VerifyEmailResponseContract;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
+use Laravel\Fortify\Http\Controllers\RegisteredUserController;
 use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticatedSessionController;
 use Laravel\Fortify\LoginRateLimiter;
 use Laravel\Passkeys\Contracts\PasskeyLoginResponse as PasskeyLoginResponseContract;
@@ -70,9 +78,11 @@ class FortifyServiceProvider extends ServiceProvider
         $this->app->singleton(RegisterResponseContract::class, RegisterResponse::class);
         $this->app->singleton(TwoFactorLoginResponseContract::class, TwoFactorLoginResponse::class);
         $this->app->singleton(LockoutResponseContract::class, LockoutResponse::class);
+        $this->app->singleton(LogoutResponseContract::class, LogoutResponse::class);
         $this->app->bind(PasswordResetResponseContract::class, PasswordResetResponse::class);
         $this->app->bind(FailedPasswordResetResponseContract::class, FailedPasswordResetResponse::class);
         $this->app->bind(TwoFactorAuthenticatedSessionController::class, TwoFactorChallengeController::class);
+        $this->app->bind(RegisteredUserController::class, RegistrationController::class);
 
         /*
          * The reset form answers the same way whether or not the address has an
@@ -135,11 +145,12 @@ class FortifyServiceProvider extends ServiceProvider
     private function configureSignInPortals(): void
     {
         // Fortify's own steps, in its own order, with the page checked before
-        // the password is.
+        // the password is, and somebody still verifying led back to it (D152).
         Fortify::authenticateThrough(fn () => [
             EnsureLoginIsNotThrottled::class,
             CanonicalizeUsername::class,
             EnsureSignInPortalAdmits::class,
+            ResumeRegistration::class,
             RedirectsIfTwoFactorAuthenticatable::class,
             AttemptToAuthenticate::class,
             PrepareAuthenticatedSession::class,
@@ -184,7 +195,7 @@ class FortifyServiceProvider extends ServiceProvider
             'status' => $request->session()->get('status'),
         ]));
 
-        Fortify::registerView(fn (Request $request) => Inertia::render('auth/register', [
+        Fortify::registerView(fn (Request $request) => $this->verifyingAlready($request) ?? Inertia::render('auth/register', [
             'staffInvitation' => $this->staffInvitation($request),
 
             /*
@@ -209,18 +220,13 @@ class FortifyServiceProvider extends ServiceProvider
             // Prefilled from a referral link so the code is not retyped, and so
             // a referrer who shared a link is actually credited (§25.1).
             'referralCode' => $request->string('ref')->toString() ?: null,
+
+            // As it was typed, for somebody who came back to correct it (D152).
+            'prefill' => $request->session()->get(VerificationController::PREFILL),
         ]));
 
-        Fortify::verifyEmailView(fn (Request $request) => Inertia::render('auth/verify-email', [
-            /*
-             * Masked. The screen has to name the address so somebody who
-             * mistyped it can see that they did, but it renders on a page a
-             * shoulder-surfer can read and the full address is not needed to
-             * recognise your own.
-             */
-            'email' => $this->maskEmail($request->user()?->email),
-            'status' => $request->session()->get('status'),
-        ]));
+        // Everybody verifies on one screen (D152); this is where `verified` sends them.
+        Fortify::verifyEmailView(fn () => to_route('verification.show'));
 
         Fortify::twoFactorChallengeView(fn () => Inertia::render('auth/two-factor-challenge'));
 
@@ -240,6 +246,17 @@ class FortifyServiceProvider extends ServiceProvider
         RateLimiter::for('sign-up', function (Request $request) {
             return Limit::perMinute(10)->by('sign-up|'.$request->route()?->getName().'|'.$request->ip());
         });
+
+        // Verifying (D152). By person first, so that people sharing one address,
+        // as a phone network's do, do not use up each other's tries.
+        RateLimiter::for('verification-send', fn (Request $request) => [
+            Limit::perMinute(4)->by('verification-send|'.$this->whoVerifies($request)),
+            Limit::perMinute(30)->by('verification-send|'.$request->ip()),
+        ]);
+        RateLimiter::for('verification-check', fn (Request $request) => [
+            Limit::perMinute(10)->by('verification-check|'.$this->whoVerifies($request)),
+            Limit::perMinute(60)->by('verification-check|'.$request->ip()),
+        ]);
 
         /*
          * There is deliberately no `login` limiter here, and `fortify.limiters.login`
@@ -261,6 +278,22 @@ class FortifyServiceProvider extends ServiceProvider
         });
     }
 
+    private function whoVerifies(Request $request): string
+    {
+        return (string) ($request->user('web')?->getAuthIdentifier() ?? app(RegistrationInProgress::class)->id() ?? $request->ip());
+    }
+
+    /**
+     * Where somebody still verifying is taken instead of an empty form (D152).
+     * An invitation link is a registration of its own.
+     */
+    private function verifyingAlready(Request $request): ?RedirectResponse
+    {
+        return ! $request->has('invitation') && app(RegistrationInProgress::class)->find()?->isWaiting() === true
+            ? to_route('verification.show')
+            : null;
+    }
+
     /**
      * The invitation a visitor arrived with, for the sign-in and register pages.
      *
@@ -271,27 +304,6 @@ class FortifyServiceProvider extends ServiceProvider
      * The token identifies the invitation; it authorises nothing. Acceptance
      * checks who is signed in ({@see AcceptStaffInvitation}).
      *
-     * An address a person can recognise as theirs without it being readable
-     * over their shoulder.
-     *
-     * The first character and the domain survive, which is enough to spot a
-     * typo in your own address and not enough to be somebody else's.
-     */
-    private function maskEmail(?string $email): ?string
-    {
-        if ($email === null || ! str_contains($email, '@')) {
-            return $email;
-        }
-
-        [$local, $domain] = explode('@', $email, 2);
-
-        $visible = mb_substr($local, 0, 1);
-        $hidden = max(mb_strlen($local) - 1, 1);
-
-        return $visible.str_repeat('•', min($hidden, 8)).'@'.$domain;
-    }
-
-    /**
      * @return array{token: string, account: string, role: string}|null
      */
     private function staffInvitation(Request $request): ?array

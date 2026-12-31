@@ -1,8 +1,8 @@
 <?php
 
 return [
-    'created' => 'Account created. A password-setup link has been sent to the owner.',
-    'created_with_password' => 'Account created with the password you set. Give it to the owner so they can sign in.',
+    'created' => 'Account registered. A password-setup link has been sent to the owner.',
+    'created_with_password' => 'Account registered with the password you set. Give it to the owner so they can sign in.',
     'password_mode' => [
         'title' => 'First password',
         'link' => 'Email a setup link',
@@ -24,7 +24,7 @@ return [
     ],
     'supplier' => [
         'title' => 'Add Vendor',
-        'description' => 'Open a Vendor account on their behalf. The Vendor sets their own password from an emailed link.',
+        'description' => 'Register a Vendor account on their behalf. The Vendor sets their own password from an emailed link.',
     ],
 
     'fields' => [
@@ -40,7 +40,7 @@ return [
         'trade_licence_number' => 'Trade licence number',
         'tax_identification_number' => 'Tax identification number (TIN)',
         'reason' => 'Reason',
-        'reason_help' => 'Why you are opening this account. Recorded in the audit log.',
+        'reason_help' => 'Why you are registering this account. Recorded in the audit log.',
         'password' => 'New password',
         'password_confirmation' => 'Confirm password',
     ],

@@ -194,8 +194,8 @@ class ApplicationController extends MobileController
     }
 
     /**
-     * A code to a mobile of the business's own (D113). It counts on the
-     * business step only once {@see confirmBusinessMobile()} has taken it.
+     * A code to a mobile of the business's own (D113). Nothing needs it any
+     * more: the business step takes one as it is typed (D153).
      */
     public function sendBusinessMobileCode(Request $request, VerifyBusinessContact $verify): JsonResponse
     {

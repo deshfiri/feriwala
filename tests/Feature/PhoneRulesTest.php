@@ -91,6 +91,7 @@ describe('registration', function () {
     it('keeps the country of residence apart from the country of the number', function () {
         $this->post(route('register.store'), phoneRegistration(['country' => 'NG', 'mobile_country' => 'BD', 'mobile' => '1712-345678']))
             ->assertSessionHasNoErrors();
+        testVerifyRegistration('karim@example.com');
 
         $user = User::query()->where('email', 'karim@example.com')->firstOrFail();
 

@@ -48,20 +48,23 @@ class VerificationCodes
      * Issue a code for a purpose, returning the plain text exactly once.
      *
      * The caller sends it and then forgets it — nothing else can read it back.
+     * An email takes longer to arrive and be opened than a text, so its sender
+     * may ask for a longer life.
      */
-    public function issue(string $purpose, string $identifier): string
+    public function issue(string $purpose, string $identifier, int $seconds = self::TTL_SECONDS): string
     {
         $code = $this->randomCode();
+        $now = CarbonImmutable::now()->getTimestamp();
 
         $this->cache->put(
             $this->key($purpose, $identifier),
-            ['hash' => $this->hasher->make($code), 'attempts' => 0, 'expires_at' => CarbonImmutable::now()->addSeconds(self::TTL_SECONDS)->getTimestamp()],
-            self::TTL_SECONDS,
+            ['hash' => $this->hasher->make($code), 'attempts' => 0, 'expires_at' => $now + $seconds],
+            $seconds,
         );
 
         $this->cache->put(
             $this->cooldownKey($purpose, $identifier),
-            true,
+            $this->clock() + self::RESEND_COOLDOWN_SECONDS,
             self::RESEND_COOLDOWN_SECONDS,
         );
 
@@ -77,11 +80,24 @@ class VerificationCodes
     }
 
     /**
-     * Seconds remaining before another code may be requested.
+     * Seconds remaining before another code may be requested, rounded up: a
+     * screen that counts them down must not offer another a moment too soon.
      */
     public function secondsUntilResend(string $purpose, string $identifier): int
     {
-        return $this->canIssue($purpose, $identifier) ? 0 : self::RESEND_COOLDOWN_SECONDS;
+        $until = $this->cache->get($this->cooldownKey($purpose, $identifier));
+
+        return match (true) {
+            $until === null => 0,
+            is_numeric($until) => min(self::RESEND_COOLDOWN_SECONDS, max(1, (int) ceil((float) $until - $this->clock()))),
+            default => self::RESEND_COOLDOWN_SECONDS,
+        };
+    }
+
+    /** Now, to the millisecond. */
+    protected function clock(): float
+    {
+        return CarbonImmutable::now()->getPreciseTimestamp(3) / 1000;
     }
 
     /**

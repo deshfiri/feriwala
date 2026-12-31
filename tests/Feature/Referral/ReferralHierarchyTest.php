@@ -38,6 +38,7 @@ it('makes the business behind the typed code the new business\'s direct referrer
         'privacy_accepted' => '1',
         'referral_code' => 'abcd-2345',
     ])->assertSessionHasNoErrors();
+    testVerifyRegistration('karim@example.com');
 
     $account = User::query()->where('email', 'karim@example.com')->firstOrFail()->ownedAccount;
     $link = AccountReferral::query()->where('referred_account_id', $account?->id)->firstOrFail();

@@ -1,9 +1,9 @@
 import { Form } from '@inertiajs/react';
-import { REGEXP_ONLY_DIGITS } from 'input-otp';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Copy, ScanLine } from '@/components/icons';
 import Bar from '@/components/skeleton/bar';
 import AlertError from '@/components/alert-error';
+import CodeBoxes from '@/components/forms/code-boxes';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import {
@@ -13,11 +13,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import {
-    InputOTP,
-    InputOTPGroup,
-    InputOTPSlot,
-} from '@/components/ui/input-otp';
 import { useAppearance } from '@/hooks/use-appearance';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { useTranslation } from '@/hooks/use-translation';
@@ -183,31 +178,18 @@ function TwoFactorVerificationStep({
                         className="relative w-full space-y-3"
                     >
                         <div className="flex w-full flex-col items-center space-y-3 py-2">
-                            <InputOTP
+                            <CodeBoxes
                                 id="otp"
                                 name="code"
-                                maxLength={OTP_MAX_LENGTH}
+                                length={OTP_MAX_LENGTH}
+                                value={code}
                                 onChange={setCode}
-                                disabled={processing}
-                                pattern={REGEXP_ONLY_DIGITS}
-                                autoFocus
-                                // On a phone the boxes share the sheet's
-                                // width, each a thumb's size.
-                                containerClassName="max-sm:w-full"
-                            >
-                                <InputOTPGroup className="max-sm:w-full">
-                                    {Array.from(
-                                        { length: OTP_MAX_LENGTH },
-                                        (_, index) => (
-                                            <InputOTPSlot
-                                                key={index}
-                                                index={index}
-                                                className="max-sm:h-12 max-sm:flex-1 max-sm:text-lg"
-                                            />
-                                        ),
-                                    )}
-                                </InputOTPGroup>
-                            </InputOTP>
+                                checking={processing}
+                                aria-invalid={Boolean(
+                                    errors?.confirmTwoFactorAuthentication
+                                        ?.code,
+                                )}
+                            />
                             <InputError
                                 message={
                                     errors?.confirmTwoFactorAuthentication?.code

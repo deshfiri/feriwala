@@ -2,26 +2,20 @@
 
 namespace App\Http\Responses;
 
-use App\Support\Navigation\HomeRoute;
 use Illuminate\Http\JsonResponse;
 use Laravel\Fortify\Contracts\RegisterResponse as RegisterResponseContract;
 use Symfony\Component\HttpFoundation\Response;
 
+/**
+ * After the registration form: on to verifying the address (D152). There is no
+ * account yet, so nobody is signed in.
+ */
 class RegisterResponse implements RegisterResponseContract
 {
-    public function __construct(
-        protected HomeRoute $home,
-    ) {}
-
     public function toResponse($request): Response
     {
-        /*
-         * The same resolver as login (D23). Registering with an invitation
-         * creates no business account, so a fixed `/dashboard` would drop that
-         * person into the §5.4 funnel instead of the invitation they came for.
-         */
         return $request->wantsJson()
-            ? new JsonResponse(['two_factor' => false], 201)
-            : redirect()->to($this->home->afterSignIn($request));
+            ? new JsonResponse(['next' => 'verify_email'], Response::HTTP_ACCEPTED)
+            : to_route('verification.show');
     }
 }

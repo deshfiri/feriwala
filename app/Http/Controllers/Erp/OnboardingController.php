@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Erp;
 use App\Concerns\ResolvesBusinessAccount;
 use App\Domain\Account\Actions\AdvanceOnboarding;
 use App\Domain\Account\OnboardingProgress;
+use App\Domain\Account\Registration\VerificationSteps;
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -21,13 +23,23 @@ class OnboardingController extends Controller
 {
     use ResolvesBusinessAccount;
 
-    public function status(Request $request, OnboardingProgress $progress, AdvanceOnboarding $advance): Response|RedirectResponse
+    public function status(Request $request, OnboardingProgress $progress, AdvanceOnboarding $advance, VerificationSteps $verification): Response|RedirectResponse
     {
         $account = $this->businessAccountFor($request);
 
         // Activated: the whole panel is open, and the Dashboard is home (D109).
         if ($account->isActivated()) {
             return to_route('dashboard')->with('info', __('onboarding.status.already_active'));
+        }
+
+        $user = $request->user();
+
+        // The email and mobile come before anything here (D152), and every page
+        // that is not open yet leads here: straight on to verifying them.
+        if ($user instanceof User && $verification->next($user) !== null) {
+            $request->session()->reflash();
+
+            return to_route('verification.show');
         }
 
         /*

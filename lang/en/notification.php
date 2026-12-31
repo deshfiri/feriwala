@@ -348,7 +348,7 @@ return [
         ],
 
         'supplier.account_created' => [
-            'title' => 'A Banij Vendor account has been opened for you',
+            'title' => 'A Banij Vendor account has been registered for you',
             'description' => 'Sign in with your email address or mobile number and the password our team gave you. If you have not received a password yet, use the set-password link we sent separately.',
         ],
 

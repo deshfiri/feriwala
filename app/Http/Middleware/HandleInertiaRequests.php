@@ -37,7 +37,6 @@ class HandleInertiaRequests extends Middleware
      */
     protected const ONBOARDING_PAGES = [
         'onboarding.status',
-        'verification.mobile',
         'packages.index',
         'checkout.show',
         'kyc.create',

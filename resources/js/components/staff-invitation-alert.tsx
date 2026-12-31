@@ -33,7 +33,7 @@ export default function StaffInvitationAlert({
             </AlertTitle>
             <AlertDescription>
                 {t(
-                    'Sign in or create an account to join as :role. Use the address the invitation was sent to.',
+                    'Sign in or register an account to join as :role. Use the address the invitation was sent to.',
                     { role: invitation.role },
                 )}
             </AlertDescription>

@@ -6,8 +6,8 @@ use App\Domain\Account\Models\AuthenticatedSession;
 use App\Domain\Account\VerificationCodes;
 use App\Models\User;
 use App\Notifications\Account\PasswordChanged;
+use App\Notifications\Account\VerifyEmailAddress;
 use Illuminate\Auth\Notifications\ResetPassword;
-use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
@@ -68,7 +68,7 @@ test('registering opens a business account and signs the person straight in', fu
 
     $user = User::query()->where('email', 'rahim@example.test')->sole();
 
-    Notification::assertSentTo($user, VerifyEmail::class);
+    Notification::assertSentTo($user, VerifyEmailAddress::class);
 
     $this->withToken($token)->getJson(route('mobile.v1.auth.me'))->assertOk();
 });
@@ -166,7 +166,7 @@ test('the email verification link can be resent only while unverified', function
     Sanctum::actingAs($user);
 
     $this->postJson(route('mobile.v1.verification.email.resend'))->assertAccepted();
-    Notification::assertSentTo($user, VerifyEmail::class);
+    Notification::assertSentTo($user, VerifyEmailAddress::class);
 
     $user->forceFill(['email_verified_at' => now()])->save();
 

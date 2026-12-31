@@ -32,7 +32,7 @@ vi.mock('@/lib/skeleton/memory', () => ({
     pageAt: (path: string) => (path === '/wallet' ? 'wallet/index' : null),
 }));
 
-const { componentOf, startWarmingNextPages } =
+const { componentOf, startWarmingNextPages, warmPage } =
     await import('@/lib/warm-next-page');
 
 let stop: () => void;
@@ -62,6 +62,15 @@ const touch = (id: string, pointerType = 'touch') =>
     );
 
 describe('the next page, made ready before it is asked for', () => {
+    it('fetches the page a form leads to, and says nothing if it cannot', async () => {
+        warmPage('auth/verify');
+        expect(resolveComponent).toHaveBeenCalledWith('auth/verify');
+
+        resolveComponent.mockRejectedValueOnce(new Error('gone'));
+        warmPage('auth/verify');
+        await Promise.resolve();
+    });
+
     it('fetches the code of a page as soon as its answer arrives', () => {
         const answer = {
             status: 200,

@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Erp;
 use App\Domain\Account\Actions\ChangeOwnerMobileByCode;
 use App\Domain\Account\Actions\SaveBusinessSetup;
 use App\Domain\Account\Actions\SubmitApplication;
-use App\Domain\Account\Actions\VerifyBusinessContact;
 use App\Domain\Account\ApplicationFields;
 use App\Domain\Account\Data\BusinessSetup;
 use App\Domain\Account\Exceptions\OnboardingRefused;
@@ -85,53 +84,6 @@ class OnboardingApplicationController extends Controller
         return back();
     }
 
-    /** A code to a mobile of the business's own (D113). */
-    public function sendBusinessMobileCode(Request $request, VerifyBusinessContact $verify): JsonResponse
-    {
-        [, $account] = $this->context($request);
-        $this->assertEditable($account);
-        $mobile = $this->mobileFrom($request);
-
-        $this->refusedAsErrors(fn () => $verify->sendMobileCode($account, $mobile));
-
-        return new JsonResponse(['sent' => true, 'mobile' => $mobile]);
-    }
-
-    public function confirmBusinessMobile(Request $request, VerifyBusinessContact $verify): JsonResponse
-    {
-        [, $account] = $this->context($request);
-        $this->assertEditable($account);
-        $mobile = $this->mobileFrom($request);
-        $code = (string) $request->validate(['code' => ['required', 'string', 'max:12']])['code'];
-
-        $this->refusedAsErrors(fn () => $verify->confirmMobile($account, $mobile, $code));
-
-        return new JsonResponse(['verified' => true, 'mobile' => $mobile]);
-    }
-
-    /** A link to an email of the business's own (D113). */
-    public function sendBusinessEmailLink(Request $request, VerifyBusinessContact $verify): JsonResponse
-    {
-        [, $account] = $this->context($request);
-        $this->assertEditable($account);
-        $email = (string) $request->validate(['email' => ['required', 'email:rfc', 'max:191']])['email'];
-
-        $this->refusedAsErrors(fn () => $verify->sendEmailLink($account, $email));
-
-        return new JsonResponse(['sent' => true]);
-    }
-
-    /**
-     * Whether the business email has been proved yet, for the page to ask while
-     * it waits for the link to be opened.
-     */
-    public function businessContactState(Request $request): JsonResponse
-    {
-        [, $account] = $this->context($request);
-
-        return new JsonResponse($this->proved($account));
-    }
-
     public function business(Request $request): Response|RedirectResponse
     {
         [$owner, $account] = $this->context($request);
@@ -157,14 +109,13 @@ class OnboardingApplicationController extends Controller
                 'email' => $account->business_email ?? $owner->email,
                 'address' => $address === null ? null : $this->application->addressForm($address),
             ],
-            // What was given at registration: kept as it is, it needs no proof.
+            // What was given at registration, to tell one of the business's own from it.
             'personal' => [
                 'mobile' => $owner->mobile,
                 'mobile_country' => $personalMobile['country'] ?? $country,
                 'mobile_number' => $personalMobile['national'] ?? '',
                 'email' => $owner->email,
             ],
-            'proved' => $this->proved($account),
             'dialling_codes' => $this->mobiles->options(),
             'correction' => $this->correction($account, 'business', 'domain'),
         ]);
@@ -252,19 +203,6 @@ class OnboardingApplicationController extends Controller
         return $account->business_setup_completed_at !== null
             || ($account->correction_sections ?? []) !== []
             || $account->preferred_domain_name !== null;
-    }
-
-    /**
-     * The business mobile and email that are proved, as stored.
-     *
-     * @return array{mobile: string|null, email: string|null}
-     */
-    protected function proved(BusinessAccount $account): array
-    {
-        return [
-            'mobile' => $account->business_mobile_verified_at === null ? null : $account->business_mobile,
-            'email' => $account->business_email_verified_at === null ? null : $account->business_email,
-        ];
     }
 
     /** A mobile number from the form, in E.164. */

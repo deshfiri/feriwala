@@ -301,8 +301,7 @@ describe('business setup', function () {
             ->assertInertia(fn (Assert $page) => $page
                 ->where('business.mobile_number', '1811112222')
                 ->where('business.email', 'shop@example.com')
-                ->where('proved.mobile', '+8801811112222')
-                ->where('proved.email', 'shop@example.com'));
+                ->missing('proved'));
     });
 
     it('takes an address or none, and takes out one that was cleared (D150)', function () {
@@ -338,25 +337,54 @@ describe('business setup', function () {
             ->assertInertia(fn (Assert $page) => $page->where('business.address', null));
     });
 
-    it('stores a separate business mobile in E.164 once it is proved', function () {
+    it("takes a mobile and email of the business's own as they are typed, with nothing to verify (D153)", function () {
         $account = onboardingApplicant();
         $account->forceFill(['personal_details_completed_at' => now()])->save();
-        $payload = onboardingBusinessPayload(['use_personal_mobile' => false, 'mobile_country' => 'BD', 'mobile_number' => '01811112222']);
+        $owner = $account->owner;
+        $signIn = $owner->only(['mobile', 'mobile_verified_at', 'email', 'email_verified_at']);
+        $own = fn (string $number, string $email): array => onboardingBusinessPayload([
+            'use_personal_mobile' => false, 'mobile_country' => 'BD', 'mobile_number' => $number,
+            'use_personal_email' => false, 'email' => $email,
+        ]);
 
-        $this->actingAs($account->owner)
-            ->put(route('onboarding.business.update'), $payload)
+        $this->actingAs($owner)->put(route('onboarding.business.update'), $own('01811112222', 'shop@'))
+            ->assertSessionHasErrors('email');
+        $this->actingAs($owner)->put(route('onboarding.business.update'), $own('0181', 'shop@example.com'))
             ->assertSessionHasErrors('mobile_number');
 
-        expect($account->fresh()->business_setup_completed_at)->toBeNull();
+        $this->actingAs($owner)->put(route('onboarding.business.update'), $own('01811112222', 'Shop@Example.com'))
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('onboarding.review.show'));
 
-        $account->forceFill(['business_mobile' => '+8801811112222', 'business_mobile_verified_at' => now()])->save();
+        $account->refresh();
+        expect($account->business_mobile)->toBe('+8801811112222')
+            ->and($account->business_email)->toBe('shop@example.com')
+            ->and($account->business_mobile_verified_at)->toBeNull()
+            ->and($account->business_email_verified_at)->toBeNull()
+            ->and($account->business_setup_completed_at)->not->toBeNull()
+            // What the owner signs in with is not touched by it.
+            ->and($owner->fresh()->only(array_keys($signIn)))->toEqual($signIn);
+    });
 
-        $this->actingAs($account->owner)
-            ->put(route('onboarding.business.update'), $payload)
-            ->assertSessionHasNoErrors();
+    it('keeps a proof only for the number and address it was given for', function () {
+        $account = onboardingApplicant();
+        $account->forceFill([
+            'personal_details_completed_at' => now(),
+            'business_mobile' => '+8801811112222', 'business_mobile_verified_at' => now(),
+            'business_email' => 'shop@example.com', 'business_email_verified_at' => now(),
+        ])->save();
+        $save = fn (string $number, string $email) => $this->actingAs($account->owner)->put(route('onboarding.business.update'), onboardingBusinessPayload([
+            'use_personal_mobile' => false, 'mobile_country' => 'BD', 'mobile_number' => $number,
+            'use_personal_email' => false, 'email' => $email,
+        ]))->assertSessionHasNoErrors();
 
-        expect($account->fresh()->business_mobile)->toBe('+8801811112222')
-            ->and($account->fresh()->business_setup_completed_at)->not->toBeNull();
+        $save('01811112222', 'shop@example.com');
+        expect($account->refresh()->business_mobile_verified_at)->not->toBeNull()
+            ->and($account->business_email_verified_at)->not->toBeNull();
+
+        $save('01933334444', 'other@example.com');
+        expect($account->refresh()->business_mobile_verified_at)->toBeNull()
+            ->and($account->business_email_verified_at)->toBeNull();
     });
 });
 
@@ -535,6 +563,7 @@ describe('registration', function () {
             'terms_accepted' => '1',
             'privacy_accepted' => '1',
         ])->assertSessionHasNoErrors();
+        testVerifyRegistration('karim@example.com');
 
         expect(User::query()->where('email', 'karim@example.com')->value('mobile'))->toBe('+447911123456');
     });

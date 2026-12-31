@@ -12,15 +12,18 @@ describe('the name of each page under auth', () => {
         expect(authHeading(page, {}).titleKey).toMatch(/^[a-z_]+\./);
     });
 
-    it('names each sign-in page by whose it is', () => {
+    it.each([
+        ['auth/login', 'auth.login.heading'],
+        ['auth/forgot-password', 'auth.forgot.heading'],
+    ])('names %s by whose it is', (page, heading) => {
         const titles = (['partner', 'admin', 'supplier'] as const).map(
-            (portal) => authHeading('auth/login', { portal }).titleKey,
+            (portal) => authHeading(page, { portal }).titleKey,
         );
 
         expect(titles).toEqual([
-            'auth.login.heading.partner',
-            'auth.login.heading.admin',
-            'auth.login.heading.supplier',
+            `${heading}.partner`,
+            `${heading}.admin`,
+            `${heading}.supplier`,
         ]);
     });
 

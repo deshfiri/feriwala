@@ -1,16 +1,19 @@
 import { Form, Head } from '@inertiajs/react';
-import InputError from '@/components/input-error';
+import FormField from '@/components/forms/form-field';
+import SubmitButton from '@/components/forms/submit-button';
+import Notice from '@/components/notice';
 import PasskeyVerify from '@/components/passkey-verify';
 import PasswordInput from '@/components/password-input';
 import StaffInvitationAlert from '@/components/staff-invitation-alert';
 import type { StaffInvitationContext } from '@/components/staff-invitation-alert';
 import TextLink from '@/components/text-link';
-import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
+import { AuthFootnote } from '@/layouts/auth/auth-frame';
+import { authLink } from '@/lib/auth-link';
+import { cn } from '@/lib/utils';
 import { signInPortals } from '@/lib/sign-in-portal';
 import type { SignInPortal } from '@/lib/sign-in-portal';
 import { register } from '@/routes';
@@ -23,9 +26,9 @@ type Props = {
 };
 
 /**
- * The standard sign-in form: email, password, remember me, a forgot-password
- * link and a link to registration, inside the default auth layout. Passkey
- * sign-in and a staff invitation notice sit alongside it.
+ * The standard sign-in form: email, password, remember me beside a
+ * forgot-password link, the passkey under it, and a link to registration,
+ * inside the default auth layout. A staff invitation notice sits above it.
  *
  * Partners (`/login`), Banij's staff (`/admin/login`) and vendors
  * (`/vendor/login`) all see this same page; `portal` says whose it is, and the
@@ -48,137 +51,128 @@ export default function Login({
         <>
             <Head title={t(`auth.login.heading.${portal}`)} />
 
-            {staffInvitation && (
-                <StaffInvitationAlert invitation={staffInvitation} />
-            )}
+            <div className="grid gap-5">
+                {staffInvitation && (
+                    <StaffInvitationAlert invitation={staffInvitation} />
+                )}
 
-            {status && (
-                <div
-                    className="text-center text-sm font-medium text-green-600"
-                    role="status"
+                {status && (
+                    <Notice tone="success" inset>
+                        {status}
+                    </Notice>
+                )}
+
+                <Form
+                    {...pages.submit()}
+                    resetOnSuccess={['password']}
+                    className="grid gap-5"
                 >
-                    {status}
-                </div>
-            )}
+                    {({ processing, errors }) => (
+                        <>
+                            <FormField
+                                label={t('auth.login.email')}
+                                error={errors.email}
+                                required
+                            >
+                                {(props) => (
+                                    <Input
+                                        {...props}
+                                        type={takesMobile ? 'text' : 'email'}
+                                        inputMode="email"
+                                        autoCapitalize="none"
+                                        autoCorrect="off"
+                                        spellCheck={false}
+                                        name="email"
+                                        required
+                                        autoFocus
+                                        autoComplete={
+                                            takesMobile ? 'username' : 'email'
+                                        }
+                                        placeholder={t(
+                                            'auth.login.email_placeholder',
+                                        )}
+                                    />
+                                )}
+                            </FormField>
 
-            <PasskeyVerify
-                routes={pages.passkey}
-                label={t('auth.login.passkey')}
-                loadingLabel={t('auth.login.passkey_loading')}
-                separator={t('auth.login.separator')}
-            />
+                            <FormField
+                                label={t('auth.login.password')}
+                                error={errors.password}
+                                required
+                            >
+                                {(props) => (
+                                    <PasswordInput
+                                        {...props}
+                                        name="password"
+                                        required
+                                        autoComplete="current-password"
+                                        placeholder={t(
+                                            'auth.login.password_placeholder',
+                                        )}
+                                    />
+                                )}
+                            </FormField>
 
-            <Form
-                {...pages.submit()}
-                resetOnSuccess={['password']}
-                className="flex flex-col gap-6"
-            >
-                {({ processing, errors }) => (
-                    <>
-                        <div className="grid gap-6">
-                            <div className="grid gap-2">
-                                <Label htmlFor="email">
-                                    {t('auth.login.email')}
-                                </Label>
-                                <Input
-                                    id="email"
-                                    type={takesMobile ? 'text' : 'email'}
-                                    inputMode="email"
-                                    autoCapitalize="none"
-                                    autoCorrect="off"
-                                    spellCheck={false}
-                                    name="email"
-                                    required
-                                    autoFocus
-                                    tabIndex={1}
-                                    autoComplete={
-                                        takesMobile ? 'username' : 'email'
-                                    }
-                                    placeholder={t(
-                                        'auth.login.email_placeholder',
-                                    )}
-                                />
-                                <InputError message={errors.email} />
-                            </div>
-
-                            <div className="grid gap-2">
-                                <div className="flex items-center">
-                                    <Label htmlFor="password">
-                                        {t('auth.login.password')}
+                            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+                                <div className="flex items-center gap-2.5">
+                                    <Checkbox id="remember" name="remember" />
+                                    <Label
+                                        htmlFor="remember"
+                                        className="font-normal"
+                                    >
+                                        {t('auth.login.remember')}
                                     </Label>
-                                    {canResetPassword && (
-                                        <TextLink
-                                            href={pages.forgotPassword()}
-                                            className="ml-auto text-sm"
-                                            tabIndex={5}
-                                        >
-                                            {t('auth.login.forgot')}
-                                        </TextLink>
-                                    )}
                                 </div>
-                                <PasswordInput
-                                    id="password"
-                                    name="password"
-                                    required
-                                    tabIndex={2}
-                                    autoComplete="current-password"
-                                    placeholder={t(
-                                        'auth.login.password_placeholder',
-                                    )}
-                                />
-                                <InputError message={errors.password} />
+                                {canResetPassword && (
+                                    <TextLink
+                                        href={pages.forgotPassword()}
+                                        className={cn(authLink, 'text-sm')}
+                                    >
+                                        {t('auth.login.forgot')}
+                                    </TextLink>
+                                )}
                             </div>
 
-                            <div className="flex items-center space-x-3">
-                                <Checkbox
-                                    id="remember"
-                                    name="remember"
-                                    tabIndex={3}
-                                />
-                                <Label htmlFor="remember">
-                                    {t('auth.login.remember')}
-                                </Label>
-                            </div>
-
-                            <Button
-                                type="submit"
-                                className="mt-4 w-full"
-                                tabIndex={4}
-                                disabled={processing}
+                            <SubmitButton
+                                className="w-full"
+                                processing={processing}
+                                processingLabel={t('auth.login.submitting')}
                                 data-test="login-button"
                             >
-                                {processing && <Spinner />}
-                                {processing
-                                    ? t('auth.login.submitting')
-                                    : t('auth.login.submit')}
-                            </Button>
-                        </div>
+                                {t('auth.login.submit')}
+                            </SubmitButton>
+                        </>
+                    )}
+                </Form>
 
-                        <div className="text-muted-foreground text-center text-sm">
-                            {portal === 'admin' && t('auth.login.admin_access')}
-                            {portal === 'supplier' &&
-                                t('auth.login.supplier_access')}
-                            {portal === 'partner' && (
-                                <>
-                                    {t('auth.login.new_here')}{' '}
-                                    <TextLink
-                                        href={register({
-                                            query: {
-                                                invitation:
-                                                    staffInvitation?.token,
-                                            },
-                                        })}
-                                        tabIndex={6}
-                                        data-test="register-link"
-                                    >
-                                        {t('auth.login.create_account')}
-                                    </TextLink>
-                                </>
-                            )}
-                        </div>
-                    </>
-                )}
-            </Form>
+                <PasskeyVerify
+                    routes={pages.passkey}
+                    label={t('auth.login.passkey')}
+                    loadingLabel={t('auth.login.passkey_loading')}
+                    separator={t('auth.login.separator')}
+                />
+
+                <AuthFootnote>
+                    {portal === 'admin' && t('auth.login.admin_access')}
+                    {portal === 'supplier' && t('auth.login.supplier_access')}
+                    {portal === 'partner' && (
+                        <>
+                            {t('auth.login.new_here')}{' '}
+                            <TextLink
+                                href={register({
+                                    query: {
+                                        invitation: staffInvitation?.token,
+                                    },
+                                })}
+                                className={authLink}
+                                data-test="register-link"
+                            >
+                                {t('auth.login.create_account')}
+                            </TextLink>
+                        </>
+                    )}
+                </AuthFootnote>
+            </div>
         </>
     );
 }

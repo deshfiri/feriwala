@@ -172,6 +172,28 @@ describe('resend cooldown', function () {
             ->and($codes->secondsUntilResend('mobile', MOBILE))->toBeGreaterThan(0);
     });
 
+    it('counts down to the moment another may be sent, never a moment before', function () {
+        try {
+            Carbon::setTestNow('2026-01-01 10:00:00.900');
+            CarbonImmutable::setTestNow('2026-01-01 10:00:00.900');
+            $codes = verificationCodes();
+            $codes->issue('mobile', MOBILE);
+            expect($codes->secondsUntilResend('mobile', MOBILE))->toBe(60);
+
+            Carbon::setTestNow('2026-01-01 10:00:02.100');
+            CarbonImmutable::setTestNow('2026-01-01 10:00:02.100');
+            expect($codes->secondsUntilResend('mobile', MOBILE))->toBe(59);
+
+            // A screen counting from there offers another at 10:01:01.1.
+            Carbon::setTestNow('2026-01-01 10:01:01.100');
+            CarbonImmutable::setTestNow('2026-01-01 10:01:01.100');
+            expect($codes->canIssue('mobile', MOBILE))->toBeTrue();
+        } finally {
+            Carbon::setTestNow();
+            CarbonImmutable::setTestNow();
+        }
+    });
+
     it('allows the first send', function () {
         expect(verificationCodes()->canIssue('mobile', MOBILE))->toBeTrue();
     });

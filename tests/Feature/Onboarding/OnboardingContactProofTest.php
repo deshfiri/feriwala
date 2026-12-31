@@ -19,9 +19,9 @@ use Illuminate\Support\Facades\URL;
 use Laravel\Sanctum\Sanctum;
 
 /*
- * A mobile or email is proved before onboarding takes it (D113): the owner's
- * new mobile by a code to it, a business mobile of its own by a code, and a
- * business email of its own by a link.
+ * The owner's new mobile is proved by a code to it before the account takes it
+ * (D113). A mobile or email of the business's own needs no proof (D153); the
+ * mobile app may still ask for one, by a code or a link.
  */
 
 function contactProofApplicant(AccountStatus $status = AccountStatus::KycSubmitted): BusinessAccount
@@ -150,23 +150,7 @@ describe("the owner's mobile", function () {
 });
 
 describe('a business mobile of its own', function () {
-    it('is proved by a code, and only that number counts', function () {
-        $account = contactProofApplicant();
-        $number = ['mobile_country' => 'BD', 'mobile_number' => '01944445555'];
-
-        $this->actingAs($account->owner)->postJson(route('onboarding.business.mobile.code'), $number)->assertOk();
-        $this->actingAs($account->owner)->postJson(route('onboarding.business.mobile.confirm'), [...$number, 'code' => contactProofCode($this->sent)])
-            ->assertOk()->assertJsonPath('verified', true);
-
-        $account->refresh();
-        expect($account->business_mobile)->toBe('+8801944445555')
-            ->and($account->business_mobile_verified_at)->not->toBeNull();
-
-        $this->actingAs($account->owner)->get(route('onboarding.business.edit'))
-            ->assertInertia(fn ($page) => $page->where('proved.mobile', '+8801944445555'));
-    });
-
-    it('is proved the same way from the app', function () {
+    it('can still be proved from the app, by a code', function () {
         $account = contactProofApplicant();
         Sanctum::actingAs($account->owner, ['*']);
         $number = ['mobile_country' => 'BD', 'mobile_number' => '01944445555'];
@@ -180,26 +164,11 @@ describe('a business mobile of its own', function () {
 });
 
 describe('a business email of its own', function () {
-    it('does not use up the mobile code or the next link by waiting for the link to be opened', function () {
-        $this->freezeTime();
-        $owner = contactProofApplicant()->owner;
-
-        $this->actingAs($owner)->postJson(route('onboarding.business.email.link'), ['email' => 'shop@example.com'])->assertOk();
-
-        // The page asks every four seconds.
-        foreach (range(1, 15) as $time) {
-            $this->actingAs($owner)->getJson(route('onboarding.business.contact'))->assertOk();
-        }
-
-        $this->actingAs($owner)->postJson(route('onboarding.business.mobile.code'), ['mobile_country' => 'BD', 'mobile_number' => '01944445555'])->assertOk();
-        $this->actingAs($owner)->postJson(route('onboarding.business.mobile.confirm'), ['mobile_country' => 'BD', 'mobile_number' => '01944445555', 'code' => contactProofCode($this->sent)])->assertOk();
-        $this->actingAs($owner)->postJson(route('onboarding.business.email.link'), ['email' => 'other@example.com'])->assertOk();
-    });
-
     it('is proved by opening the link sent to it, signed in or not', function () {
         $account = contactProofApplicant();
+        Sanctum::actingAs($account->owner, ['*']);
 
-        $this->actingAs($account->owner)->postJson(route('onboarding.business.email.link'), ['email' => 'Shop@Example.com'])->assertOk();
+        $this->postJson(route('mobile.v1.onboarding.application.business.email.link'), ['email' => 'Shop@Example.com'])->assertOk();
 
         $link = null;
         Notification::assertSentTo(new AnonymousNotifiable, BusinessEmailConfirmation::class, function (BusinessEmailConfirmation $mail, array $channels, AnonymousNotifiable $to) use (&$link) {
@@ -208,20 +177,11 @@ describe('a business email of its own', function () {
             return $to->routes['mail'] === 'shop@example.com';
         });
 
-        $this->actingAs($account->owner)->getJson(route('onboarding.business.contact'))->assertJsonPath('email', null);
-
-        auth()->logout();
+        app('auth')->forgetGuards();
         $this->get($link)->assertRedirect(route('login'));
 
         expect($account->fresh()->business_email)->toBe('shop@example.com')
             ->and($account->fresh()->business_email_verified_at)->not->toBeNull();
-
-        $this->actingAs($account->owner)
-            ->put(route('onboarding.business.update'), [
-                'name' => 'Shop',
-                'use_personal_mobile' => true, 'use_personal_email' => false, 'email' => 'shop@example.com', 'has_address' => false,
-            ])
-            ->assertSessionHasNoErrors();
     });
 
     it('refuses a link that was changed or has run out', function () {
@@ -235,16 +195,18 @@ describe('a business email of its own', function () {
         expect($account->fresh()->business_email_verified_at)->toBeNull();
     });
 
-    it('will not save an email that was not proved', function () {
+    it('is saved from the app without one', function () {
         $account = contactProofApplicant();
+        Sanctum::actingAs($account->owner, ['*']);
 
-        $this->actingAs($account->owner)
-            ->put(route('onboarding.business.update'), [
-                'name' => 'Shop',
-                'use_personal_mobile' => true, 'use_personal_email' => false, 'email' => 'shop@example.com', 'has_address' => false,
-            ])
-            ->assertSessionHasErrors('email');
+        $this->putJson(route('mobile.v1.onboarding.application.business'), [
+            'name' => 'Shop',
+            'use_personal_mobile' => false, 'mobile_country' => 'BD', 'mobile_number' => '01944445555',
+            'use_personal_email' => false, 'email' => 'shop@example.com', 'has_address' => false,
+        ])->assertOk();
 
-        expect($account->fresh()->business_setup_completed_at)->toBeNull();
+        expect($account->refresh()->business_setup_completed_at)->not->toBeNull()
+            ->and($account->business_email)->toBe('shop@example.com')
+            ->and($account->business_email_verified_at)->toBeNull();
     });
 });

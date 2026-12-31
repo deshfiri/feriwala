@@ -21,7 +21,10 @@ type Props = {
 
 const neverChanges = () => () => {};
 
-/** On a page of its own: once verified, on to where the person was going. */
+/**
+ * The other way in, under the form: "or", then the button.
+ * On a page of its own: once verified, on to where the person was going.
+ */
 export default function PasskeyVerify(props: Props) {
     const { t } = useTranslation();
 
@@ -54,7 +57,7 @@ export function PasskeyVerifyButton({
     });
 
     // Shown until the browser has answered, since nearly all can. Arriving
-    // late it pushed the whole form down, under people's fingers.
+    // late it pushed what is under it down, under people's fingers.
     const hasAnswered = useSyncExternalStore(
         neverChanges,
         () => true,
@@ -68,30 +71,26 @@ export function PasskeyVerifyButton({
     const error = passkeyErrorMessage(errorInstance, t);
 
     return (
-        <>
-            <div className="grid gap-2">
-                <Button
-                    type="button"
-                    variant="outline"
-                    className="w-full"
-                    onClick={verify}
-                    disabled={isLoading}
-                >
-                    {isLoading ? <Spinner /> : <KeyRound className="h-4 w-4" />}
-                    {isLoading ? loadingLabel : label}
-                </Button>
-                {error && (
-                    <InputError message={error} className="text-center" />
-                )}
-            </div>
-
+        <div className="grid gap-5">
             {/* Lines either side, not one behind the words: this is drawn on a
                 page and in a window, and neither's ground is the other's. */}
-            <div className="text-muted-foreground my-6 flex items-center gap-3 text-xs uppercase">
+            <div className="text-muted-foreground flex items-center gap-3 text-sm">
                 <span aria-hidden="true" className="bg-border h-px flex-1" />
                 {separator}
                 <span aria-hidden="true" className="bg-border h-px flex-1" />
             </div>
-        </>
+
+            <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                onClick={verify}
+                disabled={isLoading}
+            >
+                {isLoading ? <Spinner /> : <KeyRound className="size-4" />}
+                {isLoading ? loadingLabel : label}
+            </Button>
+            <InputError message={error ?? undefined} />
+        </div>
     );
 }

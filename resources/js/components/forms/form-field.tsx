@@ -108,7 +108,11 @@ export default function FormField({
                 'aria-required': required || undefined,
             })}
 
-            <CorrectionLine id={correctionId} note={correction} />
+            {/* Only where asked for: it reads the page's words, and a field is
+                also drawn where there is no page (ConfirmIdentityHost). */}
+            {correction !== undefined && (
+                <CorrectionLine id={correctionId} note={correction} />
+            )}
 
             {description && (
                 <p id={descriptionId} className="text-muted-foreground text-xs">

@@ -111,7 +111,7 @@ class CreateManagedSupplier
         if ($setsPassword) {
             $supplier->notify((new SupplierAccountCreated)->locale($supplier->locale));
         } else {
-            $this->passwordSetup->issue($supplier, ManagePasswordSetup::SUPPLIERS, $actor, 'Account opened by staff: '.$validated['reason']);
+            $this->passwordSetup->issue($supplier, ManagePasswordSetup::SUPPLIERS, $actor, 'Account registered by staff: '.$validated['reason']);
         }
 
         $this->openKycRound($supplier);

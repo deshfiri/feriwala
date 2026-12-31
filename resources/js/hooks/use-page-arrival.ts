@@ -371,3 +371,29 @@ function arrivePage(content: HTMLElement): (() => void) | undefined {
     // Left before it rose: what is still held is shown where it is.
     return () => settle(showAtOnce);
 }
+
+/**
+ * The same soft rise for what is in a card that itself stays: the next sign-in
+ * page, the next step of one. `shown` says what is in it now. What was there
+ * when the card came does not rise again.
+ */
+export function useArrivalOfNext(
+    card: RefObject<HTMLElement | null>,
+    shown: string,
+): void {
+    const before = useRef(shown);
+
+    useBeforePaint(() => {
+        if (before.current === shown) {
+            return;
+        }
+
+        before.current = shown;
+
+        if (card.current instanceof HTMLElement) {
+            return arrivePage(card.current);
+        }
+        // The card is the same one throughout.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [shown]);
+}

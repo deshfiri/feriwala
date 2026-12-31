@@ -195,7 +195,7 @@ describe('a Client/Partner account', function () {
         expect($created->actor_id)->toBe($this->admin->id)
             ->and($created->reason)->toBe('Walk-in customer onboarded at the office.')
             ->and($sent->actor_id)->toBe($this->admin->id)
-            ->and($sent->reason)->toContain('Account opened by staff');
+            ->and($sent->reason)->toContain('Account registered by staff');
 
         foreach (AuditLog::query()->get() as $row) {
             expect(json_encode($row->getAttributes()))->not->toContain($token)->not->toContain($user->password);
