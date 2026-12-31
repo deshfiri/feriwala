@@ -242,6 +242,23 @@ describe('the billing screen', function () {
             );
     });
 
+    it('keeps an old flat wholesale delivery charge on record, and takes no new one (D160)', function () {
+        websiteTestFee(FeeType::WholesaleDelivery, 10000);
+
+        $this->actingAs($this->manager)
+            ->get(route('admin.billing.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('fee_rules', 1)
+                ->where('fee_rules.0.in_force', false)
+                ->where('fee_types', fn ($types) => ! collect($types)->pluck('value')->contains(FeeType::WholesaleDelivery->value)));
+
+        $this->post(route('admin.billing.fee-rules.store'), [
+            'fee_type' => FeeType::WholesaleDelivery->value,
+            'amount' => '100.00',
+            'effective_from' => now()->addDay()->toDateString(),
+        ])->assertSessionHasErrors('fee_type');
+    });
+
     it('is closed to somebody without the payment permission', function () {
         // Writing a plan and pricing the fee charged alongside it are different
         // jobs: a Package Manager cannot move the registration fee.

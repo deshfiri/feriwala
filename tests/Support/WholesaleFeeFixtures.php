@@ -4,7 +4,6 @@ use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\Enums\AddressType;
 use App\Domain\Billing\Actions\DecideRefund;
 use App\Domain\Billing\Actions\ProcessRefund;
-use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\Enums\RefundStatus;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Models\RefundRequest;
@@ -71,7 +70,7 @@ function wholesaleFeeWorld(string $percent = '3', string $wallet = '0.00'): void
         ? Http::response(['status' => 'SUCCESS', 'GatewayPageURL' => test()->gateway['page'] ?? 'https://pay.test/go', 'sessionkey' => 'session-1'])
         : Http::response(test()->gateway->getArrayCopy()));
 
-    websiteTestFee(FeeType::WholesaleDelivery, 10000);
+    wholesaleTestDelivery('100.00');
 
     test()->admin = test()->staff = testPlatformStaff(PlatformRole::SuperAdmin);
     test()->account = websiteTestAccount(extra: [PackageFeature::WholesaleEnabled->value => '1']);

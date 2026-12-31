@@ -71,7 +71,8 @@ class BillingController extends Controller
                     'effective_from' => $rule->effective_from->toIso8601String(),
                     'effective_until' => $rule->effective_until?->toIso8601String(),
                     'is_active' => $rule->is_active,
-                    'in_force' => $rule->isInForce(),
+                    // The old flat wholesale delivery charge is not read any more (D160).
+                    'in_force' => $rule->fee_type->isPriced() && $rule->isInForce(),
                     'note' => $rule->note,
                 ])
                 ->all(),
@@ -91,7 +92,7 @@ class BillingController extends Controller
             'fee_types' => array_map(fn (FeeType $type) => [
                 'value' => $type->value,
                 'label' => $type->label(),
-            ], FeeType::cases()),
+            ], FeeType::priced()),
 
             'tax_rates' => TaxRate::query()
                 ->orderBy('code')
@@ -305,7 +306,7 @@ class BillingController extends Controller
         abort_unless(BillingSettingsPolicy::canManage($actor), 403);
 
         $validated = $request->validate([
-            'fee_type' => ['required', Rule::enum(FeeType::class)],
+            'fee_type' => ['required', Rule::enum(FeeType::class)->only(FeeType::priced())],
             'package' => ['nullable', 'string'],
             // Decimal Taka (§36.1), not minor units.
             'amount' => ['required', new DecimalAmountRule],

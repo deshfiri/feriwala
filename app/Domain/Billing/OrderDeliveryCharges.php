@@ -18,9 +18,10 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Log;
 
 /**
- * The customer delivery charge (D37, D46): one charge per order, by the zone
- * its address is in — Inside Dhaka, Sub-Dhaka or Outside Dhaka — the same for
- * every Partner, plus the zone's extra charge per kilogram on a heavy order.
+ * The delivery charge (D37, D46): one charge per order, by the zone its
+ * address is in — Inside Dhaka, Sub-Dhaka or Outside Dhaka — the same for every
+ * Partner, plus the zone's extra charge per kilogram on a heavy order. A
+ * customer order and a wholesale purchase pay the same rates (D160).
  *
  *   1. The address's chosen place is an area of a district (the address list),
  *      or a place of the older division → district → upazila list. Either is
@@ -34,13 +35,12 @@ use Illuminate\Support\Facades\Log;
  *   4. Weight past what the charge covers adds the zone's rate per kilogram
  *      ({@see DeliveryWeightSettings}); none by default.
  *
- * Never from address text, postcode, a client flag or courier price. Wholesale
- * delivery is not this: it stays one flat charge.
+ * Never from a postcode, a client flag or courier price.
  */
 class OrderDeliveryCharges
 {
     /** What the readiness check and the admin screen say while a rate is missing. */
-    public const NOT_CONFIGURED_MESSAGE = 'Delivery charge is not configured. Set the Inside Dhaka, Sub-Dhaka and Outside Dhaka delivery charges before customers can check out.';
+    public const NOT_CONFIGURED_MESSAGE = 'Delivery charge is not configured. Set the Inside Dhaka, Sub-Dhaka and Outside Dhaka delivery charges before customers and wholesale buyers can check out.';
 
     /** How far up the hierarchy a location may sit below its district (union → upazila → district). */
     protected const MAX_DEPTH = 4;

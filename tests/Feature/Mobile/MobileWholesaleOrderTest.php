@@ -3,7 +3,10 @@
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Enums\AddressType;
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Billing\Actions\SetDeliveryWeightSettings;
+use App\Domain\Billing\Enums\DeliveryArea;
 use App\Domain\Billing\Enums\PaymentStatus;
+use App\Domain\Billing\Models\FeeRule;
 use App\Domain\Catalog\Enums\PackageScope;
 use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Models\Category;
@@ -30,6 +33,7 @@ use App\Domain\Wholesale\Actions\ConfirmCheckout;
 use App\Domain\Wholesale\Actions\OpenCart;
 use App\Domain\Wholesale\Actions\SaveCheckoutAddress;
 use App\Domain\Wholesale\Queries\PriceCheckout;
+use App\Models\User;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -135,6 +139,7 @@ function mobileWholesaleConfirmedCart(BusinessAccount $account, string $method):
         'postcode' => '1216',
     ];
 
+    wholesaleTestDelivery();
     app(SaveCheckoutAddress::class)->handle($account->owner, AddressType::Billing, $address);
     app(SaveCheckoutAddress::class)->handle($account->owner, AddressType::Shipping, $address);
 
@@ -208,6 +213,48 @@ describe('access', function () {
 
         $this->getJson(route('mobile.v1.wholesale.orders.index'))->assertForbidden();
         $this->postJson(route('mobile.v1.wholesale.orders.store'), ['fingerprint' => str_repeat('a', 64)])->assertForbidden();
+    });
+});
+
+describe('the delivery charge (D160)', function () {
+    test('the checkout has the charge with its zone and weight, and marks the address it is priced for', function () {
+        FeeRule::query()->update(['is_active' => false]);
+        wholesaleTestDelivery('60.00');
+        $this->kettle->forceFill(['shipping_weight_grams' => 150])->save();
+        app(SetDeliveryWeightSettings::class)->handle(User::factory()->create(), 1000, 0, [
+            'inside_dhaka' => Money::fromDecimal('15.00'),
+            'sub_dhaka' => Money::fromDecimal('0.00'),
+            'outside_dhaka' => Money::fromDecimal('0.00'),
+        ]);
+
+        $this->getJson(route('mobile.v1.wholesale.checkout.show'))
+            ->assertOk()
+            ->assertJsonPath('data.delivery.amount', '75.00')
+            ->assertJsonPath('data.delivery_priced', true)
+            ->assertJsonPath('data.delivery_area', DeliveryArea::InsideDhaka->label())
+            ->assertJsonPath('data.delivery_free', false)
+            ->assertJsonPath('data.delivery_weight.grams', 1500)
+            ->assertJsonPath('data.delivery_weight.extra_kg', 1)
+            ->assertJsonPath('data.delivery_weight.charge.amount', '15.00')
+            ->assertJsonPath('data.delivery_problem', null)
+            ->assertJsonPath('data.total.amount', '20075.00');
+    });
+
+    test('says why delivery has no price, and cannot be confirmed', function () {
+        FeeRule::query()->update(['is_active' => false]);
+
+        $this->getJson(route('mobile.v1.wholesale.checkout.show'))
+            ->assertOk()
+            ->assertJsonPath('data.delivery_priced', false)
+            ->assertJsonPath('data.delivery_area', null)
+            ->assertJsonPath('data.delivery_weight', null)
+            ->assertJsonPath('data.delivery_problem', __('wholesale.refused.delivery_not_configured'))
+            ->assertJsonPath('data.ready_to_confirm', false);
+
+        $this->postJson(route('mobile.v1.wholesale.checkout.confirmation.store'), [
+            'payment_method' => 'sslcommerz',
+            'fingerprint' => mobileWholesaleFingerprint($this->karim),
+        ])->assertUnprocessable()->assertJsonValidationErrors('addresses');
     });
 });
 

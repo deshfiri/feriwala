@@ -5,10 +5,8 @@ use App\Domain\Account\Enums\AccountType;
 use App\Domain\Account\Enums\AddressType;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Enums\AllocationType;
-use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Domain\Billing\Enums\PaymentStatus;
-use App\Domain\Billing\Models\FeeRule;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Catalog\Enums\PackageScope;
 use App\Domain\Catalog\Enums\ProductStatus;
@@ -162,6 +160,7 @@ function ncoAddressAndConfirm(BusinessAccount $account): void
         'postcode' => '1216',
     ];
 
+    wholesaleTestDelivery();
     app(SaveCheckoutAddress::class)->handle($account->owner, AddressType::Billing, $address);
     app(SaveCheckoutAddress::class)->handle($account->owner, AddressType::Shipping, $address);
 
@@ -220,13 +219,7 @@ describe('adding a line to the cart', function () {
 
 describe('placing the order (D34: always paid in full)', function () {
     it('charges a Non-Conditional account the whole total through the gateway, never just the delivery charge', function () {
-        FeeRule::create([
-            'fee_type' => FeeType::WholesaleDelivery,
-            'currency_code' => 'BDT',
-            'amount' => Money::fromDecimal('120.00', Currency::BDT),
-            'effective_from' => now()->subDay(),
-            'is_active' => true,
-        ]);
+        wholesaleTestDelivery('120.00');
 
         $account = ncoAccount($this->package, ['account_type' => AccountType::NonConditional->value]);
         ncoAddToCart($account, ['product' => $this->kettle->slug, 'quantity' => 2])->assertSessionHasNoErrors();
@@ -284,13 +277,7 @@ describe('placing the order (D34: always paid in full)', function () {
     });
 
     it('charges a Non-Conditional account the whole total from the wallet too', function () {
-        FeeRule::create([
-            'fee_type' => FeeType::WholesaleDelivery,
-            'currency_code' => 'BDT',
-            'amount' => Money::fromDecimal('120.00', Currency::BDT),
-            'effective_from' => now()->subDay(),
-            'is_active' => true,
-        ]);
+        wholesaleTestDelivery('120.00');
 
         $account = ncoAccount($this->package, ['account_type' => AccountType::NonConditional->value]);
         $wallet = websiteTestWallet($account, '25000.00');

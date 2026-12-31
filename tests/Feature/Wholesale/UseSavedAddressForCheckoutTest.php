@@ -51,6 +51,30 @@ it('sets billing and delivery from the chosen saved address', function () {
     }
 });
 
+it('keeps the area of the saved address, which says its delivery zone (D160)', function () {
+    $account = testBusinessAccount();
+    $area = testBillingArea('Mirpur', '1216');
+    $id = app(SaveSharedAddress::class)->handle(
+        ownerType: AddressOwnerType::BusinessAccount,
+        ownerId: $account->id,
+        type: ClientAddressType::Business->value,
+        contactName: 'Karim Traders',
+        contactMobile: '+8801711111111',
+        divisionId: $area->district->parent_id,
+        districtId: $area->district_id,
+        upazilaId: null,
+        unionId: null,
+        detailedAddress: 'House 1, Road 2',
+        landmark: null,
+        postcode: '1216',
+        areaId: $area->id,
+    )->public_id;
+
+    app(UseSavedAddressForCheckout::class)->handle($account->owner, $account, $id);
+
+    expect(UserAddress::query()->currentFor($account->owner->id, AddressType::Shipping)->firstOrFail()->area_id)->toBe($area->area_key);
+});
+
 it('refuses an address that belongs to another account', function () {
     $mine = testBusinessAccount();
     $theirs = testBusinessAccount();

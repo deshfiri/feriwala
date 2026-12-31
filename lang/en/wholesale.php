@@ -98,6 +98,7 @@ return [
         'subtotal' => 'Subtotal',
         'discount' => 'Discount',
         'delivery' => 'Delivery',
+        'delivery_needs_address' => 'Choose an address',
         'delivery_discount' => 'Delivery discount',
         'tax' => 'Tax',
         'total' => 'Total',
@@ -247,6 +248,9 @@ return [
         'cart_full' => 'A cart holds up to :max products. Remove one first.',
         'cart_not_ready' => 'Your cart needs attention before checkout.',
         'addresses_missing' => 'Add a billing and a shipping address before confirming.',
+        // Why delivery cannot be priced (D160): the reasons of `DeliveryChargeRefused`.
+        'delivery_address_required' => 'We could not find the area of this delivery address. Choose or add one with its district and area.',
+        'delivery_not_configured' => 'Banij has not set a delivery charge for this area yet. Please contact support.',
         'billing_address_incomplete' => 'Complete your billing address — street, city, district and 4-digit postcode — before paying online.',
         'payment_method_unavailable' => 'Choose one of the payment methods offered.',
         'checkout_changed' => 'Your order changed while this page was open. Review the updated summary and confirm again.',

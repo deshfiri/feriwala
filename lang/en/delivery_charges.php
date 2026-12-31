@@ -11,19 +11,15 @@ return [
         'outside_dhaka' => [
             'title' => 'Outside Dhaka',
         ],
-        'wholesale' => [
-            'title' => 'Wholesale purchases',
-            'description' => 'For a partner buying for themselves. Charged once per order.',
-        ],
     ],
 
     'free' => 'Free delivery',
     'not_set' => 'Not set',
-    'customer_not_ready' => 'Customers cannot check out until every zone (Inside Dhaka, Sub-Dhaka and Outside Dhaka) has a delivery charge.',
+    'customer_not_ready' => 'Customers and wholesale buyers cannot check out until every zone (Inside Dhaka, Sub-Dhaka and Outside Dhaka) has a delivery charge.',
 
     'actions' => [
         'deactivate' => 'Deactivate',
-        'deactivate_confirm' => 'Deactivate this delivery charge? Customers will not be able to order to this area until a new charge is set.',
+        'deactivate_confirm' => 'Deactivate this delivery charge? Customers and wholesale buyers will not be able to order to this area until a new charge is set.',
     ],
 
     'form' => [

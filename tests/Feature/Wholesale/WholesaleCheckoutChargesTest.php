@@ -4,11 +4,12 @@ use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Enums\AddressType;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Account\Models\UserAddress;
+use App\Domain\Billing\Actions\SetDeliveryWeightSettings;
 use App\Domain\Billing\Enums\CouponScope;
+use App\Domain\Billing\Enums\DeliveryArea;
 use App\Domain\Billing\Enums\DiscountType;
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\Models\Coupon;
-use App\Domain\Billing\Models\FeeRule;
 use App\Domain\Catalog\Enums\PackageScope;
 use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Models\Category;
@@ -18,6 +19,7 @@ use App\Domain\Inventory\Enums\StockMovementType;
 use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Inventory\StockLedger;
+use App\Domain\Location\Models\AddressArea;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Package\Models\Package;
@@ -27,8 +29,10 @@ use App\Domain\Tax\Models\TaxExemption;
 use App\Domain\Tax\Models\TaxRate;
 use App\Domain\Tax\Models\TaxRule;
 use App\Domain\Wholesale\Actions\OpenCart;
+use App\Domain\Wholesale\Actions\SaveCheckoutAddress;
 use App\Domain\Wholesale\Data\CheckoutQuote;
 use App\Domain\Wholesale\Queries\PriceCheckout;
+use App\Models\User;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -38,8 +42,8 @@ use Inertia\Testing\AssertableInertia as Assert;
 /*
  * Addresses, delivery charge and tax at ERP wholesale checkout (P4-7, §14, D19).
  *
- * Delivery is priced by fee rule for the account's package, tax by the one tax
- * engine — per line on what the line sells for after its share of the discount,
+ * Delivery is priced by the address's zone and the order's weight, as a customer
+ * order is (D160), tax by the one tax engine — per line on what the line sells for after its share of the discount,
  * and on delivery — and none of it is taken from the browser. Addresses are the
  * person's own, kept one of each kind, and never reached by identifier.
  */
@@ -122,16 +126,31 @@ function wholesaleChargesProduct(string $sku, string $name, Category $category, 
     return $product;
 }
 
-function wholesaleChargesDelivery(string $amount, ?Package $package = null): FeeRule
+/**
+ * Three areas of one district, each in a zone of its own: ৳60 in Mirpur, ৳100 in
+ * Savar and ৳120 in Dohar.
+ *
+ * @return array<string, AddressArea>
+ */
+function wholesaleChargesZones(): array
 {
-    return FeeRule::create([
-        'fee_type' => FeeType::WholesaleDelivery,
-        'package_id' => $package?->id,
-        'currency_code' => 'BDT',
-        'amount' => Money::fromDecimal($amount, Currency::BDT),
-        'effective_from' => now()->subDay(),
-        'is_active' => true,
-    ]);
+    deliveryTestRate(FeeType::CustomerDeliveryInsideDhaka, '60.00');
+    deliveryTestRate(FeeType::CustomerDeliverySubDhaka, '100.00');
+    deliveryTestRate(FeeType::WebsiteDelivery, '120.00');
+
+    return collect(['Mirpur' => null, 'Savar' => DeliveryArea::SubDhaka, 'Dohar' => DeliveryArea::OutsideDhaka])
+        ->map(fn (?DeliveryArea $zone, string $name) => tap(testBillingArea($name))->update(['zone' => $zone]))
+        ->all();
+}
+
+/**
+ * Deliver Karim's order here.
+ *
+ * @param  array<string, string>  $overrides
+ */
+function wholesaleChargesShipTo(array $overrides = []): void
+{
+    app(SaveCheckoutAddress::class)->handle(test()->karim->owner, AddressType::Shipping, wholesaleChargesAddress($overrides));
 }
 
 function wholesaleChargesQuote(): CheckoutQuote
@@ -158,9 +177,9 @@ function wholesaleChargesTaxByCode(CheckoutQuote $quote): array
 }
 
 /**
- * A fixed wholesale-order coupon worth `$amount`, flat Taka (D118).
+ * A fixed wholesale coupon worth `$amount`, flat Taka (D118).
  */
-function wholesaleChargesApplyCoupon(string $amount): void
+function wholesaleChargesApplyCoupon(string $amount, CouponScope $scope = CouponScope::WholesaleOrder): void
 {
     $coupon = Coupon::create([
         'code' => 'BULK'.Str::upper(Str::random(6)),
@@ -169,7 +188,7 @@ function wholesaleChargesApplyCoupon(string $amount): void
         'value' => 0,
         'amount' => Money::fromDecimal($amount),
         'currency_code' => 'BDT',
-        'applies_to' => CouponScope::WholesaleOrder,
+        'applies_to' => $scope,
         'per_account_limit' => 1,
         'effective_from' => now()->subDay(),
         'is_active' => true,
@@ -197,32 +216,108 @@ function wholesaleChargesAddress(array $overrides = []): array
     ];
 }
 
-describe('delivery charge', function () {
-    it('charges nothing for delivery when no rule is configured', function () {
-        $quote = wholesaleChargesQuote();
-
-        expect($quote->delivery->isZero())->toBeTrue()
-            ->and($quote->total->toDecimal())->toBe('30000.00');
-    });
-
-    it('charges the global delivery rule, and a rule for the account\'s own package ahead of it', function () {
-        wholesaleChargesDelivery('120.00');
-        wholesaleChargesDelivery('10.00', $this->otherPackage);
-
-        expect(wholesaleChargesQuote()->delivery->toDecimal())->toBe('120.00');
-
-        wholesaleChargesDelivery('80.00', $this->package);
+describe('delivery charge (D160)', function () {
+    it('charges the rate of the zone the delivery address is in, with the whole order\'s weight over the free kilogram', function (string $area, string $charge, string $zone, string $rate, string $weight) {
+        wholesaleChargesZones();
+        // Ten kettles at 450 g, and ten shirts with no weight of their own, taken as 100 g: 5.5 kg.
+        $this->kettle->forceFill(['shipping_weight_grams' => 450])->save();
+        app(SetDeliveryWeightSettings::class)->handle(User::factory()->create(), 1000, 100, [
+            'inside_dhaka' => Money::fromDecimal('10.00'),
+            'sub_dhaka' => Money::fromDecimal('0.00'),
+            'outside_dhaka' => Money::fromDecimal('20.00'),
+        ]);
+        wholesaleChargesShipTo(['area' => $area]);
 
         $quote = wholesaleChargesQuote();
 
-        expect($quote->delivery->toDecimal())->toBe('80.00')
-            ->and($quote->total->toDecimal())->toBe('30080.00');
+        expect($quote->delivery->toDecimal())->toBe($charge)
+            ->and($quote->total->toDecimal())->toBe(bcadd('30000', $charge, 2))
+            ->and($quote->deliveryCharge?->area->value)->toBe($zone)
+            ->and($quote->deliveryCharge?->base->toDecimal())->toBe($rate)
+            ->and($quote->deliveryCharge?->weight?->weightGrams)->toBe(5500)
+            ->and($quote->deliveryCharge?->weight?->amount->toDecimal())->toBe($weight);
+    })->with([
+        // 4.5 kg over: five kilograms started.
+        'Inside Dhaka' => ['Mirpur', '110.00', 'inside_dhaka', '60.00', '50.00'],
+        'Sub-Dhaka, with no extra per kg' => ['Savar', '100.00', 'sub_dhaka', '100.00', '0.00'],
+        'Outside Dhaka' => ['Dohar', '220.00', 'outside_dhaka', '120.00', '100.00'],
+    ]);
+
+    it('shows the zone, and takes an address by its area whatever its words say', function () {
+        $areas = wholesaleChargesZones();
+        wholesaleChargesShipTo(['area' => 'Mirpur', 'area_id' => $areas['Dohar']->area_key]);
+
+        $this->get(route('wholesale.checkout.show'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('checkout.delivery.amount', '120.00')
+                ->where('checkout.delivery_priced', true)
+                ->where('checkout.delivery_area', DeliveryArea::OutsideDhaka->label())
+                ->where('checkout.delivery_free', false)
+                ->where('checkout.delivery_weight', null)
+                ->where('checkout.delivery_problem', null));
     });
+
+    it('is free where the zone\'s charge is zero, and when the goods are kept at Banij Warehouse', function () {
+        wholesaleTestDelivery('0.00');
+        wholesaleChargesShipTo();
+
+        expect(wholesaleChargesQuote())
+            ->delivery->isZero()->toBeTrue()
+            ->isDeliveryPriced()->toBeTrue()
+            ->deliverySummary()->toMatchArray(['delivery_free' => true, 'delivery_problem' => null]);
+    });
+
+    it('is never free by accident: a zone with no charge, or an address in no known area, cannot be confirmed', function (Closure $arrange, string $problem) {
+        $arrange();
+
+        $quote = wholesaleChargesQuote();
+
+        expect($quote->deliveryCharge)->toBeNull()
+            ->and($quote->isDeliveryPriced())->toBeFalse()
+            ->and($quote->isReadyToConfirm())->toBeFalse()
+            ->and($quote->deliveryProblemMessage())->toBe(__($problem));
+
+        $this->get(route('wholesale.checkout.show'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('checkout.delivery_priced', false)
+                ->where('checkout.delivery_problem', __($problem))
+                ->where('checkout.ready_to_confirm', false));
+    })->with([
+        'no charge for the zone' => [function () {
+            testBillingArea('Mirpur');
+            wholesaleChargesShipTo();
+        }, 'wholesale.refused.delivery_not_configured'],
+        'only the old flat wholesale charge' => [function () {
+            testBillingArea('Mirpur');
+            websiteTestFee(FeeType::WholesaleDelivery, 10000);
+            wholesaleChargesShipTo();
+        }, 'wholesale.refused.delivery_not_configured'],
+        'a place Banij does not know' => [function () {
+            wholesaleTestDelivery('60.00');
+            wholesaleChargesShipTo(['area' => 'Nowhere', 'city' => 'Nowhere', 'district' => '']);
+        }, 'wholesale.refused.delivery_address_required'],
+        'an area no longer on the list' => [function () {
+            wholesaleTestDelivery('60.00');
+            wholesaleChargesShipTo(['area_id' => 'gone']);
+        }, 'wholesale.refused.delivery_address_required'],
+    ]);
 
     it('charges no delivery on a cart with nothing to buy', function () {
-        wholesaleChargesDelivery('120.00');
+        wholesaleTestDelivery('120.00');
 
         expect(app(PriceCheckout::class)->quote(null, $this->karim)->delivery->isZero())->toBeTrue();
+    });
+
+    it('takes a delivery coupon off the zone\'s charge', function () {
+        wholesaleTestDelivery('60.00');
+        wholesaleChargesShipTo();
+        wholesaleChargesApplyCoupon('45.00', CouponScope::WholesaleDelivery);
+
+        $quote = wholesaleChargesQuote();
+
+        expect($quote->delivery->toDecimal())->toBe('15.00')
+            ->and($quote->deliveryDiscount?->toDecimal())->toBe('45.00')
+            ->and($quote->total->toDecimal())->toBe('30015.00');
     });
 });
 
@@ -237,7 +332,8 @@ describe('tax', function () {
     it('taxes goods after the discount and the delivery charge, and adds it to the total', function () {
         TaxRate::factory()->create();
         TaxRule::factory()->create();
-        wholesaleChargesDelivery('100.00');
+        wholesaleTestDelivery('100.00');
+        wholesaleChargesShipTo();
         wholesaleChargesApplyCoupon('3000.00');
 
         // Goods 30,000 − 3,000 discount = 27,000 at 15% is 4,050; delivery 100 at 15% is 15.
@@ -308,7 +404,8 @@ describe('tax', function () {
     it('charges no tax to an exempt account', function () {
         TaxRate::factory()->create();
         TaxRule::factory()->create();
-        wholesaleChargesDelivery('100.00');
+        wholesaleTestDelivery('100.00');
+        wholesaleChargesShipTo();
 
         TaxExemption::create([
             'business_account_id' => $this->karim->id,
@@ -338,6 +435,8 @@ describe('tax', function () {
 
 describe('addresses', function () {
     it('keeps the billing and shipping address, and is ready to confirm only with both', function () {
+        wholesaleTestDelivery();
+
         $this->get(route('wholesale.checkout.show'))
             ->assertInertia(fn (Assert $page) => $page
                 ->where('checkout.addresses.billing', null)

@@ -338,8 +338,7 @@ class PriceWebsiteOrder
         $grams = 0;
 
         foreach ($lines as $line) {
-            $each = ($line->variant ?? $line->product)->logistics()->unitWeightGrams() ?? $this->weights->defaultItemGrams();
-            $grams += $line->quantity * max(0, $each);
+            $grams += $this->weights->gramsOf(($line->variant ?? $line->product)->logistics(), $line->quantity);
         }
 
         return $grams;

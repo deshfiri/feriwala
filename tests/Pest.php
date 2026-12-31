@@ -1206,6 +1206,16 @@ function deliveryTestRate(FeeType $type, string $amount, ?CarbonInterface $from 
 }
 
 /**
+ * What a wholesale purchase needs to be delivered (D160): Mirpur in Dhaka, where
+ * these tests' buyers live, on the address list, and the rate of its zone.
+ */
+function wholesaleTestDelivery(string $amount = '0.00'): void
+{
+    testBillingArea('Mirpur', '1216');
+    deliveryTestRate(FeeType::CustomerDeliveryInsideDhaka, $amount);
+}
+
+/**
  * Real-shaped geography for the delivery zones (D37, D46): Dhaka division with
  * Dhaka district (natural key 26, put in the Inside Dhaka zone) and its Dhaka North City
  * Corporation upazila, Gazipur -- another district of Dhaka division -- and

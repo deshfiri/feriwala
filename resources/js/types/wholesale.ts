@@ -178,6 +178,15 @@ export type CheckoutSummary = {
     discount: Money;
     /** What is paid for delivery, after any delivery coupon. */
     delivery: Money;
+    /** False until there is an address delivery can be priced for (D160): the total is without it. */
+    delivery_priced: boolean;
+    /** The delivery zone's name; null when nothing is delivered or it is not priced. */
+    delivery_area: string | null;
+    delivery_free: boolean;
+    /** What a heavy order adds, already in the charge. */
+    delivery_weight: { grams: number; extra_kg: number; charge: Money } | null;
+    /** Why delivery to the chosen address cannot be priced, in words. */
+    delivery_problem: string | null;
     /** Delivery before its coupon. */
     delivery_charge?: Money;
     delivery_discount?: Money | null;

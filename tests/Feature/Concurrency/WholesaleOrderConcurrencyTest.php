@@ -159,6 +159,7 @@ function wholesaleOrderRaceBuyer(int $quantity): array
     app(SetCartLine::class)->handle($account->owner, $account, test()->product, null, $quantity);
 
     $address = ['contact_name' => 'Buyer', 'contact_mobile' => '01712345678', 'line_1' => 'Road 5', 'city' => 'Dhaka', 'district' => 'Dhaka', 'postcode' => '1207'];
+    wholesaleTestDelivery();
     app(SaveCheckoutAddress::class)->handle($account->owner, AddressType::Billing, $address);
     app(SaveCheckoutAddress::class)->handle($account->owner, AddressType::Shipping, $address);
 

@@ -4,12 +4,14 @@ namespace App\Domain\Billing;
 
 use App\Domain\Billing\Data\DeliveryWeightCharge;
 use App\Domain\Billing\Enums\DeliveryArea;
+use App\Domain\Catalog\Data\ProductLogistics;
 use App\Domain\Settings\SettingsRepository;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 
 /**
- * The extra delivery charge per kilogram on a heavy customer order (D46).
+ * The extra delivery charge per kilogram on a heavy order, a customer's (D46)
+ * or a wholesale one (D160).
  *
  * The zone's charge covers the first kilograms; every kilogram started past
  * them adds that zone's rate. All of it is staff's to set under Admin →
@@ -44,6 +46,15 @@ class DeliveryWeightSettings
         $value = $this->settings->get(self::DEFAULT_ITEM_GRAMS);
 
         return is_numeric($value) && (int) $value >= 0 ? (int) $value : 0;
+    }
+
+    /**
+     * What this many pieces of a product weigh: its own weight, or what staff
+     * set for a product with none recorded.
+     */
+    public function gramsOf(ProductLogistics $logistics, int $quantity): int
+    {
+        return $quantity * max(0, $logistics->unitWeightGrams() ?? $this->defaultItemGrams());
     }
 
     public function perKg(DeliveryArea $zone, Currency $currency): Money

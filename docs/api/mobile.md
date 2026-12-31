@@ -56,6 +56,19 @@ A wholesale order may carry a Platform fee on its products, as part of its total
 
 When the rate changed after an order was placed and before it was paid, `POST /wholesale/orders` and `POST /wholesale/orders/{id}/payment` answer `422` with `errors.platform_fee`. That order is cancelled, nothing was charged, and its products are still in the cart. Show the message, load `GET /wholesale/checkout` again for the new total, and let the person confirm and order again. When the gateway cannot say whether the order was already paid, nothing changes: paying it again answers `422` with `errors.order` (placing it again, `200` with `message`), and the person tries again in a moment. MOBILE_PAYMENTS.md, section 3, has the steps.
 
+## Wholesale delivery charge (D160)
+
+A wholesale order that is delivered pays by the zone of its delivery address and its weight, at the same rates as a customer order. `GET /wholesale/checkout` says how the charge was reached:
+
+- `delivery`: what is paid, after any delivery coupon. `0.00` while `delivery_priced` is `false`: show no price then.
+- `delivery_priced`: `false` until there is a delivery address the charge can be worked out for. The order cannot be confirmed before that.
+- `delivery_area`: the zone's name, to show beside the charge, or `null`.
+- `delivery_free`: delivery to this zone is free.
+- `delivery_weight`: `{ grams, included_grams, extra_kg, per_kg, charge }` when the weight added something, already in `delivery`, or `null`.
+- `delivery_problem`: why it cannot be priced, to show the person, or `null`.
+
+Confirming or placing an order whose delivery has no price answers `422` with `errors.addresses`. Use a saved address: it carries its area. An address typed in words is found only by the exact names of its district and area.
+
 ## Exchanging an order the partner took (D144)
 
 An order a partner took by hand can be exchanged for any product they may sell, not only what their storefront publishes. `replacements` in `GET /cases/request/{order}` then holds the first 100, the storefront's own first. For the rest, search with `GET /cases/request/{order}/products?search=…`: up to 40 products as `{ sku, label, price, image, stock }`. It works for a storefront's own orders too, with what that storefront publishes.

@@ -21,8 +21,8 @@ use Inertia\Inertia;
 use InvalidArgumentException;
 
 /**
- * Saving delivery charges: the three zones' (D37, D46), the flat wholesale one
- * — all on the existing fee rules — and the extra charge per kilogram.
+ * Saving delivery charges: the three zones' (D37, D46), on the existing fee
+ * rules, and the extra charge per kilogram.
  *
  * They are shown on Admin → Delivery settings; the page they used to have of
  * their own sends people there. Prices stay under the billing permission, the

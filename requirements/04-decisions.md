@@ -1730,7 +1730,7 @@ needs: an order without a resolvable area is refused, and a quote without one pr
 (`shipping` and `grand_total` null). See the contract, §6.1.
 
 **Not changed.** Wholesale purchases keep one flat delivery charge (`wholesale_delivery`), set on the
-same screen.
+same screen. _(Until 2027-01-01: they take these zones' rates, D160.)_
 
 ## D38 — Admin order revisions: an order changes only through append-only revisions (2026-11-24) 🔒 — **narrowly supersedes the "order snapshots are never rewritten" rule**
 
@@ -4301,6 +4301,18 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **Side by side means level.** Choices share one height with their labels level, and a field's line of help is under its box, so boxes in a row start at the same height.
 - **"Email a setup link" and "Set a password now"** are the two choices wherever staff open a login: for a Partner, a Vendor or staff.
 - **Nothing else changes:** no rule, permission, validation or amount.
+
+## D160 — Wholesale delivery is charged by zone and weight, like a customer order (2027-01-01) — **amends D37 and D46**
+
+**Asked for by the Project Owner on 2027-01-01:** "use the same zone and weight rates for wholesale".
+
+- **One set of rates.** A wholesale purchase that is delivered pays the charge of its delivery address's zone (Inside Dhaka, Sub-Dhaka or Outside Dhaka) and the same extra per kilogram, on the weight of the whole order. There is no wholesale rate to set any more, for everybody or for one package. The old rules stay on record, read by nothing.
+- **Never free by accident.** While the zone has no charge, or the address is in no area Banij knows, the checkout says why and cannot be confirmed or paid. A zone set to ৳0 is free delivery.
+- **The address says its area.** A saved address brings the area it was made with. One kept from before is found by the names of its area and district.
+- **Stored at Banij Warehouse** is still free: nothing is delivered.
+- **The order keeps what it was charged by:** the zone, the district, the rate and the weight, as a customer order does. Orders already placed keep their charge.
+- **As before:** a delivery coupon comes off this charge, its tax follows the same tax rules (`wholesale_delivery`), and there is no Platform fee on it. Changing an order afterwards does not price its delivery again, as for a customer order.
+- **In the mobile app** the checkout gains `delivery_priced`, `delivery_area`, `delivery_free`, `delivery_weight` and `delivery_problem`; nothing is removed.
 
 ## D154 — Tabs are a line under the open one (2026-12-31)
 

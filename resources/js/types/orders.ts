@@ -118,6 +118,8 @@ export type WholesaleOrderDetail = WholesaleOrderSummary & {
         subtotal: Money;
         discount: Money;
         delivery: Money;
+        /** The zone it was priced for (D160); null where nothing was delivered, and on older orders. */
+        delivery_area?: string | null;
         /** One additional charge, by the name Banij gave it (D71). */
         extra_charge?: { amount: Money; label: string } | null;
         tax: Money;

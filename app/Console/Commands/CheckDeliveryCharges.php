@@ -15,7 +15,7 @@ class CheckDeliveryCharges extends Command
 {
     protected $signature = 'delivery-charges:check';
 
-    protected $description = 'Fail while a delivery zone has no customer delivery charge';
+    protected $description = 'Fail while a delivery zone has no delivery charge';
 
     public function handle(OrderDeliveryCharges $charges): int
     {
@@ -31,7 +31,7 @@ class CheckDeliveryCharges extends Command
             return self::FAILURE;
         }
 
-        $this->components->info('Ready: the customer delivery charge of every zone (Inside Dhaka, Sub-Dhaka and Outside Dhaka) is configured.');
+        $this->components->info('Ready: the delivery charge of every zone (Inside Dhaka, Sub-Dhaka and Outside Dhaka) is configured.');
 
         return self::SUCCESS;
     }
