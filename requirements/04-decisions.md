@@ -4250,6 +4250,16 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **The mobile app** may save them without proof too. Its ways of proving them stay in the published contract and still work, but nothing needs them.
 - **Every code is typed in the same boxes:** six small ones joined into one field in the middle, as high as any other field, as the login code always had them (the owner's pick, the same day), on registration, signing in with a second step, and setting that up.
 
+## D158 — A failed delivery whose parcel is back is "Returned" (2027-01-01) — **amends D50, D56, D58, D62 and D74**
+
+**Approved by the Project Owner on 2027-01-01**, over orders still flagged as stuck in "Delivery failed" weeks later: receiving a failed parcel never changed what its order read as, so a cash on delivery order, which has no refund to end it, stayed flagged for good.
+
+- **Once the parcel of a failed delivery is received, the order reads "Returned"** everywhere the stage is shown, and is no longer stuck. A partly delivered order of which the customer kept nothing (D74) does the same.
+- **Not while Banij holds the customer's money.** An order paid through Banij's own gateway or from the wallet stays "Delivery failed", and flagged, until staff send it again or give the money back (D56). The finished refund makes it "Returned", as before.
+- **Its steps stop at Shipped,** for staff, the Partner and the customer: it never reached them. No return or exchange can be opened on it.
+- **Only the stage changes.** The order's own delivery status stays "Failed delivery", so it can still be sent again, and no charge, stock or refund moves. Sent again, it goes on from there, and another failure waits for its own parcel.
+- **Orders whose parcel was received before this** are put right once, by a migration.
+
 ## D143 — Every screen loads in its own outline, and what is on the screen stays while it is brought up to date (2026-12-28) — **keeps "no skeleton is drawn by hand"**
 
 **Asked for by the Project Owner on 2026-12-28:** a complete audit of the skeletons in the Admin, Partner and Vendor panels, "fix every inconsistent, inaccurate, slow, or missing loading state", never with a delay added for show.
@@ -4322,13 +4332,3 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **This takes in the lists that always kept one line** by making the search smaller: orders, support tickets, returns, vendors, invoices and receipts.
 - **More filters opens on a full line of its own,** and the filters above it stay where they are.
 - **A phone is as it was:** the filters are behind the Filter button.
-
-## D158 — A failed delivery whose parcel is back is "Returned" (2027-01-01) — **amends D50, D56, D58, D62 and D74**
-
-**Approved by the Project Owner on 2027-01-01**, over orders still flagged as stuck in "Delivery failed" weeks later: receiving a failed parcel never changed what its order read as, so a cash on delivery order, which has no refund to end it, stayed flagged for good.
-
-- **Once the parcel of a failed delivery is received, the order reads "Returned"** everywhere the stage is shown, and is no longer stuck. A partly delivered order of which the customer kept nothing (D74) does the same.
-- **Not while Banij holds the customer's money.** An order paid through Banij's own gateway or from the wallet stays "Delivery failed", and flagged, until staff send it again or give the money back (D56). The finished refund makes it "Returned", as before.
-- **Its steps stop at Shipped,** for staff, the Partner and the customer: it never reached them. No return or exchange can be opened on it.
-- **Only the stage changes.** The order's own delivery status stays "Failed delivery", so it can still be sent again, and no charge, stock or refund moves. Sent again, it goes on from there, and another failure waits for its own parcel.
-- **Orders whose parcel was received before this** are put right once, by a migration.
