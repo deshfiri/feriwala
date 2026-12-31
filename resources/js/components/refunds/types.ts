@@ -39,7 +39,7 @@ export type RefundDetail = RefundRow & {
     refund_reference: string | null;
     /** The way it was paid can give it back by itself. */
     sends_itself: boolean;
-    /** Paid from the business's wallet, so it goes back there. */
+    /** It goes into the business's wallet: paid from there, or a wholesale order never delivered (D159). */
     to_wallet: boolean;
     in_flight: boolean;
     unanswered: boolean;

@@ -575,7 +575,8 @@ describe('withdrawals while a collection is live', function () {
 
         expect($message)->toContain($order->reference)
             ->and($message)->toContain($amount->toDecimal())
-            ->and($message)->not->toContain('01')
+            // No phone number. The order number is left out: it carries the date, and 270101 has a 01 in it.
+            ->and(str_replace($order->reference, '', $message))->not->toContain('01')
             ->and(partnerCollectWallet()->reserved->toDecimal())->toBe('0.00');
     });
 

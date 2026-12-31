@@ -155,9 +155,18 @@ describe('an order the customer did not get, or not all of', function () {
             ->and(wholesaleFeeLeft($order))->toBe('150.00');
     });
 
-    it('goes back through the gateway that took it, when the gateway says the money is back', function () {
+    it('goes back through the gateway that took it when goods are returned, once the gateway says the money is back', function () {
         wholesaleFeeWorld();
-        $order = wholesaleFeeDelivered(wholesaleFeePaid('sslcommerz'), kept: 6);
+        $order = wholesaleFeePaid('sslcommerz');
+        platformFeeShip($order);
+        app(RecordDeliveryOutcome::class)->handle($this->admin, $order->refresh(), new DeliveryOutcomeSubmission(outcome: DeliveryOutcome::Delivered));
+        $line = $order->items()->sole();
+        $return = OrderReturn::create([
+            'order_id' => $order->id, 'business_account_id' => $order->business_account_id, 'source' => OrderStatusChangeSource::Staff,
+            'status' => ReturnStatus::Received, 'reason' => ReturnReason::Other, 'requested_at' => now(), 'received_at' => now(), 'workflow_version' => 1,
+        ]);
+        $return->items()->create(['order_item_id' => $line->id, 'quantity' => 4, 'approved_quantity' => 4, 'received_quantity' => 4]);
+        app(RefundOrderReturn::class)->handle($this->admin, $return->refresh());
         $refund = RefundRequest::query()->sole();
         // Accepted first; back in the customer's hands when it is asked about later.
         Http::swap(new Factory);

@@ -32,6 +32,7 @@ return [
             'some_help' => 'Say how many of each item they kept and what they paid. The rest comes back.',
         ],
         'partial_online_refund' => 'Paid online: the customer is refunded what they paid for the items they did not keep. An administrator approves the refund. The delivery charge stays paid.',
+        'partial_wallet_refund' => 'What was paid for the items not kept goes to the business\'s wallet. An administrator approves the refund. The delivery charge stays paid.',
         'kept_title' => 'Items the customer kept',
         'kept_help' => 'Enter how many of each item the customer kept. The rest come back and wait in Returns.',
         'kept_sent' => ':count sent',

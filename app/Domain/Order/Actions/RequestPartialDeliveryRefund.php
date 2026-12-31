@@ -4,6 +4,7 @@ namespace App\Domain\Order\Actions;
 
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\Billing\Actions\RefundPaymentToWallet;
 use App\Domain\Billing\Enums\AllocationType;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Enums\Refundability;
@@ -18,6 +19,7 @@ use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderRevisionAdjustment;
 use App\Domain\Order\Queries\WholesaleOrderPayments;
 use App\Domain\PlatformFee\Data\PlatformFeePart;
+use App\Domain\Wallet\WalletPaymentMethod;
 use App\Models\User;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
@@ -31,6 +33,9 @@ use Illuminate\Support\Facades\DB;
  * decides it, the gateway that took the money sends it back, and only its
  * confirmation completes it. Until then the Partner's profit on the kept
  * goods waits (`refund_open`).
+ *
+ * **A wholesale order's goes into the business's wallet instead (D159)**, once it is
+ * approved and sent, as one never delivered does ({@see RequestUndeliveredRefund}).
  *
  * Only Banij's own gateway payments: a payment on the Partner's own gateway
  * was the Partner's to refund (D36). One refund at a time: while a refund on
@@ -123,6 +128,7 @@ class RequestPartialDeliveryRefund
             'currency_code' => $amount->currency->value,
             'refundability' => Refundability::Always,
             'status' => RefundStatus::Requested,
+            'gateway' => RefundPaymentToWallet::takesUndelivered($order) ? WalletPaymentMethod::NAME : null,
             'reason' => __('delivery_outcome.partial_refund_reason', ['order' => $order->reference]),
             'requested_by' => $actor->id,
             ...($fee?->forRequest() ?? []),

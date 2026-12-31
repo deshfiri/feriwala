@@ -4322,3 +4322,15 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **This takes in the lists that always kept one line** by making the search smaller: orders, support tickets, returns, vendors, invoices and receipts.
 - **More filters opens on a full line of its own,** and the filters above it stay where they are.
 - **A phone is as it was:** the filters are behind the Filter button.
+
+## D159 — A wholesale order not delivered, or only in part, is refunded into the wallet (2027-01-01) — **amends D56, D67 and D75; carries out what D138 says (architecture-locked: payment direction and wallet settlement — approved by the Project Owner)**
+
+**Approved by the Project Owner on 2027-01-01:** "change undelivered wholesale refunds so the online money goes to the business's wallet as withdrawable, after staff approve it", then "make partly delivered wholesale refunds go to the wallet too". D138 already said so of both. The code sent what was paid online back through the gateway instead, or left staff to pay it by hand where the gateway takes no refund instructions (EPS).
+
+- **Where it goes.** Into the business's Banij wallet: what it paid online as **withdrawable** money, what it paid from the wallet as the kind it was. The same as when a paid order is cancelled (D34).
+- **How much is as before.** Never delivered: everything paid, delivery and Platform fee included. Partly delivered: the price of what was not kept, with its share of the Platform fee; the delivery charge stays paid.
+- **When.** Only once staff approve it under Refunds and send it, as before. Approving still moves no money. Sent, it is in the wallet at once.
+- **Never by hand, nor through a gateway,** so it is never paid twice.
+- **Only wholesale.** A shop order's customer has no wallet: their money goes back as before (D75).
+- **A refund asked for before this** goes back the way it was opened. That of an order never delivered, rejected and asked for again, goes to the wallet.
+- **Not changed:** goods returned after a wholesale order was delivered are still refunded the way they were paid.

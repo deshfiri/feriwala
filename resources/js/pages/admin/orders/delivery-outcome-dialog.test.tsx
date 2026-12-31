@@ -291,6 +291,22 @@ describe('recording what the customer kept after the courier reported it (D74)',
         });
         expect(document.querySelector('#delivery_charge_collected')).toBeNull();
     });
+
+    it.each([
+        [false, 'delivery_outcome.ui.partial_online_refund'],
+        [true, 'delivery_outcome.ui.partial_wallet_refund'],
+    ])(
+        'says where the price of what was not kept goes (wallet: %s)',
+        async (refund_to_wallet, text) => {
+            await openCount({ payment_method: 'online', refund_to_wallet });
+            fireEvent.click(
+                screen.getByLabelText('delivery_outcome.bulk.kept_none'),
+            );
+            await settle();
+
+            expect(screen.getByText(text)).toBeInTheDocument();
+        },
+    );
 });
 
 describe('updating a shipped order', () => {

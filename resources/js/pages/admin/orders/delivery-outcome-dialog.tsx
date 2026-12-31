@@ -37,6 +37,8 @@ export type DeliveryPanel = {
     paid_profit?: Money | null;
     delivery_status: Option;
     payment_method: 'cod' | 'online';
+    /** The price of what was not kept goes into the business's wallet (D159). */
+    refund_to_wallet?: boolean;
     original_cod: Money;
     original_delivery: Money;
     return_percent: string;
@@ -551,9 +553,11 @@ export default function DeliveryOutcomeDialog({
                                 {!cod && outcome !== '' && (
                                     <Notice tone="info" inset>
                                         {t(
-                                            partial && !countedAll
-                                                ? 'delivery_outcome.ui.partial_online_refund'
-                                                : 'delivery_outcome.ui.online_note',
+                                            !partial || countedAll
+                                                ? 'delivery_outcome.ui.online_note'
+                                                : panel.refund_to_wallet
+                                                  ? 'delivery_outcome.ui.partial_wallet_refund'
+                                                  : 'delivery_outcome.ui.partial_online_refund',
                                         )}
                                     </Notice>
                                 )}
