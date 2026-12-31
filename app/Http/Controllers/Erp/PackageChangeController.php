@@ -46,6 +46,7 @@ use App\Support\Money\Currency;
 use App\Support\Money\DecimalAmount;
 use App\Support\Money\Exceptions\InvalidDecimalAmount;
 use App\Support\Money\Money;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -333,7 +334,10 @@ class PackageChangeController extends Controller
 
         // Worked out before anything is opened, so a wallet that cannot pay
         // leaves nothing behind.
-        $plan = $this->planner->plan($current, $target, $this->holdings->counts($account));
+        // One moment for the whole payment, so an offer ending while it is
+        // being made cannot part the quote from what is recorded (D156).
+        $at = CarbonImmutable::now();
+        $plan = $this->planner->plan($current, $target, $this->holdings->counts($account), $at);
         $coupon = $this->couponOutcome($request, $account, $target, $plan);
         $quote = $this->quoteFor($plan, $account, $coupon);
 
@@ -346,7 +350,7 @@ class PackageChangeController extends Controller
         $walletPart = $this->walletPart($account, $quote, $validated['gateway'], $validated['wallet_part'] ?? null);
 
         try {
-            $change = $this->open->handle($account, $current, $target, $this->holdings->counts($account));
+            $change = $this->open->handle($account, $current, $target, $this->holdings->counts($account), $at);
         } catch (RuntimeException $exception) {
             // The guard's refusal is a legitimate answer to a request, not an
             // error page: D16 wants the account holder told what is in the way.
@@ -354,7 +358,7 @@ class PackageChangeController extends Controller
         }
 
         // Recalculated from the stored plan rather than trusting the request.
-        $plan = $this->planner->plan($current, $target, $this->holdings->counts($account));
+        $plan = $this->planner->plan($current, $target, $this->holdings->counts($account), $at);
         $coupon = $this->couponOutcome($request, $account, $target, $plan);
         $quote = $this->quoteFor($plan, $account, $coupon);
 
@@ -490,7 +494,7 @@ class PackageChangeController extends Controller
             $request->session(),
             self::COUPON_CHECKOUT,
             $account,
-            PackagePurchase::upgrade($target, $plan->grossFee, $plan->payable()),
+            PackagePurchase::upgrade($target, $plan->terms->soldAt(), $plan->payable()),
         );
     }
 

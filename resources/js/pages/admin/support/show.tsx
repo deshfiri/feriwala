@@ -233,6 +233,12 @@ export default function AdminSupportShow({
                         history={history}
                         olderMessages={older_messages}
                         viewer="staff"
+                        editForm={(message) =>
+                            SupportTicketController.editMessage.form([
+                                ticket.id,
+                                message,
+                            ])
+                        }
                     />
                 }
                 composer={

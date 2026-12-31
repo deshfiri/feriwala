@@ -429,6 +429,13 @@ return [
         'reversed' => 'Reversed',
     ],
 
+    'package_offer' => [
+        'scheduled' => 'Scheduled',
+        'active' => 'Active',
+        'expired' => 'Expired',
+        'disabled' => 'Disabled',
+    ],
+
     'user_package' => [
         'pending_payment' => 'Awaiting payment',
         'active' => 'Active',

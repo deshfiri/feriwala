@@ -101,7 +101,7 @@ const MONEY_COLUMN_INVENTORY = [
     'platform_fee_entries' => ['base_amount', 'amount'],
     // What each profit repair moved under the formula of 2026-11-29 (D40).
     'storefront_profit_repair_items' => ['credited_amount', 'debited_amount', 'owed_amount'],
-    'packages' => ['fee', 'registration_fee', 'renewal_fee', 'minimum_price', 'required_deposit', 'minimum_balance'],
+    'packages' => ['fee', 'registration_fee', 'renewal_fee', 'minimum_price', 'offer_registration_amount', 'offer_upgrade_amount', 'required_deposit', 'minimum_balance'],
     'payment_allocations' => ['amount'],
     'payment_logs' => ['amount'],
     'payment_tax_lines' => ['taxable_amount', 'tax_amount'],

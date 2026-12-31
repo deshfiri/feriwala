@@ -95,6 +95,21 @@ it('reports a period\'s package coupons with gross, discount and net kept apart'
             ->where('report.kinds.0.kind', 'activation'));
 });
 
+it('does not count an offer or the credit for the package held as coupon discount', function () {
+    $use = couponReportUse(couponReportCoupon(), '600.00');
+
+    foreach (['900.00', '1500.00'] as $other) {
+        $use->payment->allocations()->create(['type' => AllocationType::Discount, 'amount' => Money::fromDecimal($other, Currency::BDT), 'currency_code' => 'BDT']);
+    }
+
+    $this->actingAs($this->admin)->get(route('admin.coupons.reports'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('report.common.discount.amount', '600.00')
+            // 6,000 in fees less the credit and the offer, then less the coupon.
+            ->where('report.package.gross.amount', '3600.00')
+            ->where('report.package.net.amount', '3000.00'));
+});
+
 it('counts only uses in the chosen period', function () {
     $coupon = couponReportCoupon();
     couponReportUse($coupon, '600.00')->forceFill(['redeemed_at' => now()->subMonths(2)])->save();

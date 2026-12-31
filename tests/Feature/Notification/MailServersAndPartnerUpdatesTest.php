@@ -254,6 +254,7 @@ describe('partner notifications', function () {
         $this->actingAs($this->admin)
             ->post(route('admin.notifications.store', 'partners'), [
                 'intent' => 'publish',
+                'locale' => 'en',
                 'kind' => 'announcement',
                 'channels' => ['email', 'sms', 'bell'],
                 'audience' => 'selected',
@@ -286,7 +287,7 @@ describe('partner notifications', function () {
         $local = partnerUpdatesAccount('+8801712345678');
 
         $this->actingAs($this->admin)->post(route('admin.notifications.store', 'partners'), [
-            'intent' => 'publish', 'kind' => 'general',
+            'intent' => 'publish', 'locale' => 'en', 'kind' => 'general',
             'channels' => ['bell'], 'audience' => 'selected', 'account_ids' => [$local->public_id], 'email_subject' => 'Hello',
         ]);
 
@@ -299,7 +300,7 @@ describe('partner notifications', function () {
         $local = partnerUpdatesAccount('+8801712345678');
 
         $this->actingAs($this->admin)->post(route('admin.notifications.store', 'partners'), [
-            'intent' => 'publish', 'kind' => 'notice',
+            'intent' => 'publish', 'locale' => 'en', 'kind' => 'notice',
             'channels' => ['email'], 'audience' => 'selected', 'account_ids' => [$local->public_id],
             'email_subject' => 'Eid hours',
             'email_body' => '<h2>Eid hours</h2><p>We are <strong>closed</strong> on Monday.</p><script>alert(1)</script>',
@@ -313,7 +314,7 @@ describe('partner notifications', function () {
     it('refuses an email that is only empty formatting', function () {
         $this->actingAs($this->admin)
             ->post(route('admin.notifications.store', 'partners'), [
-                'intent' => 'publish', 'kind' => 'announcement',
+                'intent' => 'publish', 'locale' => 'en', 'kind' => 'announcement',
                 'channels' => ['email'], 'audience' => 'all', 'email_subject' => 'Hello', 'email_body' => '<p><br></p>',
             ])
             ->assertSessionHasErrors('email_body');
@@ -321,7 +322,7 @@ describe('partner notifications', function () {
 
     it('needs the wording for every channel chosen', function () {
         $this->actingAs($this->admin)
-            ->post(route('admin.notifications.store', 'partners'), ['intent' => 'publish', 'kind' => 'announcement', 'channels' => ['email', 'sms'], 'audience' => 'all'])
+            ->post(route('admin.notifications.store', 'partners'), ['intent' => 'publish', 'locale' => 'en', 'kind' => 'announcement', 'channels' => ['email', 'sms'], 'audience' => 'all'])
             ->assertSessionHasErrors(['email_subject', 'email_body', 'sms_body']);
 
         expect(Announcement::query()->count())->toBe(0);
@@ -332,7 +333,7 @@ describe('partner notifications', function () {
 
         $this->actingAs($orders)->get(route('admin.notifications.index', 'partners'))->assertForbidden();
         $this->actingAs($orders)->post(route('admin.notifications.store', 'partners'), [
-            'intent' => 'publish', 'kind' => 'announcement', 'channels' => ['bell'], 'audience' => 'all', 'email_subject' => 'Hello',
+            'intent' => 'publish', 'locale' => 'en', 'kind' => 'announcement', 'channels' => ['bell'], 'audience' => 'all', 'email_subject' => 'Hello',
         ])->assertForbidden();
     });
 
@@ -340,7 +341,7 @@ describe('partner notifications', function () {
         $local = partnerUpdatesAccount('+8801712345678');
 
         $this->actingAs($this->admin)->post(route('admin.notifications.store', 'partners'), [
-            'intent' => 'publish', 'kind' => 'announcement',
+            'intent' => 'publish', 'locale' => 'en', 'kind' => 'announcement',
             'channels' => ['bell'], 'audience' => 'selected', 'account_ids' => [$local->public_id], 'email_subject' => 'Eid holiday hours',
         ]);
 

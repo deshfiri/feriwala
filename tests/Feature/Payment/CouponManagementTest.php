@@ -399,7 +399,7 @@ describe('versions, archiving and history', function () {
         config()->set('payment.platform_coupons', false);
 
         $this->actingAs($this->admin)->get(route('admin.coupons.index', ['module' => 'wholesale']))
-            ->assertInertia(fn (Assert $page) => $page->where('module', 'package')->has('modules', 1)->has('coupons.data', 0));
+            ->assertInertia(fn (Assert $page) => $page->where('module', 'package')->has('tabs', 2)->has('coupons.data', 0));
 
         $this->actingAs($this->admin)->post(route('admin.coupons.store'), [
             'module' => 'wholesale', 'code' => 'NEWBULK', 'type' => 'percent', 'value' => '5', 'applies_to' => 'wholesale_order',

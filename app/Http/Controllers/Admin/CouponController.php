@@ -30,6 +30,7 @@ use App\Domain\Catalog\Models\Product;
 use App\Domain\Package\Models\Package;
 use App\Domain\Wholesale\Models\WholesaleProfitRule;
 use App\Domain\Wholesale\WholesaleProfitProtection;
+use App\Http\Controllers\Concerns\ListsCouponTabs;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Money\Currency;
@@ -58,6 +59,8 @@ use InvalidArgumentException;
  */
 class CouponController extends Controller
 {
+    use ListsCouponTabs;
+
     /** The states a coupon is filtered by. */
     public const STATES = ['on', 'scheduled', 'expired', 'used_up', 'off', 'archived'];
 
@@ -116,7 +119,7 @@ class CouponController extends Controller
 
         return Inertia::render('admin/coupons/index', [
             'module' => $module->value,
-            'modules' => $this->modules(),
+            'tabs' => $this->couponTabs($actor),
             'coupons' => $coupons->through(fn (Coupon $coupon) => $this->row($coupon, $sums[$coupon->id] ?? [], $now)),
             'figures' => $this->figures($module, $now),
             'filters' => [
@@ -616,22 +619,6 @@ class CouponController extends Controller
                 ? array_map(fn (CouponPurchase $one) => ['value' => $one->value, 'label' => __('billing.package_coupons.purchase.'.$one->value)], CouponPurchase::cases())
                 : [],
         ];
-    }
-
-    /**
-     * The module tabs. Wholesale coupons are listed once Banij offers them (D44, D124).
-     *
-     * @return list<array{value: string, label: string}>
-     */
-    protected function modules(): array
-    {
-        $modules = [CouponModule::Package];
-
-        if (config('payment.platform_coupons')) {
-            $modules[] = CouponModule::Wholesale;
-        }
-
-        return array_map(fn (CouponModule $one) => ['value' => $one->value, 'label' => __('billing.package_coupons.module.'.$one->value)], $modules);
     }
 
     protected function module(Request $request): CouponModule

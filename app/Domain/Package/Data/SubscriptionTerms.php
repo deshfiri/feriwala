@@ -44,12 +44,17 @@ readonly class SubscriptionTerms
         public string $currencyCode,
         public array $features,
         public array $charges,
+        /** What it was sold for when its offer applied (D156); null at the regular price. */
+        public ?Money $offerFee = null,
     ) {}
 
     /**
      * Take the snapshot.
+     *
+     * @param  Money|null  $soldAt  what it is sold for, an offer included (D156); null
+     *                              where none applies: a renewal, or a package Banij gives
      */
-    public static function capture(Package $package): self
+    public static function capture(Package $package, ?Money $soldAt = null): self
     {
         $features = [];
 
@@ -80,7 +85,19 @@ readonly class SubscriptionTerms
                 'amount' => $charge->amount->jsonSerialize(),
                 'frequency' => (string) $charge->frequency,
             ])->values()->all(),
+            offerFee: $soldAt?->lessThan($package->fee) === true ? $soldAt : null,
         );
+    }
+
+    /**
+     * The package price this account bought it at: the offer price where one
+     * applied (moving up, with the credit for the package held), else the
+     * regular price. `fee` stays the regular price, which is
+     * what one package is ranked against another by.
+     */
+    public function soldAt(): Money
+    {
+        return $this->offerFee ?? $this->fee;
     }
 
     /**
@@ -115,6 +132,9 @@ readonly class SubscriptionTerms
             currencyCode: $currency->value,
             features: $features,
             charges: $charges,
+            offerFee: isset($stored['offer_fee'])
+                ? Money::fromDecimal((string) $stored['offer_fee'], $currency)
+                : null,
         );
     }
 
@@ -146,6 +166,9 @@ readonly class SubscriptionTerms
             'slug' => $this->slug,
             'name' => $this->name,
             'fee' => $this->fee->toDecimal(),
+            // Only where an offer applied, so every copy taken before offers
+            // existed still reads exactly as it was stored.
+            ...($this->offerFee === null ? [] : ['offer_fee' => $this->offerFee->toDecimal()]),
             'registration_fee' => $this->registrationFee?->toDecimal(),
             'renewal_fee' => $this->renewalFee?->toDecimal(),
             'renewal_frequency' => $this->renewalFrequency,

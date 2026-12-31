@@ -5,6 +5,9 @@ namespace App\Domain\Package\Models;
 use App\Casts\MoneyCast;
 use App\Concerns\HasPublicId;
 use App\Concerns\HasSlug;
+use App\Domain\Billing\Enums\CouponPurchase;
+use App\Domain\Package\Data\PackageDiscount;
+use App\Domain\Package\Data\PackagePrice;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
@@ -27,7 +30,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string|null $badge_bn
  * @property array<int, array{en: string, bn: string|null}>|null $card_lines the card's own lines (D136)
  * @property int|null $builds_on_package_id the package whose card this one says it includes (D136)
- * @property Money $fee
+ * @property Money $fee the regular price
  * @property Money|null $registration_fee
  * @property Money|null $renewal_fee
  * @property Money|null $minimum_price the least it may be sold for; no coupon goes below it (D124)
@@ -39,6 +42,14 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int|null $grace_period_days
  * @property CarbonImmutable|null $available_from
  * @property CarbonImmutable|null $available_until
+ * @property bool $offer_enabled
+ * @property string|null $offer_registration_percent what its offer takes off for a new partner, as a percentage (D156)
+ * @property Money|null $offer_registration_amount the same in Taka, when it was set that way; never both
+ * @property string|null $offer_upgrade_percent what it takes off the difference for a partner moving up
+ * @property Money|null $offer_upgrade_amount the same in Taka; never both. Read them with {@see self::discount()}
+ * @property CarbonImmutable|null $offer_starts_at
+ * @property CarbonImmutable|null $offer_ends_at null: until someone ends it
+ * @property string|null $offer_logged_status what the audit log was last told; read {@see self::price()} instead
  * @property bool $is_active
  * @property bool $is_public
  * @property int $sort_order
@@ -60,6 +71,13 @@ class Package extends Model
             'minimum_price' => MoneyCast::class,
             'required_deposit' => MoneyCast::class,
             'minimum_balance' => MoneyCast::class,
+            'offer_enabled' => 'boolean',
+            'offer_registration_percent' => 'decimal:2',
+            'offer_registration_amount' => MoneyCast::class,
+            'offer_upgrade_percent' => 'decimal:2',
+            'offer_upgrade_amount' => MoneyCast::class,
+            'offer_starts_at' => 'immutable_datetime',
+            'offer_ends_at' => 'immutable_datetime',
             'is_active' => 'boolean',
             'is_public' => 'boolean',
             'validity_days' => 'integer',
@@ -138,6 +156,29 @@ class Package extends Model
     }
 
     /**
+     * What it costs in this purchase, now or at `$at`: the offer price while one
+     * runs that covers it, else the regular price (D156). Read this, never
+     * `fee`, for what a buyer pays. Moving up, the offer comes off `$owed`.
+     */
+    public function price(CouponPurchase $purchase, ?CarbonImmutable $at = null, ?Money $owed = null): PackagePrice
+    {
+        return PackagePrice::of($this, $purchase, $at, $owed);
+    }
+
+    /**
+     * What its offer takes off in this purchase, running or not; null when it is
+     * not for it. A renewal, whenever it is made, keeps the regular price.
+     */
+    public function discount(CouponPurchase $purchase): ?PackageDiscount
+    {
+        return match ($purchase) {
+            CouponPurchase::Activation => PackageDiscount::of($this->offer_registration_percent, $this->offer_registration_amount),
+            CouponPurchase::Upgrade => PackageDiscount::of($this->offer_upgrade_percent, $this->offer_upgrade_amount),
+            CouponPurchase::Renewal, CouponPurchase::Reactivation => null,
+        };
+    }
+
+    /**
      * Whether this package is on sale right now (§8.1).
      */
     public function isAvailable(): bool
@@ -178,6 +219,7 @@ class Package extends Model
      */
     public function scopePubliclyListed(Builder $query): Builder
     {
-        return $query->available()->where('is_public', true);
+        // The id settles equal positions, so editing a package never moves its card.
+        return $query->available()->where('is_public', true)->orderBy('id');
     }
 }

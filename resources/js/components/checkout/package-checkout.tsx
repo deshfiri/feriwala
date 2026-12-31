@@ -15,6 +15,7 @@ import Notice from '@/components/notice';
 import PayerAddressFields, {
     type PayerAddress,
 } from '@/components/payer-address-fields';
+import { OfferBadge, RegularPrice } from '@/components/packages/package-offer';
 import SectionCard from '@/components/section-card';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
@@ -33,6 +34,9 @@ export type CheckoutQuoteLine = {
     label: string;
     amount: Money;
     is_deduction: boolean;
+    /** The price without its offer, and the discount, on a line sold on offer (D156). */
+    regular?: Money | null;
+    percent_off?: number | null;
 };
 
 /** One rate's share of the tax, behind the single Tax line (D19). */
@@ -137,8 +141,19 @@ export function PackageOrderCard({
                         key={`${line.type}-${index}`}
                         className="flex items-center justify-between gap-4 px-4 py-3 sm:px-5"
                     >
-                        <dt className="text-sm">{line.label}</dt>
-                        <dd>
+                        <dt className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+                            {line.label}
+                            {line.regular && (
+                                <OfferBadge percent={line.percent_off ?? 0} />
+                            )}
+                        </dt>
+                        <dd className="flex flex-wrap justify-end gap-x-2">
+                            {line.regular && (
+                                <RegularPrice
+                                    amount={line.regular}
+                                    className="text-sm"
+                                />
+                            )}
                             {/* A discount comes off: "−৳1,000.00",
                                 never "+", in the colour of a saving. */}
                             {line.is_deduction ? (

@@ -7,6 +7,7 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Actions\CalculateActivationQuote;
 use App\Domain\Billing\Actions\CollectPayerAddress;
 use App\Domain\Billing\Actions\ExpireUnpaidPayments;
+use App\Domain\Billing\Actions\PreparePackageCheckout;
 use App\Domain\Billing\Actions\RecordPaymentFromQuote;
 use App\Domain\Billing\Actions\ReserveCoupon;
 use App\Domain\Billing\Actions\StartGatewayPayment;
@@ -25,11 +26,13 @@ use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Package\Models\Package;
 use App\Domain\Package\Models\UserPackage;
 use App\Http\Controllers\Api\Mobile\V1\MobileController;
+use App\Http\Controllers\Concerns\ChargesNoMoreThanShown;
 use App\Http\Requests\Mobile\Activation\CheckoutCouponRequest;
 use App\Http\Requests\Mobile\Activation\PayCheckoutRequest;
 use App\Http\Resources\Mobile\Activation\CheckoutResource;
 use App\Integrations\Payment\PaymentGatewayManager;
 use App\Support\Money\Currency;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -46,6 +49,7 @@ use RuntimeException;
  */
 class CheckoutController extends MobileController
 {
+    use ChargesNoMoreThanShown;
     use ResolvesBusinessAccount;
 
     public function __construct(
@@ -57,6 +61,7 @@ class CheckoutController extends MobileController
         protected CalculateActivationQuote $quotes,
         protected PaymentGatewayManager $gateways,
         protected CollectPayerAddress $payerAddress,
+        protected PreparePackageCheckout $prepare,
     ) {}
 
     /**
@@ -104,7 +109,9 @@ class CheckoutController extends MobileController
      * it in a browser view; the payment is settled by the gateway's notification, so poll
      * `GET /checkout/payment` afterwards. `409 no_package_selected` when nothing is chosen;
      * `422` on `gateway` when the gateway is unavailable, a payment is being reconciled, or there
-     * is nothing to pay; `422` on `coupon` when its last slot went; `422` on `address.*` when the
+     * is nothing to pay; `422` on `coupon` when its last slot went, or when the total is now
+     * higher than the `shown_total` sent (an offer or a coupon ended): show the checkout again;
+     * `422` on `address.*` when the
      * gateway needs a postal address (see the checkout's `payer_address`) and none was given.
      *
      * @response array{redirect_url: string, payment_id: string}
@@ -125,8 +132,15 @@ class CheckoutController extends MobileController
         // onboarding asks for it (D39), so the checkout asks instead.
         $this->payerAddress->requireFrom($account, $request);
 
-        $coupon = $this->couponOutcome($request->validated('coupon'), $account, $package, $request->boolean('skip_automatic'));
-        $quote = $this->quoteFor($package, $account, $coupon);
+        // One moment for the whole payment, as on the web (D156).
+        $at = CarbonImmutable::now();
+        $key = 'activation:'.$subscription->public_id;
+        $this->prepared(fn () => $this->prepare->closeOutdated($key, $this->quotes->handle($package, account: $account, at: $at)));
+
+        $coupon = $this->couponOutcome($request->validated('coupon'), $account, $package, $request->boolean('skip_automatic'), $at);
+        $quote = $this->quoteFor($package, $account, $coupon, $at);
+
+        $this->assertTotalAsShown($request, $quote->total(), $coupon);
 
         // Close anything overdue before recording (§9).
         $this->expiries->forPayable($subscription);
@@ -139,11 +153,13 @@ class CheckoutController extends MobileController
             throw ValidationException::withMessages(['gateway' => 'There is nothing to pay for this package.']);
         }
 
+        $this->prepared(fn () => $this->prepare->handle($subscription, $package, $quote, $key, $at));
+
         $payment = $record->handle(
             account: $account,
             quote: $quote,
             purpose: PaymentPurpose::Activation,
-            idempotencyKey: 'activation:'.$subscription->public_id,
+            idempotencyKey: $key,
             payable: $subscription,
         );
 
@@ -213,9 +229,9 @@ class CheckoutController extends MobileController
      * The coupon, validated against this purchase: the code sent, or with none the best
      * one that applies itself, unless the partner removed it.
      */
-    protected function couponOutcome(mixed $code, BusinessAccount $account, Package $package, bool $skipAutomatic = false): ?CouponOutcome
+    protected function couponOutcome(mixed $code, BusinessAccount $account, Package $package, bool $skipAutomatic = false, ?CarbonImmutable $at = null): ?CouponOutcome
     {
-        $base = $this->quotes->handle($package, account: $account);
+        $base = $this->quotes->handle($package, account: $account, at: $at);
         $purchase = PackagePurchase::activation(
             $package,
             $base->amountFor(AllocationType::RegistrationFee),
@@ -229,7 +245,7 @@ class CheckoutController extends MobileController
         return $skipAutomatic ? null : $this->finder->bestForPackage($account, $purchase);
     }
 
-    protected function quoteFor(Package $package, BusinessAccount $account, ?CouponOutcome $coupon): ActivationQuote
+    protected function quoteFor(Package $package, BusinessAccount $account, ?CouponOutcome $coupon, ?CarbonImmutable $at = null): ActivationQuote
     {
         return $this->quotes->handle(
             $package,
@@ -238,6 +254,7 @@ class CheckoutController extends MobileController
                 ? (string) __('billing.coupons.line', ['code' => (string) $coupon->coupon?->code])
                 : null,
             account: $account,
+            at: $at,
         );
     }
 

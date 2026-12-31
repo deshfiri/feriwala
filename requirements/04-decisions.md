@@ -3563,7 +3563,7 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 **Instructed by the Project Owner on 2026-12-22:** "বণিজ use this for bangla".
 
 - **Every Bangla line names Banij বণিজ**, with Bangla endings: বণিজের, বণিজে, বণিজকে. Before, 169 lines wrote it in English letters beside 71 that already used বণিজ.
-- **Left in English letters:** the company's legal trading name as typed in Settings, "Powered by Banij" on printed courier labels, and Banij-Webhooks, the name a store's host sees in its logs.
+- **Left in English letters:** the company's legal trading name as typed in Settings (in a Bangla email it is বণিজ too, D157), "Powered by Banij" on printed courier labels, and Banij-Webhooks, the name a store's host sees in its logs.
 
 ## D102 — One business ID for every partner and vendor (2026-12-22) — **replaces the BJ and BJV numbers**
 
@@ -4322,3 +4322,41 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **This takes in the lists that always kept one line** by making the search smaller: orders, support tickets, returns, vendors, invoices and receipts.
 - **More filters opens on a full line of its own,** and the filters above it stay where they are.
 - **A phone is as it was:** the filters are behind the Filter button.
+
+## D156 — A package can be sold at an offer price, for a time or until it is ended (2026-12-31)
+
+**Asked for by the Project Owner on 2026-12-31:** "a complete Offer Price & Discount Management feature" on packages, starting at once or on a date, running until ended or for a limited time, and the same price "across the entire Banij ecosystem".
+
+- **A package keeps its regular price, and may have an offer price beside it.** The offer must be above ৳0, below the regular price, and not below the package's minimum selling price (D124).
+- **It is set under Coupons, on the tab Package discounts, and nowhere else** (Project Owner, 2026-12-31: "make the discount section for selected package in the coupons, I think it's more convenient"). Staff choose one package or several and save once; if it does not fit one of them, none is changed and the message names it. The package's own form has no say in it: it only refuses a new price the running discount does not fit. Setting one takes the permission to edit packages, because it changes what they sell for.
+- **Staff set what comes off, as a percentage or an amount** (Project Owner, 2026-12-31: "a % discount or a amount discount"), the same two kinds a coupon has. Only what comes off is stored, so the offer price follows a later change of the regular price.
+- **New registrations and upgrades each have a figure of their own** (Project Owner, 2026-12-31: "when we are issuing discount on upgrade we can select how much discount they will get there"). Either can be switched off. Every place that asks for a price says which purchase it is, so one is never shown to, or charged for, the other.
+- **While it is typed, the form shows what partners would pay:** a new partner, and one moving up from each smaller package on sale. The figures come from the same price and the same upgrade planner that charge them.
+- **One way to do each thing** (Project Owner, 2026-12-31: "if we can do it that function in one, then we do not need extra"). A discount is ended with its switch in the list; switching one on again opens the form, because it needs dates.
+- **An offer and a coupon are different things and both stay.** An offer lowers the package's own price for everybody and is shown on its card; a coupon is a code, or is given to chosen Partners, with limits on its use, and comes off at the checkout.
+- **One place works the price out:** `PackagePrice`. Choosing a package while joining, upgrading, the checkout, the payment and the mobile app all ask it. The public website shows no package prices, so it has nothing to ask. The browser and the app are only shown the answer.
+- **The clock decides, not a job.** Whether an offer is Scheduled, Active, Expired or Disabled is worked out from its dates each time the price is asked for, in Banij's timezone. An offer therefore starts and stops at its minute even if the scheduler is down. The job that runs every minute only writes the start and the end into the audit log.
+- **The discount is a whole percent, rounded down,** so a badge never promises more than is taken off. Under 1% there is no badge. A percentage typed by staff is taken off rounded up to the last paisa, so "33% off" is never shown as 32%.
+- **On a Partner's card the last day stands beside the discount, as a date with no time** (Project Owner, 2026-12-31): "50% OFF · Ends 9 Jan 2027". An offer ending at midnight shows the day before. Staff see the time as well.
+- **What is charged is the price at the moment of paying.** A package chosen during an offer and paid for after it costs the regular price, and the Partner is told that the total has changed before anything is taken (D145). The mobile app may now send the total it showed (`shown_total`) and gets the same protection.
+- **An unpaid attempt at another price is closed** when Pay is pressed again, and its coupon and wallet part are given back. If the gateway is still confirming the earlier attempt, Banij says so and starts no second payment. A gateway page already open stays good at the price it was opened with.
+- **What was sold does not change.** Payments, invoices, receipts and a Partner's own terms keep the price they were made with, and the invoice line names the regular price and the discount.
+- **Moving up is never free** (Project Owner, 2026-12-31: "even if we lower the price of the bigger package, when upgrading they will not get 0, they have to pay the amount"). On an upgrade every discount comes off **what is left to pay after the credit** for the current package, never off the whole new package: from ৳49,500 to ৳99,500 with 60% off is ৳20,000, 60% off the ৳50,000 between them. An offer or a coupon as big as what is left, or bigger, is not used at all.
+- **An upgrade's payment and invoice list each step on its own line:** the new package at its regular price, the credit, the offer, the coupon.
+- **Upgrade or downgrade** goes by the regular prices, so an offer never turns one into the other. Credit for the current package is what was paid for it.
+- **Renewals keep their own price.** An offer is for buying a package or moving up to it.
+- **Coupons still work on an offer,** down to the minimum selling price. The coupon report counts only what the coupon took off: an offer and the credit are taken off before its "Before coupons" figure.
+- **A copied package starts without the offer, and archiving a package ends it.**
+- **Two people editing at once:** a form opened before somebody else changed the offer is refused, so an ended offer is not switched on again by accident.
+
+## D157 — Agents edit their own support messages, a notification has a language, and emails have two fonts (2026-12-31) — **amends D132**
+
+**Asked for by the Project Owner on 2026-12-31:** "our support agent can edit their chat"; "if we select Bangla, we can send our Bangla message and everything will be in Bangla"; and for every email, customers' included: "if it's in Bangla, force it to be our Li Ador Noirrit font, if it's English force it to be the Poppins font".
+
+- **A support agent changes the words of a message they sent,** a reply or an internal note, for as long as they may answer on the ticket. Only their own: not a colleague's, a Partner's or a Vendor's, and a supervisor is no exception. Files, order and who may see it do not change.
+- **An edited message says "Edited"** to staff, the Partner and the Vendor, on the web and in the app (`edited_at`). What it said before is in the audit log (`support.message_edited`).
+- **Nobody is notified again,** and an email or SMS already sent keeps the old words. A reply that resolved the ticket is also its resolution, so that is corrected with it.
+- **A notification to Partners or Vendors is written in English or Bangla,** chosen on its form. The label, greeting, sign-off and footer of the email, the SMS and the bell's title are in that language, whatever language the reader uses Banij in. The message itself is sent as typed, never translated.
+- **Every email Banij sends loads both fonts and names nothing else first,** a shop's emails to its customers included, and a rule with `!important` keeps every element in them. It goes by the character: a Bangla product name in an English email is Li Ador Noirrit, an English word in a Bangla one is Poppins. The one-time code of a shop's email, until now in a typewriter face, follows.
+- **In a Bangla email Banij signs itself বণিজ,** in the sign-off and the footer, support ticket emails and SMS included ("in Bangla it's বণিজ", 2026-12-31). **Amends D101**, which left the trading name as typed. A company name other than Banij stays as typed in Company details; so do the logo, which is a picture, and the sender's name set with the mail server.
+- **What an email cannot force:** Gmail and Outlook load no font from an email, so there the reader's device shows its own. An SMS has no font at all.

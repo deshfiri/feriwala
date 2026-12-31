@@ -8,6 +8,7 @@ use App\Domain\Notification\Enums\AnnouncementKind;
 use App\Domain\Notification\Enums\AnnouncementPanel;
 use App\Domain\Notification\Enums\AnnouncementStatus;
 use App\Models\User;
+use App\Support\Localization\Locale;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -22,11 +23,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  *
  * `account_ids` holds the hand-picked recipients: business accounts for
  * partners, suppliers for vendors. Each recipient and channel is one delivery.
+ * `locale` is the language it is written in, whoever reads it (D157).
  *
  * @property int $id
  * @property string $public_id
  * @property AnnouncementPanel $panel
  * @property AnnouncementKind $kind
+ * @property Locale $locale
  * @property list<string> $channels
  * @property AnnouncementAudience $audience
  * @property list<int>|null $account_ids
@@ -56,6 +59,7 @@ class Announcement extends Model
         return [
             'panel' => AnnouncementPanel::class,
             'kind' => AnnouncementKind::class,
+            'locale' => Locale::class,
             'status' => AnnouncementStatus::class,
             'channels' => 'array',
             'audience' => AnnouncementAudience::class,

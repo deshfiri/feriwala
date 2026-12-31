@@ -7,6 +7,7 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Actions\CalculateActivationQuote;
 use App\Domain\Billing\Actions\CollectPayerAddress;
 use App\Domain\Billing\Actions\ExpireUnpaidPayments;
+use App\Domain\Billing\Actions\PreparePackageCheckout;
 use App\Domain\Billing\Actions\RecordPaymentFromQuote;
 use App\Domain\Billing\Actions\RecordPaymentLog;
 use App\Domain\Billing\Actions\ReserveCoupon;
@@ -34,6 +35,7 @@ use App\Integrations\Payment\GatewayNavigation;
 use App\Integrations\Payment\Gateways\GatewayCredentials;
 use App\Integrations\Payment\PaymentGatewayManager;
 use App\Support\Money\Currency;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -72,6 +74,7 @@ class CheckoutController extends Controller
         protected ExpireUnpaidPayments $expiries,
         protected PaymentDeadline $deadline,
         protected RecordPaymentLog $paymentLogs,
+        protected PreparePackageCheckout $prepare,
     ) {}
 
     public function show(
@@ -175,8 +178,17 @@ class CheckoutController extends Controller
         // coupon included, so a code that expired while the page was open is
         // refused at the moment it matters rather than honoured from a stale
         // render (§36.1).
-        $coupon = $this->couponOutcome($request, $account, $package, $quotes);
-        $quote = $this->quoteFor($quotes, $package, $account, $coupon);
+        // One moment for the whole payment, so an offer ending while it is
+        // being made cannot part the quote from what is recorded (D156).
+        $at = CarbonImmutable::now();
+
+        // Ties the payment to this subscription attempt, so a double-submit
+        // reuses the same payment rather than creating a second one (§26.4).
+        $key = 'activation:'.$subscription->public_id;
+        $this->prepared(fn () => $this->prepare->closeOutdated($key, $quotes->handle($package, account: $account, at: $at)));
+
+        $coupon = $this->couponOutcome($request, $account, $package, $quotes, $at);
+        $quote = $this->quoteFor($quotes, $package, $account, $coupon, $at);
 
         $this->assertTotalAsShown($request, $quote->total(), $coupon);
 
@@ -205,13 +217,13 @@ class CheckoutController extends Controller
             ]);
         }
 
+        $this->prepared(fn () => $this->prepare->handle($subscription, $package, $quote, $key, $at));
+
         $payment = $record->handle(
             account: $account,
             quote: $quote,
             purpose: PaymentPurpose::Activation,
-            // Ties the payment to this subscription attempt, so a double-submit
-            // reuses the same payment rather than creating a second one (§26.4).
-            idempotencyKey: 'activation:'.$subscription->public_id,
+            idempotencyKey: $key,
             payable: $subscription,
         );
 
@@ -320,9 +332,11 @@ class CheckoutController extends Controller
         BusinessAccount $account,
         Package $package,
         CalculateActivationQuote $quotes,
+        ?CarbonImmutable $at = null,
     ): ?CouponOutcome {
-        // The undiscounted fees, which is what a coupon is worked out against.
-        $base = $quotes->handle($package, account: $account);
+        // The undiscounted fees, which is what a coupon is worked out against:
+        // the offer price while one runs (D156).
+        $base = $quotes->handle($package, account: $account, at: $at);
 
         return $this->picker->outcome($request->session(), 'activation', $account, PackagePurchase::activation(
             $package,
@@ -339,6 +353,7 @@ class CheckoutController extends Controller
         Package $package,
         BusinessAccount $account,
         ?CouponOutcome $coupon,
+        ?CarbonImmutable $at = null,
     ): ActivationQuote {
         return $quotes->handle(
             $package,
@@ -347,6 +362,7 @@ class CheckoutController extends Controller
                 ? (string) __('billing.coupons.line', ['code' => (string) $coupon->coupon?->code])
                 : null,
             account: $account,
+            at: $at,
         );
     }
 

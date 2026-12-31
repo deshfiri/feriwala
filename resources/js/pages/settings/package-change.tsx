@@ -2,17 +2,24 @@ import { Head, Link } from '@inertiajs/react';
 import Heading from '@/components/heading';
 import MoneyAmount from '@/components/money-amount';
 import Notice from '@/components/notice';
-import PackageCard from '@/components/packages/package-card';
+import PackageCard, {
+    PACKAGE_CARD_ROWS,
+} from '@/components/packages/package-card';
+import {
+    OfferDiscount,
+    RegularPrice,
+} from '@/components/packages/package-offer';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
+import { cn } from '@/lib/utils';
 import { checkout } from '@/routes/subscription/change';
 import type {
     CheckoutCouponOutcome,
     GivenCoupon,
 } from '@/components/checkout-coupon';
 import { isPositive, type Money } from '@/lib/money';
-import type { PackageCardFace } from '@/types';
+import type { PackageCardFace, PackageOffer } from '@/types';
 import type { GatewayFx } from '@/components/gateway-fx-note';
 
 type Excess = {
@@ -33,6 +40,9 @@ type Option = {
     validity_days: number | null;
     credit: Money;
     gross_fee: Money;
+    /** The offer, and what would be payable without it; both null when none applies (D156). */
+    offer: PackageOffer | null;
+    regular_payable: Money | null;
     additional_deposit: Money;
     payable: Money;
     is_allowed: boolean;
@@ -108,7 +118,10 @@ export default function PackageChange({ current, options }: Props) {
                         {options.map((option) => (
                             <li
                                 key={option.slug}
-                                className="flex min-w-0 flex-col"
+                                className={cn(
+                                    'flex min-w-0 flex-col',
+                                    PACKAGE_CARD_ROWS,
+                                )}
                             >
                                 <PackageCard
                                     className="flex-1"
@@ -148,6 +161,29 @@ export default function PackageChange({ current, options }: Props) {
                                                     )}
                                                 </span>
                                             </p>
+                                            {option.offer &&
+                                                option.regular_payable && (
+                                                    <p
+                                                        className="flex flex-wrap items-center gap-2"
+                                                        data-test="change-offer"
+                                                    >
+                                                        <RegularPrice
+                                                            amount={
+                                                                option.regular_payable
+                                                            }
+                                                        />
+                                                        <OfferDiscount
+                                                            percent={
+                                                                option.offer
+                                                                    .percent_off
+                                                            }
+                                                            ends={
+                                                                option.offer
+                                                                    .ends_label
+                                                            }
+                                                        />
+                                                    </p>
+                                                )}
                                             {isPositive(option.credit) && (
                                                 <p>
                                                     {t(

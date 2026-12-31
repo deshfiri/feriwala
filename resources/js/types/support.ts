@@ -56,6 +56,10 @@ export type SupportMessage = {
     internal: boolean;
     body: string;
     created_at: string;
+    /** When its agent last changed its words; null when never. */
+    edited_at?: string | null;
+    /** Staff only: the reader wrote it, so may change its words. */
+    can_edit?: boolean;
     attachments: SupportAttachment[];
 };
 

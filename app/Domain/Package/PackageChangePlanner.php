@@ -2,6 +2,7 @@
 
 namespace App\Domain\Package;
 
+use App\Domain\Billing\Enums\CouponPurchase;
 use App\Domain\Package\Data\DowngradeAssessment;
 use App\Domain\Package\Data\PackageChangePlan;
 use App\Domain\Package\Data\SubscriptionTerms;
@@ -76,6 +77,24 @@ class PackageChangePlanner
             ? $at
             : ($current->expires_at ?? $at);
 
+        $credit = $direction === SubscriptionSource::Upgrade
+            ? $this->unusedValue($current, $at, $currency, $held, $terms)
+            : Money::zero($currency);
+
+        /*
+         * An offer comes off what is left to pay after the credit, never off the
+         * whole package (owner, 2026-12-31, D156). Off the whole, a big enough
+         * offer cost less than the package held, and moving up was free. A move
+         * down is charged like a renewal, which takes no offer.
+         */
+        $price = $direction === SubscriptionSource::Upgrade
+            ? $target->price(CouponPurchase::Upgrade, $at, $credit->greaterThan($terms->fee) ? Money::zero($currency) : $terms->fee->minus($credit))
+            : null;
+
+        if ($price?->isOnOffer() === true) {
+            $terms = SubscriptionTerms::capture($target, $credit->plus($price->payable));
+        }
+
         return new PackageChangePlan(
             direction: $direction,
             effectiveFrom: $effectiveFrom,
@@ -92,10 +111,7 @@ class PackageChangePlanner
                 ? ($terms->validityDays === null ? null : $current->expires_at)
                 : $this->termEnd($effectiveFrom, $terms->validityDays),
 
-            credit: $direction === SubscriptionSource::Upgrade
-                ? $this->unusedValue($current, $at, $currency, $held, $terms)
-                : Money::zero($currency),
-
+            credit: $credit,
             grossFee: $this->grossFee($direction, $terms, $currency),
             additionalDeposit: $this->additionalDeposit($held, $terms, $currency),
 
@@ -104,16 +120,19 @@ class PackageChangePlanner
                 : $this->guard->assess($target, $currentCounts),
 
             terms: $terms,
+
+            price: $price,
         );
     }
 
     /**
      * Which way this move goes.
      *
-     * By fee, because that is what an account is agreeing to pay and what §8.3
+     * By regular fee, because that is what an account is agreeing to pay and what §8.3
      * prorates. Comparing entitlements instead would need a ranking that no
      * package declares, and a plan with more staff but fewer products is not
-     * bigger or smaller — it is different, and it is priced.
+     * bigger or smaller — it is different, and it is priced. Offer prices are left
+     * out (D156): a sale on a bigger package does not make it a smaller one.
      *
      * Equal fees count as a downgrade, so the conservative path applies: the
      * change waits for the end of the term rather than taking capacity away
@@ -156,10 +175,11 @@ class PackageChangePlanner
         /*
          * A lifetime package is never used up, so moving up from one costs the
          * difference between the two packages (D136): the price of the one
-         * held comes off, never more than the new one costs.
+         * held comes off, never more than the new one costs. The price it was
+         * sold at (D156): one bought on offer never gives back the regular price.
          */
         if ($current->expires_at === null && $held !== null && $held->validityDays === null) {
-            $heldFee = $held->fee->currency === $currency ? $held->fee : Money::zero($currency);
+            $heldFee = $held->soldAt()->currency === $currency ? $held->soldAt() : Money::zero($currency);
             $cap = $target !== null ? $target->fee : $heldFee;
 
             return $heldFee->greaterThan($cap) ? $cap : $heldFee;

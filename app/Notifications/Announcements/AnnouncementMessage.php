@@ -5,6 +5,7 @@ namespace App\Notifications\Announcements;
 use App\Domain\Notification\Channels\SmsChannel;
 use App\Domain\Notification\Enums\AnnouncementKind;
 use App\Domain\Notification\Enums\AnnouncementPanel;
+use App\Domain\Notification\Queries\RecentNotifications;
 use App\Domain\Supplier\Models\Supplier;
 use App\Integrations\Sms\Data\SmsMessage;
 use App\Models\User;
@@ -18,6 +19,11 @@ use Illuminate\Notifications\Notification;
  * or the bell, to a partner's owner or to a vendor. Its kind is its label: the
  * bell titles it by kind (`notification.events`), and the email says it above
  * the message.
+ *
+ * Everything around the message is in the language its writer chose, whatever
+ * the reader's own is (D157): the label, the greeting, the sign-off and the
+ * footer of the email, and the bell's title, which is worded from `locale` when
+ * it is read ({@see RecentNotifications}).
  */
 class AnnouncementMessage extends Notification
 {
@@ -29,7 +35,10 @@ class AnnouncementMessage extends Notification
         public readonly ?string $subject,
         public readonly ?string $body,
         public readonly ?string $smsBody,
-    ) {}
+        public readonly Locale $language = Locale::English,
+    ) {
+        $this->locale($language->value);
+    }
 
     /**
      * @return list<string>
@@ -60,7 +69,7 @@ class AnnouncementMessage extends Notification
         return new SmsMessage(
             to: '',
             body: (string) $this->smsBody,
-            locale: Locale::default(),
+            locale: $this->language,
             event: $this->panel->smsEvent()->value,
         );
     }
@@ -78,6 +87,7 @@ class AnnouncementMessage extends Notification
         return [
             'event' => $this->kind->event(),
             'announcement' => $this->announcementId,
+            'locale' => $this->language->value,
             'note' => $this->subject,
         ];
     }

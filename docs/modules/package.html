@@ -68,7 +68,7 @@
     <table>
         <thead><tr><th>Table / model</th><th>Important columns and notes</th></tr></thead>
         <tbody>
-            <tr><td><code>packages</code> / <code>Package</code></td><td><code>public_id</code> (ULID, <code>HasPublicId</code>), <code>slug</code> (<code>HasSlug</code>; route key is the slug), <code>name</code>, descriptions, <code>fee</code>, <code>registration_fee</code> (nullable = use the global fee), <code>renewal_fee</code> (nullable), <code>required_deposit</code>, <code>minimum_balance</code>, <code>currency_code</code>, <code>validity_days</code>, <code>renewal_frequency</code>, <code>grace_period_days</code>, <code>available_from</code>/<code>available_until</code>, <code>is_active</code>, <code>is_public</code>, <code>sort_order</code>, soft deletes. Relations: <code>features()</code>, <code>charges()</code>, <code>subscriptions()</code>. Scopes <code>available()</code> and <code>publiclyListed()</code>.</td></tr>
+            <tr><td><code>packages</code> / <code>Package</code></td><td><code>public_id</code> (ULID, <code>HasPublicId</code>), <code>slug</code> (<code>HasSlug</code>; route key is the slug), <code>name</code>, descriptions, <code>fee</code>, <code>registration_fee</code> (nullable = use the global fee), the offer (<code>offer_enabled</code>, <code>offer_registration_percent</code> or <code>offer_registration_amount</code>, <code>offer_upgrade_percent</code> or <code>offer_upgrade_amount</code>, empty = not for that purchase, <code>offer_starts_at</code>, <code>offer_ends_at</code> with null = until ended, <code>offer_logged_status</code>), <code>renewal_fee</code> (nullable), <code>required_deposit</code>, <code>minimum_balance</code>, <code>currency_code</code>, <code>validity_days</code>, <code>renewal_frequency</code>, <code>grace_period_days</code>, <code>available_from</code>/<code>available_until</code>, <code>is_active</code>, <code>is_public</code>, <code>sort_order</code>, soft deletes. Relations: <code>features()</code>, <code>charges()</code>, <code>subscriptions()</code>. Scopes <code>available()</code> and <code>publiclyListed()</code>.</td></tr>
             <tr><td><code>package_features</code> / <code>PackageFeatureValue</code></td><td><code>package_id</code> (cascade), <code>feature</code> (string, an enum value), <code>value</code> (nullable string; null on a limit means unlimited). Unique <code>(package_id, feature)</code>.</td></tr>
             <tr><td><code>package_charges</code> / <code>PackageCharge</code></td><td><code>charge_type</code> (e.g. website_setup, website_maintenance, domain, hosting per the migration comment), <code>amount</code> (Money), <code>currency_code</code>, <code>frequency</code> (<code>once</code> by default, monthly, yearly). Unique <code>(package_id, charge_type)</code>.</td></tr>
             <tr><td><code>user_packages</code> / <code>UserPackage</code></td><td><code>public_id</code>, <code>business_account_id</code>, <code>package_id</code> (restrict on delete), <code>renews_user_package_id</code> (self FK, null on delete), <code>status</code> (<code>UserPackageStatus</code>), <code>source</code> (<code>SubscriptionSource</code>), <code>paid_fee</code> (Money; the price quoted/paid), <code>currency_code</code>, <code>started_at</code>, <code>expires_at</code>, <code>grace_ends_at</code>, <code>cancelled_at</code>, <code>terms</code> (JSON snapshot), <code>terms_captured_at</code>. Uses <code>HasStateMachine</code>.</td></tr>
@@ -121,15 +121,27 @@
             <tr><td><code>CancelSubscription</code></td><td>Ends a term now; reason required; no refund.</td></tr>
             <tr><td><code>OverrideDowngradeLimit</code></td><td>Records an authorised override of a blocked downgrade (D16).</td></tr>
             <tr><td><code>ManagePackages</code></td><td><code>create</code>, <code>update</code>, <code>setActive</code>, <code>archive</code>, <code>blockers</code>.</td></tr>
+            <tr><td><code>ManagePackageOffer</code></td><td><code>save</code> (one offer on several packages, all or none), <code>end</code>, and <code>recordClockChanges</code> for offers that started or ended by themselves.</td></tr>
             <tr><td><code>SweepSubscriptionLifecycle</code></td><td>Daily clock: renewal due, grace period, expiry.</td></tr>
         </tbody>
     </table>
 
     <h3>Choosing and paying (first purchase)</h3>
     <ol>
-        <li><code>SelectPackage::handle()</code> (requires <code>Package::isAvailable()</code>) in one transaction supersedes the account's other <code>pending_payment</code> rows and writes the new row with <code>paid_fee = package fee</code> and the captured terms.</li>
-        <li>The partner pays through the activation checkout (Billing module). Activation itself is outside this module.</li>
+        <li><code>SelectPackage::handle()</code> (requires <code>Package::isAvailable()</code>) in one transaction supersedes the account's other <code>pending_payment</code> rows and writes the new row with <code>paid_fee</code> = the price today (<code>$package-&gt;price()</code>, an offer for new registrations included) and the captured terms.</li>
+        <li>The partner pays through the activation checkout (Billing module). The checkout asks for the price again when Pay is pressed (<code>Billing\Actions\PreparePackageCheckout</code>) and writes it to the choice. Activation itself is outside this module.</li>
     </ol>
+
+    <h3>Offer price (D156)</h3>
+    <ul>
+        <li><strong>One place for the price.</strong> <code>$package-&gt;price($purchase, $at)</code> gives <code>payable</code>, <code>regular</code>, and <code>offer()</code>. <code>$purchase</code> is a <code>CouponPurchase</code> (<code>Activation</code> or <code>Upgrade</code>; renewals take no offer), and an offer applies only when it has a figure for that purchase. Never read <code>fee</code> for what somebody pays today: <code>fee</code> is the regular price.</li>
+        <li><strong>The status is never stored.</strong> <code>PackageOfferStatus</code> (scheduled, active, expired, disabled) is worked out from the dates when asked, so no job has to run for an offer to start or stop. <code>offer_logged_status</code> only remembers what the audit log was last told.</li>
+        <li><strong>Setting one:</strong> under Coupons, tab Package discounts (<code>PackageDiscountController</code>), and nowhere else. <code>ManagePackageOffer::save()</code> puts one offer on every package chosen, or on none when one refuses it. What comes off is stored, a figure for new registrations and one for upgrades, each a <code>PackageDiscount</code> read with <code>$package-&gt;discount($purchase)</code>, so prices follow the regular price. <code>assertFits()</code> refuses a new regular or minimum price a live offer no longer fits. A refusal is <code>PackageOfferRefused</code>, with a message per field. The form sends back the <code>version</code> of each package's offer, so a stale form cannot undo a newer change.</li>
+        <li><strong>What partners would pay</strong>, beside the form: <code>PackageOfferPreview</code> asks <code>price()</code> and <code>PackageChangePlanner</code> with the figures typed, and saves nothing.</li>
+        <li><strong>What a partner bought</strong> keeps its price: <code>SubscriptionTerms</code> holds <code>fee</code> (regular) and, when there was an offer, <code>offer_fee</code>; <code>soldAt()</code> is the one that was charged.</li>
+        <li><strong>An upgrade is never free.</strong> <code>PackageChangePlanner</code> hands <code>price()</code> what is left after the credit, so the offer comes off that and not off the whole package. <code>PackageDiscount::priceAfter()</code> and <code>CouponValidator</code> both turn down a discount that would leave nothing to pay.</li>
+        <li>Renewals and grants take no offer: <code>SubscriptionTerms::capture()</code> without a price leaves it out. Upgrade or downgrade is decided by the regular fees.</li>
+    </ul>
 
     <h3>Renewal</h3>
     <ol>
@@ -146,7 +158,7 @@
         <tbody>
             <tr><td>Effective</td><td>Immediately</td><td>At the end of the current term</td></tr>
             <tr><td>Expiry</td><td>Same as the current term (cycle kept)</td><td>A full new term from the effective date</td></tr>
-            <tr><td>Gross fee</td><td>Target <code>fee</code></td><td>Target <code>renewalFee ?? fee</code></td></tr>
+            <tr><td>Gross fee</td><td>Target <code>fee</code>; the credit and then the offer come off it</td><td>Target <code>renewalFee ?? fee</code></td></tr>
             <tr><td>Credit</td><td>Unused share of <code>paid_fee</code>, floored, only if <code>package.prorate_upgrades</code> is on (default true)</td><td>Zero</td></tr>
             <tr><td>Extra deposit</td><td>Only the increase in <code>required_deposit</code></td><td>Same rule (never a refund)</td></tr>
             <tr><td>Guard</td><td>Always allowed</td><td><code>DowngradeGuard::assess()</code> against <code>ProductPublishLimit</code>, <code>StaffLimit</code>, <code>WebsiteLimit</code></td></tr>
@@ -192,6 +204,7 @@
             <tr><td>Admin</td><td><code>admin.packages.update</code></td><td>PATCH <code>/admin/packages/{package}</code> (slug)</td><td><code>@update</code></td></tr>
             <tr><td>Admin</td><td><code>admin.packages.active</code></td><td>PATCH <code>/admin/packages/{package}/active</code></td><td><code>@setActive</code></td></tr>
             <tr><td>Admin</td><td><code>admin.packages.archive</code></td><td>POST <code>/admin/packages/{package}/archive</code></td><td><code>@archive</code></td></tr>
+            <tr><td>Admin</td><td><code>admin.coupons.discounts.*</code></td><td><code>/admin/coupons/discounts</code></td><td><code>PackageDiscountController</code>: <code>@index</code>, <code>@store</code>, <code>@end</code>, <code>@preview</code> (saves nothing)</td></tr>
             <tr><td>Admin</td><td><code>admin.accounts.assign-package</code></td><td>POST <code>/admin/accounts/{account}/package</code></td><td><code>Admin\PackageAssignmentController</code> (invokable)</td></tr>
             <tr><td>Partner funnel</td><td><code>packages.index</code>, <code>packages.select</code></td><td>GET <code>/packages</code>, POST <code>/packages/{package}/select</code></td><td><code>Erp\PackageSelectionController</code></td></tr>
             <tr><td>Partner</td><td><code>subscription.show</code>, <code>subscription.cancel</code></td><td>GET <code>/settings/subscription</code>, POST <code>/settings/subscription/cancel</code></td><td><code>Erp\SubscriptionController</code></td></tr>
@@ -202,7 +215,7 @@
         </tbody>
     </table>
     <p>The subscription, renewal and funnel routes are named <code>packages.</code> or <code>subscription.</code> on purpose: the &sect;5.4 allow-list lets an account with a lapsed package keep using exactly these, so renewal works after expiry (&sect;8.4). The mobile package routes sit outside <code>mobile.activated</code> for the same reason.</p>
-    <p><strong>Scheduled:</strong> <code>subscription-lifecycle-sweep</code>, daily at 01:30 in <code>config('app.timezone')</code>, <code>onOneServer()</code> and <code>withoutOverlapping()</code> (<code>routes/console.php</code>). It runs before the KYC sweep so a term that expires today is expired before anything else reasons about entitlements.</p>
+    <p><strong>Scheduled:</strong> <code>subscription-lifecycle-sweep</code>, daily at 01:30 in <code>config('app.timezone')</code>, <code>onOneServer()</code> and <code>withoutOverlapping()</code> (<code>routes/console.php</code>). It runs before the KYC sweep so a term that expires today is expired before anything else reasons about entitlements. <code>package-offer-changes</code>, every minute, writes offers that started or ended to the audit log.</p>
     <p><strong>Settlement hooks:</strong> <code>Billing\Actions\SettlePayment</code> calls <code>ActivateRenewal</code> for <code>PaymentPurpose::PackageRenewal</code> and <code>ActivatePackageChange</code> for both <code>PaymentPurpose::PackageUpgrade</code> and <code>PaymentPurpose::PackageDowngrade</code>.</p>
 
     <h2>Permissions &amp; scoping</h2>
@@ -211,7 +224,7 @@
         <tbody>
             <tr><td><code>viewAny</code>, <code>view</code></td><td><code>package.view</code></td></tr>
             <tr><td><code>create</code></td><td><code>package.create</code></td></tr>
-            <tr><td><code>update</code> (also used for take-off-sale)</td><td><code>package.edit</code>, and the package must not be archived</td></tr>
+            <tr><td><code>update</code> (also used for take-off-sale and for a discount, on every package chosen)</td><td><code>package.edit</code>, and the package must not be archived</td></tr>
             <tr><td><code>archive</code></td><td><code>package.archive</code>, not already archived</td></tr>
             <tr><td><code>assign</code></td><td><code>package.manage_settings</code>, package not archived</td></tr>
             <tr><td><code>delete</code></td><td>always false: packages are archived, never removed (&sect;36.2)</td></tr>
@@ -225,7 +238,7 @@
         <li>All money is <code>Money</code> (exact decimal Taka). <code>PackageChangePlanner::flooredShare()</code> computes the proration with bcmath at scale 20 and floors to the currency scale, so a credit is never larger than owed and no float is involved.</li>
         <li>This module does not post ledger entries itself. Charging is the Billing module's job (quotes from <code>CalculatePackageChangeQuote</code>, <code>CalculateRenewalQuote</code>, payments via <code>RecordPaymentFromQuote</code>); activation here is reached only from payment settlement, so an unpaid change never moves an account.</li>
         <li><code>SubscriptionTerms::toArray()</code> stores fees as decimal strings (<code>toDecimal()</code>), restored by <code>Money::fromDecimal</code>.</li>
-        <li>Audit actions (module <code>package</code>): <code>package.created</code>, <code>package.updated</code>, <code>package.archived</code>, <code>package.renewed</code>, <code>package.upgrade</code> / <code>package.downgrade</code> (action is <code>'package.'.$source</code>), <code>package.manual_assigned</code>, <code>package.promotional_assigned</code>, <code>package.cancelled</code>, <code>package.downgrade_limit_overridden</code>. Cancel, assign and override are flagged sensitive.</li>
+        <li>Audit actions (module <code>package</code>): <code>package.created</code>, <code>package.updated</code>, <code>package.offer_saved</code>, <code>package.offer_ended</code>, <code>package.offer_started</code> and <code>package.offer_expired</code> (by the clock, no actor), <code>package.archived</code>, <code>package.renewed</code>, <code>package.upgrade</code> / <code>package.downgrade</code> (action is <code>'package.'.$source</code>), <code>package.manual_assigned</code>, <code>package.promotional_assigned</code>, <code>package.cancelled</code>, <code>package.downgrade_limit_overridden</code>. Cancel, assign and override are flagged sensitive.</li>
     </ul>
 
     <h2>Configuration</h2>

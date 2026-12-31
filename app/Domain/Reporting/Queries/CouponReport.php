@@ -22,7 +22,8 @@ use Illuminate\Support\Facades\DB;
  * after a refund counts in the period it was given back. Money is kept apart
  * so nothing is counted twice:
  *
- *   - **gross** — what the goods or fees came to before the coupon;
+ *   - **gross** — what the goods or fees came to before the coupon, a package's
+ *     offer and the credit for the one held already taken off (D156);
  *   - **discount** — what coupons took off (and, for wholesale, off delivery);
  *   - **net** — gross less every discount on those payments;
  *   - **collected** — what the payments brought in, tax and deposits included;
@@ -181,8 +182,10 @@ class CouponReport
     {
         $fees = [AllocationType::RegistrationFee->value, AllocationType::PackageFee->value, AllocationType::RenewalFee->value];
 
-        $gross = $this->money(DB::table('payment_allocations')->whereIn('payment_id', $payments)->whereIn('type', $fees)->sum('amount'));
+        $charged = $this->money(DB::table('payment_allocations')->whereIn('payment_id', $payments)->whereIn('type', $fees)->sum('amount'));
         $discounts = $this->money(DB::table('payment_allocations')->whereIn('payment_id', $payments)->where('type', AllocationType::Discount->value)->sum('amount'));
+        $net = $charged->minus($discounts);
+        $coupons = $this->money($used()->whereNotNull('r.payment_id')->sum('r.amount'));
 
         $byPackage = DB::table('payments as p')
             ->join('user_packages as up', fn ($join) => $join->on('up.id', '=', 'p.payable_id')->where('p.payable_type', (new UserPackage)->getMorphClass()))
@@ -215,8 +218,8 @@ class CouponReport
         return [
             'package' => [
                 'purchases' => count($payments),
-                'gross' => $gross,
-                'net' => $gross->minus($discounts),
+                'gross' => $net->plus($coupons),
+                'net' => $net,
             ],
             'packages' => array_values($byPackage->map(fn ($row) => ['name' => (string) $row->name, 'uses' => (int) $row->uses, 'discount' => $this->money($row->amount)])->all()),
             'kinds' => array_values($byKind),

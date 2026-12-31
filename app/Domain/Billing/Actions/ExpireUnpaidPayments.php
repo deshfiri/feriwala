@@ -95,11 +95,23 @@ class ExpireUnpaidPayments
      */
     public function expire(Payment $payment): bool
     {
-        $closed = (bool) $this->database->transaction(function () use ($payment) {
+        return $this->close($payment, fn (Payment $locked) => $locked->expires_at !== null
+            && $locked->expires_at->lessThanOrEqualTo(CarbonImmutable::now()));
+    }
+
+    /**
+     * Close one checkout that is still unpaid, when `$due` says to of the row as
+     * it stands under the lock. What it was holding is given back.
+     *
+     * @param  callable(Payment): bool  $due
+     */
+    public function close(Payment $payment, callable $due): bool
+    {
+        $closed = (bool) $this->database->transaction(function () use ($payment, $due) {
             /** @var Payment|null $locked */
             $locked = Payment::query()->lockForUpdate()->find($payment->id);
 
-            if ($locked === null || $locked->expires_at === null) {
+            if ($locked === null) {
                 return false;
             }
 
@@ -107,7 +119,7 @@ class ExpireUnpaidPayments
             // between the query that selected it and this write.
             if (! in_array($locked->status, self::EXPIRABLE, true)
                 || ! $locked->canTransitionTo(PaymentStatus::Cancelled)
-                || $locked->expires_at->greaterThan(CarbonImmutable::now())) {
+                || ! $due($locked)) {
                 return false;
             }
 

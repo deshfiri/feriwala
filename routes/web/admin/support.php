@@ -33,6 +33,7 @@ Route::put('support/signature', [SupportSignatureController::class, 'update'])->
 Route::post('support/bulk', [AdminSupportTicketController::class, 'bulk'])->name('support.bulk');
 Route::get('support/{ticket}', [AdminSupportTicketController::class, 'show'])->name('support.show');
 Route::post('support/{ticket}/replies', [AdminSupportTicketController::class, 'reply'])->middleware('direct-uploads:25,5,attachments')->name('support.replies.store');
+Route::put('support/{ticket}/messages/{message}', [AdminSupportTicketController::class, 'editMessage'])->name('support.messages.update');
 Route::put('support/{ticket}/status', [AdminSupportTicketController::class, 'status'])->name('support.status.update');
 Route::put('support/{ticket}/assignment', [AdminSupportTicketController::class, 'assign'])->name('support.assignment.update');
 Route::put('support/{ticket}/priority', [AdminSupportTicketController::class, 'priority'])->name('support.priority.update');
