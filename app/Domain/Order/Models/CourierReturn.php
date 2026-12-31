@@ -56,6 +56,16 @@ class CourierReturn extends Model
 
     protected $guarded = [];
 
+    protected static function booted(): void
+    {
+        // A failed parcel received back can be what ends its order (D158).
+        static::updated(function (CourierReturn $return): void {
+            if ($return->wasChanged('status') && $return->status === CourierReturnStatus::Received) {
+                Order::query()->find($return->order_id)?->refreshStage();
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [

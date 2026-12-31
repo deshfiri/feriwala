@@ -725,6 +725,7 @@ class OrderController extends Controller
             'open_case_url' => $record->source === OrderSource::Website
                 // Reached the customer; whether another case may still be asked for, the form says.
                 && in_array($record->stage, [OrderStage::Delivered, OrderStage::PartiallyDelivered, OrderStage::ExchangeRequested, OrderStage::Exchanged, OrderStage::Returned], true)
+                && ! $record->cameBackUndelivered()
                 && ($actor->can(PermissionCatalogue::name(PermissionModule::ReturnCase, PermissionAction::Create))
                     || $actor->can(PermissionCatalogue::name(PermissionModule::Exchange, PermissionAction::Create)))
                 ? route('admin.orders.cases.create', $record->public_id)
