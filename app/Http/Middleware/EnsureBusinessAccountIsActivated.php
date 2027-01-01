@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Domain\Account\MobileVerificationRequirement;
 use App\Models\User;
 use App\Support\Errors\ErrorKind;
 use App\Support\Errors\RestrictedAccess;
@@ -108,6 +109,7 @@ class EnsureBusinessAccountIsActivated
     public function __construct(
         protected HomeRoute $home,
         protected RestrictedPanel $restricted,
+        protected MobileVerificationRequirement $mobile,
     ) {}
 
     public function handle(Request $request, Closure $next): Response
@@ -119,7 +121,11 @@ class EnsureBusinessAccountIsActivated
         }
 
         if ($user->hasActivatedBusinessAccount()) {
-            return $next($request);
+            // A sign-in mobile Banij changed is verified first (D163); a changed
+            // email is held by `verified`, before this is reached.
+            return ! $this->isAllowed($request) && $this->mobile->holdsBack($user)
+                ? redirect()->route('verification.show')
+                : $next($request);
         }
 
         if ($this->restricted->for($user) !== null) {

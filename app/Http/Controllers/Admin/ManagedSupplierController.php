@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Domain\Account\Actions\ManagePasswordSetup;
 use App\Domain\Account\Actions\VerifyContactManually;
+use App\Domain\Account\ContactVerification\ChangedContact;
 use App\Domain\Account\ContactVerification\ManualCheckMethod;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
@@ -133,6 +134,14 @@ class ManagedSupplierController extends Controller
     {
         Gate::authorize('update', $supplier);
 
+        $emailWas = $supplier->email;
+
+        // Whoever holds the sign-in email can set a new password, so changing it
+        // asks for the same right as setting one (D163).
+        if ($request->filled('email') && ChangedContact::differs($emailWas, $request->string('email')->toString())) {
+            Gate::authorize('manageCredentials', $supplier);
+        }
+
         // A missing KYC number (or the date of birth given with the identity
         // document) typed in here goes into their KYC while the round that
         // asks it is open (D133); otherwise it is kept as typed in by staff
@@ -188,7 +197,10 @@ class ManagedSupplierController extends Controller
             $enteredDetails->handle($this->actor($request), $supplier, $typed['manual'], $typed['document'], (string) $input['reason']);
         });
 
-        return back()->with('success', __('account.profile_edit.saved'));
+        $supplier->refresh();
+        $linkSent = ChangedContact::differs($emailWas, $supplier->email) && ! $supplier->hasVerifiedEmail();
+
+        return back()->with('success', __($linkSent ? 'account.profile_edit.saved_link_sent' : 'account.profile_edit.saved'));
     }
 
     /**

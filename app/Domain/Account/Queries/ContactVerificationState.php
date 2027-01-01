@@ -50,6 +50,8 @@ class ContactVerificationState
             $method = $known && $event->method !== null ? ContactMethod::from($event->method) : ($byStaffNow ? ContactMethod::Manual : null);
 
             return [
+                // The address or number itself, so staff see what they verify (D163).
+                'contact' => $identity->getAttribute($name),
                 'verified' => $verifiedAt !== null,
                 'verified_at' => $verifiedAt?->toIso8601String(),
                 'by_staff' => $byStaffNow,

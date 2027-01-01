@@ -40,11 +40,6 @@ export type ApplicationEditForm = {
         mobile: string | null;
         /** The country that issued the identity document; null before any were sent. */
         issuing_country: string | null;
-        email_verified: boolean;
-        mobile_verified: boolean;
-        /** Whether this viewer may verify a sign-in contact by hand, with no code. */
-        can_verify_email: boolean;
-        can_verify_mobile: boolean;
     };
     business: {
         name: string;
@@ -95,8 +90,6 @@ export default function ApplicationEditDialog({
     const [hasAddress, setHasAddress] = useState(
         form.business.address !== null,
     );
-    const [verifyMobile, setVerifyMobile] = useState(false);
-    const [verifyEmail, setVerifyEmail] = useState(false);
     const action = ApplicationEditController[part].form(accountId);
     const signInMobile =
         readPhone(form.personal.mobile)?.shown ?? form.personal.mobile ?? '';
@@ -183,74 +176,45 @@ export default function ApplicationEditDialog({
                                         )}
                                     </div>
                                     <div className="grid gap-4 sm:grid-cols-2">
-                                        <div className="space-y-3">
-                                            <Field
+                                        <Field
+                                            id="edit-sign-in-mobile"
+                                            label={t(
+                                                'activation.details.login_mobile',
+                                            )}
+                                            error={errors.mobile}
+                                        >
+                                            <PhoneFormInput
                                                 id="edit-sign-in-mobile"
-                                                label={t(
-                                                    'activation.details.login_mobile',
-                                                )}
-                                                error={errors.mobile}
-                                            >
-                                                <PhoneFormInput
-                                                    id="edit-sign-in-mobile"
-                                                    name="mobile"
-                                                    codes={form.dialling_codes}
-                                                    defaultValue={
-                                                        form.personal.mobile
-                                                    }
-                                                    defaultCountry={country}
-                                                    hideMessage={
-                                                        errors.mobile !==
-                                                        undefined
-                                                    }
-                                                    required
-                                                />
-                                            </Field>
-                                            {!form.personal.mobile_verified &&
-                                                form.personal
-                                                    .can_verify_mobile && (
-                                                    <VerifyToggle
-                                                        id="edit-verify-mobile"
-                                                        name="verify_mobile"
-                                                        checked={verifyMobile}
-                                                        onChange={
-                                                            setVerifyMobile
-                                                        }
-                                                    />
-                                                )}
-                                        </div>
-                                        <div className="space-y-3">
-                                            <Field
+                                                name="mobile"
+                                                codes={form.dialling_codes}
+                                                defaultValue={
+                                                    form.personal.mobile
+                                                }
+                                                defaultCountry={country}
+                                                hideMessage={
+                                                    errors.mobile !== undefined
+                                                }
+                                                required
+                                            />
+                                        </Field>
+                                        <Field
+                                            id="edit-sign-in-email"
+                                            label={t(
+                                                'activation.details.login_email',
+                                            )}
+                                            error={errors.email}
+                                        >
+                                            <Input
                                                 id="edit-sign-in-email"
-                                                label={t(
-                                                    'activation.details.login_email',
-                                                )}
-                                                error={errors.email}
-                                            >
-                                                <Input
-                                                    id="edit-sign-in-email"
-                                                    name="email"
-                                                    type="email"
-                                                    required
-                                                    defaultValue={
-                                                        form.personal.email
-                                                    }
-                                                    placeholder="email@example.com"
-                                                />
-                                            </Field>
-                                            {!form.personal.email_verified &&
-                                                form.personal
-                                                    .can_verify_email && (
-                                                    <VerifyToggle
-                                                        id="edit-verify-email"
-                                                        name="verify_email"
-                                                        checked={verifyEmail}
-                                                        onChange={
-                                                            setVerifyEmail
-                                                        }
-                                                    />
-                                                )}
-                                        </div>
+                                                name="email"
+                                                type="email"
+                                                required
+                                                defaultValue={
+                                                    form.personal.email
+                                                }
+                                                placeholder="email@example.com"
+                                            />
+                                        </Field>
                                     </div>
                                 </>
                             )}
@@ -552,32 +516,5 @@ function Toggle({
                 {label}
             </Label>
         </div>
-    );
-}
-
-/** Banij vouching for an unverified sign-in contact, with no code (D120). */
-function VerifyToggle({
-    id,
-    name,
-    checked,
-    onChange,
-}: {
-    id: string;
-    name: string;
-    checked: boolean;
-    onChange: (checked: boolean) => void;
-}) {
-    const { t } = useTranslation();
-
-    return (
-        <>
-            <Toggle
-                id={id}
-                checked={checked}
-                onChange={onChange}
-                label={t('activation.edit.verify_without_code')}
-            />
-            <input type="hidden" name={name} value={checked ? '1' : '0'} />
-        </>
     );
 }

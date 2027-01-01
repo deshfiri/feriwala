@@ -21,6 +21,7 @@ export type SubmittedApplication = {
     personal: {
         legal_name: string | null;
         email: string | null;
+        email_verified?: boolean;
         mobile: string | null;
         mobile_verified: boolean;
         country: string | null;
@@ -261,7 +262,12 @@ export default function ApplicationDetails({
                         </span>
                     </DetailItem>
                     <DetailItem label={t('activation.details.login_email')}>
-                        {application.personal.email ?? dash}
+                        <span className="flex flex-wrap items-center gap-2">
+                            <span className="break-all">
+                                {application.personal.email ?? dash}
+                            </span>
+                            {verified(application.personal.email_verified)}
+                        </span>
                     </DetailItem>
                     {personalExtra}
                 </DetailList>

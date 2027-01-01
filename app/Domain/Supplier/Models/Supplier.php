@@ -337,7 +337,7 @@ class Supplier extends Authenticatable implements MustVerifyEmail, PasskeyUser
      */
     public function sendEmailVerificationNotification(): void
     {
-        $this->notify(new SupplierVerifyEmail);
+        $this->notify((new SupplierVerifyEmail)->locale($this->locale ?? 'en'));
     }
 
     /**

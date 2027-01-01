@@ -53,10 +53,6 @@ export type ProfileEdit = {
         domain_name: string;
         domain_extension: string;
     };
-    email_verified: boolean;
-    mobile_verified: boolean;
-    can_verify_email: boolean;
-    can_verify_mobile: boolean;
     countries: CountryOption[];
     issuing_countries: Option[];
     genders: Option[];
@@ -112,8 +108,6 @@ export default function PartnerEditDialog({
     );
     const [ownMobile, setOwnMobile] = useState(v.business_mobile !== null);
     const [ownEmail, setOwnEmail] = useState(v.business_email !== null);
-    const [verifyMobile, setVerifyMobile] = useState(false);
-    const [verifyEmail, setVerifyEmail] = useState(false);
     const [areaPicked, setAreaPicked] = useState(false);
     const [homePicked, setHomePicked] = useState(false);
     const f = (key: string) => t(`account.profile_edit.fields.${key}`);
@@ -161,8 +155,6 @@ export default function PartnerEditDialog({
         setIssuingCountry(v.issuing_country ?? '');
         setOwnMobile(v.business_mobile !== null);
         setOwnEmail(v.business_email !== null);
-        setVerifyMobile(false);
-        setVerifyEmail(false);
         setAreaPicked(false);
         setHomePicked(false);
     };
@@ -183,9 +175,7 @@ export default function PartnerEditDialog({
                         read: (values) =>
                             `${values.mobile_country ?? ''} ${phoneDigits(values.mobile ?? '')}`,
                     },
-                    { key: 'verify_mobile', section: 'contact' },
                     { key: 'email', section: 'contact' },
-                    { key: 'verify_email', section: 'contact' },
                     { key: 'business_name', section: 'business' },
                     {
                         key: 'business_mobile',
@@ -346,66 +336,37 @@ export default function PartnerEditDialog({
             case 'contact':
                 return (
                     <div className="grid gap-4 sm:grid-cols-2">
-                        <div className="space-y-3">
-                            <FormField
-                                label={f('mobile')}
-                                error={errors.mobile ?? errors.mobile_country}
-                                required
-                            >
-                                {(field) => (
-                                    <PhoneFormInput
-                                        {...field}
-                                        name="mobile"
-                                        codes={edit.dialling_codes}
-                                        defaultValue={v.mobile}
-                                        defaultCountry={v.country}
-                                        hideMessage={
-                                            errors.mobile !== undefined
-                                        }
-                                    />
-                                )}
-                            </FormField>
-                            {!edit.mobile_verified &&
-                                edit.can_verify_mobile && (
-                                    <Toggle
-                                        id="profile-verify-mobile"
-                                        name="verify_mobile"
-                                        checked={verifyMobile}
-                                        onChange={setVerifyMobile}
-                                        label={t(
-                                            'activation.edit.verify_without_code',
-                                        )}
-                                    />
-                                )}
-                        </div>
-                        <div className="space-y-3">
-                            <FormField
-                                label={f('email')}
-                                error={errors.email}
-                                required
-                            >
-                                {(field) => (
-                                    <Input
-                                        {...field}
-                                        type="email"
-                                        name="email"
-                                        defaultValue={v.email}
-                                        placeholder="email@example.com"
-                                    />
-                                )}
-                            </FormField>
-                            {!edit.email_verified && edit.can_verify_email && (
-                                <Toggle
-                                    id="profile-verify-email"
-                                    name="verify_email"
-                                    checked={verifyEmail}
-                                    onChange={setVerifyEmail}
-                                    label={t(
-                                        'activation.edit.verify_without_code',
-                                    )}
+                        <FormField
+                            label={f('mobile')}
+                            error={errors.mobile ?? errors.mobile_country}
+                            required
+                        >
+                            {(field) => (
+                                <PhoneFormInput
+                                    {...field}
+                                    name="mobile"
+                                    codes={edit.dialling_codes}
+                                    defaultValue={v.mobile}
+                                    defaultCountry={v.country}
+                                    hideMessage={errors.mobile !== undefined}
                                 />
                             )}
-                        </div>
+                        </FormField>
+                        <FormField
+                            label={f('email')}
+                            error={errors.email}
+                            required
+                        >
+                            {(field) => (
+                                <Input
+                                    {...field}
+                                    type="email"
+                                    name="email"
+                                    defaultValue={v.email}
+                                    placeholder="email@example.com"
+                                />
+                            )}
+                        </FormField>
                     </div>
                 );
             case 'business':
@@ -611,13 +572,11 @@ export default function PartnerEditDialog({
 
 function Toggle({
     id,
-    name,
     checked,
     onChange,
     label,
 }: {
     id: string;
-    name?: string;
     checked: boolean;
     onChange: (checked: boolean) => void;
     label: string;
@@ -632,9 +591,6 @@ function Toggle({
             <Label htmlFor={id} className="text-sm leading-snug font-normal">
                 {label}
             </Label>
-            {name && (
-                <input type="hidden" name={name} value={checked ? '1' : '0'} />
-            )}
         </div>
     );
 }

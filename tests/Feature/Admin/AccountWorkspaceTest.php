@@ -59,18 +59,24 @@ it('never puts a password hash, a setup token or a secret into the workspace pay
         ->not->toContain('two_factor_secret');
 });
 
-it('shows a Supplier\'s standing and actions to Supplier managers only', function () {
+it('shows a Supplier\'s standing to staff, and the actions to Supplier managers and Admins only', function () {
     $supplier = Supplier::factory()->verificationPending()->create();
 
-    $this->actingAs(testPlatformStaff(PlatformRole::SupplierManager))->get(route('admin.suppliers.show', $supplier))
-        ->assertInertia(fn (Assert $page) => $page->component('admin/suppliers/show')
-            ->where('contact.email.verified', false)
-            ->where('supplier.can_verify_contact', true)
-            ->where('supplier.can_manage_setup', true));
+    foreach ([PlatformRole::SupplierManager, PlatformRole::Admin] as $role) {
+        $this->actingAs(testPlatformStaff($role))->get(route('admin.suppliers.show', $supplier))
+            ->assertInertia(fn (Assert $page) => $page->component('admin/suppliers/show')
+                ->where('contact.email.verified', false)
+                ->where('supplier.can_verify_email', true)
+                ->where('supplier.can_verify_mobile', true)
+                ->where('supplier.can_manage_setup', true));
+    }
 
-    $this->actingAs(testPlatformStaff(PlatformRole::Admin))->get(route('admin.suppliers.show', $supplier))
+    $viewer = testPlatformStaff(PlatformRole::SeoManager)->givePermissionTo('supplier.view');
+
+    $this->actingAs($viewer)->get(route('admin.suppliers.show', $supplier))
         ->assertInertia(fn (Assert $page) => $page
             ->where('supplier.can_verify_contact', false)
+            ->where('supplier.can_verify_email', false)
             ->where('supplier.can_manage_setup', false));
 });
 

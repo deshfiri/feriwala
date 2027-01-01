@@ -14,6 +14,7 @@ use App\Http\Middleware\EnsureIdentityHasPlatformAccess;
 use App\Http\Middleware\EnsureOnboardingStepIsOpen;
 use App\Http\Middleware\EnsurePanelIsOpen;
 use App\Http\Middleware\EnsurePlatformStaff;
+use App\Http\Middleware\EnsureSupplierContactsAreVerified;
 use App\Http\Middleware\EnsureSupplierIsOperational;
 use App\Http\Middleware\EnsureSupplierPasswordIsFresh;
 use App\Http\Middleware\HandleAppearance;
@@ -204,6 +205,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'supplier.operational' => EnsureSupplierIsOperational::class,
             'panel.open' => EnsurePanelIsOpen::class,
             'supplier.password-fresh' => EnsureSupplierPasswordIsFresh::class,
+            'supplier.contacts-verified' => EnsureSupplierContactsAreVerified::class,
 
             /*
              * The storefront API's own gates (contract §3, §4.6, §9). Named so
