@@ -35,6 +35,8 @@ return [
         'default_item_help' => 'In kg, per piece. 0 counts nothing.',
         'per_kg' => ':zone, per extra kg',
         'per_kg_help' => 'In Taka. 0 is no extra charge.',
+        'wholesale_included' => 'Wholesale: weight covered',
+        'wholesale_per_kg' => 'Wholesale: :zone, per extra kg',
         'kg' => ':kg kg',
         'none' => 'No extra charge',
     ],

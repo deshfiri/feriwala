@@ -22,7 +22,8 @@ use InvalidArgumentException;
 
 /**
  * Saving delivery charges: the three zones' (D37, D46), on the existing fee
- * rules, and the extra charge per kilogram.
+ * rules, and the extra charge per kilogram. Wholesale's own figures sit beside
+ * the normal ones; one left empty is the same as the normal one (D166).
  *
  * They are shown on Admin → Delivery settings; the page they used to have of
  * their own sends people there. Prices stay under the billing permission, the
@@ -54,14 +55,16 @@ class DeliveryChargeController extends Controller
             'rate' => ['required', Rule::in(array_keys(ManageDeliveryCharges::rates()))],
             // Flat Taka as typed (D26); zero is "Free delivery".
             'amount' => ['required', new DecimalAmountRule],
+            'wholesale_amount' => ['nullable', new DecimalAmountRule],
             'note' => ['nullable', 'string', 'max:500'],
         ]);
 
         try {
-            $this->manage->set(
+            $this->manage->setZone(
                 $actor,
-                ManageDeliveryCharges::rates()[$validated['rate']],
+                DeliveryArea::from($validated['rate']),
                 DecimalAmount::parse($validated['amount']),
+                DecimalAmount::parseOrNull($validated['wholesale_amount'] ?? null),
                 $validated['note'] ?? null,
             );
         } catch (InvalidArgumentException $exception) {
@@ -80,22 +83,27 @@ class DeliveryChargeController extends Controller
     {
         $actor = $this->manager($request);
 
+        // Kilograms as people say them; kept as whole grams.
+        $kilograms = ['numeric', 'between:0,1000', 'regex:/^\d{1,4}(\.\d{1,3})?$/'];
         $rules = [
-            // Kilograms as people say them; kept as whole grams.
-            'included_kg' => ['required', 'numeric', 'between:0,1000', 'regex:/^\d{1,4}(\.\d{1,3})?$/'],
-            'default_item_kg' => ['required', 'numeric', 'between:0,1000', 'regex:/^\d{1,4}(\.\d{1,3})?$/'],
+            'included_kg' => ['required', ...$kilograms],
+            'default_item_kg' => ['required', ...$kilograms],
+            'wholesale_included_kg' => ['nullable', ...$kilograms],
         ];
 
         foreach (DeliveryArea::cases() as $zone) {
             $rules['per_kg_'.$zone->value] = ['required', new DecimalAmountRule];
+            $rules['wholesale_per_kg_'.$zone->value] = ['nullable', new DecimalAmountRule];
         }
 
         $validated = $request->validate($rules);
         $currency = Currency::base();
         $perKg = [];
+        $wholesalePerKg = [];
 
         foreach (DeliveryArea::cases() as $zone) {
             $perKg[$zone->value] = DecimalAmount::parse((string) $validated['per_kg_'.$zone->value], $currency);
+            $wholesalePerKg[$zone->value] = DecimalAmount::parseOrNull($validated['wholesale_per_kg_'.$zone->value] ?? null, $currency);
         }
 
         try {
@@ -104,6 +112,8 @@ class DeliveryChargeController extends Controller
                 includedGrams: $this->grams($validated['included_kg']),
                 defaultItemGrams: $this->grams($validated['default_item_kg']),
                 perKg: $perKg,
+                wholesaleIncludedGrams: isset($validated['wholesale_included_kg']) ? $this->grams($validated['wholesale_included_kg']) : null,
+                wholesalePerKg: $wholesalePerKg,
             );
         } catch (InvalidArgumentException $exception) {
             throw ValidationException::withMessages(['included_kg' => $exception->getMessage()]);

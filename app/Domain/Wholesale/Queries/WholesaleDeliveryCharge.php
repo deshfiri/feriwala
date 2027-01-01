@@ -17,7 +17,8 @@ use Carbon\CarbonImmutable;
 /**
  * What delivering a wholesale purchase costs (D160): the zone the delivery
  * address is in and what the whole order weighs, at the same rates as a
- * customer order ({@see OrderDeliveryCharges}), and refused in the same cases.
+ * customer order ({@see OrderDeliveryCharges}) except where wholesale has its own
+ * (D166), and refused in the same cases.
  */
 class WholesaleDeliveryCharge
 {
@@ -41,7 +42,7 @@ class WholesaleDeliveryCharge
             $grams += $this->weights->gramsOf(($item->variant ?? $item->product)->logistics(), $item->quantity);
         }
 
-        return $this->charges->forLocation($this->placeOf($address), $currency, $at, $grams);
+        return $this->charges->forLocation($this->placeOf($address), $currency, $at, $grams, wholesale: true);
     }
 
     /**

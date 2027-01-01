@@ -33,6 +33,8 @@ export type DeliveryRate = {
         is_free: boolean;
         since: string;
     } | null;
+    /** Wholesale's own charge; null while it pays the same. */
+    wholesale: { amount: Money; is_free: boolean } | null;
     preview: Preview | null;
 };
 
@@ -45,6 +47,11 @@ export type ChargesProps = {
             included_kg: string;
             default_item_kg: string;
             per_kg: { zone: ZoneCode; amount: Money; is_set: boolean }[];
+            /** Wholesale's own figures, each null while it is the normal one. */
+            wholesale: {
+                included_kg: string | null;
+                per_kg: { zone: ZoneCode; amount: Money | null }[];
+            };
         };
     };
     /** How many areas are in each zone. */
@@ -54,7 +61,8 @@ export type ChargesProps = {
 
 /**
  * What delivery costs, for customer orders and wholesale purchases alike (D160):
- * one charge per zone, and the extra per kilogram on a heavy order. Every figure
+ * one charge per zone, and the extra per kilogram on a heavy order. Wholesale can
+ * have its own of each; a box left empty is the normal one (D166). Every figure
  * — the example total included — is the server's; nothing here adds money up.
  */
 export default function DeliveryCharges({
@@ -78,7 +86,7 @@ export default function DeliveryCharges({
     };
 
     const card = (rate: DeliveryRate) => {
-        const { rule, preview } = rate;
+        const { rule, wholesale, preview } = rate;
         const tax = preview?.delivery_tax;
 
         return (
@@ -105,6 +113,15 @@ export default function DeliveryCharges({
                         value: rule?.is_free
                             ? t('delivery_charges.free')
                             : rule?.amount.formatted,
+                    },
+                    {
+                        label: t('delivery_charges.wholesale'),
+                        value:
+                            wholesale === null
+                                ? t('delivery_charges.same_as_normal')
+                                : wholesale.is_free
+                                  ? t('delivery_charges.free')
+                                  : wholesale.amount.formatted,
                     },
                     areas !== null && {
                         label: t('delivery_zones.areas.title'),
@@ -159,6 +176,26 @@ export default function DeliveryCharges({
                             </FormField>
 
                             <FormField
+                                label={t(
+                                    'delivery_charges.form.wholesale_amount',
+                                )}
+                                error={errors.wholesale_amount}
+                            >
+                                {(field) => (
+                                    <MoneyField
+                                        {...field}
+                                        name="wholesale_amount"
+                                        defaultValue={
+                                            wholesale?.amount.amount ?? ''
+                                        }
+                                        placeholder={t(
+                                            'delivery_charges.same_as_normal',
+                                        )}
+                                    />
+                                )}
+                            </FormField>
+
+                            <FormField
                                 label={t('delivery_charges.form.note')}
                                 error={errors.note}
                             >
@@ -196,6 +233,23 @@ export default function DeliveryCharges({
     };
 
     const { weight } = charges;
+    const wholesaleWeight = [
+        weight.wholesale.included_kg !== null && {
+            label: t('delivery_zones.weight.wholesale_included'),
+            value: t('delivery_zones.weight.kg', {
+                kg: weight.wholesale.included_kg,
+            }),
+        },
+        ...weight.wholesale.per_kg.map(
+            (zone) =>
+                zone.amount !== null && {
+                    label: t('delivery_zones.weight.wholesale_per_kg', {
+                        zone: t(`status.delivery_area.${zone.zone}`),
+                    }),
+                    value: zone.amount.formatted,
+                },
+        ),
+    ].filter((item) => item !== false);
 
     return (
         <div className="space-y-4 sm:space-y-6">
@@ -248,6 +302,14 @@ export default function DeliveryCharges({
                             ? zone.amount.formatted
                             : t('delivery_zones.weight.none'),
                     })),
+                    ...(wholesaleWeight.length > 0
+                        ? wholesaleWeight
+                        : [
+                              {
+                                  label: t('delivery_charges.wholesale'),
+                                  value: t('delivery_charges.same_as_normal'),
+                              },
+                          ]),
                 ]}
             >
                 <EditForm
@@ -334,6 +396,68 @@ export default function DeliveryCharges({
                                                 defaultValue={
                                                     zone.amount.amount
                                                 }
+                                            />
+                                        )}
+                                    </FormField>
+                                ))}
+                            </div>
+
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <FormField
+                                    label={t(
+                                        'delivery_zones.weight.wholesale_included',
+                                    )}
+                                    error={errors.wholesale_included_kg}
+                                >
+                                    {(field) => (
+                                        <Input
+                                            {...field}
+                                            name="wholesale_included_kg"
+                                            inputMode="decimal"
+                                            className="tabular-nums"
+                                            defaultValue={
+                                                weight.wholesale.included_kg ??
+                                                ''
+                                            }
+                                            placeholder={t(
+                                                'delivery_charges.same_as_normal',
+                                            )}
+                                        />
+                                    )}
+                                </FormField>
+                            </div>
+
+                            <div className="grid gap-4 sm:grid-cols-3">
+                                {weight.wholesale.per_kg.map((zone) => (
+                                    <FormField
+                                        key={zone.zone}
+                                        label={t(
+                                            'delivery_zones.weight.wholesale_per_kg',
+                                            {
+                                                zone: t(
+                                                    `status.delivery_area.${zone.zone}`,
+                                                ),
+                                            },
+                                        )}
+                                        error={
+                                            (
+                                                errors as Record<
+                                                    string,
+                                                    string | undefined
+                                                >
+                                            )[`wholesale_per_kg_${zone.zone}`]
+                                        }
+                                    >
+                                        {(field) => (
+                                            <MoneyField
+                                                {...field}
+                                                name={`wholesale_per_kg_${zone.zone}`}
+                                                defaultValue={
+                                                    zone.amount?.amount ?? ''
+                                                }
+                                                placeholder={t(
+                                                    'delivery_charges.same_as_normal',
+                                                )}
                                             />
                                         )}
                                     </FormField>

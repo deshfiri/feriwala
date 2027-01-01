@@ -12,8 +12,9 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 /*
  * Admin → Delivery settings, the charges: one rate per zone (D37, D46), for
- * customer orders and wholesale purchases alike (D160), on the existing fee
- * rules, changed only by closing a rule and opening the next.
+ * customer orders and wholesale purchases alike (D160), and wholesale's own where
+ * it has one (D166), on the existing fee rules, changed only by closing a rule and
+ * opening the next.
  */
 
 beforeEach(function () {
@@ -42,6 +43,10 @@ it('shows a rate per zone and nothing else, a server-worked preview, and whether
             ->where('charges.rates.0.rule.amount.amount', '80.00')
             ->where('charges.rates.0.preview.subtotal.amount', '1000.00')
             ->where('charges.rates.0.preview.total.amount', '1080.00')
+            // Wholesale pays the same until it is given its own.
+            ->where('charges.rates.0.wholesale', null)
+            ->where('charges.weight.wholesale.included_kg', null)
+            ->where('charges.weight.wholesale.per_kg.0', ['zone' => 'inside_dhaka', 'amount' => null])
             ->where('charges.rates.1.key', 'sub_dhaka')
             ->where('charges.rates.1.rule', null)
             ->where('charges.rates.2.key', 'outside_dhaka')
@@ -99,13 +104,68 @@ it('takes zero as free delivery, and deactivates a rate so its area fails closed
         ->and(app(OrderDeliveryCharges::class)->missingRates())->toHaveCount(1);
 });
 
+it('gives wholesale a charge of its own in a zone, and takes it away when its box is emptied (D166)', function () {
+    $save = fn (string $amount, ?string $wholesale) => $this->actingAs($this->admin)
+        ->post(route('admin.delivery-charges.store'), ['rate' => 'sub_dhaka', 'amount' => $amount, 'wholesale_amount' => $wholesale])
+        ->assertSessionHasNoErrors();
+
+    $save('100', '75.50');
+    $normal = deliveryChargeScreenRule(FeeType::CustomerDeliverySubDhaka);
+    $own = deliveryChargeScreenRule(FeeType::WholesaleDeliverySubDhaka);
+
+    $this->actingAs($this->admin)->get(route('admin.delivery-settings.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('charges.rates.1.rule.amount.amount', '100.00')
+            ->where('charges.rates.1.wholesale.amount.amount', '75.50')
+            ->where('charges.rates.1.wholesale.is_free', false)
+            ->where('charges.rates.0.wholesale', null));
+
+    // Only wholesale's changes: the normal charge keeps its rule.
+    $save('100', '0');
+    expect(deliveryChargeScreenRule(FeeType::CustomerDeliverySubDhaka)?->id)->toBe($normal->id)
+        ->and(deliveryChargeScreenRule(FeeType::WholesaleDeliverySubDhaka)?->amount->isZero())->toBeTrue()
+        ->and($own->refresh()->amount->toDecimal())->toBe('75.50');
+
+    $save('100', '');
+    expect(deliveryChargeScreenRule(FeeType::WholesaleDeliverySubDhaka))->toBeNull()
+        ->and(deliveryChargeScreenRule(FeeType::CustomerDeliverySubDhaka)?->id)->toBe($normal->id);
+
+    // A zone that is switched off is off for wholesale too.
+    $save('100', '80');
+    $this->actingAs($this->admin)->delete(route('admin.delivery-charges.destroy', $normal->public_id))->assertSessionHasNoErrors();
+    expect(deliveryChargeScreenRule(FeeType::WholesaleDeliverySubDhaka))->toBeNull();
+});
+
+it('saves wholesale\'s own weight figures, each empty one staying the normal one (D166)', function () {
+    $save = fn (array $own) => $this->actingAs($this->admin)->patch(route('admin.delivery-charges.weight'), [
+        'included_kg' => '1', 'default_item_kg' => '0.5', 'per_kg_inside_dhaka' => '15', 'per_kg_sub_dhaka' => '20', 'per_kg_outside_dhaka' => '20', ...$own,
+    ]);
+    $shows = fn (?string $included, ?string $inside) => $this->actingAs($this->admin)->get(route('admin.delivery-settings.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('charges.weight.included_kg', '1')
+            ->where('charges.weight.wholesale.included_kg', $included)
+            ->where('charges.weight.wholesale.per_kg.0.amount', $inside === null ? null : fn ($amount) => $amount['amount'] === $inside)
+            ->where('charges.weight.wholesale.per_kg.1.amount', null));
+
+    $save(['wholesale_included_kg' => '2.5', 'wholesale_per_kg_inside_dhaka' => '0', 'wholesale_per_kg_sub_dhaka' => ''])->assertSessionHasNoErrors();
+    $shows('2.5', '0.00');
+
+    $save(['wholesale_included_kg' => '-1'])->assertSessionHasErrors('wholesale_included_kg');
+    $save(['wholesale_per_kg_sub_dhaka' => '1.234'])->assertSessionHasErrors('wholesale_per_kg_sub_dhaka');
+    $shows('2.5', '0.00');
+
+    $save(['wholesale_included_kg' => '', 'wholesale_per_kg_inside_dhaka' => ''])->assertSessionHasNoErrors();
+    $shows(null, null);
+});
+
 it('refuses a negative or over-precise amount, and anything that is not one of its rates', function () {
     $route = route('admin.delivery-charges.store');
 
     $this->actingAs($this->admin)->post($route, ['rate' => 'inside_dhaka', 'amount' => '-1'])->assertSessionHasErrors('amount');
     $this->actingAs($this->admin)->post($route, ['rate' => 'inside_dhaka', 'amount' => '10.555'])->assertSessionHasErrors('amount');
     $this->actingAs($this->admin)->post($route, ['rate' => 'registration', 'amount' => '10'])->assertSessionHasErrors('rate');
-    // Wholesale has no charge of its own any more (D160).
+    $this->actingAs($this->admin)->post($route, ['rate' => 'inside_dhaka', 'amount' => '10', 'wholesale_amount' => '-1'])->assertSessionHasErrors('wholesale_amount');
+    // Wholesale's flat charge is gone (D160): its own is set beside a zone's.
     $this->actingAs($this->admin)->post($route, ['rate' => 'wholesale', 'amount' => '10'])->assertSessionHasErrors('rate');
 
     $registration = FeeRule::create([

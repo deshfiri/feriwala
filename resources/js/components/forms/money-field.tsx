@@ -23,6 +23,7 @@ export default function MoneyField({
     'aria-invalid': ariaInvalid,
     'aria-required': ariaRequired,
     symbol = '৳',
+    placeholder = '0.00',
     className,
 }: {
     id: string;
@@ -35,6 +36,8 @@ export default function MoneyField({
     'aria-required'?: boolean;
     /** The currency symbol shown inside the field. Defaults to Taka. */
     symbol?: string;
+    /** What an empty box means, where empty is an answer. */
+    placeholder?: string;
     className?: string;
 }) {
     return (
@@ -52,7 +55,7 @@ export default function MoneyField({
                 inputMode="decimal"
                 autoComplete="off"
                 pattern="^\d+(\.\d{1,2})?$"
-                placeholder="0.00"
+                placeholder={placeholder}
                 {...(value === undefined
                     ? { defaultValue }
                     : {

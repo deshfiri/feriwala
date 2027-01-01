@@ -124,6 +124,7 @@ class DeliverySettingsController extends Controller
     protected function charges(Currency $currency): array
     {
         $grams = fn (int $grams): string => rtrim(rtrim(bcdiv((string) $grams, '1000', 3), '0'), '.');
+        $wholesaleGrams = $this->weights->wholesaleIncludedGrams();
 
         return [
             'rates' => $this->rates->all(),
@@ -137,6 +138,14 @@ class DeliverySettingsController extends Controller
                     'amount' => $this->weights->perKg($zone, $currency)->jsonSerialize(),
                     'is_set' => $this->weights->perKg($zone, $currency)->isPositive(),
                 ], DeliveryArea::cases()),
+                // Wholesale's own figures (D166), each null while it is the normal one.
+                'wholesale' => [
+                    'included_kg' => $wholesaleGrams === null ? null : $grams($wholesaleGrams),
+                    'per_kg' => array_map(fn (DeliveryArea $zone) => [
+                        'zone' => $zone->value,
+                        'amount' => $this->weights->wholesalePerKg($zone, $currency)?->jsonSerialize(),
+                    ], DeliveryArea::cases()),
+                ],
             ],
         ];
     }

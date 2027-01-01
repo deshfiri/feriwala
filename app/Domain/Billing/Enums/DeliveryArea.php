@@ -35,6 +35,16 @@ enum DeliveryArea: string
         };
     }
 
+    /** The fee rule wholesale is priced by in each area, where it has its own (D166). */
+    public function wholesaleFeeType(): FeeType
+    {
+        return match ($this) {
+            self::InsideDhaka => FeeType::WholesaleDeliveryInsideDhaka,
+            self::SubDhaka => FeeType::WholesaleDeliverySubDhaka,
+            self::OutsideDhaka => FeeType::WholesaleDeliveryOutsideDhaka,
+        };
+    }
+
     protected static function statusLabelGroup(): string
     {
         return 'delivery_area';

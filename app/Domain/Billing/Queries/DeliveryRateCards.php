@@ -2,8 +2,7 @@
 
 namespace App\Domain\Billing\Queries;
 
-use App\Domain\Billing\Actions\ManageDeliveryCharges;
-use App\Domain\Billing\Enums\FeeType;
+use App\Domain\Billing\Enums\DeliveryArea;
 use App\Domain\Billing\FeeRuleResolver;
 use App\Domain\Billing\OrderDeliveryCharges;
 use App\Domain\Tax\Enums\TaxScope;
@@ -13,7 +12,8 @@ use Carbon\CarbonImmutable;
 
 /**
  * The delivery charges in force, as the admin screen shows them: each zone's,
- * with an example order the server worked out.
+ * with an example order the server worked out, and wholesale's own where it has
+ * one (D166).
  */
 class DeliveryRateCards
 {
@@ -33,8 +33,8 @@ class DeliveryRateCards
         $at ??= CarbonImmutable::now();
         $rates = [];
 
-        foreach (ManageDeliveryCharges::rates() as $key => $type) {
-            $rates[] = $this->rate($key, $type, $at);
+        foreach (DeliveryArea::cases() as $zone) {
+            $rates[] = $this->rate($zone, $at);
         }
 
         return $rates;
@@ -43,17 +43,23 @@ class DeliveryRateCards
     /**
      * @return array<string, mixed>
      */
-    protected function rate(string $key, FeeType $type, CarbonImmutable $now): array
+    protected function rate(DeliveryArea $zone, CarbonImmutable $now): array
     {
-        $rule = $this->resolver->ruleFor($type, null, $now);
+        $rule = $this->resolver->ruleFor($zone->feeType(), null, $now);
+        $wholesale = $this->resolver->ruleFor($zone->wholesaleFeeType(), null, $now);
 
         return [
-            'key' => $key,
+            'key' => $zone->value,
             'rule' => $rule === null ? null : [
                 'id' => $rule->public_id,
                 'amount' => $rule->amount->jsonSerialize(),
                 'is_free' => $rule->amount->isZero(),
                 'since' => $rule->effective_from->toIso8601String(),
+            ],
+            // Null while wholesale pays the same as everybody.
+            'wholesale' => $wholesale === null ? null : [
+                'amount' => $wholesale->amount->jsonSerialize(),
+                'is_free' => $wholesale->amount->isZero(),
             ],
             'preview' => $rule === null ? null : $this->preview($rule->amount, $now),
         ];

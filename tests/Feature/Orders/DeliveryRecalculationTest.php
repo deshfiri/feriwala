@@ -223,6 +223,27 @@ describe('a wholesale order', function () {
             ->and($wallet->refresh()->total->toDecimal())->toBe('5000.00');
     });
 
+    it('pays wholesale\'s own charge in the new zone, which a customer\'s order does not (D166)', function () {
+        app(ManageDeliveryCharges::class)->setZone($this->staff, DeliveryArea::SubDhaka, Money::fromDecimal('130.00'), Money::fromDecimal('90.00'));
+        $order = deliveryAgainWholesale();
+        $sale = deliveryAgainStorefront();
+        deliveryAgainWallet();
+        $toSavar = ['area_id' => $this->savar->area_key];
+
+        app(AmendWholesaleOrder::class)->handle($this->staff, $order, deliveryAgainRequest($order, null, $toSavar, seen: '2120.00'));
+        app(AmendOrder::class)->handleForAccount($this->account->owner, $sale, deliveryAgainRequest($sale, null, $toSavar));
+
+        // ৳90 and a kilogram at ৳30, beside ৳130 and the same kilogram.
+        expect($order->refresh()->delivery->toDecimal())->toBe('120.00')
+            ->and($sale->refresh()->delivery->toDecimal())->toBe('160.00');
+
+        // Raised since: the order keeps the rate it moved at.
+        app(ManageDeliveryCharges::class)->setZone($this->staff, DeliveryArea::SubDhaka, Money::fromDecimal('130.00'), Money::fromDecimal('500.00'));
+        app(AmendWholesaleOrder::class)->handle($this->staff, $order, deliveryAgainRequest($order, 8));
+
+        expect($order->refresh()->delivery->toDecimal())->toBe('180.00');
+    });
+
     it('counts a quantity and an address changed together once', function () {
         $order = deliveryAgainWholesale();
         deliveryAgainWallet();

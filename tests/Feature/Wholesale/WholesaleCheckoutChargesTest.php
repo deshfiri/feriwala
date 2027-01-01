@@ -4,12 +4,14 @@ use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Enums\AddressType;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Account\Models\UserAddress;
+use App\Domain\Billing\Actions\ManageDeliveryCharges;
 use App\Domain\Billing\Actions\SetDeliveryWeightSettings;
 use App\Domain\Billing\Enums\CouponScope;
 use App\Domain\Billing\Enums\DeliveryArea;
 use App\Domain\Billing\Enums\DiscountType;
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\Models\Coupon;
+use App\Domain\Billing\OrderDeliveryCharges;
 use App\Domain\Catalog\Enums\PackageScope;
 use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Models\Category;
@@ -242,6 +244,48 @@ describe('delivery charge (D160)', function () {
         'Sub-Dhaka, with no extra per kg' => ['Savar', '100.00', 'sub_dhaka', '100.00', '0.00'],
         'Outside Dhaka' => ['Dohar', '220.00', 'outside_dhaka', '120.00', '100.00'],
     ]);
+
+    it('charges wholesale its own rates where it has them, and the normal ones everywhere else (D166)', function () {
+        $areas = wholesaleChargesZones();
+        $staff = User::factory()->create();
+        // Ten kettles at 450 g: 4.5 kg.
+        $this->kettle->forceFill(['shipping_weight_grams' => 450])->save();
+        $weigh = fn (?int $included, array $perKg) => app(SetDeliveryWeightSettings::class)->handle($staff, 1000, 0, [
+            'inside_dhaka' => Money::fromDecimal('10.00'),
+            'sub_dhaka' => Money::fromDecimal('15.00'),
+            'outside_dhaka' => Money::fromDecimal('20.00'),
+        ], $included, $perKg);
+        $set = fn (DeliveryArea $zone, string $normal, ?string $wholesale) => app(ManageDeliveryCharges::class)
+            ->setZone($staff, $zone, Money::fromDecimal($normal), $wholesale === null ? null : Money::fromDecimal($wholesale));
+        $to = function (string $area): string {
+            wholesaleChargesShipTo(['area' => $area]);
+
+            return wholesaleChargesQuote()->delivery->toDecimal();
+        };
+        $weigh(null, []);
+
+        // Nothing of its own: 4 kg past the first.
+        expect($to('Mirpur'))->toBe('100.00');
+
+        $set(DeliveryArea::InsideDhaka, '60.00', '45.00');
+        expect($to('Mirpur'))->toBe('85.00')
+            ->and($to('Savar'))->toBe('160.00');
+
+        // Its own free weight everywhere, its own rate per kg in one zone; zero is no extra.
+        $weigh(3000, ['inside_dhaka' => Money::fromDecimal('5.00'), 'sub_dhaka' => Money::fromDecimal('0.00')]);
+        expect($to('Mirpur'))->toBe('55.00')
+            ->and($to('Savar'))->toBe('100.00')
+            ->and($to('Dohar'))->toBe('160.00')
+            // A customer's order in the same place pays as before.
+            ->and(app(OrderDeliveryCharges::class)->forLocation($areas['Mirpur'], Currency::BDT, weightGrams: 4500)->amount->toDecimal())->toBe('100.00');
+
+        // Zero is free delivery, and taking it away goes back to the normal charge.
+        $weigh(null, []);
+        $set(DeliveryArea::SubDhaka, '100.00', '0.00');
+        $set(DeliveryArea::InsideDhaka, '60.00', null);
+        expect($to('Savar'))->toBe('60.00')
+            ->and($to('Mirpur'))->toBe('100.00');
+    });
 
     it('shows the zone, and takes an address by its area whatever its words say', function () {
         $areas = wholesaleChargesZones();

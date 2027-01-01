@@ -16,8 +16,8 @@ use InvalidArgumentException;
 /**
  * What Admin → Delivery settings does, on the existing `fee_rules`: the rate of
  * each zone (Inside Dhaka, Sub-Dhaka and Outside Dhaka; D37, D46), for customer
- * orders and wholesale purchases alike (D160). Global only -- the same for every
- * Partner and plan.
+ * orders and wholesale purchases alike (D160), and wholesale's own where staff
+ * set one (D166). Global only -- the same for every Partner and plan.
  *
  * **A rate is never edited in place.** Setting a new amount closes the rule in
  * force and opens the next at the same instant ({@see ManageFeeRules}), so
@@ -44,6 +44,23 @@ class ManageDeliveryCharges
             DeliveryArea::SubDhaka->value => DeliveryArea::SubDhaka->feeType(),
             DeliveryArea::OutsideDhaka->value => DeliveryArea::OutsideDhaka->feeType(),
         ];
+    }
+
+    /**
+     * Set what a zone costs from now, and what wholesale pays there instead;
+     * null is the same charge as everybody (D166).
+     *
+     * @throws InvalidArgumentException
+     */
+    public function setZone(User $actor, DeliveryArea $zone, Money $amount, ?Money $wholesale, ?string $note = null): void
+    {
+        $this->database->transaction(function () use ($actor, $zone, $amount, $wholesale, $note): void {
+            $this->set($actor, $zone->feeType(), $amount, $note);
+
+            $wholesale === null
+                ? $this->closeWholesale($actor, $zone)
+                : $this->set($actor, $zone->wholesaleFeeType(), $wholesale, $note);
+        });
     }
 
     /**
@@ -75,28 +92,46 @@ class ManageDeliveryCharges
                 note: $note,
             );
 
-            $this->announce();
+            // Storefronts sell to customers: wholesale's own rate is not theirs to know.
+            if (in_array($type, self::rates(), true)) {
+                $this->announce();
+            }
 
             return $rule;
         });
     }
 
     /**
-     * Switch a rate off from now. Nobody can check out to a zone with no
-     * rate until one is set again (fail closed, D37, D160).
+     * Switch a zone's rate off from now, wholesale's own with it. Nobody can
+     * check out to a zone with no rate until one is set again (fail closed, D37,
+     * D160).
      *
      * @throws InvalidArgumentException
      */
     public function deactivate(User $actor, FeeRule $rule): void
     {
-        $this->assertManaged($rule->fee_type);
+        $zone = DeliveryArea::tryFrom((string) array_search($rule->fee_type, self::rates(), true))
+            ?? throw new InvalidArgumentException('Only delivery charges are managed here.');
 
         if ($rule->package_id !== null) {
             throw new InvalidArgumentException('Only the global delivery rates are managed here.');
         }
 
-        $this->feeRules->close($actor, $rule);
-        $this->announce();
+        $this->database->transaction(function () use ($actor, $rule, $zone): void {
+            $this->feeRules->close($actor, $rule);
+            $this->closeWholesale($actor, $zone);
+            $this->announce();
+        });
+    }
+
+    /** Wholesale pays the zone's normal charge from now. */
+    protected function closeWholesale(User $actor, DeliveryArea $zone): void
+    {
+        $own = $this->resolver->ruleFor($zone->wholesaleFeeType(), null, CarbonImmutable::now());
+
+        if ($own !== null) {
+            $this->feeRules->close($actor, $own);
+        }
     }
 
     /** Storefronts read their zones again. */
@@ -107,7 +142,9 @@ class ManageDeliveryCharges
 
     protected function assertManaged(FeeType $type): void
     {
-        if (! in_array($type, self::rates(), true)) {
+        $wholesale = array_map(fn (DeliveryArea $zone): FeeType => $zone->wholesaleFeeType(), DeliveryArea::cases());
+
+        if (! in_array($type, [...self::rates(), ...$wholesale], true)) {
             throw new InvalidArgumentException('Only delivery charges are managed here.');
         }
     }
