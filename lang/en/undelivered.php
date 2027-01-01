@@ -46,6 +46,7 @@ return [
         'refund' => 'Customer wants a refund',
         'refund_title' => 'Refund the customer',
         'refund_help' => 'Refunds everything the customer paid, through the same gateway. An administrator approves it under Refunds.',
+        'refund_help_wallet' => 'Everything paid goes to the business\'s wallet. An administrator approves it under Refunds.',
         'refund_amount' => 'Refund amount',
         'refund_reason' => 'What the customer said',
         'refund_reason_placeholder' => 'e.g. Customer called on 12 Dec and no longer wants the order',

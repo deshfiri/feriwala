@@ -4,6 +4,7 @@ namespace App\Domain\Order\Actions;
 
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\Billing\Actions\RefundPaymentToWallet;
 use App\Domain\Billing\Enums\AllocationType;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Enums\Refundability;
@@ -21,6 +22,7 @@ use App\Domain\Order\Queries\DeliveryOutcomeSettlement;
 use App\Domain\Order\Queries\WholesaleOrderPayments;
 use App\Domain\Order\WholesalePlatformFee;
 use App\Domain\PlatformFee\Data\PlatformFeePart;
+use App\Domain\Wallet\WalletPaymentMethod;
 use App\Models\User;
 use App\Support\Money\Money;
 use Illuminate\Database\DatabaseManager;
@@ -39,6 +41,10 @@ use InvalidArgumentException;
  * gateway that took the money sends it back, and only its confirmation
  * completes it. {@see SyncUndeliveredRefund} carries the answer back to the
  * order.
+ *
+ * **A wholesale order's goes into the business's wallet instead (D159)**, once it is
+ * approved and sent: what was paid online as withdrawable money, what was paid from
+ * the wallet as the kind it was, as when a paid one is cancelled (D34).
  *
  * Only Banij's own gateway payments can be refunded here. A payment taken on a
  * Partner's own gateway was the Partner's (D36), and cash on delivery was never
@@ -182,6 +188,7 @@ class RequestUndeliveredRefund
             'currency_code' => $amount->currency->value,
             'refundability' => Refundability::Always,
             'status' => RefundStatus::Requested,
+            'gateway' => RefundPaymentToWallet::takesUndelivered($order) ? WalletPaymentMethod::NAME : null,
             'reason' => __('undelivered.refund_reason', ['order' => $order->reference, 'reason' => $reason]),
             'requested_by' => $actor->id,
             ...($fee?->forRequest() ?? []),

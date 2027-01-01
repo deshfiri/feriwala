@@ -2,6 +2,7 @@
 
 namespace App\Domain\Order\Queries;
 
+use App\Domain\Billing\Actions\RefundPaymentToWallet;
 use App\Domain\Order\Actions\RequestUndeliveredRefund;
 use App\Domain\Order\Actions\ResendUndeliveredOrder;
 use App\Domain\Order\DeliveryAttemptLimit;
@@ -58,6 +59,8 @@ class OrderDeliveryPanel
             'paid_profit' => $withControls && $uncounted ? $this->paidBeforeCount->for($order)?->jsonSerialize() : null,
             'delivery_status' => ['value' => $order->delivery_status->value, 'label' => $order->shownDeliveryStatus()->label()],
             'payment_method' => $online ? 'online' : 'cod',
+            // Where the price of what was not kept goes (D159).
+            'refund_to_wallet' => RefundPaymentToWallet::takesUndelivered($order),
             'original_cod' => ($online ? $order->total->minus($order->total) : $order->total)->jsonSerialize(),
             'original_delivery' => ($uncounted && ! $online ? $this->settlement->deliveryToCollect($order) : $order->delivery)->jsonSerialize(),
             'return_percent' => $this->rate->percent(),
@@ -149,6 +152,7 @@ class OrderDeliveryPanel
             'suggested_charge' => ($online ? $order->delivery : $order->delivery->minus($order->delivery))->toDecimal(),
             'can_refund' => $allowed && $online && $refundRefusal === null && $refundAmount?->isPositive() === true,
             'refund_amount' => $refundAmount?->jsonSerialize(),
+            'refund_to_wallet' => RefundPaymentToWallet::takesUndelivered($order),
             'refund' => $refund === null ? null : [
                 'status' => $refund->status->value,
                 'status_label' => $refund->status->label(),

@@ -179,16 +179,26 @@ class ProcessRefund
     }
 
     /**
-     * Whether the way the payment was made can give this much back by itself: the
-     * wallet always, a gateway when it takes refund instructions.
+     * Whether this refund can be given back from here: into the wallet always, through
+     * a gateway when it takes refund instructions.
      */
-    public function canSend(Payment $payment, Money $amount): bool
+    public function canSend(RefundRequest $request, Payment $payment): bool
     {
         $gateway = (string) $payment->gateway;
 
-        return WalletPaymentMethod::is($gateway)
+        return $this->goesToWallet($request, $payment)
             || ($gateway !== '' && $this->gateways->isImplemented($gateway)
-                && $this->gateways->driver($gateway)->supports($this->capabilityFor($payment, $amount)));
+                && $this->gateways->driver($gateway)->supports($this->capabilityFor($payment, $request->amount)));
+    }
+
+    /**
+     * Whether the money goes into the business's wallet rather than back through the
+     * gateway that took it: what was paid from the wallet, and a refund opened to go
+     * there, as a wholesale order's that was never delivered is (D159).
+     */
+    public function goesToWallet(RefundRequest $request, Payment $payment): bool
+    {
+        return WalletPaymentMethod::is($payment->gateway) || WalletPaymentMethod::is($request->gateway);
     }
 
     protected function capabilityFor(Payment $payment, Money $amount): GatewayCapability
@@ -251,13 +261,13 @@ class ProcessRefund
             }
 
             // By hand only where it cannot be sent, or was sent and turned down.
-            if ($how !== null && $locked->status !== RefundStatus::Failed && $this->canSend($payment, $locked->amount)) {
+            if ($how !== null && $locked->status !== RefundStatus::Failed && $this->canSend($locked, $payment)) {
                 throw RefundRefused::sendItInstead();
             }
 
-            // A payment taken from the wallet goes back to the wallet: nothing to
-            // ask of a provider, so no driver and no gateway capability.
-            $viaWallet = WalletPaymentMethod::is($gateway);
+            // Into the wallet there is nothing to ask of a provider, so no driver and
+            // no gateway capability.
+            $viaWallet = $this->goesToWallet($locked, $payment);
 
             if ($how === null && ! $viaWallet && ! $this->gateways->isImplemented($gateway)) {
                 throw RefundRefused::gatewayRemoved($gateway);
@@ -301,7 +311,7 @@ class ProcessRefund
             }
 
             $locked->forceFill([
-                'gateway' => $gateway,
+                'gateway' => $how === null && $viaWallet ? WalletPaymentMethod::NAME : $gateway,
                 'gateway_refund_reference' => null,
                 'failure_reason' => null,
 

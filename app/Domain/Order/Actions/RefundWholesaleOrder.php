@@ -14,13 +14,7 @@ use App\Domain\Order\Models\Order;
 use App\Domain\Order\Queries\WholesaleOrderPayments;
 use App\Domain\PlatformFee\Data\PlatformFeePart;
 use App\Domain\PlatformFee\Models\PlatformFeeEntry;
-use App\Domain\Wallet\Actions\OpenWallet;
-use App\Domain\Wallet\Data\PostingContext;
-use App\Domain\Wallet\Enums\BalanceType;
-use App\Domain\Wallet\Enums\LedgerTransactionType;
 use App\Domain\Wallet\WalletPaymentMethod;
-use App\Domain\Wallet\WalletService;
-use App\Integrations\Payment\Data\RefundResult;
 use App\Models\User;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
@@ -39,8 +33,8 @@ use LogicException;
  * Each part is a refund request, decided and processed on the spot, so the
  * payment says what went back and nothing else can refund it again. Paid from
  * the wallet, it returns as the kind it was spent from; paid online, it is
- * credited as withdrawable money. Every credit carries a key worked out from
- * `$key`, so a repeat posts nothing.
+ * credited as withdrawable money ({@see RefundPaymentToWallet}). Every credit
+ * carries a key of its request's own, so a repeat posts nothing.
  *
  * The order's Platform fee was part of that money (D140). The caller says how much of
  * the refund is the fee, and each part carries its share.
@@ -54,8 +48,6 @@ class RefundWholesaleOrder
         protected RefundableAmount $refundable,
         protected RefundPaymentToWallet $walletRefunds,
         protected ProcessRefund $refunds,
-        protected WalletService $wallets,
-        protected OpenWallet $openWallet,
     ) {}
 
     /**
@@ -140,39 +132,6 @@ class RefundWholesaleOrder
             'submitted_at' => $now,
         ])->save();
 
-        $result = WalletPaymentMethod::is($payment->gateway)
-            ? $this->walletRefunds->handle($payment, $request, $order)
-            : $this->creditWithdrawable($order, $payment, $request);
-
-        return $this->refunds->apply($payment, $request, $result, $why);
-    }
-
-    /**
-     * Money paid online comes back as withdrawable money in the wallet: a new
-     * credit on the ledger, under a key, so a repeat posts once.
-     */
-    protected function creditWithdrawable(Order $order, Payment $payment, RefundRequest $request): RefundResult
-    {
-        // An account from before every account had a wallet is given one to be refunded into.
-        $wallet = $this->openWallet->handle($order->businessAccount, $request->amount->currency);
-
-        $credit = $this->wallets->credit(
-            $wallet,
-            LedgerTransactionType::OrderRefundCredit,
-            $request->amount,
-            new PostingContext(
-                source: 'refund',
-                description: __('wallet.pay.refund_description', ['order' => $order->reference]),
-                idempotencyKey: 'order-refund:'.$request->public_id.':'.BalanceType::Withdrawable->value,
-                paymentId: $payment->id,
-            ),
-            BalanceType::Withdrawable,
-        );
-
-        return RefundResult::succeeded(
-            gatewayRefundReference: (string) $credit->reference,
-            amount: $request->amount,
-            raw: ['wallet' => $wallet->public_id, 'paid_with' => $payment->gateway],
-        );
+        return $this->refunds->apply($payment, $request, $this->walletRefunds->handle($payment, $request, $order), $why);
     }
 }

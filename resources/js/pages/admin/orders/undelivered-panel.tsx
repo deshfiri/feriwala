@@ -35,6 +35,8 @@ export type UndeliveredOrder = {
     suggested_charge: string;
     can_refund: boolean;
     refund_amount: Money | null;
+    /** A wholesale order's money goes into the business's wallet (D159). */
+    refund_to_wallet: boolean;
     refund: {
         status: string;
         status_label: string;
@@ -90,6 +92,7 @@ export default function UndeliveredPanel({
                     <RefundDialog
                         orderId={orderId}
                         amount={undelivered.refund_amount}
+                        toWallet={undelivered.refund_to_wallet}
                     />
                 )}
             </div>
@@ -369,7 +372,15 @@ function ResendDialog({
     );
 }
 
-function RefundDialog({ orderId, amount }: { orderId: string; amount: Money }) {
+function RefundDialog({
+    orderId,
+    amount,
+    toWallet,
+}: {
+    orderId: string;
+    amount: Money;
+    toWallet: boolean;
+}) {
     const { t } = useTranslation();
     const [open, setOpen] = useState(false);
     const form = useForm<{ reason: string }>({ reason: '' });
@@ -410,7 +421,11 @@ function RefundDialog({ orderId, amount }: { orderId: string; amount: Money }) {
                                 {t('undelivered.ui.refund_title')}
                             </DialogTitle>
                             <DialogDescription>
-                                {t('undelivered.ui.refund_help')}
+                                {t(
+                                    toWallet
+                                        ? 'undelivered.ui.refund_help_wallet'
+                                        : 'undelivered.ui.refund_help',
+                                )}
                             </DialogDescription>
                         </DialogHeader>
 
