@@ -7,6 +7,7 @@ use App\Http\Controllers\Erp\RenewalController;
 use App\Http\Controllers\Erp\StaffController;
 use App\Http\Controllers\Erp\SubscriptionController;
 use App\Http\Controllers\Settings\BillingAddressController;
+use App\Http\Controllers\Settings\BusinessDetailsController;
 use App\Http\Controllers\Settings\BusinessLogoController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
@@ -140,6 +141,7 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
     Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::post('settings/profile/photo', [ProfileController::class, 'updatePhoto'])->middleware(['throttle:10,1', 'direct-uploads:5,1,photo'])->name('profile.photo.update');
     Route::delete('settings/profile/photo', [ProfileController::class, 'destroyPhoto'])->name('profile.photo.destroy');
+    Route::patch('settings/profile/business', [BusinessDetailsController::class, 'update'])->name('profile.business.update');
     Route::post('settings/profile/business-logo', [BusinessLogoController::class, 'update'])->middleware(['throttle:10,1', 'direct-uploads:5,1,logo'])->name('profile.business-logo.update');
     Route::delete('settings/profile/business-logo', [BusinessLogoController::class, 'destroy'])->name('profile.business-logo.destroy');
 

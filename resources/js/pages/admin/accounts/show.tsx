@@ -33,8 +33,12 @@ import AccountSummary from '@/components/admin/account-summary';
 import ClosureCard, {
     type UnsettledItem,
 } from '@/components/admin/closure-card';
+import {
+    KycAddress,
+    KycBusinessNumbers,
+    KycPersonalId,
+} from '@/components/kyc/kyc-card-facts';
 import SubmittedKycSection, {
-    KycFactValue,
     type KycFacts,
     type SubmittedKyc,
 } from '@/components/kyc/submitted-kyc';
@@ -331,19 +335,7 @@ export default function AdminAccountShow({
     const { t, locale } = useTranslation();
     // What the KYC round gave (D130): numbers masked until revealed, each read recorded.
     const facts = kycFacts ?? kycSubmitted?.facts;
-    const kycFact = (
-        fact: NonNullable<typeof facts>['id_number'] | undefined,
-    ) => (
-        <KycFactValue
-            fact={fact}
-            allowed={canRevealKyc}
-            url={(requirement, slot) =>
-                kycEvidenceValue.url(kycSubmitted?.round ?? '', {
-                    query: { requirement, slot },
-                })
-            }
-        />
-    );
+    const revealing = { round: kycSubmitted?.round, allowed: canRevealKyc };
     const [requesting, setRequesting] = useState(false);
     /** The round being withdrawn, or null. Holds the row so the dialog can
      *  name which one it is about. */
@@ -652,17 +644,15 @@ export default function AdminAccountShow({
                             }}
                             withoutDomain
                             dateOfBirth={facts?.date_of_birth}
+                            address={
+                                <KycAddress
+                                    {...revealing}
+                                    address={kycSubmitted?.address}
+                                    recorded={application.personal.address}
+                                />
+                            }
                             personalId={
-                                <DetailItem
-                                    label={
-                                        facts?.id_number?.label ??
-                                        t(
-                                            'account.profile_edit.facts.id_number',
-                                        )
-                                    }
-                                >
-                                    {kycFact(facts?.id_number)}
-                                </DetailItem>
+                                <KycPersonalId {...revealing} facts={facts} />
                             }
                             businessExtra={
                                 <>
@@ -676,27 +666,10 @@ export default function AdminAccountShow({
                                             2026-12-25); it opens its page here. */}
                                         <WebsiteLinks websites={websites} />
                                     </DetailItem>
-                                    <DetailItem
-                                        label={t(
-                                            'account.profile_edit.facts.trade_licence',
-                                        )}
-                                    >
-                                        {kycFact(facts?.trade_licence_number)}
-                                    </DetailItem>
-                                    <DetailItem
-                                        label={t(
-                                            'account.profile_edit.facts.tin',
-                                        )}
-                                    >
-                                        {kycFact(facts?.tin_number)}
-                                    </DetailItem>
-                                    <DetailItem
-                                        label={t(
-                                            'account.profile_edit.facts.bin',
-                                        )}
-                                    >
-                                        {kycFact(facts?.bin_number)}
-                                    </DetailItem>
+                                    <KycBusinessNumbers
+                                        {...revealing}
+                                        facts={facts}
+                                    />
                                 </>
                             }
                             personalExtra={

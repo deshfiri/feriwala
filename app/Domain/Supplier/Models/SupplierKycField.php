@@ -44,12 +44,12 @@ class SupplierKycField extends Model
     public function masked(): string
     {
         $value = (string) $this->value;
-        $length = strlen($value);
+        $length = mb_strlen($value);
 
         if ($length <= 4) {
             return str_repeat('•', $length);
         }
 
-        return str_repeat('•', $length - 4).substr($value, -4);
+        return str_repeat('•', $length - 4).mb_substr($value, -4);
     }
 }

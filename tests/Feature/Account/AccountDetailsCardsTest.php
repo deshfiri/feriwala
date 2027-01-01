@@ -22,6 +22,7 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /*
@@ -247,6 +248,28 @@ describe("an active partner's business address", function () {
             ->and($account->name)->toBe('Renamed Traders');
     });
 
+    it('changes an active business\'s own mobile and email, and back to the sign-in ones (D165)', function () {
+        $account = testBusinessAccount(AccountStatus::Active);
+        $send = fn (array $contacts) => $this->actingAs($this->superAdmin, 'web')
+            ->put(route('admin.accounts.details.profile', $account), accountCardsBusiness($account, $contacts));
+
+        $send([
+            'use_personal_mobile' => '0', 'business_mobile_country' => 'BD', 'business_mobile' => '01811223344',
+            'use_personal_email' => '0', 'business_email' => 'shop@example.com',
+        ])->assertSessionHasNoErrors();
+
+        expect($account->refresh()->business_mobile)->toBe('+8801811223344')
+            ->and($account->business_email)->toBe('shop@example.com')
+            ->and(AuditLog::query()->where('action', 'account.business_contacts_updated_by_staff')->sole()->reason)->toBe('Moved to a new office.');
+
+        $send(['use_personal_mobile' => '0', 'business_mobile' => '12', 'use_personal_email' => '1'])
+            ->assertSessionHasErrors('business_mobile');
+        $send(['use_personal_mobile' => '1', 'use_personal_email' => '1'])->assertSessionHasNoErrors();
+
+        expect($account->refresh()->business_mobile)->toBeNull()
+            ->and($account->business_email)->toBeNull();
+    });
+
     it('asks for the whole address once any of it is given', function () {
         $account = testBusinessAccount(AccountStatus::Active);
 
@@ -412,6 +435,99 @@ describe('filling in what is missing (D133)', function () {
                 'kyc' => ['id_number' => '1111222233334'],
             ]))
             ->assertSessionHasErrors('kyc.id_number');
+    });
+
+    /** A partner whose KYC, sent for review, holds a trade licence number. */
+    function accountCardsLicensed(User $by, string $number): BusinessAccount
+    {
+        $batch = accountCardsSet($by);
+        $account = testPaidOnboardingAccount(AccountStatus::KycPending);
+        test()->actingAs($account->owner)->get(route('kyc.create'));
+        accountCardsAnswer($account->owner, $batch, IdentityDocuments::TRADE_LICENCE, 'Trade licence number', $number);
+        $account->kycSubmissions()->latest('round')->first()->forceFill(['status' => KycStatus::Submitted, 'submitted_at' => now()])->save();
+
+        return $account;
+    }
+
+    function accountCardsCorrectLicence(User $by, BusinessAccount $account, string $number): TestResponse
+    {
+        return test()->actingAs($by, 'web')->put(route('admin.accounts.details.profile', $account), accountCardsPersonal($account, [
+            'kyc' => ['trade_licence_number' => $number],
+        ]));
+    }
+
+    it('lets staff correct the trade licence number their KYC holds, which keeps what they gave (D164)', function () {
+        $account = accountCardsLicensed($this->superAdmin, 'TRAD-2026-77');
+
+        $this->actingAs($this->superAdmin, 'web')->get(route('admin.accounts.show', $account))
+            ->assertInertia(fn (Assert $page) => $page->where('profile_edit.kyc.modes.trade_licence_number', 'manual'));
+
+        accountCardsCorrectLicence($this->superAdmin, $account, 'TRAD-2026-8899')->assertSessionHasNoErrors();
+
+        $this->actingAs($this->superAdmin, 'web')->get(route('admin.accounts.show', $account))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('kyc_facts.trade_licence_number.preview', '••••••••••8899')
+                ->where('kyc_facts.trade_licence_number.url', route('admin.accounts.entered-detail', [$account, 'trade_licence_number']))
+                ->where('kyc_submitted.facts.trade_licence_number.preview', fn (string $preview) => str_ends_with($preview, '6-77')));
+
+        $audit = AuditLog::query()->where('action', 'account.details_entered_by_staff')->sole();
+
+        expect($audit->before)->toBe(['trade_licence_number' => '••••••••6-77'])
+            ->and($audit->after)->toBe(['trade_licence_number' => '••••••••••8899'])
+            ->and(DB::table('staff_entered_details')->value('corrects'))->not->toContain('TRAD-2026-77');
+    });
+
+    it('shows a different trade licence number given in a later KYC, not the old correction', function () {
+        $account = accountCardsLicensed($this->superAdmin, 'TRAD-2026-77');
+        accountCardsCorrectLicence($this->superAdmin, $account, 'TRAD-2026-8899')->assertSessionHasNoErrors();
+
+        $field = $account->kycSubmissions()->latest('round')->first()->fields()->sole();
+        $field->forceFill(['value' => 'TRAD-2027-0001'])->save();
+
+        $shown = fn (string $ending) => $this->actingAs($this->superAdmin, 'web')->get(route('admin.accounts.show', $account))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('kyc_facts.trade_licence_number.preview', fn (string $preview) => str_ends_with($preview, $ending)));
+        $shown('0001');
+
+        // The same correction typed again counts for the new number too.
+        accountCardsCorrectLicence($this->superAdmin, $account, 'TRAD-2026-8899')->assertSessionHasNoErrors();
+        $shown('8899');
+    });
+
+    it('puts the trade licence number into their KYC while it is open, over an older correction', function () {
+        $account = accountCardsLicensed($this->superAdmin, 'TRAD-2026-77');
+        accountCardsCorrectLicence($this->superAdmin, $account, 'TRAD-2026-8899')->assertSessionHasNoErrors();
+        $account->kycSubmissions()->latest('round')->first()->forceFill(['status' => KycStatus::Draft, 'submitted_at' => null])->save();
+
+        accountCardsCorrectLicence($this->superAdmin, $account, 'TRAD-2026-77')->assertSessionHasNoErrors();
+
+        expect(StaffEnteredDetail::query()->count())->toBe(0);
+        $this->actingAs($this->superAdmin, 'web')->get(route('admin.accounts.show', $account))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('kyc_facts.trade_licence_number.preview', fn (string $preview) => str_ends_with($preview, '6-77')));
+    });
+
+    it('corrects the trade licence number from the activation review too, and leaves it when the box is empty', function () {
+        $account = accountCardsLicensed($this->superAdmin, 'TRAD-2026-77');
+        $business = fn (string $number) => $this->actingAs($this->superAdmin, 'web')
+            ->put(route('admin.accounts.application.business', $account), [
+                'name' => $account->name,
+                'use_personal_mobile' => true,
+                'use_personal_email' => true,
+                'has_address' => false,
+                'kyc' => ['trade_licence_number' => $number],
+                'reason' => 'The number was mistyped.',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $business('');
+        expect(StaffEnteredDetail::query()->count())->toBe(0);
+
+        $business('TRAD-2026-8899');
+        $business('');
+
+        $this->actingAs($this->superAdmin, 'web')->get(route('admin.activations.show', $account))
+            ->assertInertia(fn (Assert $page) => $page->where('kyc.facts.trade_licence_number.preview', '••••••••••8899'));
     });
 
     it('keeps numbers their KYC never asked for as typed in by staff, after activation, masked until revealed on record', function () {

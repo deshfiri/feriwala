@@ -14,6 +14,9 @@ export type ProfileIdentity = {
     platform_role: string | null;
     member_since: string | null;
     email_verified: boolean;
+    /** The mobile they sign in with. */
+    mobile: string | null;
+    mobile_verified: boolean;
 };
 
 /**

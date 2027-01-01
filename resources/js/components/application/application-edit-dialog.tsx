@@ -25,7 +25,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
-import { readPhone } from '@/lib/phone';
+import { isSignInEmail, isSignInMobile } from '@/lib/sign-in-contact';
 import { areas, districts } from '@/routes/locations';
 
 export type EditPart = 'personal' | 'business' | 'domain';
@@ -73,11 +73,14 @@ export default function ApplicationEditDialog({
     accountId,
     part,
     form,
+    tradeLicence,
     onClose,
 }: {
     accountId: string;
     part: EditPart;
     form: ApplicationEditForm;
+    /** The masked number on record, shown in the empty box (D164). */
+    tradeLicence?: string | null;
     onClose: () => void;
 }) {
     const { t } = useTranslation();
@@ -85,14 +88,10 @@ export default function ApplicationEditDialog({
     const [issuingCountry, setIssuingCountry] = useState(
         form.personal.issuing_country ?? '',
     );
-    const [ownMobile, setOwnMobile] = useState(form.business.mobile !== null);
-    const [ownEmail, setOwnEmail] = useState(form.business.email !== null);
     const [hasAddress, setHasAddress] = useState(
         form.business.address !== null,
     );
     const action = ApplicationEditController[part].form(accountId);
-    const signInMobile =
-        readPhone(form.personal.mobile)?.shown ?? form.personal.mobile ?? '';
 
     return (
         <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -107,6 +106,29 @@ export default function ApplicationEditDialog({
                 </DialogHeader>
                 <Form
                     {...action}
+                    // The business uses the sign-in mobile and email until it
+                    // is given its own (D150).
+                    transform={(data) =>
+                        part === 'business'
+                            ? {
+                                  ...data,
+                                  use_personal_mobile: isSignInMobile(
+                                      data.mobile_country ??
+                                          form.personal.country,
+                                      data.mobile,
+                                      form.personal.mobile,
+                                  )
+                                      ? '1'
+                                      : '0',
+                                  use_personal_email: isSignInEmail(
+                                      data.email,
+                                      form.personal.email,
+                                  )
+                                      ? '1'
+                                      : '0',
+                              }
+                            : data
+                    }
                     options={{ preserveScroll: true }}
                     onSuccess={onClose}
                     className="space-y-4"
@@ -238,97 +260,71 @@ export default function ApplicationEditDialog({
                                             )}
                                         />
                                     </Field>
-                                    <div className="grid gap-4 border-t pt-4 sm:grid-cols-2">
-                                        <div className="space-y-3">
-                                            <Toggle
-                                                id="edit-own-mobile"
-                                                checked={!ownMobile}
-                                                onChange={(same) =>
-                                                    setOwnMobile(!same)
-                                                }
-                                                label={t(
-                                                    'activation.edit.use_owner_mobile',
-                                                    { mobile: signInMobile },
-                                                )}
-                                            />
-                                            <input
-                                                type="hidden"
-                                                name="use_personal_mobile"
-                                                value={ownMobile ? '0' : '1'}
-                                            />
-                                            {ownMobile && (
-                                                <Field
-                                                    id="edit-business-mobile"
-                                                    label={t(
-                                                        'activation.details.business_mobile',
-                                                    )}
-                                                    error={errors.mobile}
-                                                >
-                                                    <PhoneFormInput
-                                                        id="edit-business-mobile"
-                                                        name="mobile"
-                                                        codes={
-                                                            form.dialling_codes
-                                                        }
-                                                        defaultValue={
-                                                            form.business.mobile
-                                                        }
-                                                        defaultCountry={
-                                                            form.personal
-                                                                .country
-                                                        }
-                                                        hideMessage={
-                                                            errors.mobile !==
-                                                            undefined
-                                                        }
-                                                        required
-                                                    />
-                                                </Field>
+                                    <div className="grid gap-4 sm:grid-cols-2">
+                                        <Field
+                                            id="edit-business-mobile"
+                                            label={t(
+                                                'activation.details.business_mobile',
                                             )}
-                                        </div>
-                                        <div className="space-y-3">
-                                            <Toggle
-                                                id="edit-own-email"
-                                                checked={!ownEmail}
-                                                onChange={(same) =>
-                                                    setOwnEmail(!same)
+                                            error={errors.mobile}
+                                        >
+                                            <PhoneFormInput
+                                                id="edit-business-mobile"
+                                                name="mobile"
+                                                codes={form.dialling_codes}
+                                                defaultValue={
+                                                    form.business.mobile ??
+                                                    form.personal.mobile
                                                 }
-                                                label={t(
-                                                    'activation.edit.use_owner_email',
-                                                    {
-                                                        email: form.personal
-                                                            .email,
-                                                    },
-                                                )}
+                                                defaultCountry={
+                                                    form.personal.country
+                                                }
+                                                hideMessage={
+                                                    errors.mobile !== undefined
+                                                }
                                             />
-                                            <input
-                                                type="hidden"
-                                                name="use_personal_email"
-                                                value={ownEmail ? '0' : '1'}
-                                            />
-                                            {ownEmail && (
-                                                <Field
-                                                    id="edit-business-email"
-                                                    label={t(
-                                                        'activation.details.business_email',
-                                                    )}
-                                                    error={errors.email}
-                                                >
-                                                    <Input
-                                                        id="edit-business-email"
-                                                        name="email"
-                                                        type="email"
-                                                        required
-                                                        defaultValue={
-                                                            form.business
-                                                                .email ?? ''
-                                                        }
-                                                        placeholder="email@example.com"
-                                                    />
-                                                </Field>
+                                        </Field>
+                                        <Field
+                                            id="edit-business-email"
+                                            label={t(
+                                                'activation.details.business_email',
                                             )}
-                                        </div>
+                                            error={errors.email}
+                                        >
+                                            <Input
+                                                id="edit-business-email"
+                                                name="email"
+                                                type="email"
+                                                defaultValue={
+                                                    form.business.email ??
+                                                    form.personal.email
+                                                }
+                                                placeholder="email@example.com"
+                                            />
+                                        </Field>
                                     </div>
+                                    {/* Typing replaces the number on record;
+                                        left empty, it stays (D164). */}
+                                    <Field
+                                        id="edit-trade-licence"
+                                        label={t(
+                                            'account.profile_edit.facts.trade_licence',
+                                        )}
+                                        error={
+                                            errors['kyc.trade_licence_number']
+                                        }
+                                    >
+                                        <Input
+                                            id="edit-trade-licence"
+                                            name="kyc[trade_licence_number]"
+                                            maxLength={255}
+                                            autoComplete="off"
+                                            placeholder={
+                                                tradeLicence ??
+                                                t('placeholder.as_on_document')
+                                            }
+                                        />
+                                    </Field>
                                     <div className="space-y-4 border-t pt-4">
                                         {/* An address on record stays: it
                                             can be changed, not taken away. */}

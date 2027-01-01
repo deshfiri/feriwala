@@ -1,16 +1,25 @@
 import { Head, usePage } from '@inertiajs/react';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
+import BanijAddressFields, {
+    type PlaceForm,
+} from '@/components/address-book/banij-address-fields';
 import BusinessAccountCard from '@/components/business-account-card';
-import type { BusinessAccountDetails } from '@/components/business-account-card';
-import EditCard, { EditForm, EditFormActions } from '@/components/edit-card';
-import InputError from '@/components/input-error';
+import type {
+    BusinessAccountDetails,
+    BusinessEdit,
+} from '@/components/business-account-card';
+import EditCard, {
+    EditForm,
+    EditFormActions,
+    LockedField,
+} from '@/components/edit-card';
+import FormField from '@/components/forms/form-field';
 import {
     useProfilePhoto,
     type ProfileIdentity,
 } from '@/components/profile-photo';
-import StatusPill from '@/components/status-pill';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import VerifiedValue from '@/components/verified-value';
 import { useTranslation } from '@/hooks/use-translation';
 import { edit } from '@/routes/profile';
 import type { AccountContext, Auth } from '@/types';
@@ -28,10 +37,16 @@ type PageProps = {
 export default function Profile({
     identity,
     business = null,
+    business_edit: businessEdit = null,
+    home_address: home = null,
 }: {
     identity: ProfileIdentity;
-    /** The Partner's business account, read-only; null for staff. */
+    /** The Partner's business account; null for staff. */
     business?: BusinessAccountDetails | null;
+    /** What its Edit opens with; null for who may not change it. */
+    business_edit?: BusinessEdit | null;
+    /** The owner's home; null for everyone else. */
+    home_address?: { lines: string[]; form: PlaceForm | null } | null;
 }) {
     const { auth, account } = usePage<PageProps>().props;
     const { t, locale } = useTranslation();
@@ -48,6 +63,30 @@ export default function Profile({
         : '—';
     const role = identity.platform_role ?? account?.roleLabel ?? null;
 
+    // What is not changed here: read on the card, greyed in its form. Staff's
+    // role; a partner's is in the business card, and its place is the mobile
+    // they sign in with.
+    const facts = [
+        business
+            ? {
+                  label: t('common.settings.profile.mobile'),
+                  value: identity.mobile ? (
+                      <VerifiedValue
+                          value={identity.mobile}
+                          verified={identity.mobile_verified}
+                      />
+                  ) : null,
+              }
+            : {
+                  label: t('common.settings.profile.figures.role'),
+                  value: role ?? '—',
+              },
+        {
+            label: t('common.settings.profile.figures.member_since'),
+            value: memberSince,
+        },
+    ];
+
     return (
         <>
             <Head title={t('common.settings.profile.title')} />
@@ -58,6 +97,7 @@ export default function Profile({
                 title={t('common.settings.profile.details_title')}
                 leading={photo.tile}
                 extraActions={photo.actions}
+                // In the order of the form, so nothing changes place.
                 summary={[
                     {
                         label: t('common.settings.profile.name'),
@@ -66,31 +106,17 @@ export default function Profile({
                     {
                         label: t('common.settings.profile.email'),
                         value: (
-                            <span className="inline-flex flex-wrap items-center gap-2">
-                                {auth.user.email}
-                                {identity.email_verified && (
-                                    <StatusPill
-                                        tone="success"
-                                        label={t(
-                                            'common.settings.profile.email_verified',
-                                        )}
-                                    />
-                                )}
-                            </span>
+                            <VerifiedValue
+                                value={auth.user.email}
+                                verified={identity.email_verified}
+                            />
                         ),
                     },
-                    // Staff: their role. A partner's is in the business card.
-                    !business && role
-                        ? {
-                              label: t('common.settings.profile.figures.role'),
-                              value: role,
-                          }
-                        : null,
-                    {
-                        label: t(
-                            'common.settings.profile.figures.member_since',
-                        ),
-                        value: memberSince,
+                    ...facts,
+                    home && {
+                        label: t('common.settings.profile.home_address'),
+                        value: home.lines.join(', '),
+                        wide: true,
                     },
                 ]}
                 after={photo.errorLine}
@@ -104,44 +130,64 @@ export default function Profile({
                 >
                     {({ processing, errors }) => (
                         <>
-                            <div className="grid gap-2">
-                                <Label htmlFor="name">
-                                    {t('common.settings.profile.name')}
-                                </Label>
-
-                                <Input
-                                    id="name"
-                                    defaultValue={auth.user.name}
-                                    name="name"
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <FormField
+                                    label={t('common.settings.profile.name')}
+                                    error={errors.name}
                                     required
-                                    autoComplete="name"
-                                    placeholder={t(
-                                        'common.settings.profile.name_placeholder',
+                                >
+                                    {(field) => (
+                                        <Input
+                                            {...field}
+                                            defaultValue={auth.user.name}
+                                            name="name"
+                                            required
+                                            autoComplete="name"
+                                            placeholder={t(
+                                                'common.settings.profile.name_placeholder',
+                                            )}
+                                        />
                                     )}
-                                />
-
-                                <InputError message={errors.name} />
+                                </FormField>
+                                <FormField
+                                    label={t('common.settings.profile.email')}
+                                    error={errors.email}
+                                    required
+                                >
+                                    {(field) => (
+                                        <Input
+                                            {...field}
+                                            type="email"
+                                            defaultValue={auth.user.email}
+                                            name="email"
+                                            required
+                                            autoComplete="username"
+                                            placeholder={t(
+                                                'common.settings.profile.email_placeholder',
+                                            )}
+                                        />
+                                    )}
+                                </FormField>
+                                {facts.map((fact) => (
+                                    <LockedField
+                                        key={fact.label}
+                                        label={fact.label}
+                                    >
+                                        {fact.value}
+                                    </LockedField>
+                                ))}
                             </div>
 
-                            <div className="grid gap-2">
-                                <Label htmlFor="email">
-                                    {t('common.settings.profile.email')}
-                                </Label>
-
-                                <Input
-                                    id="email"
-                                    type="email"
-                                    defaultValue={auth.user.email}
-                                    name="email"
-                                    required
-                                    autoComplete="username"
-                                    placeholder={t(
-                                        'common.settings.profile.email_placeholder',
+                            {home && (
+                                <BanijAddressFields
+                                    name="home"
+                                    label={t(
+                                        'common.settings.profile.home_address',
                                     )}
+                                    initial={home.form}
+                                    errors={errors}
                                 />
-
-                                <InputError message={errors.email} />
-                            </div>
+                            )}
 
                             <EditFormActions
                                 processing={processing}
@@ -159,6 +205,7 @@ export default function Profile({
                     role={account?.roleLabel ?? null}
                     logoUrl={account?.logoUrl ?? null}
                     editsLogo={account?.editsBusiness ?? false}
+                    edit={businessEdit}
                 />
             )}
         </>

@@ -36,6 +36,13 @@ class SupplierProfile
         'tax_identification_number', 'business_description', 'country_code',
     ];
 
+    /** What a Supplier keeps up to date from its own panel (D165). */
+    public const OWN_FIELDS = [
+        'contact_person_name', 'alternative_mobile', 'personal_address',
+        'business_phone', 'business_email', 'website_url', 'business_description',
+        'business_address', 'warehouse_address',
+    ];
+
     protected const E164 = 'regex:/^\+[1-9][0-9]{7,14}$/';
 
     public function __construct(
@@ -44,7 +51,9 @@ class SupplierProfile
     ) {}
 
     /**
-     * Trimmed, empty strings as null, emails lower-cased, phones in E.164.
+     * Trimmed, empty strings as null, emails lower-cased, phones in E.164. A
+     * business phone or email that is the sign-in one is none of its own: the
+     * sign-in one is used, and followed when it changes (D165).
      *
      * @param  array<string, mixed>  $input
      * @return array<string, mixed>
@@ -79,6 +88,12 @@ class SupplierProfile
 
             $country = is_string($input[$countryField] ?? null) ? $input[$countryField] : null;
             $input[$field] = $this->mobiles->read($input[$field], $country, (string) ($input['country_code'] ?? 'BD')) ?? $input[$field];
+        }
+
+        foreach (['business_phone' => 'mobile', 'business_email' => 'email'] as $own => $signIn) {
+            if (isset($input[$own], $input[$signIn]) && $input[$own] === $input[$signIn]) {
+                $input[$own] = null;
+            }
         }
 
         return $input;

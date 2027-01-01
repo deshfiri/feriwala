@@ -19,7 +19,9 @@ use App\Domain\Billing\Models\Payment;
 use App\Domain\Kyc\Actions\SendBackApprovedKycSections;
 use App\Domain\Kyc\Batch\KycReviewRefused;
 use App\Domain\Kyc\Enums\KycStatus;
+use App\Domain\Kyc\Models\KycBatch;
 use App\Domain\Kyc\Models\KycSubmission;
+use App\Domain\Kyc\Queries\SubmittedKyc;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\StateMachine\Exceptions\IllegalStateTransition;
@@ -86,7 +88,7 @@ class ActivationReviewController extends Controller
         ]);
     }
 
-    public function show(Request $request, BusinessAccount $account, SendBackApprovedKycSections $kycSections): Response
+    public function show(Request $request, BusinessAccount $account, SendBackApprovedKycSections $kycSections, SubmittedKyc $submittedKyc): Response
     {
         /*
          * `viewDossier`, not `view`. This page lists the status history
@@ -100,6 +102,7 @@ class ActivationReviewController extends Controller
         $reviewer = $request->user();
 
         $unmet = $this->requirements->unmet($account);
+        $submitted = $submittedKyc->forPartner($account, $reviewer);
 
         return Inertia::render('admin/activations/show', [
             'account' => [
@@ -149,6 +152,16 @@ class ActivationReviewController extends Controller
             // the preferred domain to check and buy by hand, and any correction
             // already asked for.
             'application' => $this->application->summary($account),
+
+            // What they gave with their documents, on the same cards and by the
+            // same rules as the account page (D130): numbers stay masked until
+            // revealed, and each reveal is recorded.
+            'kyc' => [
+                'round' => $submitted['round'] ?? null,
+                'facts' => $submittedKyc->cardFacts($account, $submitted['facts'] ?? null),
+                'address' => $submitted['address'] ?? null,
+                'can_reveal' => $reviewer->can('viewSensitive', KycBatch::class),
+            ],
 
             // What can be sent back, one by one (D117): every field of the
             // application and every document the approved verification

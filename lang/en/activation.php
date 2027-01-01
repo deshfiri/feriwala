@@ -182,8 +182,6 @@ return [
         'description' => 'The partner sees the new values in their panel.',
         'extension' => 'Ending',
         'reason' => 'Reason for the change',
-        'use_owner_mobile' => 'Same as the sign-in mobile (:mobile)',
-        'use_owner_email' => 'Same as the sign-in email (:email)',
         'add_address' => 'Add a business address',
         'saved' => 'Saved. The partner\'s details are updated.',
         'errors' => [

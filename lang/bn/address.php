@@ -40,6 +40,8 @@ return [
         'use_suggested' => ':postcode ব্যবহার করুন',
     ],
     'banij' => [
+        'area_required' => 'এলাকা বেছে নিন।',
+        'detailed_required' => 'বিস্তারিত ঠিকানা লিখুন।',
         'current' => 'বর্তমান ঠিকানা (বণিজ ফরম্যাটের আগে লেখা)',
         'detailed_placeholder' => 'বাড়ি, রোড, ব্লক বা মার্কেট',
     ],

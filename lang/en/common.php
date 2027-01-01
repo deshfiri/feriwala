@@ -204,7 +204,11 @@ return [
                 'owner' => 'Owner',
                 'registered' => 'Registered',
                 'activated' => 'Activated',
+                'address' => 'Business address',
+                'edit' => 'Edit business',
+                'saved' => 'Business details updated.',
             ],
+            'home_address' => 'Home address',
             'logo_title' => 'Business logo',
             'logo_description' => 'Shown beside :business in your panel, for everyone who works in it.',
             'logo_upload' => 'Upload logo',
@@ -236,7 +240,8 @@ return [
             'name_placeholder' => 'Full name',
             'email' => 'Email address',
             'email_placeholder' => 'Email address',
-            'save' => 'Save',
+            'mobile' => 'Mobile number',
+            'save' => 'Save changes',
         ],
 
         'staff' => [

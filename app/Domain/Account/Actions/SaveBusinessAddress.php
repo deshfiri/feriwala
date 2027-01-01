@@ -13,12 +13,13 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Staff setting an active partner's business address, in the Banij format
- * (D130): the same address book entry the application wrote while the
- * account was being set up, changed in place of a copy, and recorded with
- * the reason. An address given as it already stands changes nothing.
+ * An active partner's business address, or the owner's home, in the Banij
+ * format (D130, D133): the same address book entry the application wrote while
+ * the account was being set up, changed in place of a copy, and recorded. Staff
+ * give a reason; the partner changing their own gives none (D165). An address
+ * given as it already stands changes nothing.
  */
-class SaveBusinessAddressByStaff
+class SaveBusinessAddress
 {
     public function __construct(
         protected OnboardingApplication $application,
@@ -27,10 +28,11 @@ class SaveBusinessAddressByStaff
     ) {}
 
     /**
+     * @param  string|null  $reason  staff's; null when the partner changes their own
      * @param  array{division_id: int, district_id: int, upazila_id: int|null, union_id: int|null, area_id?: int|null, detailed_address: string, postcode: string|null}  $place
      * @return bool whether the address changed
      */
-    public function handle(User $actor, BusinessAccount $account, array $place, string $reason, ClientAddressType $type = ClientAddressType::Business): bool
+    public function handle(User $actor, BusinessAccount $account, array $place, ?string $reason, ClientAddressType $type = ClientAddressType::Business): bool
     {
         return DB::transaction(function () use ($actor, $account, $place, $reason, $type): bool {
             /** @var BusinessAccount $locked */
@@ -67,7 +69,7 @@ class SaveBusinessAddressByStaff
             );
 
             $this->audit->handle(new AuditEntry(
-                action: $type === ClientAddressType::Residential ? 'account.home_address_updated_by_staff' : 'account.business_address_updated_by_staff',
+                action: ($type === ClientAddressType::Residential ? 'account.home_address_updated' : 'account.business_address_updated').($reason === null ? '' : '_by_staff'),
                 actorId: $actor->id,
                 auditableType: BusinessAccount::class,
                 auditableId: $locked->id,

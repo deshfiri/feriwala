@@ -6,19 +6,24 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Kyc\Models\StaffEnteredDetail;
+use App\Domain\Kyc\Queries\SubmittedKyc;
 use App\Domain\Supplier\Models\Supplier;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Keeps the identity and business numbers staff type in by hand (D134): ones
- * the KYC never asked for, or typed in after its round closed. One value per
+ * the KYC never asked for, or typed in after its round closed, and a trade
+ * licence number that corrects the one their KYC holds (D164). One value per
  * field, replaced when typed again; each change recorded with the reason, the
  * value itself only ever masked in the record.
  */
 class SaveStaffEnteredDetails
 {
-    public function __construct(protected RecordAuditLog $audit) {}
+    public function __construct(
+        protected RecordAuditLog $audit,
+        protected SubmittedKyc $submitted,
+    ) {}
 
     /**
      * @param  array<string, string>  $values  field => value, as typed
@@ -42,15 +47,27 @@ class SaveStaffEnteredDetails
                 $detail = StaffEnteredDetail::query()->where($owner)->where('field', $field)->lockForUpdate()->first();
                 $identity = in_array($field, ['id_number', 'date_of_birth'], true);
 
-                if ($detail !== null && $detail->value === $value && (! $identity || $detail->document === $document)) {
+                // What their KYC holds, which this corrects (D164).
+                $corrects = $subject instanceof BusinessAccount && in_array($field, SubmittedKyc::CORRECTABLE, true)
+                    ? $this->submitted->heldByPartner($subject, $field)
+                    : null;
+
+                if ($detail !== null && $detail->value === $value && $detail->corrects === $corrects && (! $identity || $detail->document === $document)) {
                     continue;
                 }
 
-                $before[$field] = $detail === null ? null : ($field === 'date_of_birth' ? $detail->value : $detail->masked());
+                // Recorded against the number the card showed until now.
+                $before[$field] = match (true) {
+                    $corrects !== null && $detail?->corrects !== $corrects => StaffEnteredDetail::mask($corrects),
+                    $detail === null => null,
+                    $field === 'date_of_birth' => $detail->value,
+                    default => $detail->masked(),
+                };
 
                 $detail ??= new StaffEnteredDetail([...$owner, 'field' => $field]);
                 $detail->fill([
                     'value' => $value,
+                    'corrects' => $corrects,
                     'document' => $identity ? $document : null,
                     'entered_by' => $actor->id,
                 ])->save();

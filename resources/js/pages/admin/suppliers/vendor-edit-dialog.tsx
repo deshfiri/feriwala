@@ -96,6 +96,13 @@ export default function VendorEditDialog({
     );
     const [picked, setPicked] = useState<Record<string, boolean>>({});
     const f = (key: string) => t(`supplier.onboarding.fields.${key}`);
+    // What the business is reached on: the sign-in ones until it has its own,
+    // as the server keeps it (D165).
+    const contacts = {
+        ...values,
+        business_phone: values.business_phone ?? values.mobile,
+        business_email: values.business_email ?? values.email,
+    };
 
     // A KYC answer, filled in here: into their KYC while it is open (D133),
     // kept as typed in by staff otherwise (D134). What is on record now shows
@@ -362,7 +369,7 @@ export default function VendorEditDialog({
                         <Phone
                             name="business_phone"
                             label={f('business_phone')}
-                            values={values}
+                            values={contacts}
                             errors={errors}
                             codes={options.dialling_codes}
                             fallbackCountry={country}
@@ -371,7 +378,7 @@ export default function VendorEditDialog({
                             name="business_email"
                             type="email"
                             label={f('business_email')}
-                            values={values}
+                            values={contacts}
                             errors={errors}
                             placeholder="email@example.com"
                         />
