@@ -17,12 +17,26 @@ export type PhoneTab = {
      * the other: the first its menu holds is the one opened.
      */
     pages: Href[];
+    /**
+     * Stands for this one page only (the Partner's Wallet, in Finance): the
+     * rest of its section stays under More. Any other place stands for its
+     * whole section, whose pages are tabs on the page ({@see SectionPages}).
+     */
+    pageOnly?: boolean;
+    /**
+     * The pages of its section that the page it opens already leads to by tabs
+     * of its own (an order list: Storefront and Wholesale). Among the section's
+     * tabs they are one, under the place's own name, so nothing is said twice.
+     */
+    ownTabs?: Href[];
 };
 
 /** A place this account has: the page it opens, and whether you are in it. */
-export type Tab = Omit<PhoneTab, 'pages'> & {
+export type Tab = Omit<PhoneTab, 'pages' | 'pageOnly'> & {
     href: Href;
     isActive: boolean;
+    /** The menu's section it stands for, where it is more than one page. */
+    section?: NavItem;
 };
 
 /** Whether this menu entry, or a page inside it, is the one being read. */
@@ -45,7 +59,7 @@ export function tabsFrom(
 ): Tab[] {
     const entries = groups.flatMap((group) => group.items);
 
-    return wanted.flatMap(({ pages, ...look }) => {
+    return wanted.flatMap(({ pages, pageOnly, ...look }) => {
         for (const href of pages) {
             const url = toUrl(href);
             const entry = entries.find((item) =>
@@ -56,7 +70,14 @@ export function tabsFrom(
 
             if (entry) {
                 return [
-                    { ...look, href, isActive: holdsPage(entry, isCurrentUrl) },
+                    {
+                        ...look,
+                        href,
+                        isActive: holdsPage(entry, isCurrentUrl),
+                        ...(entry.items?.length && !pageOnly
+                            ? { section: entry }
+                            : {}),
+                    },
                 ];
             }
         }
@@ -66,15 +87,20 @@ export function tabsFrom(
 }
 
 /**
- * What More holds: the panel's menu without the pages the bar already opens.
- * The other pages of a section stay in it (Orders keeps its returns); a
- * section left with one page is that page's own link, and one left with none
- * goes.
+ * What More holds: the panel's menu without what the bar already opens (the
+ * owner, 2027-01-01). A section a place stands for goes whole; where a place is
+ * one page of a section, only that page does. A section left with one page is
+ * that page's own link, and one left with none goes.
  */
 export function withoutTabs(groups: NavGroup[], tabs: Tab[]): NavGroup[] {
     const inBar = new Set(tabs.map((tab) => toUrl(tab.href)));
+    const sections = new Set(tabs.map((tab) => tab.section));
 
     const rest = (entry: NavItem): NavItem[] => {
+        if (sections.has(entry)) {
+            return [];
+        }
+
         if (!entry.items || entry.items.length === 0) {
             return inBar.has(toUrl(entry.href)) ? [] : [entry];
         }
@@ -102,8 +128,8 @@ export function withoutTabs(groups: NavGroup[], tabs: Tab[]): NavGroup[] {
 
 /**
  * The bar along the foot of a phone's screen (the owner, 2026-12-27): the
- * panel's main pages in the owner's order, and More, which slides out the rest
- * of the menu. More is a phone's only menu button; the top bar's shows from
+ * panel's main pages in the owner's order, and More, which brings up the rest
+ * of the menu (`PhoneMenu`). More is a phone's only menu button; the top bar's shows from
  * `sm`, where this bar is not there.
  *
  * While it shows, app.css counts its height into the page's `--safe-bottom`

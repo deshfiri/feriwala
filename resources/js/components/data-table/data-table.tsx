@@ -81,9 +81,9 @@ const OWN_CHECKBOX_HIDES_OURS =
  *
  * The toolbar reads left to right in the order someone narrows a list: search
  * first, then filters, then — pushed to the far end — the actions that operate
- * on what is left. On a phone the search takes the full width, the filters move
- * into a sheet behind one button, and that button and the actions share one
- * row beneath it.
+ * on what is left. On a phone the filters move into a sheet behind one button,
+ * which stands beside the search on the same line (owner, 2027-01-02: "no 2
+ * line"), the actions with it.
  *
  * Below `md` every row is a card: the screen's own `renderCard`, or one built
  * from the columns (see `Column.card`). From `md` up it is the table.
@@ -241,6 +241,14 @@ export default function DataTable<T>({
     };
 
     const tiled = Boolean(renderTile) && view === 'tile';
+    // On a phone the tiles of a list stand on the page itself, as a shop's do:
+    // a frame around them takes the width two to a row need.
+    const unframed = tiled && !tilesOnly;
+    const tileGrid = cn(
+        'grid p-4',
+        unframed && 'max-sm:px-0',
+        tileGridClassName,
+    );
     const list = useRef<HTMLDivElement>(null);
     const waiting = useWaitingRows(list);
 
@@ -306,19 +314,11 @@ export default function DataTable<T>({
 
         if (tiled && renderTile) {
             if (waiting?.tiles) {
-                return (
-                    <Traced
-                        trace={waiting.tiles}
-                        className={cn('grid p-4', tileGridClassName)}
-                    />
-                );
+                return <Traced trace={waiting.tiles} className={tileGrid} />;
             }
 
             return (
-                <div
-                    data-rows="tiles"
-                    className={cn('grid p-4', tileGridClassName)}
-                >
+                <div data-rows="tiles" className={tileGrid}>
                     {rows.map((row) => {
                         const key = rowKey(row);
                         const isSelected = selection?.selected.has(key);
@@ -327,7 +327,7 @@ export default function DataTable<T>({
                             <div
                                 key={key}
                                 data-selected={isSelected || undefined}
-                                className="bg-card border-border data-[selected]:border-brand relative flex flex-col rounded-xl border shadow-sm transition-colors"
+                                className="bg-card border-border data-[selected]:border-brand relative flex min-w-0 flex-col rounded-xl border shadow-sm transition-colors"
                             >
                                 {selection && (
                                     <div className="bg-card/90 absolute top-2 left-2 z-10 rounded-md p-1">
@@ -643,7 +643,11 @@ export default function DataTable<T>({
         <div
             ref={list}
             aria-busy={waiting !== null || undefined}
-            className="bg-card overflow-hidden rounded-xl border shadow-sm"
+            className={cn(
+                'bg-card overflow-hidden rounded-xl border shadow-sm',
+                unframed &&
+                    'max-sm:overflow-visible max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none',
+            )}
         >
             {waiting && (
                 <p role="status" className="sr-only">
@@ -655,6 +659,8 @@ export default function DataTable<T>({
                 data-slot="data-table-toolbar"
                 className={cn(
                     'flex min-h-14 flex-wrap items-center gap-2 border-b px-4 py-3',
+                    selectedCount === 0 && 'max-md:flex-nowrap',
+                    unframed && 'max-sm:min-h-0 max-sm:border-b-0 max-sm:p-0',
                     !toolbarHasControls &&
                         (columnsToggleable ? 'max-md:hidden' : 'hidden'),
                 )}
@@ -690,7 +696,7 @@ export default function DataTable<T>({
                                     // filters with no room beside it go to the next line.
                                     <div
                                         data-slot="data-table-search"
-                                        className="relative w-full sm:w-auto sm:max-w-xs sm:min-w-56 sm:flex-1"
+                                        className="relative min-w-0 flex-1 md:max-w-xs md:min-w-56"
                                     >
                                         <Search
                                             className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2"
@@ -728,8 +734,8 @@ export default function DataTable<T>({
                                                     );
                                                 }
                                             }}
-                                            // A thumb's height on a phone, where it is a
-                                            // row of its own; the toolbar's from `md`.
+                                            // A thumb's height on a phone, and the buttons
+                                            // beside it with it; the toolbar's from `md`.
                                             className="h-10 pr-1.5 pl-8 md:h-8"
                                             type="search"
                                         />
@@ -751,14 +757,16 @@ export default function DataTable<T>({
 
                         <div
                             className={cn(
-                                'ml-auto flex flex-wrap items-center gap-2 empty:hidden md:self-start',
-                                PHONE_ROW,
+                                'flex shrink-0 items-center gap-2 empty:hidden md:ml-auto md:shrink md:flex-wrap md:self-start max-md:[&_[data-slot=button]]:h-10! max-md:[&_select]:h-10!',
                             )}
                         >
                             {filters && cardMode !== false && (
                                 <DataTableFilters
                                     filters={filters}
                                     activeCount={activeFilters}
+                                    // Its word leaves the search too little room
+                                    // beside the list and tile buttons.
+                                    iconOnly={Boolean(renderTile) && !tilesOnly}
                                     summary={
                                         paginator.total > 0
                                             ? t('common.table.showing', {
@@ -775,7 +783,7 @@ export default function DataTable<T>({
                                 <div
                                     role="group"
                                     aria-label={t('common.table.view')}
-                                    className="border-input flex overflow-hidden rounded-lg border max-sm:ml-auto"
+                                    className="border-input flex overflow-hidden rounded-lg border"
                                 >
                                     {(
                                         [

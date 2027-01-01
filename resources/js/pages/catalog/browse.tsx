@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
 import { ImageOff, Search, ShoppingCart, Store } from '@/components/icons';
+import DataTableFilters from '@/components/data-table/data-table-filters';
 import TablePagination from '@/components/data-table/table-pagination';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
@@ -9,9 +10,9 @@ import EmptyState from '@/components/states/empty-state';
 import PermissionDeniedState from '@/components/states/permission-denied-state';
 import StatusPill from '@/components/status-pill';
 import { Input } from '@/components/ui/input';
+import { usePriceRange } from '@/hooks/use-price-range';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
-import { cn } from '@/lib/utils';
 import { show as partnerSellingShow } from '@/routes/catalog/partner-selling';
 import { show as wholesaleShow } from '@/routes/catalog/wholesale';
 import type {
@@ -36,12 +37,11 @@ type Props = {
     options: { categories: SelectOption[]; brands: SelectOption[] };
 };
 
-// On a phone each sits in a row that scrolls sideways, at a width of its own.
 const priceClass =
-    'border-input bg-background focus-visible:ring-ring h-9 w-full min-w-0 rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none sm:w-36';
+    'border-input bg-background focus-visible:ring-ring h-9 w-full min-w-0 rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none md:w-36';
 
 const selectClass =
-    'border-input bg-background focus-visible:ring-ring h-9 w-full min-w-0 rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none sm:w-36 sm:max-w-56 sm:grow';
+    'border-input bg-background focus-visible:ring-ring h-9 w-full min-w-0 rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none md:w-36 md:max-w-56 md:grow';
 
 /**
  * The central catalogue as a business account browses it (§10, §13).
@@ -60,14 +60,14 @@ export default function BrowseCatalogue({
     options,
 }: Props) {
     const { t } = useTranslation();
-    const { search, setSearch, setFilter, goToPage } = useTableQuery({
-        only: ['products', 'filters'],
-    });
+    const { search, setSearch, setFilter, setFilters, goToPage } =
+        useTableQuery({
+            only: ['products', 'filters'],
+        });
 
     const title = t(`catalog.browse.${channel}_title`);
     const wholesale = channel === 'wholesale';
-    const [priceMin, setPriceMin] = useState(filters.price_min ?? '');
-    const [priceMax, setPriceMax] = useState(filters.price_max ?? '');
+    const price = usePriceRange(filters, setFilters);
     const filtered =
         filters.search !== '' ||
         filters.category !== null ||
@@ -75,11 +75,6 @@ export default function BrowseCatalogue({
         Boolean(filters.stock) ||
         Boolean(filters.price_min) ||
         Boolean(filters.price_max);
-
-    // The server decides whether a bound is a sensible amount; a mistyped one
-    // comes back cleared.
-    const applyPrice = (key: 'price_min' | 'price_max', value: string) =>
-        setFilter(key, value.trim() === '' ? undefined : value.trim());
 
     if (!facility_allowed) {
         return (
@@ -97,6 +92,95 @@ export default function BrowseCatalogue({
         );
     }
 
+    // In the page from `md`; on a phone behind one Filter button, so the
+    // search and the filters take a single line.
+    const fields = (
+        <>
+            <select
+                aria-label={t('catalog.browse.category')}
+                value={filters.category ?? ''}
+                onChange={(event) =>
+                    setFilter('category', event.target.value || undefined)
+                }
+                className={selectClass}
+            >
+                <option value="">{t('catalog.browse.all_categories')}</option>
+                {options.categories.map((option) => (
+                    <option key={option.value} value={option.value}>
+                        {option.label}
+                    </option>
+                ))}
+            </select>
+
+            <select
+                aria-label={t('catalog.browse.brand')}
+                value={filters.brand ?? ''}
+                onChange={(event) =>
+                    setFilter('brand', event.target.value || undefined)
+                }
+                className={selectClass}
+            >
+                <option value="">{t('catalog.browse.all_brands')}</option>
+                {options.brands.map((option) => (
+                    <option key={option.value} value={option.value}>
+                        {option.label}
+                    </option>
+                ))}
+            </select>
+
+            {wholesale && (
+                <>
+                    <select
+                        aria-label={t('catalog.browse.stock')}
+                        value={filters.stock ?? ''}
+                        onChange={(event) =>
+                            setFilter('stock', event.target.value || undefined)
+                        }
+                        className={selectClass}
+                    >
+                        <option value="">
+                            {t('catalog.browse.all_stock')}
+                        </option>
+                        <option value="in_stock">
+                            {t('catalog.browse.in_stock')}
+                        </option>
+                        <option value="out_of_stock">
+                            {t('catalog.browse.out_of_stock')}
+                        </option>
+                    </select>
+
+                    <input
+                        type="text"
+                        inputMode="decimal"
+                        value={price.min}
+                        onChange={(event) => price.setMin(event.target.value)}
+                        onBlur={price.apply}
+                        onKeyDown={(event) =>
+                            event.key === 'Enter' && price.apply()
+                        }
+                        placeholder={t('placeholder.price_from')}
+                        aria-label={t('catalog.browse.price_min')}
+                        className={priceClass}
+                    />
+
+                    <input
+                        type="text"
+                        inputMode="decimal"
+                        value={price.max}
+                        onChange={(event) => price.setMax(event.target.value)}
+                        onBlur={price.apply}
+                        onKeyDown={(event) =>
+                            event.key === 'Enter' && price.apply()
+                        }
+                        placeholder={t('placeholder.price_to')}
+                        aria-label={t('catalog.browse.price_max')}
+                        className={priceClass}
+                    />
+                </>
+            )}
+        </>
+    );
+
     return (
         <>
             <Head title={title} />
@@ -104,8 +188,8 @@ export default function BrowseCatalogue({
             <PageContainer>
                 <PageHeader title={title} />
 
-                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-                    <div className="relative sm:w-72">
+                <div className="flex items-center gap-2 md:flex-wrap">
+                    <div className="relative min-w-0 flex-1 md:w-72 md:flex-none">
                         <Search
                             className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
                             aria-hidden="true"
@@ -120,120 +204,30 @@ export default function BrowseCatalogue({
                             className="pl-8"
                         />
                     </div>
-
-                    {/* On a phone the filters are a tidy two-column grid under
-                        the search; from `sm` they sit in the toolbar's own
-                        row again. */}
-                    <div className="grid grid-cols-2 gap-2 sm:flex sm:min-w-0 sm:flex-auto sm:flex-wrap">
-                        <select
-                            aria-label={t('catalog.browse.category')}
-                            value={filters.category ?? ''}
-                            onChange={(event) =>
-                                setFilter(
-                                    'category',
-                                    event.target.value || undefined,
-                                )
-                            }
-                            className={selectClass}
-                        >
-                            <option value="">
-                                {t('catalog.browse.all_categories')}
-                            </option>
-                            {options.categories.map((option) => (
-                                <option key={option.value} value={option.value}>
-                                    {option.label}
-                                </option>
-                            ))}
-                        </select>
-
-                        <select
-                            aria-label={t('catalog.browse.brand')}
-                            value={filters.brand ?? ''}
-                            onChange={(event) =>
-                                setFilter(
-                                    'brand',
-                                    event.target.value || undefined,
-                                )
-                            }
-                            className={selectClass}
-                        >
-                            <option value="">
-                                {t('catalog.browse.all_brands')}
-                            </option>
-                            {options.brands.map((option) => (
-                                <option key={option.value} value={option.value}>
-                                    {option.label}
-                                </option>
-                            ))}
-                        </select>
-
-                        {wholesale && (
-                            <>
-                                <select
-                                    aria-label={t('catalog.browse.stock')}
-                                    value={filters.stock ?? ''}
-                                    onChange={(event) =>
-                                        setFilter(
-                                            'stock',
-                                            event.target.value || undefined,
-                                        )
-                                    }
-                                    className={cn(
-                                        selectClass,
-                                        'max-sm:col-span-2',
-                                    )}
-                                >
-                                    <option value="">
-                                        {t('catalog.browse.all_stock')}
-                                    </option>
-                                    <option value="in_stock">
-                                        {t('catalog.browse.in_stock')}
-                                    </option>
-                                    <option value="out_of_stock">
-                                        {t('catalog.browse.out_of_stock')}
-                                    </option>
-                                </select>
-
-                                <input
-                                    type="text"
-                                    inputMode="decimal"
-                                    value={priceMin}
-                                    onChange={(event) =>
-                                        setPriceMin(event.target.value)
-                                    }
-                                    onBlur={() =>
-                                        applyPrice('price_min', priceMin)
-                                    }
-                                    onKeyDown={(event) =>
-                                        event.key === 'Enter' &&
-                                        applyPrice('price_min', priceMin)
-                                    }
-                                    placeholder={t('placeholder.price_from')}
-                                    aria-label={t('catalog.browse.price_min')}
-                                    className={priceClass}
-                                />
-
-                                <input
-                                    type="text"
-                                    inputMode="decimal"
-                                    value={priceMax}
-                                    onChange={(event) =>
-                                        setPriceMax(event.target.value)
-                                    }
-                                    onBlur={() =>
-                                        applyPrice('price_max', priceMax)
-                                    }
-                                    onKeyDown={(event) =>
-                                        event.key === 'Enter' &&
-                                        applyPrice('price_max', priceMax)
-                                    }
-                                    placeholder={t('placeholder.price_to')}
-                                    aria-label={t('catalog.browse.price_max')}
-                                    className={priceClass}
-                                />
-                            </>
-                        )}
+                    <div className="hidden min-w-0 flex-auto flex-wrap gap-2 md:flex">
+                        {fields}
                     </div>
+                    <DataTableFilters
+                        filters={fields}
+                        activeCount={
+                            [
+                                filters.category,
+                                filters.brand,
+                                filters.stock,
+                                filters.price_min,
+                                filters.price_max,
+                            ].filter(Boolean).length
+                        }
+                        summary={
+                            products.total > 0
+                                ? t('common.table.showing', {
+                                      from: products.from ?? 0,
+                                      to: products.to ?? 0,
+                                      total: products.total,
+                                  })
+                                : t('common.table.no_results')
+                        }
+                    />
                 </div>
 
                 {products.data.length === 0 ? (

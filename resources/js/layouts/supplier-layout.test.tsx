@@ -331,6 +331,14 @@ describe('the supplier portal navigation', () => {
 
         renderLayout();
 
+        const rail = within(
+            document.querySelector('[data-slot="sidebar"]') as HTMLElement,
+        );
+        // The same pages as tabs on the page itself, which only a phone shows.
+        const tabs = within(screen.getByRole('navigation', { name: 'অর্থ' }));
+
+        expect(tabs.getByRole('link', { name: 'ওয়ালেট' })).toBeInTheDocument();
+
         for (const name of [
             'ড্যাশবোর্ড',
             'লার্নিং সেন্টার',
@@ -338,7 +346,7 @@ describe('the supplier portal navigation', () => {
             'পাওনা',
             'উত্তোলন',
         ]) {
-            expect(screen.getByRole('link', { name })).toBeInTheDocument();
+            expect(rail.getByRole('link', { name })).toBeInTheDocument();
         }
         for (const name of ['পণ্য', 'অর্ডার', 'অর্থ', 'ব্যবসা', 'সেটিংস']) {
             expect(menu(name)).toBeInTheDocument();

@@ -78,6 +78,7 @@ return [
         ],
         'online' => 'Online',
         'cod' => 'Cash on delivery',
+        'any_payment' => 'Any payment',
         'attempt' => ':attempt of :limit',
         'limit_reached' => 'No attempts left',
         'days' => '{0} Today|{1} 1 day|[2,*] :count days',

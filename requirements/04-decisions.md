@@ -4409,3 +4409,19 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **Only wholesale.** A shop order's customer has no wallet: their money goes back as before (D75).
 - **A refund asked for before this** goes back the way it was opened. That of an order never delivered, rejected and asked for again, goes to the wallet.
 - **Not changed:** goods returned after a wholesale order was delivered are still refunded the way they were paid.
+
+## D162 — A phone's menu rises from the foot of the screen (2027-01-01)
+
+**Asked for by the Project Owner on 2027-01-01:** "update the mobile menu a app like menu"; picked as design 3 of four, without the account's name ("no need for this thing on the menu").
+
+- **More in the bottom bar opens a sheet from the bottom,** as a phone's own apps do, in the admin, Partner and vendor panels alike. Before, the computer's sidebar slid in from the side.
+- **The pages are in lists,** the Learning Center and Settings apart. A section opens in place and shuts the one before it. The menu opens at the section you are in.
+- **It looks like the sidebar** (the same day: "make the submenu design more refined", "banij consistent UI"): the same words and icons, a section's pages hanging from it by curved lines, and the solid block on the page you are on.
+- **It closes** on a page chosen, a pull down, its handle, or a tap on the page above it.
+- **Language and appearance stay at its foot.** The logo and the account's name are not in it.
+- **What the bottom bar has is not in the menu** ("do not include that in to the menu", the same day). The section behind Orders, Products, Partners (admin) or Finance (vendor) is left out whole. Its other pages are tabs at the head of each of its pages, on a phone only. **In Orders,** the Partner's and the admin's, the lists have their own All, Storefront and Wholesale tabs ("its already have double"), so at the head of the page they are one tab, Orders, beside the section's other pages ("put those on the top like the partners"): Orders, Undelivered, Returns & Exchanges for an admin; Orders, Returns & Exchanges, Unfinished Orders for a Partner. A Partner's Wallet is one page, so Withdrawals and Invoices stay in the menu under Finance.
+- **The exceptions in an order list** are behind an arrow in the middle, with no word, box or colour around it ("just put it in the middle, a drop down icon", 2027-01-02).
+- **On a phone the search and the Filter button are on one line, on every list** ("make the search and filter in one line", 2027-01-02). This changes D155, which left them on two. Browse Products, the Learning Center and the Activity log, which have a search of their own, have the same button.
+- **The admin's products on a phone are the Partner's product cards** ("make it like the partner panel", 2027-01-02): two to a row with no frame around them, the labels on the photo, the price and stock under a line, and View product across the foot. Trash is an icon beside New product.
+- **Undelivered has filters** ("there is no filter for the undelivered order", 2027-01-02): partner, store, and how it is paid. The numbers on its tiles follow them.
+- **Not changed:** the bottom bar, the icons, and the menu at the side of a tablet.

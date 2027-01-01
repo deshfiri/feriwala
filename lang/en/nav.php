@@ -199,6 +199,7 @@ return [
 
     // The bar along the foot of a phone's screen.
     'tab_bar' => [
+        'close' => 'Close menu',
         'more' => 'More',
         'home' => 'Home',
         'label' => 'Main pages',

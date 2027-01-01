@@ -11,6 +11,7 @@ import {
     X,
     Settings,
 } from '@/components/icons';
+import DataTableFilters from '@/components/data-table/data-table-filters';
 import TablePagination from '@/components/data-table/table-pagination';
 import DateField from '@/components/forms/date-field';
 import PageContainer from '@/components/page-container';
@@ -183,6 +184,89 @@ export default function AdminActivityLog({
         return carry;
     }, []);
 
+    // In the page from `md`; on a phone behind one Filter button, so the
+    // search and the filters take a single line.
+    const fields = (
+        <>
+            <select
+                aria-label={t('audit.filter_module')}
+                value={filters.module ?? ''}
+                onChange={(event) =>
+                    setFilter('module', event.target.value || undefined)
+                }
+                className={controlClass}
+            >
+                <option value="">{t('audit.all_modules')}</option>
+                {modules.map((module) => (
+                    <option key={module} value={module}>
+                        {module}
+                    </option>
+                ))}
+            </select>
+
+            <div className="flex items-center gap-1.5">
+                <label className="grid gap-1.5 text-sm md:block">
+                    <span className="text-muted-foreground md:hidden">
+                        {t('audit.from')}
+                    </span>
+                    <DateField
+                        aria-label={t('audit.from')}
+                        value={filters.from ?? ''}
+                        onChange={(value) =>
+                            setFilter('from', value || undefined)
+                        }
+                        className="w-full md:w-40"
+                    />
+                </label>
+                <span
+                    className="text-muted-foreground text-sm max-md:hidden"
+                    aria-hidden="true"
+                >
+                    →
+                </span>
+                <label className="grid gap-1.5 text-sm md:block">
+                    <span className="text-muted-foreground md:hidden">
+                        {t('audit.to')}
+                    </span>
+                    <DateField
+                        aria-label={t('audit.to')}
+                        value={filters.to ?? ''}
+                        onChange={(value) =>
+                            setFilter('to', value || undefined)
+                        }
+                        className="w-full md:w-40"
+                    />
+                </label>
+            </div>
+
+            <Button
+                type="button"
+                size="sm"
+                variant={filters.sensitive ? 'default' : 'outline'}
+                aria-pressed={filters.sensitive}
+                onClick={() =>
+                    setFilter('sensitive', filters.sensitive ? undefined : '1')
+                }
+                className="h-9"
+            >
+                <ShieldAlert className="size-4" aria-hidden="true" />
+                {t('audit.sensitive_only')}
+            </Button>
+
+            {filtered && (
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={clearAll}
+                    className="h-9"
+                >
+                    <X className="size-4" aria-hidden="true" />
+                    {t('audit.clear')}
+                </Button>
+            )}
+        </>
+    );
+
     return (
         <>
             <Head title={t('audit.title')} />
@@ -292,8 +376,8 @@ export default function AdminActivityLog({
                 </section>
 
                 <div className="bg-card overflow-hidden rounded-xl border shadow-sm">
-                    <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
-                        <div className="relative w-full sm:w-72">
+                    <div className="flex items-center gap-2 border-b px-4 py-3 md:flex-wrap">
+                        <div className="relative min-w-0 flex-1 md:w-72 md:flex-none">
                             <Search
                                 className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
                                 aria-hidden="true"
@@ -307,87 +391,25 @@ export default function AdminActivityLog({
                                 placeholder={t('common.search.activity')}
                                 title={t('audit.search')}
                                 aria-label={t('audit.search')}
-                                className="h-9 pl-9"
+                                className="pl-9 md:h-9"
                             />
                         </div>
 
-                        <select
-                            aria-label={t('audit.filter_module')}
-                            value={filters.module ?? ''}
-                            onChange={(event) =>
-                                setFilter(
-                                    'module',
-                                    event.target.value || undefined,
-                                )
+                        <div className="hidden md:contents">{fields}</div>
+                        <DataTableFilters
+                            filters={fields}
+                            activeCount={
+                                [
+                                    filters.module,
+                                    filters.from,
+                                    filters.to,
+                                    filters.sensitive,
+                                ].filter(Boolean).length
                             }
-                            className={cn(controlClass, 'max-sm:w-full')}
-                        >
-                            <option value="">{t('audit.all_modules')}</option>
-                            {modules.map((module) => (
-                                <option key={module} value={module}>
-                                    {module}
-                                </option>
-                            ))}
-                        </select>
+                            summary={t('audit.count', { count: entries.total })}
+                        />
 
-                        <div className="flex items-center gap-1.5 max-sm:w-full">
-                            <DateField
-                                aria-label={t('audit.from')}
-                                value={filters.from ?? ''}
-                                onChange={(value) =>
-                                    setFilter('from', value || undefined)
-                                }
-                                className="w-40 max-sm:w-auto max-sm:flex-1"
-                            />
-                            <span
-                                className="text-muted-foreground text-sm"
-                                aria-hidden="true"
-                            >
-                                →
-                            </span>
-                            <DateField
-                                aria-label={t('audit.to')}
-                                value={filters.to ?? ''}
-                                onChange={(value) =>
-                                    setFilter('to', value || undefined)
-                                }
-                                className="w-40 max-sm:w-auto max-sm:flex-1"
-                            />
-                        </div>
-
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant={filters.sensitive ? 'default' : 'outline'}
-                            aria-pressed={filters.sensitive}
-                            onClick={() =>
-                                setFilter(
-                                    'sensitive',
-                                    filters.sensitive ? undefined : '1',
-                                )
-                            }
-                            className="h-9"
-                        >
-                            <ShieldAlert
-                                className="size-4"
-                                aria-hidden="true"
-                            />
-                            {t('audit.sensitive_only')}
-                        </Button>
-
-                        {filtered && (
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={clearAll}
-                                className="h-9"
-                            >
-                                <X className="size-4" aria-hidden="true" />
-                                {t('audit.clear')}
-                            </Button>
-                        )}
-
-                        <span className="text-muted-foreground ml-auto text-xs tabular-nums">
+                        <span className="text-muted-foreground ml-auto text-xs tabular-nums max-md:hidden">
                             {t('audit.count', { count: entries.total })}
                         </span>
                     </div>

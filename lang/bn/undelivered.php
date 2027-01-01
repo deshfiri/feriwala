@@ -78,6 +78,7 @@ return [
         ],
         'online' => 'অনলাইন',
         'cod' => 'ক্যাশ অন ডেলিভারি',
+        'any_payment' => 'যেকোনো পেমেন্ট',
         'attempt' => ':attempt / :limit',
         'limit_reached' => 'আর কোনো চেষ্টা বাকি নেই',
         'days' => '{0} আজ|{1} ১ দিন|[2,*] :count দিন',

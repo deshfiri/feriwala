@@ -38,7 +38,7 @@ const wanted = [
     tab('Home', '/dashboard'),
     tab('Orders', '/orders'),
     tab('Products', '/products'),
-    tab('Wallet', '/wallet'),
+    { ...tab('Wallet', '/wallet'), pageOnly: true },
 ];
 const on = (path: string) => (href: unknown) => href === path;
 
@@ -71,18 +71,27 @@ describe("the places in a phone's bottom bar", () => {
         ).toEqual(['Orders']);
     });
 
-    it('leaves every other page, and only those, under More', () => {
+    it('leaves under More what the bar does not have: no section it opens', () => {
         const more = withoutTabs(groups, tabsFrom(groups, wanted, on('/none')));
 
         expect(more).toHaveLength(1);
+        // Of Finance only the Wallet is in the bar, so the rest of it stays.
         expect(more[0].items.map((item) => [item.title, item.href])).toEqual([
             ['Withdrawals', '/withdrawals'],
-            ['Orders', '/cases'],
             ['Support', '/support'],
         ]);
-        expect(more[0].items[1].items?.map((item) => item.href)).toEqual([
-            '/cases',
-            '/unfinished',
+    });
+
+    it('keeps a section whose place the account does not have in its bar', () => {
+        const more = withoutTabs(
+            groups,
+            tabsFrom(groups, [tab('Home', '/dashboard')], on('/none')),
+        );
+
+        expect(more[0].items.map((item) => item.title)).toEqual([
+            'Finance',
+            'Orders',
+            'Support',
         ]);
     });
 });

@@ -2,12 +2,14 @@
 
 namespace App\Domain\Order\Queries;
 
+use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Order\DeliveryAttemptLimit;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\UndeliveredRefundStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderRedelivery;
 use App\Domain\Order\Models\OrderUndeliveredRefund;
+use App\Domain\Website\Models\Website;
 use App\Support\Search\Search;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -37,6 +39,8 @@ class UndeliveredOrderQueue
 
     public const STATES = ['open', 'awaiting', 'resent', 'refund_requested', 'refunded'];
 
+    public const PAYMENTS = ['online', 'cod'];
+
     public const PER_PAGE = 25;
 
     private const STOPPED = [
@@ -55,14 +59,15 @@ class UndeliveredOrderQueue
     public function __construct(protected DeliveryAttemptLimit $limit) {}
 
     /**
+     * @param  array{partner?: string|null, store?: string|null, payment?: string|null}  $filters
      * @return array{rows: LengthAwarePaginator<int, array<string, mixed>>, counts: array<string, int>}
      */
-    public function handle(string $state, string $search = ''): array
+    public function handle(string $state, string $search = '', array $filters = []): array
     {
         $state = in_array($state, self::STATES, true) ? $state : 'open';
         $limit = $this->limit->attempts();
 
-        $rows = $this->scoped($state)
+        $rows = $this->narrowed($state, $filters)
             ->when($search !== '', fn (Builder $query) => Search::in($query, $search, [
                 Search::code('orders.reference'),
                 Search::partner('orders.business_account_id'),
@@ -82,10 +87,56 @@ class UndeliveredOrderQueue
         $counts = [];
 
         foreach (self::STATES as $each) {
-            $counts[$each] = $this->scoped($each)->count();
+            $counts[$each] = $this->narrowed($each, $filters)->count();
         }
 
         return ['rows' => $rows, 'counts' => $counts];
+    }
+
+    /**
+     * The partners and stores with an order on any of the tabs, for the filters.
+     *
+     * @return array{partners: list<array{id: string, name: string}>, stores: list<array{id: string, name: string}>}
+     */
+    public function filterOptions(): array
+    {
+        $of = fn (string $key): array => [
+            $this->scoped('open')->whereNotNull($key)->select($key),
+            $this->scoped('refunded')->whereNotNull($key)->select($key),
+        ];
+        [$openPartners, $refundedPartners] = $of('orders.business_account_id');
+        [$openStores, $refundedStores] = $of('orders.website_id');
+
+        return [
+            'partners' => array_values(BusinessAccount::query()
+                ->where(fn (Builder $any) => $any->whereIn('id', $openPartners)->orWhereIn('id', $refundedPartners))
+                ->orderBy('name')->get(['public_id', 'name'])
+                ->map(fn (BusinessAccount $account) => ['id' => $account->public_id, 'name' => $account->name])->all()),
+            'stores' => array_values(Website::query()
+                ->where(fn (Builder $any) => $any->whereIn('id', $openStores)->orWhereIn('id', $refundedStores))
+                ->orderBy('name')->get(['public_id', 'name'])
+                ->map(fn (Website $website) => ['id' => $website->public_id, 'name' => $website->name])->all()),
+        ];
+    }
+
+    /**
+     * One tab's orders, under the filters.
+     *
+     * @param  array{partner?: string|null, store?: string|null, payment?: string|null}  $filters
+     * @return Builder<Order>
+     */
+    protected function narrowed(string $state, array $filters): Builder
+    {
+        $online = fn (Builder $payment) => $payment->whereNotNull('gateway');
+
+        return $this->scoped($state)
+            ->when($filters['partner'] ?? null, fn (Builder $query, string $partner) => $query
+                ->whereIn('orders.business_account_id', BusinessAccount::query()->select('id')->where('public_id', $partner)))
+            ->when($filters['store'] ?? null, fn (Builder $query, string $store) => $query
+                ->whereIn('orders.website_id', Website::query()->select('id')->where('public_id', $store)))
+            // As each row says it: paid through a gateway, or at the door.
+            ->when(($filters['payment'] ?? null) === 'online', fn (Builder $query) => $query->whereHas('payment', $online))
+            ->when(($filters['payment'] ?? null) === 'cod', fn (Builder $query) => $query->whereDoesntHave('payment', $online));
     }
 
     /**
