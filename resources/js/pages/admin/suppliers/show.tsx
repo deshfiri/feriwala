@@ -394,6 +394,10 @@ export default function AdminSupplierShow({
                     {/* Each card's own Edit (D130): no second button in the header. */}
                     <ProfileSection
                         supplier={supplier}
+                        verified={{
+                            email: contact.email.verified,
+                            mobile: contact.mobile.verified,
+                        }}
                         facts={kycFacts ?? kycSubmitted?.facts}
                         fact={(value, fallback) => (
                             <KycFactValue
@@ -571,6 +575,7 @@ export default function AdminSupplierShow({
                     facts={kycFacts ?? kycSubmitted?.facts}
                     supplierId={supplier.id}
                     values={profile_form}
+                    canEditEmail={supplier.can_manage_credentials ?? false}
                     options={form_options}
                     places={place_forms}
                     open={editing}

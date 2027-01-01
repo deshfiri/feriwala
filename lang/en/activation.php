@@ -185,7 +185,6 @@ return [
         'use_owner_mobile' => 'Same as the sign-in mobile (:mobile)',
         'use_owner_email' => 'Same as the sign-in email (:email)',
         'add_address' => 'Add a business address',
-        'verify_without_code' => 'Verified by Banij, no code needed',
         'saved' => 'Saved. The partner\'s details are updated.',
         'errors' => [
             'issuing_country_unknown' => 'Choose a country from the list.',

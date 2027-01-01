@@ -124,6 +124,18 @@ describe('the contact verification card', () => {
         ).toBeRequired();
     });
 
+    it('shows the email address and the mobile number it is about', () => {
+        renderCard({
+            contact: {
+                email: channel({ contact: 'karim@example.com' }),
+                mobile: channel({ contact: '+8801712345678' }),
+            },
+        });
+
+        expect(screen.getByText('karim@example.com')).toBeInTheDocument();
+        expect(screen.getByText(/1712-345678/)).toBeInTheDocument();
+    });
+
     it('hides every action from someone without the permissions', () => {
         renderCard({ canVerify: false, canManageSetup: false });
 

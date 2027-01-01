@@ -86,11 +86,14 @@ export type AuditRow = {
  */
 export function ProfileSection({
     supplier,
+    verified,
     actions,
     facts,
     fact,
 }: {
     supplier: SupplierProfile;
+    /** Whether the sign-in email and mobile are verified (D163). */
+    verified: { email: boolean; mobile: boolean };
     /** Each card's own Edit (D130). */
     actions?: { personal?: ReactNode; business?: ReactNode };
     /** What the KYC round gave (D130). */
@@ -107,6 +110,14 @@ export function ProfileSection({
         ) : (
             <span className="text-muted-foreground">{missing}</span>
         );
+    const proved = (isVerified: boolean) => (
+        <StatusPill
+            tone={isVerified ? 'success' : 'warning'}
+            label={t(
+                `activation.details.${isVerified ? 'verified' : 'unverified'}`,
+            )}
+        />
+    );
     // An address on one line, its parts joined (Project Owner, 2026-12-25).
     const address = (value: string | null | undefined) =>
         text(
@@ -160,13 +171,23 @@ export function ProfileSection({
                         {fact(facts?.id_number, keptId)}
                     </DetailItem>
                     <DetailItem label={f('email')}>
-                        {text(supplier.email)}
+                        <span className="flex flex-wrap items-center gap-2">
+                            <span className="break-all">
+                                {text(supplier.email)}
+                            </span>
+                            {proved(verified.email)}
+                        </span>
                     </DetailItem>
                     <DetailItem label={f('mobile')}>
-                        <PhoneText
-                            number={supplier.mobile}
-                            fallback={missing}
-                        />
+                        <span className="flex flex-wrap items-center gap-2">
+                            <span>
+                                <PhoneText
+                                    number={supplier.mobile}
+                                    fallback={missing}
+                                />
+                            </span>
+                            {proved(verified.mobile)}
+                        </span>
                     </DetailItem>
                     <DetailItem label={f('alternative_mobile')}>
                         <PhoneText

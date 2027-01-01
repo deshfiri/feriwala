@@ -16,7 +16,6 @@ use App\Domain\Location\Models\BdLocation;
 use App\Models\User;
 use App\Support\Localization\Countries;
 use App\Support\Localization\InternationalMobile;
-use Illuminate\Support\Facades\Gate;
 
 /**
  * The partner's application (D39): personal details, business setup and the
@@ -115,6 +114,7 @@ class OnboardingApplication
             'personal' => [
                 'legal_name' => $owner?->name,
                 'email' => $owner?->email,
+                'email_verified' => $owner?->email_verified_at !== null,
                 'mobile' => $owner?->mobile,
                 'mobile_verified' => $owner?->mobile_verified_at !== null,
                 'country' => $this->countries->nameFor($owner?->country) ?? $owner?->country,
@@ -182,11 +182,6 @@ class OnboardingApplication
                 'nationality' => $owner->nationality ?? '',
                 'email' => $owner->email ?? '',
                 'mobile' => $owner?->mobile,
-                // Whether each is verified, and whether this viewer may verify it by hand (D120).
-                'email_verified' => $owner?->email_verified_at !== null,
-                'mobile_verified' => $owner?->mobile_verified_at !== null,
-                'can_verify_email' => Gate::allows('verifyContactChannel', [$account, 'email']),
-                'can_verify_mobile' => Gate::allows('verifyContactChannel', [$account, 'mobile']),
                 // Null until documents were sent, and then not offered (D120).
                 'issuing_country' => $this->issuingCountryCode($account),
             ],

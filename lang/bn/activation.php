@@ -182,7 +182,6 @@ return [
         'use_owner_mobile' => 'সাইন-ইন মোবাইলই (:mobile)',
         'use_owner_email' => 'সাইন-ইন ইমেইলই (:email)',
         'add_address' => 'ব্যবসার ঠিকানা যোগ করুন',
-        'verify_without_code' => 'বণিজ যাচাই করেছে, কোড লাগবে না',
         'saved' => 'সংরক্ষিত হয়েছে। পার্টনারের তথ্য হালনাগাদ হয়েছে।',
         'errors' => [
             'issuing_country_unknown' => 'তালিকা থেকে একটি দেশ বাছুন।',

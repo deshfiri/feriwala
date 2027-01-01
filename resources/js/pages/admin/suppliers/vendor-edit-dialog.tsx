@@ -49,8 +49,9 @@ const detailedOf = (form: Record<string, string>, name: string): string => {
  * A vendor's one "Edit details" pop-up (D128): the same pop-up as a
  * partner's, in the vendor's own sections, every field filled with what is
  * stored now. Saved through the vendor profile edit the page always used, so
- * its checks and its audit entry stay exactly as they were. The sign-in email
- * is shown, never changed; identity documents stay in the KYC section.
+ * its checks and its audit entry stay exactly as they were. A changed
+ * sign-in email or mobile is verified again (D163); identity documents stay in
+ * the KYC section.
  */
 export type VendorEditPart = 'personal' | 'business';
 
@@ -63,6 +64,7 @@ const PART_SECTIONS: Record<VendorEditPart, string[]> = {
 export default function VendorEditDialog({
     supplierId,
     values,
+    canEditEmail,
     options,
     places = null,
     part,
@@ -75,6 +77,8 @@ export default function VendorEditDialog({
     /** Which card's details it edits: each card has its own Edit (D130). */
     part: VendorEditPart;
     values: SupplierProfileValues;
+    /** Whether this viewer may change the sign-in email. */
+    canEditEmail: boolean;
     options: SupplierFormOptions;
     /** The Banij addresses behind the business and warehouse text (D128). */
     places?: Record<string, PlaceForm | null> | null;
@@ -139,6 +143,7 @@ export default function VendorEditDialog({
             (
                 [
                     { key: 'contact_person_name', section: 'personal' },
+                    { key: 'email', section: 'personal' },
                     {
                         key: 'mobile',
                         section: 'personal',
@@ -226,18 +231,19 @@ export default function VendorEditDialog({
                             required
                             placeholder={t('placeholder.legal_name')}
                         />
-                        {/* The lock is said under the box, so this row's
-                            boxes line up with the full name's. */}
                         <FormField
                             label={f('email')}
-                            hint={t('account.profile_edit.email_locked')}
+                            error={errors.email}
+                            required
                         >
                             {(field) => (
                                 <Input
                                     {...field}
                                     type="email"
+                                    name="email"
                                     defaultValue={values.email ?? ''}
-                                    disabled
+                                    disabled={!canEditEmail}
+                                    placeholder="email@example.com"
                                 />
                             )}
                         </FormField>

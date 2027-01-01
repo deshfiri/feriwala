@@ -2,8 +2,7 @@
 
 namespace App\Domain\Supplier\Actions;
 
-use App\Domain\Account\ContactVerification\ContactVerificationLog;
-use App\Domain\Account\Models\ContactVerificationEvent;
+use App\Domain\Account\ContactVerification\ChangedContact;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Supplier\Models\Supplier;
@@ -16,10 +15,10 @@ use Illuminate\Validation\ValidationException;
 /**
  * Staff correcting a Supplier's personal and business details.
  *
- * - The sign-in email stays as it was: it is the account's identity and is
- *   locked in the database.
- * - A changed mobile number is a new number: its verification is cleared and
- *   the Supplier verifies the new one. The history records the change.
+ * - A changed sign-in email or mobile is a new one (D163): its verification is
+ *   cleared, and the Supplier verifies it, the address by the link sent to it
+ *   and the number by a code, unless staff verify it by hand. The history
+ *   records the change.
  * - Every changed field is audited with its old and new value, except the
  *   ID number, which is recorded only as having changed.
  */
@@ -29,7 +28,7 @@ class UpdateSupplierProfileByStaff
         protected SupplierProfile $profile,
         protected DatabaseManager $database,
         protected RecordAuditLog $audit,
-        protected ContactVerificationLog $log,
+        protected ChangedContact $changedContact,
     ) {}
 
     /**
@@ -42,7 +41,7 @@ class UpdateSupplierProfileByStaff
      */
     public function handle(User $actor, Supplier $supplier, array $input, array $kept = []): Supplier
     {
-        $input = $this->profile->normalise([...$input, 'email' => $supplier->email]);
+        $input = $this->profile->normalise($input);
 
         // The form never shows the ID number; left empty, it is kept as it is.
         if (($input['identity_document_number'] ?? null) === null && $supplier->identity_document_number !== null) {
@@ -53,7 +52,6 @@ class UpdateSupplierProfileByStaff
         $validated = validator($input, [...$rules, 'reason' => ['required', 'string', 'max:1000']], $this->profile->messages())->validate();
 
         $changes = collect($this->profile->columns($validated))
-            ->except('email')
             ->filter(fn ($value, $key) => $supplier->getAttribute($key) !== $value)
             ->all();
 
@@ -66,23 +64,20 @@ class UpdateSupplierProfileByStaff
             $locked = Supplier::query()->lockForUpdate()->findOrFail($supplier->id);
 
             $before = collect($changes)->keys()->mapWithKeys(fn ($key) => [$key => $locked->getAttribute($key)])->all();
-            $mobileChanged = array_key_exists('mobile', $changes);
-            $wasVerified = $locked->mobile_verified_at !== null;
+            $changedContacts = array_values(array_intersect(['email', 'mobile'], array_keys($changes)));
+            $wasVerified = [];
 
             $locked->fill($changes);
 
-            if ($mobileChanged) {
-                $locked->mobile_verified_at = null;
+            foreach ($changedContacts as $channel) {
+                $wasVerified[$channel.'_verified'] = $locked->{$channel.'_verified_at'} !== null;
+                $locked->{$channel.'_verified_at'} = null;
             }
 
             $locked->save();
 
-            if ($mobileChanged) {
-                $this->log->record($locked, 'mobile', ContactVerificationEvent::CONTACT_CHANGED, [
-                    'actor_id' => $actor->id,
-                    'reason' => $validated['reason'],
-                    'contact' => (string) $locked->mobile,
-                ]);
+            foreach ($changedContacts as $channel) {
+                $this->changedContact->record($locked, $channel, $actor, (string) $validated['reason']);
             }
 
             $hide = fn (array $values) => array_key_exists('identity_document_number', $values)
@@ -94,8 +89,8 @@ class UpdateSupplierProfileByStaff
                 actorId: $actor->id,
                 auditableType: Supplier::class,
                 auditableId: $locked->id,
-                before: $hide($before) + ($mobileChanged ? ['mobile_verified' => $wasVerified] : []),
-                after: $hide($changes) + ($mobileChanged ? ['mobile_verified' => false] : []),
+                before: $hide($before) + $wasVerified,
+                after: $hide($changes) + array_map(fn () => false, $wasVerified),
                 reason: (string) $validated['reason'],
                 module: 'supplier',
                 isSensitive: true,

@@ -4409,3 +4409,16 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **Only wholesale.** A shop order's customer has no wallet: their money goes back as before (D75).
 - **A refund asked for before this** goes back the way it was opened. That of an order never delivered, rejected and asked for again, goes to the wallet.
 - **Not changed:** goods returned after a wholesale order was delivered are still refunded the way they were paid.
+
+## D163 — A sign-in email or mobile Banij changes is verified again (2027-01-01) — **amends D120 and D128**
+
+**Asked for by the Project Owner on 2027-01-01:** "when admin changing the signin email and mobile for partner it need to be verified, for email verification they will receive a link for verification, also as the admin can manually verify those", then "also it applicable to vendor" and "admin can change those".
+
+- **A changed one is not verified,** and says so beside it on the partner's or Vendor's page, whether the account is being set up or active. Until now it counted as verified while being set up (D120), and kept the old one's verification after that. Only the one that changed has to be verified; the same address or number written differently is not a change.
+- **The email** gets a verification link at once, at the new address. A partner's message also holds a code, as at registration (D152). The link opens for the account's holder alone: it asks them to sign in first if they have not.
+- **The mobile** is verified with a code on the verification screen. Nothing is texted when Banij saves, since a code lasts five minutes.
+- **They are held until it is done.** A partner is led to the verification screen and a Vendor to theirs, active or not. Support, security and notifications stay open. A mobile does not hold anybody while Admin → Account verification does not ask for one, and a contact that was never verified, but not changed by Banij, holds nobody who was not held before.
+- **Banij can verify it by hand,** under People & access on a partner's page and under Access on a Vendor's, where every contact is verified by hand, with the same permission and record as before. The address and number are shown there. Not in the edit itself: the "Verified by Banij, no code needed" tick it had is gone (Project Owner, the same day: "it will be verified by us on the people and access, not in the spot").
+- **A Vendor's sign-in email can now be changed,** which the database used to refuse. It asks for the right to manage the Vendor's sign-in, as setting their password does, because whoever holds the address can set a new password. A Vendor still cannot change it themselves.
+- **The Admin role can edit Vendors** (Project Owner, 2027-01-01: "admin can edit vendors too"): their details, their sign-in and password, and verifying their email and mobile, as it already could for partners. Adding, approving, restricting and suspending a Vendor stay with the Vendor Manager.
+- **Not changed:** the business mobile and email (D153), and what the mobile apps open.

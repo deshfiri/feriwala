@@ -2,6 +2,7 @@
 
 namespace App\Domain\Account\Actions;
 
+use App\Domain\Account\ContactVerification\ChangedContact;
 use App\Domain\Account\Enums\Gender;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Audit\Actions\RecordAuditLog;
@@ -20,10 +21,10 @@ use InvalidArgumentException;
  * nationality.
  *
  * The same rules registration applies, with email and mobile unique against
- * everybody else. Contact verification is left as it stands: staff edit what
- * the owner has told them, and a channel staff already confirmed can only be
- * confirmed by staff once, so clearing it would strand the owner. The audit
- * entry keeps every changed field before and after, with the reason.
+ * everybody else. A changed email or mobile is a new one, so it is not verified
+ * (D163): the address gets a link, the number a code when the owner next signs
+ * in, or staff verify it by hand. The audit entry keeps every changed field
+ * before and after, with the reason.
  *
  * Identifiers -- partner number, slug, public IDs, referral code -- and
  * anything with money, status or history attached are not edited here; each
@@ -39,6 +40,7 @@ class UpdatePartnerDetailsByStaff
         protected RecordAuditLog $audit,
         protected Countries $countries,
         protected InternationalMobile $mobiles,
+        protected ChangedContact $changedContact,
     ) {}
 
     /**
@@ -109,8 +111,23 @@ class UpdatePartnerDetailsByStaff
                 return;
             }
 
+            $changedContacts = array_values(array_filter(
+                ['email', 'mobile'],
+                fn (string $channel) => ChangedContact::differs($lockedOwner->getOriginal($channel), $lockedOwner->{$channel}),
+            ));
+
+            foreach ($changedContacts as $channel) {
+                $before[$channel.'_verified'] = $lockedOwner->{$channel.'_verified_at'} !== null;
+                $after[$channel.'_verified'] = false;
+                $lockedOwner->{$channel.'_verified_at'} = null;
+            }
+
             $lockedAccount->save();
             $lockedOwner->save();
+
+            foreach ($changedContacts as $channel) {
+                $this->changedContact->record($lockedOwner, $channel, $actor, $data['reason']);
+            }
 
             $this->audit->handle(new AuditEntry(
                 action: 'account.details_updated_by_staff',

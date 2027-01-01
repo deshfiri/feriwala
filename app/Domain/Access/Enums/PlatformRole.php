@@ -244,8 +244,15 @@ enum PlatformRole: string
                 // Oversight only (D25) — deliberately not pricing or stock,
                 // for the same reason Admin holds no Payment permission at
                 // all: approving Suppliers and reviewing listings is
-                // operational; setting a confidential rate is not.
-                Module::Supplier->value => [Action::View, Action::Delete, Action::Deactivate, Action::Reopen],
+                // operational; setting a confidential rate is not. A Vendor's
+                // details and sign-in are theirs to change and verify, as a
+                // partner's are (D163); opening, approving and suspending one
+                // stays with SupplierManager.
+                Module::Supplier->value => [
+                    Action::View, Action::Edit, Action::Delete, Action::Deactivate, Action::Reopen,
+                    Action::ManageCredentials, Action::SendVerificationCode,
+                    Action::VerifyMobile, Action::VerifyEmail,
+                ],
                 Module::SupplierListing->value => [Action::View],
                 Module::SourcingGroup->value => [Action::View],
 

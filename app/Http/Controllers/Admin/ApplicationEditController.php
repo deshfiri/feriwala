@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Admin;
 use App\Domain\Account\Actions\SaveBusinessSetup;
 use App\Domain\Account\Actions\SavePersonalDetails;
 use App\Domain\Account\Actions\UpdatePartnerDetailsByStaff;
-use App\Domain\Account\Actions\VerifyContactManually;
 use App\Domain\Account\Data\BusinessSetup;
 use App\Domain\Account\Data\PersonalDetails;
 use App\Domain\Account\Data\StaffEdit;
@@ -38,9 +37,9 @@ use InvalidArgumentException;
  * is copied; each needs a reason and is audited as the staff member's. A
  * business mobile or email Banij enters needs no code: Banij vouches for it,
  * on record (D120). The sign-in mobile and email go through the account
- * page's own edit ({@see UpdatePartnerDetailsByStaff}), unique as ever, and
- * one Banij changes or vouches for is verified by hand, with no code
- * ({@see VerifyContactManually}).
+ * page's own edit ({@see UpdatePartnerDetailsByStaff}), unique as ever. One
+ * Banij changes is not verified until the partner, or Banij from the account
+ * page, verifies it (D163).
  */
 class ApplicationEditController extends Controller
 {
@@ -50,7 +49,7 @@ class ApplicationEditController extends Controller
         protected InternationalMobile $mobiles,
     ) {}
 
-    public function personal(Request $request, BusinessAccount $account, SavePersonalDetails $save, UpdatePartnerDetailsByStaff $signIn, CorrectKycIssuingCountry $issuingCountry, VerifyContactManually $verify): RedirectResponse
+    public function personal(Request $request, BusinessAccount $account, SavePersonalDetails $save, UpdatePartnerDetailsByStaff $signIn, CorrectKycIssuingCountry $issuingCountry): RedirectResponse
     {
         Gate::authorize('manageIdentity', $account);
 
@@ -64,22 +63,12 @@ class ApplicationEditController extends Controller
             'mobile_country' => ['nullable', 'string', 'size:2'],
             // Only once documents were sent: the country that issued them (D120).
             'issuing_country' => ['nullable', 'string', 'size:2'],
-            // Banij vouching for a sign-in contact, with no code (D120).
-            'verify_email' => ['sometimes', 'boolean'],
-            'verify_mobile' => ['sometimes', 'boolean'],
             'reason' => ['required', 'string', 'max:1000'],
         ]);
 
-        foreach (['email', 'mobile'] as $channel) {
-            if ($request->boolean('verify_'.$channel)) {
-                Gate::authorize('verifyContactChannel', [$account, $channel]);
-            }
-        }
-
         $staff = $this->staff($request, $validated['reason']);
-        $was = ['email' => $account->owner?->email, 'mobile' => $account->owner?->mobile];
 
-        return $this->saved(fn () => DB::transaction(function () use ($request, $account, $save, $signIn, $issuingCountry, $verify, $validated, $staff, $was): BusinessAccount {
+        return $this->saved(fn () => DB::transaction(function () use ($account, $save, $signIn, $issuingCountry, $validated, $staff): BusinessAccount {
             $saved = $save->handle($account, new PersonalDetails(
                 legalName: $validated['legal_name'],
                 country: $validated['country'],
@@ -102,19 +91,6 @@ class ApplicationEditController extends Controller
                 'nationality' => $owner->nationality,
                 'reason' => $staff->reason,
             ]);
-
-            // A sign-in mobile or email Banij changed counts as verified, with
-            // no code, as Banij verifies one by hand (D120); one still
-            // unverified is verified when Banij says so. Recorded the same way.
-            $owner->refresh();
-
-            foreach (['email' => 'email_verified_at', 'mobile' => 'mobile_verified_at'] as $channel => $column) {
-                $vouched = $owner->{$channel} !== $was[$channel] || $request->boolean('verify_'.$channel);
-
-                if ($vouched && $owner->{$column} === null && Gate::allows('verifyContactChannel', [$account, $channel])) {
-                    $verify->handle($staff->by, $owner, $channel, $staff->reason);
-                }
-            }
 
             if (filled($validated['issuing_country'] ?? null)) {
                 try {
