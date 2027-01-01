@@ -213,12 +213,12 @@ export function ProfileSection({
                     </DetailItem>
                     <DetailItem label={f('business_phone')}>
                         <PhoneText
-                            number={supplier.business_phone}
+                            number={supplier.business_phone ?? supplier.mobile}
                             fallback={missing}
                         />
                     </DetailItem>
                     <DetailItem label={f('business_email')}>
-                        {text(supplier.business_email)}
+                        {text(supplier.business_email ?? supplier.email)}
                     </DetailItem>
                     <DetailItem label={f('website_url')}>
                         <WebsiteLinks

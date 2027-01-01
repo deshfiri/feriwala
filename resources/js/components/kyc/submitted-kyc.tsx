@@ -29,6 +29,8 @@ export type KycFact = {
     slot: string;
     /** A number staff typed in by hand (D134): its own recorded reveal route. */
     url?: string;
+    /** When staff typed it in. */
+    entered_at?: number | null;
 } | null;
 
 /** What the account page's cards take from the round (D130). */
@@ -46,6 +48,13 @@ export type SubmittedKyc = {
     submitted_at: string | null;
     batch: KycBatchForReview | null;
     facts: KycFacts;
+    /** The home address given with the documents; a partner's only. */
+    address?: {
+        text: string | null;
+        hidden: KycFact;
+        documents: SubmittedDocument[];
+        can_open: boolean;
+    } | null;
     documents: SubmittedDocument[];
     fields: { label: string | null; value: string }[];
 };
@@ -222,6 +231,8 @@ export function KycFactValue({
 
         return (
             <RevealableValue
+                // A number changed since it was shown in full is hidden again.
+                key={`${fact.requirement}|${fact.preview}|${fact.entered_at ?? ''}`}
                 requirement={fact.requirement}
                 slot={fact.slot}
                 preview={fact.preview}

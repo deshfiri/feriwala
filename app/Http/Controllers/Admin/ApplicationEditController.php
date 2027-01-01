@@ -12,6 +12,8 @@ use App\Domain\Account\Exceptions\OnboardingRefused;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Account\OnboardingApplication;
 use App\Domain\Kyc\Actions\CorrectKycIssuingCountry;
+use App\Domain\Kyc\Actions\SaveTypedKycNumbers;
+use App\Domain\Kyc\Queries\SubmittedKyc;
 use App\Domain\Location\AddressPlaceInput;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -32,7 +34,8 @@ use InvalidArgumentException;
  * Banij correcting a partner's application on their behalf (D117, D120):
  * every field of it. The personal details with the sign-in mobile and email
  * and the country that issued the identity document, the business with its
- * own mobile, email and address, the preferred domain.
+ * own mobile, email, address and trade licence number (D164), the preferred
+ * domain.
  * Each goes through the partner's own save, to the same records, so nothing
  * is copied; each needs a reason and is audited as the staff member's. A
  * business mobile or email Banij enters needs no code: Banij vouches for it,
@@ -104,7 +107,7 @@ class ApplicationEditController extends Controller
         }));
     }
 
-    public function business(Request $request, BusinessAccount $account, SaveBusinessSetup $save): RedirectResponse
+    public function business(Request $request, BusinessAccount $account, SaveBusinessSetup $save, SubmittedKyc $submitted, SaveTypedKycNumbers $saveNumbers): RedirectResponse
     {
         Gate::authorize('manageIdentity', $account);
 
@@ -124,16 +127,30 @@ class ApplicationEditController extends Controller
             'reason' => ['required', 'string', 'max:1000'],
         ], ['mobile.regex' => __('onboarding.refused.mobile_invalid')]);
 
-        return $this->saved(fn () => $save->handle($account, new BusinessSetup(
-            businessName: $validated['name'],
-            businessMobile: $validated['use_personal_mobile'] ? null : $validated['mobile'],
-            businessEmail: $validated['use_personal_email'] ? null : $validated['email'],
-            address: $validated['has_address'] ? [
-                ...app(AddressPlaceInput::class)->resolve($validated),
-                'detailed_address' => $validated['detailed_address'],
-                'postcode' => $validated['postcode'] ?? null,
-            ] : null,
-        ), $this->staff($request, $validated['reason'])));
+        // Left empty, the number stays as it is.
+        $typed = SubmittedKyc::typed(
+            $submitted->targetsForPartner($account),
+            ['trade_licence_number' => $request->input('kyc.trade_licence_number')],
+            null,
+        );
+        $staff = $this->staff($request, $validated['reason']);
+
+        return $this->saved(fn () => DB::transaction(function () use ($account, $save, $saveNumbers, $typed, $validated, $staff): BusinessAccount {
+            $saved = $save->handle($account, new BusinessSetup(
+                businessName: $validated['name'],
+                businessMobile: $validated['use_personal_mobile'] ? null : $validated['mobile'],
+                businessEmail: $validated['use_personal_email'] ? null : $validated['email'],
+                address: $validated['has_address'] ? [
+                    ...app(AddressPlaceInput::class)->resolve($validated),
+                    'detailed_address' => $validated['detailed_address'],
+                    'postcode' => $validated['postcode'] ?? null,
+                ] : null,
+            ), $staff);
+
+            $saveNumbers->handle($staff->by, $saved, $typed, $staff->reason);
+
+            return $saved;
+        }));
     }
 
     public function domain(Request $request, BusinessAccount $account, SaveBusinessSetup $save): RedirectResponse

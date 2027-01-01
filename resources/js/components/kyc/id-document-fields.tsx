@@ -23,7 +23,7 @@ export type KycFill = {
 /**
  * Whether a KYC field may be typed in, and what its box shows: what is on
  * record now, or that the KYC already holds it (D134). Only a value the KYC
- * holds and cannot take a change to is locked. With nothing on record it says
+ * holds, which neither it nor staff may change (D164), is locked. With nothing on record it says
  * `empty`, what to type.
  */
 export function kycInput(

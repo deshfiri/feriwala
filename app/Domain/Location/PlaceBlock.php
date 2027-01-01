@@ -32,6 +32,9 @@ class PlaceBlock
             ...AddressPlaceInput::rules(),
             'detailed_address' => ['required', 'string', 'max:500'],
             'postcode' => ['nullable', 'string', 'regex:/^\d{4}$/'],
+        ], [
+            'area_id.required_without' => __('address.banij.area_required'),
+            'detailed_address.required' => __('address.banij.detailed_required'),
         ]);
 
         if ($validator->fails()) {

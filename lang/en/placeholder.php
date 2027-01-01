@@ -16,7 +16,7 @@ return [
     'legal_name' => 'Full name, as on the ID',
     'business' => 'e.g. Rahim Traders',
     'business_about' => 'What the business sells',
-    'as_on_document' => 'As printed on the document',
+    'as_on_document' => 'As on the document',
     'website' => 'e.g. Rahim Fashion',
     'tagline' => 'e.g. Fashion for every day',
     'about_shop' => 'Tell customers about your shop',

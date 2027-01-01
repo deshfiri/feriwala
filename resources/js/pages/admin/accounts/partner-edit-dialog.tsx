@@ -21,11 +21,10 @@ import FormField from '@/components/forms/form-field';
 import NativeSelect from '@/components/forms/native-select';
 import type { DiallingCode } from '@/components/forms/phone-field';
 import PhoneFormInput from '@/components/forms/phone-form-input';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
-import { phoneDigits, readPhone } from '@/lib/phone';
+import { phoneDigits } from '@/lib/phone';
+import { isSignInEmail, isSignInMobile } from '@/lib/sign-in-contact';
 import { areas, districts } from '@/routes/locations';
 
 type Option = { value: string; label: string };
@@ -106,8 +105,6 @@ export default function PartnerEditDialog({
     const [issuingCountry, setIssuingCountry] = useState(
         v.issuing_country ?? '',
     );
-    const [ownMobile, setOwnMobile] = useState(v.business_mobile !== null);
-    const [ownEmail, setOwnEmail] = useState(v.business_email !== null);
     const [areaPicked, setAreaPicked] = useState(false);
     const [homePicked, setHomePicked] = useState(false);
     const f = (key: string) => t(`account.profile_edit.fields.${key}`);
@@ -153,8 +150,6 @@ export default function PartnerEditDialog({
     const reset = () => {
         setCountry(v.country);
         setIssuingCountry(v.issuing_country ?? '');
-        setOwnMobile(v.business_mobile !== null);
-        setOwnEmail(v.business_email !== null);
         setAreaPicked(false);
         setHomePicked(false);
     };
@@ -181,18 +176,9 @@ export default function PartnerEditDialog({
                         key: 'business_mobile',
                         section: 'business',
                         read: (values) =>
-                            values.use_personal_mobile === '1'
-                                ? 'personal'
-                                : `${values.business_mobile_country ?? ''} ${phoneDigits(values.business_mobile ?? '')}`,
+                            `${values.business_mobile_country ?? ''} ${phoneDigits(values.business_mobile ?? '')}`,
                     },
-                    {
-                        key: 'business_email',
-                        section: 'business',
-                        read: (values) =>
-                            values.use_personal_email === '1'
-                                ? 'personal'
-                                : (values.business_email ?? ''),
-                    },
+                    { key: 'business_email', section: 'business' },
                     {
                         key: 'business_address',
                         section: 'business',
@@ -218,8 +204,6 @@ export default function PartnerEditDialog({
         { key: 'contact', label: t('account.profile_edit.steps.contact') },
         { key: 'business', label: t('account.profile_edit.steps.business') },
     ].filter((section) => PART_SECTIONS[part].includes(section.key));
-
-    const signInMobile = readPhone(v.mobile)?.shown ?? v.mobile ?? '';
 
     const content = (
         section: string,
@@ -386,8 +370,51 @@ export default function PartnerEditDialog({
                                 />
                             )}
                         </FormField>
-                        {/* The business address, in the Banij format, right
-                            under the name; empty until one is given (D130). */}
+                        {/* What the business is reached on, whatever the account's
+                            status (D165): filled with the sign-in ones until it
+                            has its own. */}
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            <FormField
+                                label={f('business_mobile')}
+                                error={
+                                    errors.business_mobile ??
+                                    errors.business_mobile_country
+                                }
+                            >
+                                {(field) => (
+                                    <PhoneFormInput
+                                        {...field}
+                                        name="business_mobile"
+                                        codes={edit.dialling_codes}
+                                        defaultValue={
+                                            v.business_mobile ?? v.mobile
+                                        }
+                                        defaultCountry={v.country}
+                                        hideMessage={
+                                            errors.business_mobile !== undefined
+                                        }
+                                    />
+                                )}
+                            </FormField>
+                            <FormField
+                                label={f('business_email')}
+                                error={errors.business_email}
+                            >
+                                {(field) => (
+                                    <Input
+                                        {...field}
+                                        type="email"
+                                        name="business_email"
+                                        defaultValue={
+                                            v.business_email ?? v.email
+                                        }
+                                        placeholder="email@example.com"
+                                    />
+                                )}
+                            </FormField>
+                        </div>
+                        {/* The business address, in the Banij format; empty
+                            until one is given (D130). */}
                         <div className="space-y-4">
                             <AreaPicker
                                 idPrefix="profile-business"
@@ -437,98 +464,6 @@ export default function PartnerEditDialog({
                                 errors,
                             )}
                         </div>
-                        {/* The business's own contacts are the application's:
-                            changed while it is being set up. */}
-                        {edit.onboarding && (
-                            <>
-                                <div className="grid gap-4 sm:grid-cols-2">
-                                    <div className="space-y-3">
-                                        <Toggle
-                                            id="profile-own-mobile"
-                                            checked={!ownMobile}
-                                            onChange={(same) =>
-                                                setOwnMobile(!same)
-                                            }
-                                            label={t(
-                                                'activation.edit.use_owner_mobile',
-                                                { mobile: signInMobile },
-                                            )}
-                                        />
-                                        <input
-                                            type="hidden"
-                                            name="use_personal_mobile"
-                                            value={ownMobile ? '0' : '1'}
-                                        />
-                                        <div hidden={!ownMobile}>
-                                            <FormField
-                                                label={f('business_mobile')}
-                                                error={
-                                                    errors.business_mobile ??
-                                                    errors.business_mobile_country
-                                                }
-                                            >
-                                                {(field) => (
-                                                    <PhoneFormInput
-                                                        {...field}
-                                                        name="business_mobile"
-                                                        codes={
-                                                            edit.dialling_codes
-                                                        }
-                                                        defaultValue={
-                                                            v.business_mobile
-                                                        }
-                                                        defaultCountry={
-                                                            v.country
-                                                        }
-                                                        hideMessage={
-                                                            errors.business_mobile !==
-                                                            undefined
-                                                        }
-                                                    />
-                                                )}
-                                            </FormField>
-                                        </div>
-                                    </div>
-                                    <div className="space-y-3">
-                                        <Toggle
-                                            id="profile-own-email"
-                                            checked={!ownEmail}
-                                            onChange={(same) =>
-                                                setOwnEmail(!same)
-                                            }
-                                            label={t(
-                                                'activation.edit.use_owner_email',
-                                                { email: v.email },
-                                            )}
-                                        />
-                                        <input
-                                            type="hidden"
-                                            name="use_personal_email"
-                                            value={ownEmail ? '0' : '1'}
-                                        />
-                                        <div hidden={!ownEmail}>
-                                            <FormField
-                                                label={f('business_email')}
-                                                error={errors.business_email}
-                                            >
-                                                {(field) => (
-                                                    <Input
-                                                        {...field}
-                                                        type="email"
-                                                        name="business_email"
-                                                        defaultValue={
-                                                            v.business_email ??
-                                                            ''
-                                                        }
-                                                        placeholder="email@example.com"
-                                                    />
-                                                )}
-                                            </FormField>
-                                        </div>
-                                    </div>
-                                </div>
-                            </>
-                        )}
                     </div>
                 );
             default:
@@ -562,35 +497,24 @@ export default function PartnerEditDialog({
                     (values.area_id || values.detailed_address)
                         ? '1'
                         : '0',
+                // The sign-in ones, or its own (D150).
+                use_personal_mobile: isSignInMobile(
+                    values.business_mobile_country ?? v.country,
+                    values.business_mobile,
+                    v.mobile,
+                )
+                    ? '1'
+                    : '0',
+                use_personal_email: isSignInEmail(
+                    values.business_email,
+                    v.email,
+                )
+                    ? '1'
+                    : '0',
                 sections: changed,
             })}
         >
             {content}
         </DetailsEditDialog>
-    );
-}
-
-function Toggle({
-    id,
-    checked,
-    onChange,
-    label,
-}: {
-    id: string;
-    checked: boolean;
-    onChange: (checked: boolean) => void;
-    label: string;
-}) {
-    return (
-        <div className="flex items-start gap-2">
-            <Checkbox
-                id={id}
-                checked={checked}
-                onCheckedChange={(value) => onChange(value === true)}
-            />
-            <Label htmlFor={id} className="text-sm leading-snug font-normal">
-                {label}
-            </Label>
-        </div>
     );
 }

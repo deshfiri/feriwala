@@ -40,6 +40,8 @@ return [
         'use_suggested' => 'Use :postcode',
     ],
     'banij' => [
+        'area_required' => 'Choose the area.',
+        'detailed_required' => 'Write the detailed address.',
         'current' => 'Address on record (typed before the Banij format)',
         'detailed_placeholder' => 'House, road, block or market',
     ],

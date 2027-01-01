@@ -678,6 +678,8 @@ return [
     'profile' => [
         'title' => 'Profile',
         'details_title' => 'Business details',
+        'personal_title' => 'Your details',
+        'saved' => 'Profile updated.',
         'description' => 'Your email and mobile are verified and cannot be changed here.',
         'save' => 'Save changes',
     ],

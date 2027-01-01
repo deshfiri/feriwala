@@ -2,7 +2,8 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Domain\Account\Actions\SaveBusinessAddressByStaff;
+use App\Domain\Account\Actions\SaveBusinessAddress;
+use App\Domain\Account\Actions\SaveBusinessContacts;
 use App\Domain\Account\Actions\SaveBusinessSetup;
 use App\Domain\Account\Actions\SavePersonalDetails;
 use App\Domain\Account\Actions\UpdatePartnerDetailsByStaff;
@@ -15,9 +16,7 @@ use App\Domain\Account\Exceptions\OnboardingRefused;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Address\Enums\ClientAddressType;
 use App\Domain\Kyc\Actions\CorrectKycIssuingCountry;
-use App\Domain\Kyc\Actions\SaveStaffEnteredDetails;
-use App\Domain\Kyc\Actions\UploadKycDocumentOnBehalf;
-use App\Domain\Kyc\Exceptions\KycUploadRefused;
+use App\Domain\Kyc\Actions\SaveTypedKycNumbers;
 use App\Domain\Kyc\Queries\SubmittedKyc;
 use App\Domain\Location\AddressPlaceInput;
 use App\Domain\Location\PlaceBlock;
@@ -66,19 +65,19 @@ class AccountProfileController extends Controller
         SaveBusinessSetup $saveBusiness,
         UpdatePartnerDetailsByStaff $updateOwner,
         CorrectKycIssuingCountry $issuingCountry,
-        SaveBusinessAddressByStaff $saveAddress,
+        SaveBusinessAddress $saveAddress,
         PlaceBlock $places,
         SubmittedKyc $submittedKyc,
-        UploadKycDocumentOnBehalf $kycOnBehalf,
-        SaveStaffEnteredDetails $enteredDetails,
+        SaveTypedKycNumbers $saveNumbers,
+        SaveBusinessContacts $saveContacts,
     ): RedirectResponse {
         Gate::authorize('manageIdentity', $account);
 
         $owner = $account->owner ?? abort(404);
         $onboarding = $account->status->isOnboarding();
 
-        // A business's own mobile and email, and the domain, are part of the
-        // application: Banij changes them only while it is being set up.
+        // The domain is part of the application: Banij changes it only while
+        // the account is being set up.
         $allowed = $onboarding ? self::SECTIONS : array_values(array_diff(self::SECTIONS, ['domain']));
 
         $request->validate([
@@ -91,7 +90,11 @@ class AccountProfileController extends Controller
         $sections = array_values(array_unique($request->input('sections')));
         $has = fn (string $section): bool => in_array($section, $sections, true);
 
-        if ($has('business') && $onboarding) {
+        // Business mobile and email: always part of an application; on an active
+        // account changed when sent, and otherwise left alone (D165).
+        $contacts = $has('business') && ($onboarding || $request->has('use_personal_mobile'));
+
+        if ($contacts) {
             PhoneInput::normalise($request, ['business_mobile' => 'business_mobile_country']);
         }
 
@@ -114,7 +117,7 @@ class AccountProfileController extends Controller
             ...($has('business') ? [
                 'business_name' => ['required', 'string', 'min:2', $onboarding ? 'max:160' : 'max:255'],
             ] : []),
-            ...($has('business') && $onboarding ? [
+            ...($contacts ? [
                 'use_personal_mobile' => ['required', 'boolean'],
                 'business_mobile' => ['exclude_if:use_personal_mobile,true', 'required', 'string', 'regex:/^\+[1-9][0-9]{7,14}$/'],
                 'use_personal_email' => ['required', 'boolean'],
@@ -139,16 +142,16 @@ class AccountProfileController extends Controller
 
         // A missing KYC number typed in here goes into their KYC while the
         // round that asks it is open (D133); otherwise it is kept as typed in
-        // by staff (D134). One the KYC already holds stays as it is.
+        // by staff (D134). One the KYC already holds stays as it is, but for
+        // the trade licence number, which staff may correct (D164).
         $typed = SubmittedKyc::typed($submittedKyc->targetsForPartner($account), (array) $request->input('kyc', []), $request->input('kyc.id_document'));
-        $kycValues = $typed['kyc'];
 
         /** @var User $actor */
         $actor = $request->user();
         $staff = new StaffEdit($actor, $validated['reason']);
         $emailWas = $owner->email;
 
-        DB::transaction(function () use ($account, $onboarding, $has, $validated, $staff, $savePersonal, $saveBusiness, $updateOwner, $issuingCountry, $saveAddress, $home, $kycValues, $kycOnBehalf, $typed, $enteredDetails): void {
+        DB::transaction(function () use ($account, $onboarding, $has, $validated, $staff, $savePersonal, $saveBusiness, $updateOwner, $issuingCountry, $saveAddress, $home, $typed, $saveNumbers, $contacts, $saveContacts): void {
             // While being set up, the application's own saves first, so the
             // fields Banij fixes are no longer asked of the partner (D117).
             if ($onboarding && $has('personal')) {
@@ -200,6 +203,17 @@ class AccountProfileController extends Controller
                 ]));
             }
 
+            // An active account's own mobile and email (D165).
+            if (! $onboarding && $contacts) {
+                $saveContacts->handle(
+                    $staff->by,
+                    $account->refresh(),
+                    $validated['use_personal_mobile'] ? null : $validated['business_mobile'],
+                    $validated['use_personal_email'] ? null : $validated['business_email'],
+                    $staff->reason,
+                );
+            }
+
             // An active account's business address (D130); while being set
             // up, the application's own save above keeps it.
             if (! $onboarding && $has('business') && ($validated['has_address'] ?? false)) {
@@ -214,19 +228,7 @@ class AccountProfileController extends Controller
                 $saveAddress->handle($staff->by, $account->refresh(), $home, $staff->reason, ClientAddressType::Residential);
             }
 
-            if ($kycValues !== []) {
-                try {
-                    $kycOnBehalf->forPartnerMany($account->refresh(), $staff->by, [], $staff->reason, values: array_column($kycValues, 'value', 'target'));
-                } catch (InvalidArgumentException $refused) {
-                    // Told against the field the round refused, or the first one typed.
-                    $byTarget = array_column($kycValues, 'field', 'target');
-                    $field = $refused instanceof KycUploadRefused ? ($byTarget[$refused->target] ?? $kycValues[0]['field']) : $kycValues[0]['field'];
-
-                    throw ValidationException::withMessages(['kyc.'.$field => $refused->getMessage()]);
-                }
-            }
-
-            $enteredDetails->handle($staff->by, $account, $typed['manual'], $typed['document'], $staff->reason);
+            $saveNumbers->handle($staff->by, $account, $typed, $staff->reason);
 
             if ($has('identity')) {
                 try {

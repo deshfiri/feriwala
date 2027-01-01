@@ -77,16 +77,22 @@ export default function ApplicationDetails({
     personalExtra,
     actions,
     dateOfBirth = null,
+    address,
     personalId,
     businessExtra,
+    tradeLicence,
     withoutDomain = false,
 }: {
     /** The date of birth given with the identity document, when the record has none (D130). */
     dateOfBirth?: string | null;
+    /** The home address, with what was given for verification when the record has none. */
+    address?: ReactNode;
     /** The identity document's number, after the address (D130). */
     personalId?: ReactNode;
     /** More business facts after the ones the partner gave: website, licence and tax numbers (D130). */
     businessExtra?: ReactNode;
+    /** The masked trade licence number on record, changed from the business Edit (D164). */
+    tradeLicence?: string | null;
     /** No domain card: the account page shows the website instead, the same address (D130). */
     withoutDomain?: boolean;
     /** Each card's own button, in place of the application's Edit (D130). */
@@ -241,7 +247,7 @@ export default function ApplicationDetails({
                         )}
                     </DetailItem>
                     <DetailItem label={t('onboarding.review.address')}>
-                        {lines(application.personal.address)}
+                        {address ?? lines(application.personal.address)}
                     </DetailItem>
                     {personalId}
                     <DetailItem label={t('activation.details.issuing_country')}>
@@ -357,6 +363,7 @@ export default function ApplicationDetails({
                     accountId={accountId}
                     part={editing}
                     form={edit}
+                    tradeLicence={tradeLicence}
                     onClose={() => setEditing(null)}
                 />
             )}

@@ -15,6 +15,12 @@ import ApplicationDetails, {
     type SubmittedApplication,
 } from '@/components/application/application-details';
 import ConfirmButton from '@/components/confirm/confirm-button';
+import {
+    KycAddress,
+    KycBusinessNumbers,
+    KycPersonalId,
+} from '@/components/kyc/kyc-card-facts';
+import type { KycFacts, SubmittedKyc } from '@/components/kyc/submitted-kyc';
 import NativeSelect from '@/components/forms/native-select';
 import ReasonDialog from '@/components/forms/reason-dialog';
 import Textarea from '@/components/forms/textarea';
@@ -68,6 +74,7 @@ export default function AdminActivationsShow({
     conditions,
     history,
     application,
+    kyc,
     send_back,
     edit = null,
 }: {
@@ -76,6 +83,13 @@ export default function AdminActivationsShow({
     history: AccountHistoryEntry[];
     /** What the partner submitted (D39). */
     application?: SubmittedApplication;
+    /** What they gave with their documents, for the same cards (D130). */
+    kyc?: {
+        round: string | null;
+        facts: KycFacts;
+        address: SubmittedKyc['address'];
+        can_reveal: boolean;
+    };
     send_back?: SendBackOptions;
     edit?: ApplicationEditForm | null;
 }) {
@@ -89,6 +103,10 @@ export default function AdminActivationsShow({
 
     const correction = application?.correction ?? null;
     const canSendBack = send_back?.allowed ?? false;
+    const revealing = {
+        round: kyc?.round,
+        allowed: kyc?.can_reveal ?? false,
+    };
 
     return (
         <>
@@ -170,6 +188,29 @@ export default function AdminActivationsShow({
                                 accountId={account.id}
                                 application={application}
                                 edit={edit}
+                                dateOfBirth={kyc?.facts.date_of_birth}
+                                address={
+                                    <KycAddress
+                                        {...revealing}
+                                        address={kyc?.address}
+                                        recorded={application.personal.address}
+                                    />
+                                }
+                                personalId={
+                                    <KycPersonalId
+                                        {...revealing}
+                                        facts={kyc?.facts}
+                                    />
+                                }
+                                businessExtra={
+                                    <KycBusinessNumbers
+                                        {...revealing}
+                                        facts={kyc?.facts}
+                                    />
+                                }
+                                tradeLicence={
+                                    kyc?.facts.trade_licence_number?.preview
+                                }
                                 domainExtra={
                                     account.can_hold &&
                                     application.domain.address ? (

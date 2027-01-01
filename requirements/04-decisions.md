@@ -4025,7 +4025,7 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 **Asked for by the Project Owner on 2026-12-26**: "even if not asked after activation we can manually enter those infos", about the ID document, National ID number, trade licence, TIN and BIN fields that D133 locked with "Not asked in their KYC".
 
 - **Typed in where the KYC cannot take it:** when their KYC never asked for a number, or its round is closed (sent for review, approved, after activation), the number staff type into a card's Edit is kept as typed in by staff (`staff_entered_details`: one value per field, for a partner or a vendor, encrypted at rest). Typed again, it replaces the one kept. Each change is recorded with the reason (`account.details_entered_by_staff`, `supplier.details_entered_by_staff`), the value only ever masked in the record.
-- **The KYC still comes first:** while the round that asks for it is open, the number goes into their KYC as in D133. A number their KYC already holds is never overwritten from here: its box shows the masked value and stays locked ("Already given in their KYC"); a verification update is the way to change it.
+- **The KYC still comes first:** while the round that asks for it is open, the number goes into their KYC as in D133. A number their KYC already holds is never overwritten from here: its box shows the masked value and stays locked ("Already given in their KYC"); a verification update is the way to change it. _(Since D164 a partner's trade licence number may be corrected.)_
 - **Every identity document is offered:** National ID, Passport and Driving Licence, whether or not their KYC asks for it; the number is kept under the document chosen and shown under its name ("Passport number").
 - **Shown on the cards** where the KYC holds nothing: masked, revealed only to staff who may see sensitive KYC values, every reveal recorded (`account.entered_detail_viewed`, `supplier.entered_detail_viewed`).
 - A vendor's date of birth typed here must be a past date.
@@ -4438,3 +4438,27 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **A Vendor's sign-in email can now be changed,** which the database used to refuse. It asks for the right to manage the Vendor's sign-in, as setting their password does, because whoever holds the address can set a new password. A Vendor still cannot change it themselves.
 - **The Admin role can edit Vendors** (Project Owner, 2027-01-01: "admin can edit vendors too"): their details, their sign-in and password, and verifying their email and mobile, as it already could for partners. Adding, approving, restricting and suspending a Vendor stay with the Vendor Manager.
 - **Not changed:** the business mobile and email (D153), and what the mobile apps open.
+
+## D164 — Staff may correct a partner's trade licence number; the activation review shows what was given in KYC (2027-01-02) — **amends D134; extends D130 and D150**
+
+**Asked for by the Project Owner on 2027-01-01 and 2027-01-02:** "the information provided when the KYC is not showing here", then "Let us edit the trade license number".
+
+- **The trade licence number can be changed after KYC,** from Edit business details on the partner's page and Edit business on the activation review. The box shows the masked number on record; typing replaces it, left empty it stays.
+- **Their KYC keeps what they gave.** The correction is kept beside it, encrypted, and the cards show it, masked, with its recorded reveal. Who changed it, when and why is in the audit log (`account.details_entered_by_staff`). While the KYC is open the number goes into the KYC itself, as before (D133).
+- **A later KYC wins.** When the partner gives a different number in a new KYC, that one is shown, not the old correction.
+- **Only the trade licence number.** The identity number, date of birth, TIN and BIN their KYC holds stay locked, as D134 says. A vendor's trade licence number is part of its profile and could already be changed.
+- **The activation review shows the KYC facts** the partner's page already showed: date of birth, identity number, trade licence, TIN and BIN. Both pages also show the home address given in KYC, typed or as a document.
+- **Business mobile and email are two boxes filled with the sign-in ones,** in place of the "Same as the sign-in…" ticks. Left the same or emptied, the business keeps using the sign-in ones (D150).
+
+## D165 — Partners and vendors keep their own contact details and addresses up to date (2027-01-02) — **amends D120, D130 and D153; extends D128 and D133**
+
+**Asked for by the Project Owner on 2027-01-02:** "where is the business mobile … default it will be the sign-in one but we can edit", and the same "from the partner panel, also in the vendor panel": business address, personal information and whatever needs updating over time.
+
+- **Staff can change an active partner's business mobile and email,** not only while the account is being set up. The boxes hold the sign-in ones until the business has its own; left the same or emptied, it keeps using those and follows them when they change. A vendor's business phone and email work the same way.
+- **A partner** changes the business mobile, email and address from the Business account card on the profile page: whoever may change the business, the owner by default. The owner also keeps their home address with their own details.
+- **A vendor** changes the contact person, another mobile and the home address on one card, and the business phone, email, website, description, business address and warehouse address on the other.
+- **While a card is being edited, all of it stays on show** (owner, the same day): what cannot be changed is in the same boxes, greyed, and nothing changes place when Edit is pressed. Both panels use the same words, and every such card opens and closes at the one pace.
+- **Nothing is verified** for these (D153), and no sign-in, code or password link uses them.
+- **Not theirs to change:** the business name, the identity, trade licence, TIN and BIN numbers their KYC proved, and the mobile they sign in with. A partner could already change the sign-in email, which is then verified again; a vendor cannot. Staff change the rest.
+- **While an account is being set up,** its application is still where these are changed.
+- **Every change is in the audit log,** with what it was. One made by staff while they have the panel open is recorded as theirs.

@@ -32,6 +32,7 @@ const {
     default: EditCard,
     EditForm,
     EditFormActions,
+    LockedField,
 } = await import('./edit-card');
 
 const card = (canEdit = true) => (
@@ -134,5 +135,22 @@ describe('edit card', () => {
         expect(
             screen.getAllByRole('button').map((button) => button.textContent),
         ).toEqual(['Upload photo', 'common.actions.cancel', 'Save']);
+    });
+
+    it('shows what its form cannot change in a box that cannot be typed in', () => {
+        render(
+            <>
+                <LockedField label="Account">BNJ-1</LockedField>
+                <LockedField label="Licence">{null}</LockedField>
+            </>,
+        );
+
+        expect(
+            screen.getByRole('group', { name: 'Account' }).textContent,
+        ).toContain('BNJ-1');
+        expect(
+            screen.getByRole('group', { name: 'Licence' }).textContent,
+        ).toContain('common.saved.not_set');
+        expect(screen.queryByRole('textbox')).toBeNull();
     });
 });

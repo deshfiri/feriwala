@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Supplier;
 
 use App\Domain\Notification\Actions\MarkNotificationsRead;
 use App\Domain\Restriction\RestrictionNotice;
+use App\Domain\Supplier\Actions\UpdateOwnSupplierProfile;
 use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Supplier\SupplierNotificationLink;
 use App\Domain\Supplier\SupplierPlaces;
@@ -11,10 +12,11 @@ use App\Http\Controllers\Controller;
 use App\Http\Middleware\RequireSupplierPassword;
 use App\Http\Middleware\SetLocale;
 use App\Notifications\Supplier\SupplierLifecycleNotification;
+use App\Support\Localization\InternationalMobile;
 use App\Support\Security\PasskeyList;
+use App\Support\Security\StaffVisit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -25,10 +27,11 @@ use Laravel\Fortify\Features;
  * read from and written to the authenticated Supplier only — no identifier
  * appears in any of these URLs.
  *
- * Email and mobile are not editable here: each is verified, and changing a
- * verified identifier needs its own re-verification flow, which this beta
- * does not build. Bank/payout detail is deliberately not shown on this
- * screen either.
+ * The sign-in email and mobile are not editable here: each is verified, and
+ * changing a verified identifier needs its own re-verification flow, which
+ * this beta does not build. What the business is reached on, its addresses and
+ * the contact person are the Supplier's to keep up to date (D165). Bank/payout
+ * detail is deliberately not shown on this screen either.
  */
 class AccountController extends Controller
 {
@@ -83,6 +86,7 @@ class AccountController extends Controller
     {
         /** @var Supplier $supplier */
         $supplier = $request->user('supplier');
+        $places = app(SupplierPlaces::class)->forms($supplier);
 
         return Inertia::render('supplier/profile', [
             'profile' => [
@@ -90,10 +94,19 @@ class AccountController extends Controller
                 'business_name' => $supplier->business_name,
                 'contact_person_name' => $supplier->contact_person_name,
                 'business_address' => $supplier->business_address,
-                // The Banij address behind it (D128); null for an older text one.
-                'business_place' => app(SupplierPlaces::class)->forms($supplier)['business_address'],
+                'warehouse_address' => $supplier->warehouse_address,
+                'personal_address' => $supplier->personal_address,
+                // The Banij addresses behind them (D128); null for an older text one.
+                'places' => $places,
                 'email' => $supplier->email,
                 'mobile' => $supplier->mobile,
+                'alternative_mobile' => $supplier->alternative_mobile,
+                // The sign-in ones until the business has its own (D165).
+                'business_phone' => $supplier->business_phone ?? $supplier->mobile,
+                'business_email' => $supplier->business_email ?? $supplier->email,
+                'website_url' => $supplier->website_url,
+                'business_description' => $supplier->business_description,
+                'country_code' => $supplier->country_code,
                 'trade_licence_number' => $supplier->trade_licence_number,
                 'tax_identification_number' => $supplier->tax_identification_number,
                 'locale' => $supplier->locale,
@@ -101,35 +114,28 @@ class AccountController extends Controller
                 'status' => ['label' => $supplier->status->label(), 'tone' => $supplier->status->tone()],
                 'member_since' => $supplier->created_at?->toIso8601String(),
             ],
+            'dialling_codes' => app(InternationalMobile::class)->options(),
         ]);
     }
 
-    public function updateProfile(Request $request): RedirectResponse
+    /** One card of the profile at a time: only the fields sent are changed. */
+    public function updateProfile(Request $request, UpdateOwnSupplierProfile $update): RedirectResponse
     {
         /** @var Supplier $supplier */
         $supplier = $request->user('supplier');
 
-        $validated = $request->validate([
-            'contact_person_name' => ['required', 'string', 'max:255'],
-            'locale' => ['required', 'in:en,bn'],
-        ]);
+        $request->validate(['locale' => ['sometimes', 'required', 'in:en,bn']]);
 
-        // The business address in the Banij format (D128): asked for only when
-        // there is none yet; an older text address stays until one replaces it.
-        $places = app(SupplierPlaces::class);
-        $given = $places->read($request->all(), blank($supplier->business_address) ? ['business_address'] : []);
-        $given = array_intersect_key($given, ['business_address' => true]);
-
-        DB::transaction(function () use ($supplier, $validated, $places, $given): void {
-            $supplier->update($validated);
-            $supplier->update($places->save($supplier, $given));
-        });
+        $update->handle($supplier, $request->all(), StaffVisit::toVendor($request, $supplier));
 
         // The language switcher writes the session, which `SetLocale` reads
         // before the saved column — so the choice made here has to reach it.
-        $request->session()->put(SetLocale::SESSION_KEY, $validated['locale']);
+        if ($request->has('locale')) {
+            $supplier->update(['locale' => $request->input('locale')]);
+            $request->session()->put(SetLocale::SESSION_KEY, $request->input('locale'));
+        }
 
-        return back()->with('success', 'Profile updated.');
+        return back()->with('success', __('supplier.profile.saved'));
     }
 
     public function security(Request $request): Response

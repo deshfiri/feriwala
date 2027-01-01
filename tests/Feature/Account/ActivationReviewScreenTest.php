@@ -4,11 +4,19 @@ use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\Actions\EvaluateActivationReadiness;
 use App\Domain\Account\Enums\AccountRole;
 use App\Domain\Account\Enums\AccountStatus;
+use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Models\Payment;
+use App\Domain\Kyc\Actions\PublishKycBatchVersion;
+use App\Domain\Kyc\Actions\SaveKycBatchStructure;
+use App\Domain\Kyc\Batch\PartnerKycRound;
+use App\Domain\Kyc\Enums\KycAudience;
 use App\Domain\Kyc\Enums\KycStatus;
+use App\Domain\Kyc\IdentityDocuments;
+use App\Domain\Kyc\KycDocumentStore;
+use App\Domain\Kyc\Models\KycBatch;
 use App\Domain\Kyc\Models\KycSubmission;
 use App\Models\User;
 use App\Notifications\Account\AccountSuspended;
@@ -16,7 +24,9 @@ use App\Notifications\Account\ApplicationCorrectionRequested;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
@@ -553,5 +563,136 @@ describe('suspending', function () {
             ]);
 
         expect($account->fresh()->status->transitionsTo())->not->toBe([]);
+    });
+});
+
+describe('what was given for verification, on the review', function () {
+    /**
+     * A ready account whose approved round was asked with this address section.
+     *
+     * @param  array<int, array<string, mixed>>  $address  the section's items
+     */
+    function reviewKycAccount(array $address, string $section = 'Address Verification'): BusinessAccount
+    {
+        Storage::fake('kyc');
+        $by = testPlatformStaff(PlatformRole::SuperAdmin);
+        $batch = KycBatch::create([
+            'key' => 'review_details', 'name' => 'Review details', 'audience' => KycAudience::Account,
+            'is_active' => true, 'is_default' => true, 'selfie_mode' => 'disabled',
+        ]);
+        app(SaveKycBatchStructure::class)->handle($batch, [
+            ['name' => 'Identity Verification', 'rule' => 'any', 'required' => true, 'requirements' => IdentityDocuments::options()],
+            ['name' => $section, 'rule' => 'all', 'required' => false, 'requirements' => $address],
+        ], $by);
+        app(PublishKycBatchVersion::class)->handle($batch->refresh(), $by);
+
+        $account = testAccountReadyForActivation();
+        $account->kycSubmissions()->sole()->forceFill(['kyc_batch_version_id' => $batch->refresh()->latestVersion()->id])->save();
+
+        return $account;
+    }
+
+    function reviewKycRound(BusinessAccount $account): PartnerKycRound
+    {
+        return new PartnerKycRound($account->kycSubmissions()->sole(), app(KycDocumentStore::class));
+    }
+
+    /** @return array{0: string, 1: string} */
+    function reviewKycKeys(BusinessAccount $account, string $item, string $label): array
+    {
+        foreach (reviewKycRound($account)->definition()->groups() as $group) {
+            foreach ($group['requirements'] as $requirement) {
+                foreach ($requirement['slots'] as $slot) {
+                    if ($requirement['name'] === $item && $slot['label'] === $label) {
+                        return [$requirement['key'], $slot['key']];
+                    }
+                }
+            }
+        }
+
+        throw new RuntimeException("No {$item} › {$label}");
+    }
+
+    /** @return array<string, mixed> */
+    function reviewKycTyped(string $label, bool $sensitive = false): array
+    {
+        return ['label' => $label, 'evidence' => 'value', 'required' => true, 'value_label' => $label, 'format' => 'text', 'sensitive' => $sensitive];
+    }
+
+    it('shows the date of birth, the masked ID number and the address as typed, in Bangla too', function () {
+        $account = reviewKycAccount([['name' => 'Personal Address', 'required' => true, 'slots' => [reviewKycTyped('Full address')]]]);
+        $round = reviewKycRound($account);
+        $round->saveValue(...[...reviewKycKeys($account, 'National ID', 'National ID number'), '1990123456789']);
+        $round->saveValue(...[...reviewKycKeys($account, 'National ID', 'Date of birth'), '1990-03-25']);
+        $round->saveValue(...[...reviewKycKeys($account, 'Personal Address', 'Full address'), 'বাড়ি ১২, রোড ৫, ঢাকা']);
+
+        $this->actingAs(testPlatformStaff(PlatformRole::SuperAdmin), 'web')
+            ->get(route('admin.activations.show', $account))
+            ->assertOk()
+            ->assertDontSee('1990123456789')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('kyc.facts.date_of_birth', '25 Mar 1990')
+                ->where('kyc.facts.id_document', 'National ID')
+                ->where('kyc.facts.id_number.preview', '•••••••••6789')
+                ->where('kyc.address.text', 'বাড়ি ১২, রোড ৫, ঢাকা')
+                ->where('kyc.can_reveal', true));
+    });
+
+    it('keeps the address masked where it is marked sensitive', function () {
+        $account = reviewKycAccount([['name' => 'Personal Address', 'required' => true, 'slots' => [reviewKycTyped('Full address', sensitive: true)]]]);
+        reviewKycRound($account)->saveValue(...[...reviewKycKeys($account, 'Personal Address', 'Full address'), 'House 12, Road 5, Dhaka']);
+
+        $this->actingAs(testPlatformStaff(PlatformRole::SuperAdmin), 'web')
+            ->get(route('admin.activations.show', $account))
+            ->assertDontSee('House 12')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('kyc.address.text', null)
+                ->where('kyc.address.hidden.label', 'Full address'));
+    });
+
+    it('masks the address and offers no document to staff who may not open what was sent', function () {
+        $account = reviewKycAccount([['name' => 'Personal Address', 'required' => true, 'slots' => [reviewKycTyped('Full address')]]]);
+        reviewKycRound($account)->saveValue(...[...reviewKycKeys($account, 'Personal Address', 'Full address'), 'House 12, Road 5, Dhaka']);
+        $staff = testPlatformStaff(PlatformRole::SuperAdmin);
+        $staff->syncRoles([]);
+        $staff->givePermissionTo('account.view');
+
+        $this->actingAs($staff->refresh(), 'web')
+            ->get(route('admin.activations.show', $account))
+            ->assertOk()
+            ->assertDontSee('House 12')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('kyc.address.text', null)
+                ->where('kyc.address.can_open', false)
+                ->where('kyc.can_reveal', false));
+    });
+
+    it('offers the document sent as proof of a home address, never the business one', function () {
+        $file = ['label' => 'Copy', 'evidence' => 'file', 'required' => true, 'mimes' => ['image/jpeg', 'image/png', 'application/pdf'], 'max_kb' => 5120];
+        $account = reviewKycAccount([
+            ['name' => 'Business Address', 'required' => true, 'slots' => [$file]],
+            ['name' => 'Personal Address', 'required' => true, 'slots' => [$file]],
+        ], 'Business Verification');
+        $round = reviewKycRound($account);
+        $round->attachFile(...[...reviewKycKeys($account, 'Business Address', 'Copy'), UploadedFile::fake()->image('shop.jpg')]);
+        $round->attachFile(...[...reviewKycKeys($account, 'Personal Address', 'Copy'), UploadedFile::fake()->image('home.jpg')]);
+
+        $this->actingAs(testPlatformStaff(PlatformRole::SuperAdmin), 'web')
+            ->get(route('admin.activations.show', $account))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('kyc.address.text', null)
+                ->has('kyc.address.documents', 1)
+                ->where('kyc.address.documents.0.label', 'Personal Address')
+                ->where('kyc.address.documents.0.original_name', 'home.jpg')
+                ->where('kyc.address.can_open', true));
+    });
+
+    it('shows nothing given for an account whose round holds nothing', function () {
+        $this->actingAs($this->approver, 'web')
+            ->get(route('admin.activations.show', testAccountReadyForActivation()))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('kyc.round', null)
+                ->where('kyc.facts.id_number', null)
+                ->where('kyc.address', null));
     });
 });
