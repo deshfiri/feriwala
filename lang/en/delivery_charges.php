@@ -13,6 +13,8 @@ return [
         ],
     ],
 
+    'wholesale' => 'Wholesale',
+    'same_as_normal' => 'Same as normal',
     'free' => 'Free delivery',
     'not_set' => 'Not set',
     'customer_not_ready' => 'Customers and wholesale buyers cannot check out until every zone (Inside Dhaka, Sub-Dhaka and Outside Dhaka) has a delivery charge.',
@@ -24,6 +26,7 @@ return [
 
     'form' => [
         'amount' => 'Delivery charge per order',
+        'wholesale_amount' => 'Wholesale charge per order',
         'amount_help' => 'In Taka. 0 is free delivery.',
         'note' => 'Note',
         'save' => 'Save',

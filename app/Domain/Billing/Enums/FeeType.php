@@ -24,14 +24,15 @@ enum FeeType: string
      * The flat charge an ERP wholesale checkout had for delivery (§14, P4-7)
      * until it took the delivery zones' rates (D160). No rule of this type is
      * read or made any more ({@see priced()}); the old ones stay on record. The
-     * value is still the tax scope wholesale delivery is taxed under.
+     * value is still the tax scope wholesale delivery is taxed under. What
+     * wholesale pays in a zone of its own accord is a type per zone, below (D166).
      */
     case WholesaleDelivery = 'wholesale_delivery';
 
     /**
      * The delivery charge for an address in the **Outside Dhaka** zone (D37, D46),
      * on a storefront order, one a Partner enters by hand, or a wholesale
-     * purchase (D160).
+     * purchase where wholesale has no charge of its own (D160, D166).
      *
      * The value is the original website delivery fee's, kept so the rule a
      * deployment already priced stays in force for the area it now names.
@@ -45,6 +46,14 @@ enum FeeType: string
 
     /** The delivery charge for an address in the Sub-Dhaka zone (D46). */
     case CustomerDeliverySubDhaka = 'customer_delivery_sub_dhaka';
+
+    /**
+     * What a wholesale purchase pays for delivery in each zone, where staff set
+     * it apart (D166). With no rule in force it pays the zone's normal charge.
+     */
+    case WholesaleDeliveryInsideDhaka = 'wholesale_delivery_inside_dhaka';
+    case WholesaleDeliverySubDhaka = 'wholesale_delivery_sub_dhaka';
+    case WholesaleDeliveryOutsideDhaka = 'wholesale_delivery_outside_dhaka';
 
     /**
      * What a dedicated website costs to build, to keep a domain for, to host,
@@ -84,6 +93,9 @@ enum FeeType: string
             self::WebsiteDelivery => 'Delivery charge — Outside Dhaka',
             self::CustomerDeliveryInsideDhaka => 'Delivery charge — Inside Dhaka',
             self::CustomerDeliverySubDhaka => 'Delivery charge — Sub-Dhaka',
+            self::WholesaleDeliveryInsideDhaka => 'Wholesale delivery charge — Inside Dhaka',
+            self::WholesaleDeliverySubDhaka => 'Wholesale delivery charge — Sub-Dhaka',
+            self::WholesaleDeliveryOutsideDhaka => 'Wholesale delivery charge — Outside Dhaka',
             self::WebsiteSetup => 'Website setup charge',
             self::WebsiteDomain => 'Domain charge',
             self::WebsiteHosting => 'Hosting charge',

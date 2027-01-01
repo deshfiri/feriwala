@@ -21,7 +21,8 @@ use Illuminate\Support\Facades\Log;
  * The delivery charge (D37, D46): one charge per order, by the zone its
  * address is in — Inside Dhaka, Sub-Dhaka or Outside Dhaka — the same for every
  * Partner, plus the zone's extra charge per kilogram on a heavy order. A
- * customer order and a wholesale purchase pay the same rates (D160).
+ * wholesale purchase pays the same rates (D160), except where staff gave
+ * wholesale its own (D166).
  *
  *   1. The address's chosen place is an area of a district (the address list),
  *      or a place of the older division → district → upazila list. Either is
@@ -52,13 +53,16 @@ class OrderDeliveryCharges
 
     /**
      * @param  int  $weightGrams  what the whole order weighs
+     * @param  bool  $wholesale  at wholesale's own rates, where it has them (D166)
      *
      * @throws DeliveryChargeRefused
      */
-    public function forLocation(BdLocation|AddressArea|null $location, Currency $currency, ?CarbonImmutable $at = null, int $weightGrams = 0): DeliveryChargeResolution
+    public function forLocation(BdLocation|AddressArea|null $location, Currency $currency, ?CarbonImmutable $at = null, int $weightGrams = 0, bool $wholesale = false): DeliveryChargeResolution
     {
         $place = $this->placeOf($location) ?? throw DeliveryChargeRefused::addressUnresolved();
-        $rule = $this->rules->ruleFor($place->zone->feeType(), null, $at ?? CarbonImmutable::now());
+        $at ??= CarbonImmutable::now();
+        $rule = ($wholesale ? $this->rules->ruleFor($place->zone->wholesaleFeeType(), null, $at) : null)
+            ?? $this->rules->ruleFor($place->zone->feeType(), null, $at);
 
         if ($rule === null) {
             throw DeliveryChargeRefused::notConfigured();
@@ -77,7 +81,7 @@ class OrderDeliveryCharges
 
         return new DeliveryChargeResolution(
             base: $rule->amount,
-            weight: $this->weights->charge($place->zone, $weightGrams, $currency),
+            weight: $this->weights->charge($place->zone, $weightGrams, $currency, $wholesale),
             place: $place,
             rule: $rule,
         );

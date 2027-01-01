@@ -55,6 +55,7 @@ const charges: NonNullable<Props['charges']> = {
                 is_free: false,
                 since: '2026-11-01T10:00:00+06:00',
             },
+            wholesale: { amount: money('65.00'), is_free: false },
             preview: {
                 subtotal: money('1000.00'),
                 delivery: money('80.00'),
@@ -63,7 +64,7 @@ const charges: NonNullable<Props['charges']> = {
                 total: money('1080.00'),
             },
         },
-        { key: 'sub_dhaka', rule: null, preview: null },
+        { key: 'sub_dhaka', rule: null, wholesale: null, preview: null },
         {
             key: 'outside_dhaka',
             rule: {
@@ -72,6 +73,7 @@ const charges: NonNullable<Props['charges']> = {
                 is_free: true,
                 since: '2026-11-01T10:00:00+06:00',
             },
+            wholesale: null,
             preview: null,
         },
     ],
@@ -84,6 +86,14 @@ const charges: NonNullable<Props['charges']> = {
             { zone: 'sub_dhaka', amount: money('20.00'), is_set: true },
             { zone: 'outside_dhaka', amount: money('0.00'), is_set: false },
         ],
+        wholesale: {
+            included_kg: null,
+            per_kg: [
+                { zone: 'inside_dhaka', amount: null },
+                { zone: 'sub_dhaka', amount: money('12.00') },
+                { zone: 'outside_dhaka', amount: null },
+            ],
+        },
     },
 };
 
@@ -209,6 +219,37 @@ describe('delivery settings, the charges', () => {
         expect(
             container.querySelector('input[name="per_kg_sub_dhaka"]'),
         ).toHaveValue('20.00');
+    });
+
+    it('shows wholesale its own charge, and an empty box where it pays the normal one', async () => {
+        const { container } = show();
+        const box = (name: string) =>
+            container.querySelector(`input[name="${name}"]`);
+
+        expect(screen.getByText('৳65.00')).toBeInTheDocument();
+        expect(screen.getByText('৳12.00')).toBeInTheDocument();
+        // The two zones without one.
+        expect(
+            screen.getAllByText('delivery_charges.same_as_normal'),
+        ).toHaveLength(2);
+
+        await userEvent.click(
+            screen.getByRole('button', {
+                name: /delivery_charges.rates.inside_dhaka.title/,
+            }),
+        );
+        expect(box('wholesale_amount')).toHaveValue('65.00');
+
+        await userEvent.click(
+            screen.getByRole('button', { name: /delivery_zones.weight.title/ }),
+        );
+        expect(box('wholesale_included_kg')).toHaveValue('');
+        expect(box('wholesale_per_kg_sub_dhaka')).toHaveValue('12.00');
+        expect(box('wholesale_per_kg_outside_dhaka')).toHaveValue('');
+        expect(box('wholesale_per_kg_outside_dhaka')).toHaveAttribute(
+            'placeholder',
+            'delivery_charges.same_as_normal',
+        );
     });
 
     it('offers no change to someone who may only look, and no tab they may not open', () => {

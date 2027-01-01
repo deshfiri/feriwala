@@ -32,7 +32,8 @@ use App\Support\Money\Money;
  *     its weight counts again: changing an order never charges it for a rate
  *     that rose since.
  *   - **In another zone** it pays that zone's charge today, as a new order would
- *     ({@see OrderDeliveryCharges}). A zone with no charge, or an address in no
+ *     ({@see OrderDeliveryCharges}): a wholesale order at wholesale's own, where
+ *     it has one (D166). A zone with no charge, or an address in no
  *     area Banij knows, is refused.
  *   - **A charge staff typed stays** until they type another, and so does that
  *     of an order never priced by zone.
@@ -95,7 +96,7 @@ class DeliveryAfterChange
             );
         }
 
-        $charge = $this->priced($place, $currency, $grams);
+        $charge = $this->priced($place, $currency, $grams, $order->source === OrderSource::ErpWholesale);
 
         return new RecalculatedDelivery(
             amount: $this->afterCoupon($order, $charge->amount),
@@ -225,10 +226,10 @@ class DeliveryAfterChange
     }
 
     /** @throws OrderRevisionRefused */
-    protected function priced(BdLocation|AddressArea $place, Currency $currency, int $grams): DeliveryChargeResolution
+    protected function priced(BdLocation|AddressArea $place, Currency $currency, int $grams, bool $wholesale): DeliveryChargeResolution
     {
         try {
-            return $this->charges->forLocation($place, $currency, weightGrams: $grams);
+            return $this->charges->forLocation($place, $currency, weightGrams: $grams, wholesale: $wholesale);
         } catch (DeliveryChargeRefused $refused) {
             throw $refused->reason === DeliveryChargeRefused::NOT_CONFIGURED
                 ? OrderRevisionRefused::because('delivery_not_configured')

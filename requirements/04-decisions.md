@@ -4316,7 +4316,7 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 
 **Asked for by the Project Owner on 2027-01-01:** "use the same zone and weight rates for wholesale".
 
-- **One set of rates.** A wholesale purchase that is delivered pays the charge of its delivery address's zone (Inside Dhaka, Sub-Dhaka or Outside Dhaka) and the same extra per kilogram, on the weight of the whole order. There is no wholesale rate to set any more, for everybody or for one package. The old rules stay on record, read by nothing.
+- **One set of rates** _(since 2027-01-02 wholesale can have its own, D166)_. A wholesale purchase that is delivered pays the charge of its delivery address's zone (Inside Dhaka, Sub-Dhaka or Outside Dhaka) and the same extra per kilogram, on the weight of the whole order. There is no wholesale rate to set any more, for everybody or for one package. The old rules stay on record, read by nothing.
 - **Never free by accident.** While the zone has no charge, or the address is in no area Banij knows, the checkout says why and cannot be confirmed or paid. A zone set to ৳0 is free delivery.
 - **The address says its area.** A saved address brings the area it was made with. One kept from before is found by the names of its area and district.
 - **Stored at Banij Warehouse** is still free: nothing is delivered.
@@ -4338,6 +4338,17 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **Typing a delivery charge is still staff's alone,** with its permission, a confirmed password and two-factor. A charge that only follows the quantity or the address needs none of them.
 - **Where no new total is shown, no charge is changed:** correcting an address on staff's order page is refused when delivery would cost something else, and sends them to Edit order.
 - **The record:** the change keeps how the new charge was reached. What the order was placed with is never rewritten.
+
+## D166 — Wholesale can have delivery charges of its own (2027-01-02) — **amends D160 and D161**
+
+**Asked for by the Project Owner on 2027-01-02:** "we can change the delivery charges for only wholesale where?", then "yes, build separate wholesale delivery charges".
+
+- **Beside the normal ones,** under Admin → Delivery settings → Charges: a wholesale charge for each zone, the weight it covers, and its price per extra kilogram in each zone.
+- **An empty box is the normal figure.** Each one stands alone, so wholesale can have its own charge in one zone only, and until staff fill one in nothing changes. ৳0 is free delivery, or no extra per kilogram.
+- **Only what a business buys at wholesale checkout,** on the web and in the app, and the same order when its address moves to another zone (D161). Customer orders, exchanges, damaged goods sent back and "Send my stock to me" keep the normal charges.
+- **Switching a zone's charge off** switches off wholesale's own with it: nobody can order there.
+- **Zones, areas and product weights are shared.** So is the weight of a product with none recorded.
+- **As before:** orders already placed keep their charge, every change is a new dated rule and is audited, and a storefront is never told wholesale's figures.
 
 ## D154 — Tabs are a line under the open one (2026-12-31)
 
