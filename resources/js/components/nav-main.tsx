@@ -167,7 +167,7 @@ function useSlideClasses(): string {
 
 const neverChanges = () => () => {};
 
-const branchItemClasses = cn(
+export const branchItemClasses = cn(
     'relative pt-0.5 pl-4',
     'before:border-sidebar-line before:pointer-events-none before:absolute before:top-0 before:left-0 before:h-[1.125rem] before:w-3 before:rounded-bl-[0.625rem] before:border-b before:border-l',
     'in-data-[mobile=true]:before:h-6',
@@ -189,7 +189,7 @@ function useCloseOnPick(): () => void {
 }
 
 /** A page shown but closed to this account: a lock, said in words too. */
-function NavLock() {
+export function NavLock() {
     const { t } = useTranslation();
 
     return (
@@ -204,7 +204,7 @@ function NavLock() {
     );
 }
 
-function NavBadgePill({ badge }: { badge: NavBadge }) {
+export function NavBadgePill({ badge }: { badge: NavBadge }) {
     return (
         <span
             className={cn(
@@ -426,7 +426,7 @@ function NavBranch({
 }
 
 /** The arrow at the end of a section's row, turned down while it is open. */
-function NavChevron({
+export function NavChevron({
     open,
     className,
 }: {
@@ -448,7 +448,10 @@ function NavChevron({
 }
 
 /** Whether an entry, or any entry beneath it, is the page open now. */
-function holdsPage(item: NavItem, isCurrentUrl: IsCurrentUrlFn): boolean {
+export function holdsPage(
+    item: NavItem,
+    isCurrentUrl: IsCurrentUrlFn,
+): boolean {
     return (
         (item.isActive ?? isCurrentUrl(item.href)) ||
         (item.items ?? []).some((child) => holdsPage(child, isCurrentUrl))

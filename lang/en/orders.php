@@ -938,8 +938,6 @@ return [
             'label' => 'Order status',
             'all' => 'All',
             'exceptions' => 'Exceptions',
-            'show' => 'Show',
-            'hide' => 'Hide',
             'steps' => 'Steps',
             'pending' => 'Pending',
             'confirmed' => 'Confirmed',

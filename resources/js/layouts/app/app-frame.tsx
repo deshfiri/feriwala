@@ -7,6 +7,8 @@ import { AppSidebarHeader } from '@/components/app-sidebar-header';
 import BrandingHead from '@/components/branding-head';
 import ImpersonationBanner from '@/components/impersonation-banner';
 import NavigationSkeleton from '@/components/navigation-skeleton';
+import PhoneMenu from '@/components/phone-menu';
+import SectionPages from '@/components/section-pages';
 import TabBar, {
     tabsFrom,
     withoutTabs,
@@ -25,8 +27,9 @@ import type { BreadcrumbItem, NavGroup, NavItem } from '@/types';
  *
  * Banij's coloured bar across the whole top, the logo in it in white; beneath
  * it the rail and the page are one sheet with its top corners rounded at both
- * edges of the screen (2026-12-24), a hairline between them. Below `lg` there is no rail — the menu slides out over
- * the page — so the page runs plain and full width under the bar, with no
+ * edges of the screen (2026-12-24), a hairline between them. Below `lg` there is
+ * no rail — the menu slides out over the page, or on a phone rises from its foot
+ * (`PhoneMenu`) — so the page runs plain and full width under the bar, with no
  * outline.
  *
  * It draws and nothing more: what goes in it — the pages a panel links to,
@@ -74,7 +77,7 @@ export function AppFrame({
     useRealtimeUpdates();
 
     const isPhone = useIsPhone();
-    const { isCurrentUrl } = useCurrentUrl();
+    const { isCurrentUrl, currentUrl } = useCurrentUrl();
     const menu = usePressedEntry(groups, footer);
     const tabs = tabsFrom(menu.groups, phoneTabs, (href) =>
         isCurrentUrl(href, menu.pressed ?? undefined),
@@ -99,17 +102,20 @@ export function AppFrame({
             />
             <div className="flex flex-1">
                 <PressedEntry value={menu.pressed}>
-                    <AppSidebar
-                        // A phone's menu is what its bottom bar does not hold.
-                        groups={
-                            isPhone
-                                ? withoutTabs(menu.groups, tabs)
-                                : menu.groups
-                        }
-                        footer={menu.footer}
-                        home={home}
-                        accountCard={accountCard}
-                    />
+                    {isPhone ? (
+                        <PhoneMenu
+                            // What the bottom bar does not hold.
+                            groups={withoutTabs(menu.groups, tabs)}
+                            footer={menu.footer}
+                        />
+                    ) : (
+                        <AppSidebar
+                            groups={menu.groups}
+                            footer={menu.footer}
+                            home={home}
+                            accountCard={accountCard}
+                        />
+                    )}
                 </PressedEntry>
                 <AppContent
                     id={mainId}
@@ -117,6 +123,10 @@ export function AppFrame({
                     className="min-h-[calc(100svh-var(--header-height)-var(--safe-top))] min-w-0 overflow-x-clip lg:border-l"
                 >
                     <ImpersonationBanner />
+                    <SectionPages
+                        tabs={tabs}
+                        path={menu.pressed ?? currentUrl}
+                    />
                     <NavigationSkeleton>{children}</NavigationSkeleton>
                 </AppContent>
             </div>

@@ -252,6 +252,27 @@ describe('DataTable on a phone', () => {
         ).toBeInTheDocument();
     });
 
+    it('has the search and the filter button on one line', () => {
+        const { container } = render(
+            <DataTable
+                columns={columns}
+                paginator={paginator()}
+                rowKey={(row) => row.id}
+                filters={<select aria-label="State" />}
+            />,
+        );
+
+        expect(
+            container.querySelector('[data-slot="data-table-toolbar"]'),
+        ).toHaveClass('max-md:flex-nowrap');
+        expect(
+            container.querySelector('[data-slot="data-table-search"]'),
+        ).toHaveClass('min-w-0', 'flex-1');
+        expect(
+            screen.getByRole('button', { name: 'Filter' }).parentElement,
+        ).toHaveClass('shrink-0');
+    });
+
     it('opens the row when the card itself is tapped, but not from its controls', () => {
         render(
             <DataTable

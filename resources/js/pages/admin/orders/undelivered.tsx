@@ -4,6 +4,7 @@ import ListBoard, { BoardTiles } from '@/components/list-board';
 import OrderController from '@/actions/App/Http/Controllers/Admin/OrderController';
 import DataTable from '@/components/data-table/data-table';
 import ListEmptyState from '@/components/data-table/list-empty-state';
+import NativeSelect from '@/components/forms/native-select';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -60,15 +61,55 @@ export default function UndeliveredOrders({
     orders,
     counts,
     filters,
+    options,
 }: {
     orders: Paginator<UndeliveredRow>;
     counts: Record<State, number>;
-    filters: { state: State };
+    filters: {
+        state: State;
+        partner: string | null;
+        store: string | null;
+        payment: 'online' | 'cod' | null;
+    };
+    /** The partners and stores that have an undelivered order. */
+    options: {
+        partners: { id: string; name: string }[];
+        stores: { id: string; name: string }[];
+    };
 }) {
     const { t } = useTranslation();
     const { setFilter } = useTableQuery({
         only: ['orders', 'counts', 'filters'],
     });
+
+    const select = (
+        key: 'partner' | 'store' | 'payment',
+        label: string,
+        any: string,
+        choices: { id: string; name: string }[],
+    ) => (
+        <NativeSelect
+            size="sm"
+            aria-label={label}
+            value={filters[key] ?? ''}
+            onChange={(event) =>
+                setFilter(key, event.target.value || undefined)
+            }
+        >
+            <option value="">{any}</option>
+            {choices.map((choice) => (
+                <option key={choice.id} value={choice.id}>
+                    {choice.name}
+                </option>
+            ))}
+        </NativeSelect>
+    );
+
+    const activeFilters = [
+        filters.partner,
+        filters.store,
+        filters.payment,
+    ].filter(Boolean).length;
 
     const columns: Column<UndeliveredRow>[] = [
         {
@@ -206,10 +247,40 @@ export default function UndeliveredOrders({
                     searchPlaceholder={t('common.search.orders')}
                     searchHelp={t('undelivered.queue.search_placeholder')}
                     onlyReload={['orders', 'counts', 'filters']}
+                    activeFilters={activeFilters}
+                    filters={
+                        <>
+                            {select(
+                                'partner',
+                                t('cases.filters.partner'),
+                                t('cases.filters.all_partners'),
+                                options.partners,
+                            )}
+                            {select(
+                                'store',
+                                t('cases.filters.store'),
+                                t('cases.filters.all_stores'),
+                                options.stores,
+                            )}
+                            {select(
+                                'payment',
+                                t('undelivered.queue.columns.payment'),
+                                t('undelivered.queue.any_payment'),
+                                (['online', 'cod'] as const).map((payment) => ({
+                                    id: payment,
+                                    name: t(`undelivered.queue.${payment}`),
+                                })),
+                            )}
+                        </>
+                    }
                     emptyState={
                         <ListEmptyState
                             icon={PackageX}
-                            title={t('undelivered.queue.empty_title')}
+                            title={t(
+                                activeFilters > 0
+                                    ? 'common.table.no_results'
+                                    : 'undelivered.queue.empty_title',
+                            )}
                         />
                     }
                 />

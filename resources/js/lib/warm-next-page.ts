@@ -3,10 +3,10 @@ import { fetchedAhead } from '@/lib/reload-once';
 import { pageAt } from '@/lib/skeleton/memory';
 
 /**
- * Where the links are that lead from page to page: the sidebar (the phone's
- * slide-out menu among it) and the top bar.
+ * Where the links are that lead from page to page: the sidebar (the
+ * tablet's slide-out menu among it), the phone's menu and the top bar.
  */
-const NAVIGATION = '[data-slot="sidebar"], header';
+const NAVIGATION = '[data-slot="sidebar"], [data-sheet="menu"], header';
 
 /** The page an answer of Banij's is for, read without taking it apart. */
 export function componentOf(answer: {

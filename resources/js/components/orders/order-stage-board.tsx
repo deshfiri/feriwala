@@ -1,6 +1,6 @@
 import { useState } from 'react';
+import { ChevronDown } from '@/components/icons';
 import ListBoard, {
-    BoardCount,
     BoardSections,
     BoardTile,
     type BoardItem,
@@ -48,8 +48,9 @@ export default function OrderStageBoard({
 
     const steps = stages.filter((stage) => stage.kind !== 'exception');
     const exceptions = stages.filter((stage) => stage.kind === 'exception');
-    // On a phone the exceptions wait under a bar of their own, open from the
-    // start when the stage in force is one of them.
+    // On a phone the exceptions are behind an arrow in the middle, nothing
+    // around it (owner, 2027-01-02): open from the start when the stage in
+    // force is one of them.
     const exceptionsOpen =
         choice?.stage === active
             ? choice.open
@@ -96,45 +97,40 @@ export default function OrderStageBoard({
                     {steps.map(tile)}
                 </div>
 
-                <button
-                    type="button"
-                    aria-expanded={exceptionsOpen}
-                    aria-controls="order-exceptions"
-                    data-test="order-exceptions-toggle"
-                    onClick={() =>
-                        setChoice({ stage: active, open: !exceptionsOpen })
-                    }
-                    className="focus-visible:ring-ring bg-muted flex h-8 w-full items-center gap-1.5 rounded-lg px-1.5 text-[13px] font-medium tracking-tight transition focus-visible:ring-2 focus-visible:outline-none active:translate-y-px @min-[44rem]:hidden"
-                >
-                    {t('orders.admin.tabs.exceptions')}
-                    <span className="ml-auto font-semibold tabular-nums">
-                        <BoardCount
-                            value={exceptions.reduce(
-                                (sum, stage) =>
-                                    sum + (counts[stage.value] ?? 0),
-                                0,
-                            )}
-                        />
-                    </span>
-                    <span className="text-brand ml-1 min-w-9 text-right">
-                        {t(
-                            exceptionsOpen
-                                ? 'orders.admin.tabs.hide'
-                                : 'orders.admin.tabs.show',
-                        )}
-                    </span>
-                </button>
                 <div
                     id="order-exceptions"
                     role="tablist"
                     aria-label={t('orders.admin.tabs.exceptions')}
                     className={cn(
                         exceptionsOpen ? 'grid' : 'hidden @min-[44rem]:grid',
+                        // Comes down when pressed, not when the page opens.
+                        choice?.open &&
+                            'animate-in fade-in-0 slide-in-from-top-2 duration-[240ms] motion-reduce:animate-none',
                         row,
                     )}
                 >
                     {exceptions.map(tile)}
                 </div>
+
+                <button
+                    type="button"
+                    aria-label={t('orders.admin.tabs.exceptions')}
+                    aria-expanded={exceptionsOpen}
+                    aria-controls="order-exceptions"
+                    data-test="order-exceptions-toggle"
+                    onClick={() =>
+                        setChoice({ stage: active, open: !exceptionsOpen })
+                    }
+                    className="focus-visible:ring-ring text-muted-foreground active:text-foreground -mb-2 flex h-8 w-full items-center justify-center rounded-lg focus-visible:ring-2 focus-visible:outline-none @min-[44rem]:hidden"
+                >
+                    <ChevronDown
+                        aria-hidden="true"
+                        className={cn(
+                            'size-5 transition-transform duration-[240ms]',
+                            exceptionsOpen && 'rotate-180',
+                        )}
+                    />
+                </button>
             </div>
         </ListBoard>
     );

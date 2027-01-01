@@ -1,6 +1,7 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import { GraduationCap, Search } from '@/components/icons';
+import DataTableFilters from '@/components/data-table/data-table-filters';
 import ListBoard, { BoardTiles } from '@/components/list-board';
 import Traced from '@/components/skeleton/traced';
 import NativeSelect from '@/components/forms/native-select';
@@ -163,6 +164,46 @@ export default function LearningCenter({
         filters.category !== null ||
         filters.learning !== 'all';
 
+    // In the page from `md`; on a phone behind one Filter button, so the
+    // search and the filters take a single line.
+    const fields = (
+        <>
+            <NativeSelect
+                aria-label={t('learning.category_all')}
+                value={filters.category ?? ''}
+                onChange={(event) =>
+                    apply({
+                        category: event.target.value || null,
+                    })
+                }
+                className="md:w-56"
+            >
+                <option value="">{t('learning.category_all')}</option>
+                {categories.map((category) => (
+                    <option key={category.id} value={category.id}>
+                        {category.name} ({category.videos})
+                    </option>
+                ))}
+            </NativeSelect>
+            <NativeSelect
+                aria-label={t('learning.sort.label')}
+                value={filters.sort}
+                onChange={(event) =>
+                    apply({
+                        sort: event.target.value as LearningFilters['sort'],
+                    })
+                }
+                className="md:w-44"
+            >
+                {SORTS.map((sort) => (
+                    <option key={sort} value={sort}>
+                        {t(`learning.sort.${sort}`)}
+                    </option>
+                ))}
+            </NativeSelect>
+        </>
+    );
+
     return (
         <>
             <Head title={t('learning.title')} />
@@ -173,7 +214,7 @@ export default function LearningCenter({
                 {featured && <FeaturedVideo video={featured} />}
 
                 <div className="space-y-3">
-                    <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+                    <div className="flex items-center gap-2 md:flex-col md:items-stretch md:gap-3 lg:flex-row lg:items-center">
                         <div className="relative min-w-0 flex-1">
                             <Search
                                 className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
@@ -190,47 +231,16 @@ export default function LearningCenter({
                                 className="pl-9"
                             />
                         </div>
-                        <div className="grid grid-cols-2 gap-3 sm:flex">
-                            <NativeSelect
-                                aria-label={t('learning.category_all')}
-                                value={filters.category ?? ''}
-                                onChange={(event) =>
-                                    apply({
-                                        category: event.target.value || null,
-                                    })
-                                }
-                                className="sm:w-56"
-                            >
-                                <option value="">
-                                    {t('learning.category_all')}
-                                </option>
-                                {categories.map((category) => (
-                                    <option
-                                        key={category.id}
-                                        value={category.id}
-                                    >
-                                        {category.name} ({category.videos})
-                                    </option>
-                                ))}
-                            </NativeSelect>
-                            <NativeSelect
-                                aria-label={t('learning.sort.label')}
-                                value={filters.sort}
-                                onChange={(event) =>
-                                    apply({
-                                        sort: event.target
-                                            .value as LearningFilters['sort'],
-                                    })
-                                }
-                                className="sm:w-44"
-                            >
-                                {SORTS.map((sort) => (
-                                    <option key={sort} value={sort}>
-                                        {t(`learning.sort.${sort}`)}
-                                    </option>
-                                ))}
-                            </NativeSelect>
-                        </div>
+                        <div className="hidden gap-3 md:flex">{fields}</div>
+                        <DataTableFilters
+                            filters={fields}
+                            activeCount={
+                                [
+                                    filters.category !== null,
+                                    filters.sort !== 'newest',
+                                ].filter(Boolean).length
+                            }
+                        />
                     </div>
 
                     <ListBoard framed>

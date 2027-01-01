@@ -1254,6 +1254,31 @@ describe('the undelivered orders list', function () {
             ->assertInertia(fn (Assert $page) => $page->has('orders.data', 1)->where('orders.data.0.reference', $awaiting->reference));
     });
 
+    it('filters by partner, store and how it is paid, and its tiles count the same', function () {
+        $online = undeliveredFailedOrder();
+        $cod = undeliveredFailedOrder('cod');
+        $mine = ['id' => $online->businessAccount->public_id, 'name' => $online->businessAccount->name];
+        $find = fn (array $query) => $this->actingAs($this->staff)->get(route('admin.orders.undelivered.index', $query));
+
+        $find([])->assertInertia(fn (Assert $page) => $page
+            ->has('orders.data', 2)
+            ->where('options.partners', [$mine])
+            ->where('options.stores', [['id' => $online->website->public_id, 'name' => $online->website->name]]));
+
+        foreach (['online' => $online, 'cod' => $cod] as $payment => $order) {
+            $find(['payment' => $payment])->assertInertia(fn (Assert $page) => $page
+                ->where('filters.payment', $payment)
+                ->where('counts.open', 1)
+                ->has('orders.data', 1)
+                ->where('orders.data.0.reference', $order->reference));
+        }
+
+        $find(['partner' => $mine['id'], 'store' => $online->website->public_id])->assertInertia(fn (Assert $page) => $page->has('orders.data', 2));
+        $find(['partner' => 'someone-else'])->assertInertia(fn (Assert $page) => $page->has('orders.data', 0)->where('counts.open', 0));
+        $find(['store' => 'another-shop'])->assertInertia(fn (Assert $page) => $page->has('orders.data', 0));
+        $find(['payment' => 'barter'])->assertInertia(fn (Assert $page) => $page->has('orders.data', 2)->where('filters.payment', null));
+    });
+
     it('finds an undelivered order by its reference in small letters without dashes', function () {
         $awaiting = undeliveredFailedOrder();
         undeliveredFailedOrder();

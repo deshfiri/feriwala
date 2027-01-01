@@ -1049,6 +1049,20 @@ body:has([data-slot='sheet-content'][data-full-phone][data-state='open'])
 }
 
 /*
+ * A phone's menu (`PhoneMenu`), a sheet from the bottom edge in the shape of a
+ * phone's dialogs below: solid as it rises, clear of the home indicator, and
+ * never so tall that no page is left above it to tap.
+ */
+[data-slot='sheet-content'][data-sheet='menu'] {
+    max-height: 90vh;
+    max-height: 90dvh;
+    padding-bottom: var(--safe-bottom);
+    border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
+    background-color: var(--popover);
+    --tw-enter-opacity: 1;
+}
+
+/*
  * On a phone, a dialog stamped `data-sheet="top"` (Search pages) is a sheet
  * from the top edge, the full width of the screen: its field stays above the
  * keyboard and its results run down under it, rather than a box floating in

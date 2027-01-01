@@ -212,15 +212,38 @@ export default function AdminProducts({
                     actions={
                         <>
                             {can.delete && (
-                                <Button variant="outline" asChild>
-                                    <Link href={trashIndex()}>
-                                        <Trash2
-                                            className="size-4"
-                                            aria-hidden="true"
-                                        />
-                                        {t('catalog.products.trash.open')}
-                                    </Link>
-                                </Button>
+                                <>
+                                    {/* On a phone an icon, so adding a product
+                                        has the width. */}
+                                    <Button
+                                        variant="outline"
+                                        size="icon"
+                                        asChild
+                                        className="size-10 h-10! w-10! sm:hidden"
+                                    >
+                                        <Link
+                                            href={trashIndex()}
+                                            aria-label={t(
+                                                'catalog.products.trash.open',
+                                            )}
+                                        >
+                                            <Trash2 aria-hidden="true" />
+                                        </Link>
+                                    </Button>
+                                    <Button
+                                        variant="outline"
+                                        asChild
+                                        className="max-sm:hidden"
+                                    >
+                                        <Link href={trashIndex()}>
+                                            <Trash2
+                                                className="size-4"
+                                                aria-hidden="true"
+                                            />
+                                            {t('catalog.products.trash.open')}
+                                        </Link>
+                                    </Button>
+                                </>
                             )}
                             {can.create && (
                                 <Button asChild>
@@ -503,67 +526,8 @@ export default function AdminProducts({
                     )}
                     viewStorageKey="admin-products"
                     // Five to a row on a desktop screen, fewer as it narrows.
-                    tileGridClassName="grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
-                    renderTile={(row) => (
-                        <>
-                            <Link
-                                href={edit(row.id)}
-                                className="bg-muted block aspect-square overflow-hidden rounded-t-xl"
-                            >
-                                {row.image_url ? (
-                                    <img
-                                        src={row.image_url}
-                                        alt=""
-                                        className="size-full object-cover"
-                                    />
-                                ) : (
-                                    <span className="text-muted-foreground flex size-full flex-col items-center justify-center gap-1 text-xs">
-                                        <ImageOff
-                                            className="size-6"
-                                            aria-hidden="true"
-                                        />
-                                        {t('catalog.products.no_image')}
-                                    </span>
-                                )}
-                            </Link>
-                            <div className="flex flex-1 flex-col gap-2 p-3">
-                                <div className="min-w-0 space-y-0.5">
-                                    <Link
-                                        href={edit(row.id)}
-                                        className="line-clamp-2 font-medium hover:underline"
-                                    >
-                                        {row.name}
-                                    </Link>
-                                    <p className="text-muted-foreground font-mono text-xs">
-                                        {row.sku}
-                                    </p>
-                                    <p className="text-muted-foreground truncate text-xs">
-                                        {row.category}
-                                        {row.brand ? ` · ${row.brand}` : ''}
-                                    </p>
-                                </div>
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                    <ProductStatusPill
-                                        status={row.status}
-                                        tone={row.status_tone}
-                                    />
-                                    {row.is_featured && (
-                                        <StatusPill
-                                            tone="info"
-                                            label={t(
-                                                'catalog.products.featured',
-                                            )}
-                                        />
-                                    )}
-                                </div>
-                                <StockState row={row} />
-                                <div className="mt-auto flex items-center justify-between gap-2 pt-1">
-                                    <MoneyAmount amount={row.wholesale_price} />
-                                    <RowLinks row={row} can={can} />
-                                </div>
-                            </div>
-                        </>
-                    )}
+                    tileGridClassName="grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+                    renderTile={(row) => <ProductTile row={row} can={can} />}
                     emptyState={
                         <EmptyState
                             icon={BookMarked}
@@ -956,6 +920,135 @@ function StockState({ row }: { row: ProductRow }) {
 }
 
 /**
+ * A product in the tile view. On a phone it is the Partner's product card: the
+ * labels on the photo, the price under a hairline, and the way in as a button
+ * across its foot.
+ */
+function ProductTile({ row, can }: { row: ProductRow; can: CatalogAbilities }) {
+    const { t } = useTranslation();
+    const phonePill = 'px-1.5 py-0 text-2xs';
+
+    return (
+        <>
+            <Link
+                href={edit(row.id)}
+                className="bg-muted relative block aspect-square overflow-hidden rounded-t-xl"
+            >
+                {row.image_url ? (
+                    <img
+                        src={row.image_url}
+                        alt=""
+                        className="size-full object-cover"
+                    />
+                ) : (
+                    <span className="text-muted-foreground flex size-full flex-col items-center justify-center gap-1 text-xs">
+                        <ImageOff className="size-6" aria-hidden="true" />
+                        {t('catalog.products.no_image')}
+                    </span>
+                )}
+                {/* The selection box has the other corner at the top. */}
+                <span className="absolute inset-1.5 flex flex-col justify-between sm:hidden">
+                    <span className="flex flex-col items-end gap-1">
+                        <ProductStatusPill
+                            status={row.status}
+                            tone={row.status_tone}
+                            className={phonePill}
+                        />
+                        {row.is_featured && (
+                            <StatusPill
+                                tone="info"
+                                label={t('catalog.products.featured')}
+                                className={phonePill}
+                            />
+                        )}
+                    </span>
+                    <StatusPill
+                        tone={row.in_stock ? 'success' : 'danger'}
+                        label={t(
+                            row.in_stock
+                                ? 'catalog.products.stock.in_stock'
+                                : 'catalog.products.stock.out_of_stock',
+                        )}
+                        className={phonePill}
+                    />
+                </span>
+            </Link>
+            <div className="flex flex-1 flex-col gap-2 p-2.5 sm:p-3">
+                <div className="flex min-w-0 flex-col gap-0.5">
+                    <Link
+                        href={edit(row.id)}
+                        className="line-clamp-2 font-medium hover:underline max-sm:min-h-9 max-sm:text-sm max-sm:leading-[1.125rem]"
+                    >
+                        {row.name}
+                    </Link>
+                    <p className="text-muted-foreground font-mono text-xs max-sm:order-first max-sm:truncate max-sm:text-[11px]">
+                        {row.sku}
+                    </p>
+                    <p className="text-muted-foreground truncate text-xs max-sm:text-[11px]">
+                        {row.category}
+                        {row.brand ? ` · ${row.brand}` : ''}
+                    </p>
+                </div>
+
+                <dl className="space-y-0.5 border-t pt-1.5 sm:hidden">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-1.5">
+                        <dt className="text-muted-foreground text-2xs">
+                            {t('catalog.channels.wholesale')}
+                        </dt>
+                        <dd>
+                            <MoneyAmount
+                                amount={row.wholesale_price}
+                                className="text-sm font-semibold"
+                            />
+                        </dd>
+                    </div>
+                    <div className="flex items-baseline justify-between gap-x-1.5">
+                        <dt className="text-muted-foreground text-2xs">
+                            {t('catalog.products.columns.stock')}
+                        </dt>
+                        <dd className="text-xs font-semibold tabular-nums">
+                            {row.stock_quantity}
+                        </dd>
+                    </div>
+                </dl>
+
+                <div className="flex flex-wrap items-center gap-1.5 max-sm:hidden">
+                    <ProductStatusPill
+                        status={row.status}
+                        tone={row.status_tone}
+                    />
+                    {row.is_featured && (
+                        <StatusPill
+                            tone="info"
+                            label={t('catalog.products.featured')}
+                        />
+                    )}
+                </div>
+                <div className="max-sm:hidden">
+                    <StockState row={row} />
+                </div>
+                <div className="mt-auto flex items-center justify-between gap-2 pt-1 max-sm:gap-1">
+                    <MoneyAmount
+                        amount={row.wholesale_price}
+                        className="max-sm:hidden"
+                    />
+                    <Button
+                        asChild
+                        size="sm"
+                        className="min-w-0 flex-1 sm:hidden"
+                    >
+                        <Link href={edit(row.id)}>
+                            {t('partner_products.actions.view')}
+                        </Link>
+                    </Button>
+                    <RowLinks row={row} can={can} />
+                </div>
+            </div>
+        </>
+    );
+}
+
+/**
  * Trash for any status. Media and variations are managed inside the editor, so
  * the list no longer carries a shortcut or a count for either.
  */
@@ -964,7 +1057,7 @@ function RowLinks({ row, can }: { row: ProductRow; can: CatalogAbilities }) {
     const [trashOpen, setTrashOpen] = useState(false);
 
     return (
-        <div className="flex flex-wrap items-center justify-end gap-1">
+        <div className="flex flex-wrap items-center justify-end gap-1 empty:hidden">
             {can.delete && row.is_deletable && (
                 <>
                     <Button
@@ -995,9 +1088,11 @@ function RowLinks({ row, can }: { row: ProductRow; can: CatalogAbilities }) {
 export function ProductStatusPill({
     status,
     tone,
+    className,
 }: {
     status: string;
     tone: StatusTone;
+    className?: string;
 }) {
     const { t } = useTranslation();
 
@@ -1005,6 +1100,7 @@ export function ProductStatusPill({
         <StatusPill
             tone={tone}
             label={t(`catalog.products.status.${status}`)}
+            className={className}
         />
     );
 }

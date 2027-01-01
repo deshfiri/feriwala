@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react';
-import { Receipt } from '@/components/icons';
+import { Download, Receipt } from '@/components/icons';
 import DataTable from '@/components/data-table/data-table';
 import ListEmptyState from '@/components/data-table/list-empty-state';
 import DateField from '@/components/forms/date-field';
@@ -204,13 +204,24 @@ export default function WalletStatementTable({
             }
             actions={
                 exportUrl === undefined ? undefined : (
-                    <Button variant="secondary" size="sm" asChild>
+                    <Button
+                        variant="secondary"
+                        size="sm"
+                        asChild
+                        className="max-md:w-10 max-md:px-0"
+                    >
                         {/*
                          * A real link, not a fetch: the browser's own download
                          * handling is what turns a streamed response into a
-                         * saved file.
+                         * saved file. On a phone it is an icon, so the
+                         * search keeps its room on their one line.
                          */}
-                        <a href={exportUrl}>{t('wallet.statement.export')}</a>
+                        <a href={exportUrl}>
+                            <Download aria-hidden="true" />
+                            <span className="max-md:sr-only">
+                                {t('wallet.statement.export')}
+                            </span>
+                        </a>
                     </Button>
                 )
             }

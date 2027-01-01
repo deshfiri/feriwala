@@ -48,11 +48,14 @@ const STACKED_CONTROLS = cn(
 export default function DataTableFilters({
     filters,
     activeCount = 0,
+    iconOnly = false,
     summary,
 }: {
     filters: ReactNode;
     /** Filters in force, counted by the screen; shown on the button. */
     activeCount?: number;
+    /** The icon alone, its word for a screen reader only. */
+    iconOnly?: boolean;
     /** What the list now holds, e.g. "Showing 1–25 of 132". */
     summary?: string;
 }) {
@@ -67,10 +70,10 @@ export default function DataTableFilters({
                     type="button"
                     variant={activeCount > 0 ? 'secondary' : 'outline'}
                     size="sm"
-                    className="shrink-0 md:hidden"
+                    className="h-10! shrink-0 md:hidden"
                 >
                     <SlidersHorizontal className="size-4" aria-hidden="true" />
-                    {label}
+                    <span className={cn(iconOnly && 'sr-only')}>{label}</span>
                     {activeCount > 0 && (
                         <>
                             {/* Read as "Filter 2", not "Filter2". */}{' '}

@@ -29,7 +29,8 @@ import type { NavGroup, NavItem } from '@/types';
  * page, kept in view while the page scrolls, so when the page is pulled past
  * its top the whole of it — bar, rail and page — moves together.
  *
- * Below `lg` (1024px) it is a menu that slides out over the page instead
+ * On a phone the menu is a sheet from the foot of the screen (`PhoneMenu`).
+ * On a tablet, below `lg` (1024px), it slides out over the page instead
  * (mobile redesign, 2026-12-15): the logo heads it, then the account, then the
  * navigation in rows tall enough for a thumb, with the entries pinned to its
  * foot (the Partner's Learning Center and Settings) and, under them, the

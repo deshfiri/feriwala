@@ -23,10 +23,15 @@ import { status as onboardingStatus } from '@/routes/onboarding';
 import { index as wholesaleOrders } from '@/routes/wholesale/orders';
 import { dashboard as adminDashboard } from '@/routes/admin';
 import { index as productCatalogue } from '@/routes/admin/catalog/products';
-import { index as adminOrders } from '@/routes/admin/orders';
+import {
+    index as adminOrders,
+    storefront as adminStorefrontOrders,
+    wholesale as adminWholesaleOrders,
+} from '@/routes/admin/orders';
 import { index as productsIndex } from '@/routes/catalog';
 import {
     index as businessOrders,
+    storefront as businessStorefrontOrders,
     wholesale as businessWholesaleOrders,
 } from '@/routes/orders';
 import { show as wallet } from '@/routes/wallet';
@@ -78,6 +83,10 @@ export default function AppSidebarLayout({
                                   businessWholesaleOrders(),
                                   wholesaleOrders(),
                               ],
+                              ownTabs: [
+                                  businessStorefrontOrders(),
+                                  businessWholesaleOrders(),
+                              ],
                           },
                           {
                               title: t('nav.products'),
@@ -88,6 +97,7 @@ export default function AppSidebarLayout({
                               title: t('nav.wallet'),
                               icon: Wallet,
                               pages: [wallet()],
+                              pageOnly: true,
                           },
                       ]
                     : [
@@ -100,6 +110,10 @@ export default function AppSidebarLayout({
                               title: t('nav.sections.orders'),
                               icon: ClipboardList,
                               pages: [adminOrders()],
+                              ownTabs: [
+                                  adminStorefrontOrders(),
+                                  adminWholesaleOrders(),
+                              ],
                           },
                           {
                               title: t('nav.products'),
