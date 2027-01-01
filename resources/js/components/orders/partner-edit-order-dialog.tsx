@@ -16,6 +16,8 @@ type Fields = Record<string, string | null>;
 export type PartnerOrderEditorData = {
     /** Where a details-only change is saved (an order whose products stay as they are). */
     url: string;
+    /** What such a change would come to: an address in another zone may cost more or less (D161). */
+    preview_url?: string | null;
     number: number;
     can_edit: boolean;
     closed_message: string | null;
@@ -90,7 +92,12 @@ export default function PartnerEditOrderDialog({
                       }
                     : {
                           save: { url: editor.url, method: 'post' as const },
-                          preview: null,
+                          preview: editor.preview_url
+                              ? {
+                                    url: editor.preview_url,
+                                    method: 'post' as const,
+                                }
+                              : null,
                           products: null,
                       }
             }

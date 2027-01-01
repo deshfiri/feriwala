@@ -17,4 +17,18 @@ readonly class DeliveryPlace
         public ?AddressArea $area,
         public DeliveryArea $zone,
     ) {}
+
+    /**
+     * Its part of what an order keeps about its delivery charge.
+     *
+     * @return array{zone: string, district: string, area: array{id: string, name: string}|null}
+     */
+    public function toBreakdown(): array
+    {
+        return [
+            'zone' => $this->zone->value,
+            'district' => $this->district->name_en,
+            'area' => $this->area === null ? null : ['id' => $this->area->area_key, 'name' => $this->area->name_en],
+        ];
+    }
 }

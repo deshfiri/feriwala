@@ -26,7 +26,7 @@ class PartnerOrderEditor
     ) {}
 
     /**
-     * @return array{url: string, number: int, can_edit: bool, closed_message: string|null, form: array<string, mixed>, places: array<string, mixed>, dialling_codes: array<int, mixed>, amend: array<string, mixed>|null}
+     * @return array{url: string, preview_url: string|null, number: int, can_edit: bool, closed_message: string|null, form: array<string, mixed>, places: array<string, mixed>, dialling_codes: array<int, mixed>, amend: array<string, mixed>|null}
      */
     public function for(Order $order, bool $managesStore, ?string $url = null): array
     {
@@ -41,6 +41,8 @@ class PartnerOrderEditor
 
         return [
             'url' => $url ?? route('store-orders.details', $order->public_id),
+            // What saving would do, where an address in another zone may change the total (D161).
+            'preview_url' => $order->source === OrderSource::Website ? route('store-orders.lines.preview', $order->public_id) : null,
             'number' => $order->revision_number,
             'can_edit' => $open && $managesStore,
             // Why there is no Edit button, when the order has moved on.

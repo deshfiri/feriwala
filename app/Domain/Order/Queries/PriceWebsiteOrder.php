@@ -262,8 +262,8 @@ class PriceWebsiteOrder
      * price unless staff set another, and is not held to today's listing — the
      * sale already happened. A line staff add (`selection` null) must be one the
      * website sells today, at its selling price unless staff set another.
-     * Delivery is the order's own amount, not looked up again: its area was
-     * frozen when the order was placed.
+     * Delivery is given too: the order's own amount, or what it comes to after
+     * the change ({@see DeliveryAfterChange}).
      *
      * @param  list<array{sku: string, quantity: int, unit_price: Money|null, kept: array{selection: WebsiteProduct|null, product: Product, variant: ProductVariant|null}|null}>  $items
      * @param  array<int, Money>|null  $discountWeights  by line position: how a coupon's discount was shared before, so it stays on the lines it was given for (D44)

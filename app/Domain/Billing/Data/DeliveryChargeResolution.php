@@ -63,15 +63,9 @@ readonly class DeliveryChargeResolution
     public function breakdown(): array
     {
         return [
-            'zone' => $this->area->value,
-            'district' => $this->district->name_en,
-            'area' => $this->place->area === null ? null : ['id' => $this->place->area->area_key, 'name' => $this->place->area->name_en],
+            ...$this->place->toBreakdown(),
             'base' => $this->base->toDecimal(),
-            'weight_grams' => $this->weight->weightGrams,
-            'included_grams' => $this->weight->includedGrams,
-            'extra_kg' => $this->weight->extraKg,
-            'per_kg' => $this->weight->perKg->toDecimal(),
-            'weight_charge' => $this->weight->amount->toDecimal(),
+            ...$this->weight->toBreakdown(),
         ];
     }
 }

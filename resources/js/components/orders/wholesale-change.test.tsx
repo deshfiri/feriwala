@@ -280,6 +280,69 @@ describe('what a change costs, in the editor', () => {
         },
     );
 
+    it('waits for the total before an address is saved, and sends it (D161)', async () => {
+        settlement = { ...none, additional: money('60.00') };
+        render(
+            <OrderEditorDialog
+                reference="ORD-1"
+                details={{
+                    number: 0,
+                    form: {
+                        customer: null,
+                        shipping_address: { line_1: 'House 12' },
+                        billing_address: null,
+                        customer_note: null,
+                    },
+                }}
+                amend={amend(false)}
+                can={{
+                    edit_customer: true,
+                    edit_address: true,
+                    revise_items: true,
+                    revise_prices: false,
+                    edit_delivery: false,
+                }}
+                urls={{
+                    save: { url: '/save', method: 'post' },
+                    preview: { url: '/preview', method: 'post' },
+                    products: '/products',
+                }}
+                staff={false}
+                open
+            />,
+        );
+        fireEvent.click(
+            screen.getByRole('tab', { name: /orders.amend.tabs.address/ }),
+        );
+        fireEvent.change(screen.getByDisplayValue('House 12'), {
+            target: { value: 'House 14' },
+        });
+        const list = screen.queryByDisplayValue('reasons.choose');
+
+        if (list) {
+            fireEvent.change(list, { target: { value: '__other' } });
+        }
+
+        fireEvent.change(screen.getByPlaceholderText('reasons.write'), {
+            target: { value: 'We moved to another house.' },
+        });
+
+        expect(saveButton().closest('button')).toBeDisabled();
+
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(1500);
+        });
+        await act(async () => {
+            fireEvent.click(saveButton());
+        });
+
+        expect(asked).toHaveBeenCalledTimes(1);
+        expect(transformed).toMatchObject({
+            expected_total: '7600.00',
+            shipping_address: { line_1: 'House 14' },
+        });
+    });
+
     it('saves nothing when the person says no', async () => {
         answer = false;
         await change(true, { refund: money('500.00') });

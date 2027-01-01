@@ -6,7 +6,7 @@ use App\Domain\Location\Queries\AddressDirectory;
 use App\Domain\Order\Actions\ReviseOrderDetails;
 use App\Domain\Order\Data\OrderDetailsRevision;
 use App\Domain\Order\Exceptions\OrderRevisionRefused;
-use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderRevision;
 use App\Models\User;
 use Closure;
 use Illuminate\Http\RedirectResponse;
@@ -16,14 +16,17 @@ use Inertia\Inertia;
 
 /**
  * A business correcting its own order's details from its panel (D38): who it
- * is for, where it goes and the note — never items or money. One request
+ * is for, where it goes and the note — never its items. One request
  * shape for the storefront and the wholesale order page alike; the caller has
  * already found the order through the person's own account and checked they
  * may change it.
  */
 trait RevisesOrderDetailsForAccount
 {
-    protected function reviseDetailsForAccount(Request $request, Order $record, ReviseOrderDetails $revise): RedirectResponse
+    /**
+     * @param  Closure(User, OrderDetailsRevision): OrderRevision  $save
+     */
+    protected function reviseDetailsForAccount(Request $request, Closure $save): RedirectResponse
     {
         $actor = $request->user();
         abort_unless($actor instanceof User, 403);
@@ -74,7 +77,7 @@ trait RevisesOrderDetailsForAccount
         };
 
         try {
-            $revision = $revise->handleForAccount($actor, $record, new OrderDetailsRevision(
+            $revision = $save($actor, new OrderDetailsRevision(
                 customer: $strings($validated['customer'] ?? []),
                 shippingAddress: $strings($validated['shipping_address'] ?? []),
                 billingAddress: $strings($validated['billing_address'] ?? []),

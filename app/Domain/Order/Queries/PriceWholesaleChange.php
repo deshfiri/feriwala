@@ -49,6 +49,8 @@ use Throwable;
  *   - **The Platform fee follows the products**, at the rate the order was placed at
  *     ({@see WholesalePlatformFee}): a delivery or an additional charge changed by
  *     itself leaves it as it is (D140).
+ *   - **The delivery charge follows the quantity and the address** unless staff
+ *     typed one ({@see DeliveryAfterChange}, D161).
  *   - Tax is charged on changed lines at the rules in force when the order was
  *     placed. An additional charge is not taxed.
  */
@@ -61,12 +63,15 @@ class PriceWholesaleChange
         protected WholesaleOrderRequirements $requirements,
         protected WholesaleCouponRevaluation $coupons,
         protected WholesalePlatformFee $platformFee,
+        protected DeliveryAfterChange $deliveryAfter,
     ) {}
 
     /**
+     * @param  array<string, mixed>|null  $address  the delivery address as it would be; null when it is not changed
+     *
      * @throws OrderRevisionRefused
      */
-    public function handle(Order $order, OrderAmendment $request, bool $byAccount): WholesaleChangeQuote
+    public function handle(Order $order, OrderAmendment $request, bool $byAccount, ?array $address = null): WholesaleChangeQuote
     {
         $currency = Currency::from($order->currency_code);
         $zero = Money::zero($currency);
@@ -109,7 +114,14 @@ class PriceWholesaleChange
         $lineTaxIncluded = $items->reduce(fn (Money $sum, OrderItem $item) => $sum->plus($item->tax_included), $zero);
         $deliveryTax = $order->tax->minus($lineTax);
         $deliveryTaxIncluded = $order->tax_included->minus($lineTaxIncluded);
-        $delivery = $request->delivery === null ? $order->delivery : $this->amount($request->delivery, $currency, 'delivery');
+        $recalculated = $request->delivery !== null ? null : $this->deliveryAfter->for(
+            $order,
+            $address,
+            $request->lines === null ? null : $this->deliveryAfter->weigh($this->goods($entries)),
+        );
+        $delivery = $request->delivery === null
+            ? ($recalculated->amount ?? $order->delivery)
+            : $this->amount($request->delivery, $currency, 'delivery');
 
         if (! $delivery->equals($order->delivery)) {
             $charge = $this->tax->charge(
@@ -162,7 +174,33 @@ class PriceWholesaleChange
             platformFee: $platformFee,
             total: $subtotal->minus($discount)->plus($delivery)->plus($tax)->plus($order->cod_fee)->plus($order->payment_fee)->plus($extra)->plus($platformFee),
             couponDiscount: $couponDiscount,
+            recalculated: $recalculated,
         );
+    }
+
+    /**
+     * What the changed order holds, to weigh it.
+     *
+     * @param  list<array{item: OrderItem|null, line: WholesaleChangeLine|null, change: RevisionLineChange|null, sku: string}>  $entries
+     * @return list<array{0: Product|ProductVariant|null, 1: int}>
+     */
+    protected function goods(array $entries): array
+    {
+        $goods = [];
+
+        foreach ($entries as $entry) {
+            if ($entry['change'] === RevisionLineChange::Removed) {
+                continue;
+            }
+
+            $line = $entry['line'];
+            $item = $entry['item'];
+            $goods[] = $line !== null
+                ? [$line->variant ?? $line->product, $line->quantity]
+                : [$item->variant ?? $item?->product, $item->quantity ?? 0];
+        }
+
+        return $goods;
     }
 
     /**
