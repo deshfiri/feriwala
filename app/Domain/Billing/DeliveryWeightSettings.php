@@ -74,13 +74,6 @@ class DeliveryWeightSettings
      */
     public function charge(DeliveryArea $zone, int $weightGrams, Currency $currency): DeliveryWeightCharge
     {
-        $included = $this->includedGrams();
-        $perKg = $this->perKg($zone, $currency);
-        $over = max(0, $weightGrams - $included);
-        // Whole kilograms, the last one counted even when only started. Integer
-        // arithmetic throughout: no weight is ever a float.
-        $extraKg = $perKg->isPositive() ? intdiv($over + 999, 1000) : 0;
-
-        return new DeliveryWeightCharge($weightGrams, $included, $extraKg, $perKg, $perKg->multipliedBy($extraKg));
+        return DeliveryWeightCharge::of($weightGrams, $this->includedGrams(), $this->perKg($zone, $currency));
     }
 }

@@ -21,6 +21,7 @@ use App\Domain\Order\Actions\PayOrderFromWallet;
 use App\Domain\Order\Actions\PlacePartnerStockDelivery;
 use App\Domain\Order\Actions\PlaceWholesaleOrder;
 use App\Domain\Order\Actions\ReviseOrderDetails;
+use App\Domain\Order\Data\OrderDetailsRevision;
 use App\Domain\Order\Enums\IntendedResaleChannel;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\UnpaidOrderCancellation;
@@ -501,7 +502,7 @@ class WholesaleOrderController extends Controller
 
         abort_unless($this->mayRevise($request, $record), 403);
 
-        return $this->reviseDetailsForAccount($request, $record, $revise);
+        return $this->reviseDetailsForAccount($request, fn (User $actor, OrderDetailsRevision $details) => $revise->handleForAccount($actor, $record, $details));
     }
 
     /** What changing the products would come to, worked out by doing it and rolling it back. */

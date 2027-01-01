@@ -28,6 +28,7 @@ use App\Domain\Inventory\StockReservations;
 use App\Domain\Notification\Enums\StaffQueue;
 use App\Domain\Order\Actions\Concerns\RecordsOrderAmendment;
 use App\Domain\Order\Data\OrderAmendment;
+use App\Domain\Order\Data\RecalculatedDelivery;
 use App\Domain\Order\Data\RevisableOrderState;
 use App\Domain\Order\Data\WebsiteOrderLine;
 use App\Domain\Order\Data\WebsiteOrderPaymentQuote;
@@ -47,6 +48,7 @@ use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderRevision;
 use App\Domain\Order\Models\OrderRevisionAdjustment;
 use App\Domain\Order\PartnerMargin;
+use App\Domain\Order\Queries\DeliveryAfterChange;
 use App\Domain\Order\Queries\OrderLineReservation;
 use App\Domain\Order\Queries\OrderRevisionEligibility;
 use App\Domain\Order\Queries\PriceWebsiteOrder;
@@ -83,7 +85,8 @@ use InvalidArgumentException;
  *     the state rules — nothing a courier already holds is changed here;
  *   - the order is priced again on the server ({@see PriceWebsiteOrder::requote()}):
  *     kept lines at their frozen price unless staff set another, added lines at
- *     the website's price today, the discount shared exactly, tax per line;
+ *     the website's price today, the discount shared exactly, tax per line, and
+ *     the delivery charge again when its quantities or its address changed (D161);
  *   - every changed line is superseded, never edited: its stock is released
  *     through {@see StockReservations}, the new line's stock is held the way
  *     placement holds it (the Partner's own units first, central stock for a
@@ -131,6 +134,7 @@ class AmendOrder
         protected AccountTypeRules $accountTypes,
         protected PlatformFeeTerms $platformFeeTerms,
         protected PartnerMargin $margin,
+        protected DeliveryAfterChange $deliveryAfter,
     ) {}
 
     /**
@@ -274,9 +278,16 @@ class AmendOrder
             'billing_address' => $this->details->corrected($before['billing_address'] ?? null, $details->billingAddress, ReviseOrderDetails::ADDRESS_FIELDS),
         ], fn (?array $value) => $value !== null);
 
-        $plan = $request->changesMoney() ? $this->plan($locked, $request) : null;
+        // Corrected alone, an address costs something only where its delivery does (D161).
+        $address = $details->shippingAddress === [] ? null : ($changes['shipping_address'] ?? null);
+        $moved = $request->changesMoney() || $address === null ? null : $this->deliveryAfter->forStorefrontAddress($locked, $address);
+        $plan = $request->changesMoney() || ($moved !== null && ! $moved->amount->equals($locked->delivery))
+            ? $this->plan($locked, $request, $address)
+            : null;
+        $recalculated = $plan === null ? $moved : $plan['delivery'];
+        $changes = [...$changes, ...($recalculated?->columns() ?? [])];
 
-        if ($byAccount && $plan !== null) {
+        if ($byAccount && $plan !== null && $request->changesMoney()) {
             $this->assertAccountPricesWithinRules($request, $plan);
             $this->assertAccountDiscountWithinMargin($locked, $request, $plan);
         }
@@ -333,7 +344,10 @@ class AmendOrder
             'internal_note' => $this->details->clean($details->internalNote),
             'before_snapshot' => ['order' => $before, 'customer_note' => $noteBefore, 'lines' => $this->lineSnapshot($locked)],
             'requested_snapshot' => $request->toSnapshot(),
-            'final_snapshot' => ['order' => $after, 'customer_note' => $noteAfter, 'lines' => []],
+            'final_snapshot' => [
+                'order' => $after, 'customer_note' => $noteAfter, 'lines' => [],
+                ...($recalculated === null ? [] : ['delivery_charge' => $recalculated->breakdown]),
+            ],
             'currency_code' => $currency->value,
             'total_before' => $totalBefore,
             'total_after' => $totalAfter,
@@ -468,9 +482,10 @@ class AmendOrder
      * The order's lines and amounts as staff asked for them, priced on the
      * server, and what that means for each line.
      *
-     * @return array{website: Website, quote: WebsiteOrderQuote, entries: list<array{item: OrderItem|null, line: WebsiteOrderLine|null, change: RevisionLineChange|null, sku: string}>}
+     * @param  array<string, mixed>|null  $address  the delivery address as it would be; null when it is not changed
+     * @return array{website: Website, quote: WebsiteOrderQuote, delivery: RecalculatedDelivery|null, entries: list<array{item: OrderItem|null, line: WebsiteOrderLine|null, change: RevisionLineChange|null, sku: string}>}
      */
-    protected function plan(Order $order, OrderAmendment $request): array
+    protected function plan(Order $order, OrderAmendment $request, ?array $address): array
     {
         if ($order->source !== OrderSource::Website || $order->website_id === null) {
             throw OrderRevisionRefused::because('items_unsupported', 'lines');
@@ -546,19 +561,38 @@ class AmendOrder
         $discount = $this->amount($request->discount, $currency, 'discount') ?? $order->discount;
         $delivery = $this->amount($request->delivery, $currency, 'delivery') ?? $order->delivery;
 
+        $priced = fn (Money $delivery): WebsiteOrderQuote => $this->pricer->requote(
+            $website,
+            array_map(fn (array $entry) => $entry['request'], $wanted),
+            $discount,
+            $delivery,
+            taxAt: $order->placed_at ?? CarbonImmutable::now(),
+            // A coupon's discount stays on the lines it was given for (D44).
+            discountWeights: $order->coupon_code === null ? null : array_filter(
+                array_map(fn (array $entry) => $entry['item']?->discount, $wanted),
+            ),
+            wholeCatalogue: $order->placed_manually,
+        );
+
         try {
-            $quote = $this->pricer->requote(
-                $website,
-                array_map(fn (array $entry) => $entry['request'], $wanted),
-                $discount,
-                $delivery,
-                taxAt: $order->placed_at ?? CarbonImmutable::now(),
-                // A coupon's discount stays on the lines it was given for (D44).
-                discountWeights: $order->coupon_code === null ? null : array_filter(
-                    array_map(fn (array $entry) => $entry['item']?->discount, $wanted),
-                ),
-                wholeCatalogue: $order->placed_manually,
-            );
+            $quote = $priced($delivery);
+            $again = $request->delivery !== null ? null : $this->deliveryAfter->for($order, $address, $request->lines === null ? null : $this->deliveryAfter->weigh(
+                array_map(fn (WebsiteOrderLine $line) => [$line->variant ?? $line->product, $line->quantity], $quote->lines),
+            ));
+
+            if ($again !== null && ! $again->amount->equals($delivery)) {
+                $followed = $priced($again->amount);
+
+                // Its customer has paid and is not asked again: a charge that
+                // would take the order past what they paid stays as it was (D161).
+                if ($order->payment?->status->isSettled() === true
+                    && $again->amount->greaterThan($delivery)
+                    && $followed->total->greaterThan($order->total)) {
+                    $again = null;
+                } else {
+                    $quote = $followed;
+                }
+            }
         } catch (WebsiteOrderRefused $refused) {
             throw new OrderRevisionRefused('pricing_refused', __('orders.revision.refused.pricing_refused', ['message' => $refused->getMessage()]), 'lines');
         }
@@ -588,7 +622,7 @@ class AmendOrder
             }
         }
 
-        return ['website' => $website, 'quote' => $quote, 'entries' => $entries];
+        return ['website' => $website, 'quote' => $quote, 'delivery' => $again, 'entries' => $entries];
     }
 
     protected function sameLine(OrderItem $item, WebsiteOrderLine $line): bool
@@ -1060,6 +1094,7 @@ class AmendOrder
                 'subtotal' => $order->subtotal->jsonSerialize(),
                 'discount' => $order->discount->jsonSerialize(),
                 'delivery' => $order->delivery->jsonSerialize(),
+                'delivery_before' => $this->deliveryBefore($revision)->jsonSerialize(),
                 'tax' => $order->tax->jsonSerialize(),
                 'total' => $order->total->jsonSerialize(),
                 'total_before' => $revision->total_before->jsonSerialize(),

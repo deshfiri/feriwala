@@ -20,9 +20,10 @@ use App\Domain\Order\Actions\AmendOrder;
 use App\Domain\Order\Actions\CancelStoreOrder;
 use App\Domain\Order\Actions\ConfirmCodOrder;
 use App\Domain\Order\Actions\PlaceOrderOnBehalf;
-use App\Domain\Order\Actions\ReviseOrderDetails;
 use App\Domain\Order\Actions\SendCodConfirmationCode;
 use App\Domain\Order\Actions\SendOrderPaymentLink;
+use App\Domain\Order\Data\OrderAmendment;
+use App\Domain\Order\Data\OrderDetailsRevision;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\OrderStatus;
@@ -249,12 +250,6 @@ class StoreOrderController extends Controller
     }
 
     /**
-     * The business corrects who its own order is for, where it goes, or the
-     * note — before the order reaches processing, and only by someone who runs
-     * the store it came through. Never the items or what it costs. Applied as
-     * one recorded revision with a reason, exactly as Banij staff's are.
-     */
-    /**
      * What changing the products would do, worked out by the server (D68):
      * the new lines, totals and profit, nothing saved.
      */
@@ -293,12 +288,21 @@ class StoreOrderController extends Controller
         return back();
     }
 
-    public function revise(Request $request, string $order, ReviseOrderDetails $revise): RedirectResponse
+    /**
+     * The business corrects who its own order is for, where it goes, or the
+     * note — before the order reaches processing, and only by someone who runs
+     * the store it came through. Never the items; the delivery charge follows an
+     * address in another zone (D161). Applied as one recorded revision with a
+     * reason, exactly as Banij staff's are.
+     */
+    public function revise(Request $request, string $order, AmendOrder $amend): RedirectResponse
     {
         $record = $this->own($request, $order);
         $this->assertMayManage($request, $record);
 
-        return $this->reviseDetailsForAccount($request, $record, $revise);
+        return $this->reviseDetailsForAccount($request, fn (User $actor, OrderDetailsRevision $details) => $amend->handleForAccount(
+            $actor, $record, new OrderAmendment(details: $details, lines: null, discount: null, delivery: null),
+        ));
     }
 
     /**

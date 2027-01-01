@@ -4321,8 +4321,23 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **The address says its area.** A saved address brings the area it was made with. One kept from before is found by the names of its area and district.
 - **Stored at Banij Warehouse** is still free: nothing is delivered.
 - **The order keeps what it was charged by:** the zone, the district, the rate and the weight, as a customer order does. Orders already placed keep their charge.
-- **As before:** a delivery coupon comes off this charge, its tax follows the same tax rules (`wholesale_delivery`), and there is no Platform fee on it. Changing an order afterwards does not price its delivery again, as for a customer order.
+- **As before:** a delivery coupon comes off this charge, its tax follows the same tax rules (`wholesale_delivery`), and there is no Platform fee on it. Changing an order afterwards did not price its delivery again; since D161 it does.
 - **In the mobile app** the checkout gains `delivery_priced`, `delivery_area`, `delivery_free`, `delivery_weight` and `delivery_problem`; nothing is removed.
+
+## D161 — A changed order's delivery is worked out again (2027-01-01) — **amends D37, D38, D46, D68, D71 and D160**
+
+**Asked for by the Project Owner on 2027-01-01:** "recalculate delivery when the quantity or address changes". It holds for wholesale orders and for the orders a Partner's customers place, changed by staff or by the business.
+
+- **In the same zone, only the weight counts again,** at the rates the order was placed at. A rate raised since is not charged to an order already placed.
+- **In another zone, the order pays that zone's charge today,** for its weight, as a new order would. While the zone has no charge, or Banij does not know the area, the change is refused and says why.
+- **The window shows the charge before and after** with the new total, and nothing is saved until the person presses Save. A change that would move a business's money is never saved without the total it was shown.
+- **Wholesale:** the difference is taken from or returned to the business's wallet at once, with the rest of the change (D71), and a short wallet has the same other ways to pay. An order not paid yet takes an address only where its charge stays the same.
+- **A customer's order, cash on delivery:** the amount to collect follows.
+- **A customer's order, paid online:** when delivery costs less, a refund request is opened for staff (D38). When it costs more, the charge stays as it was and the address is still changed: a customer who has paid is not asked again.
+- **What stays as it is:** a charge staff typed by hand, until they type another; an order that was never charged by zone; an order paid through the Partner's own gateway (D36), or whose customer paid a fee on its total (D54). A delivery coupon keeps taking off the same amount.
+- **Typing a delivery charge is still staff's alone,** with its permission, a confirmed password and two-factor. A charge that only follows the quantity or the address needs none of them.
+- **Where no new total is shown, no charge is changed:** correcting an address on staff's order page is refused when delivery would cost something else, and sends them to Edit order.
+- **The record:** the change keeps how the new charge was reached. What the order was placed with is never rewritten.
 
 ## D154 — Tabs are a line under the open one (2026-12-31)
 

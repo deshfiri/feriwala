@@ -8,6 +8,7 @@ const submit = vi.fn();
 const previewSubmit = vi.fn();
 let transformed: Record<string, unknown> = {};
 let previewBody: Record<string, unknown> = {};
+let deliveryBefore = '60.00';
 
 vi.mock('@inertiajs/react', async () => {
     const { useState } = await import('react');
@@ -49,6 +50,7 @@ vi.mock('@inertiajs/react', async () => {
                             subtotal: money('1580.00'),
                             discount: money('0.00'),
                             delivery: money('60.00'),
+                            delivery_before: money(deliveryBefore),
                             tax: money('0.00'),
                             total: money('1640.00'),
                             total_before: money('850.00'),
@@ -157,6 +159,7 @@ describe("the business's Edit order", () => {
         previewSubmit.mockClear();
         transformed = {};
         previewBody = {};
+        deliveryBefore = '60.00';
     });
 
     afterEach(() => {
@@ -410,5 +413,61 @@ describe("the business's Edit order", () => {
             customer: { name: 'Khalid W.' },
         });
         expect(transformed).not.toHaveProperty('lines');
+    });
+
+    it('shows what another address does to the delivery charge, where products stay as they are (D161)', async () => {
+        deliveryBefore = '45.00';
+        render(
+            <PartnerEditOrderDialog
+                editor={{
+                    ...editor(false),
+                    preview_url: '/store-orders/ORD/lines/preview',
+                }}
+                reference="ORD-1"
+            />,
+        );
+        fireEvent.click(
+            screen.getByRole('button', { name: 'orders.amend.open' }),
+        );
+        fireEvent.click(
+            screen.getByRole('tab', { name: 'orders.amend.tabs.address' }),
+        );
+        fireEvent.change(screen.getByDisplayValue('Mirpur 10'), {
+            target: { value: 'Savar' },
+        });
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(500);
+        });
+
+        expect(previewBody).toMatchObject({
+            shipping_address: { line1: 'Savar' },
+        });
+        expect(
+            screen.getByText('orders.amend.fields.delivery').nextElementSibling,
+        ).toHaveTextContent('৳45.00 → ৳60.00');
+    });
+
+    it('says nothing of a delivery charge that stays', async () => {
+        render(
+            <PartnerEditOrderDialog
+                editor={{
+                    ...editor(false),
+                    preview_url: '/store-orders/ORD/lines/preview',
+                }}
+                reference="ORD-1"
+            />,
+        );
+        fireEvent.click(
+            screen.getByRole('button', { name: 'orders.amend.open' }),
+        );
+        fireEvent.change(screen.getByLabelText('orders.revision.fields.name'), {
+            target: { value: 'Khalid W.' },
+        });
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(500);
+        });
+
+        expect(previewSubmit).toHaveBeenCalled();
+        expect(screen.queryByText('orders.amend.fields.delivery')).toBeNull();
     });
 });

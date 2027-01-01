@@ -5,8 +5,8 @@ namespace App\Domain\Order\Data;
 /**
  * What staff asked to correct about who an order is for and where it goes
  * (D38): the customer's contact details, the delivery and billing addresses
- * and the customer's note. Nothing here can change what the order costs — the
- * structured delivery area an address is priced from is not part of it.
+ * and the customer's note. A delivery address in another zone may change the
+ * delivery charge (D161); nothing else here changes what the order costs.
  *
  * Each array holds only the fields the staff sent; a field the order never
  * had is ignored rather than added.

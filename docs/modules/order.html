@@ -566,6 +566,8 @@
     <h2>Money, ledger &amp; audit effects</h2>
     <h3>Money fields</h3>
     <p>All order money is <code>Money</code> (flat Taka, exact decimal string, bcmath), with <code>currency_code</code>. Order totals: <code>subtotal</code>, <code>discount</code>, <code>delivery</code>, <code>tax</code> (added), <code>tax_included</code>, <code>cod_fee</code>, <code>platform_fee</code> (wholesale orders only), <code>total</code>. Supplier-rate columns use <code>MoneyCast::class.':supplier_currency_code'</code>. A client-submitted total is never trusted: a storefront that claims a price differing from the server's by any amount is refused. Allocation, refund and profit reversal use <code>Money::allocate()</code> so parts reconcile exactly.</p>
+    <p><strong>Delivery after a change (D161).</strong> <code>AmendOrder</code> (storefront orders) and <code>AmendWholesaleOrder</code> ask <code>DeliveryAfterChange</code> for the charge again when the quantities or the address change. Same zone: the rates the order was placed at, with its weight counted again. Another zone: that zone's charge today. Null, and the charge stays, for one staff typed and for an order never priced by zone. An order paid online never grows by it. The new breakdown is kept in the revision's <code>final_snapshot.delivery_charge</code>; <code>orders.delivery_breakdown</code> is never rewritten. <code>ReviseOrderDetails</code>, which shows no total, refuses an address that would change the charge.</p>
+
     <h3>Ledger and wallet effects</h3>
     <table>
         <thead><tr><th>Event</th><th>Effect</th><th>Idempotency key</th></tr></thead>

@@ -9,6 +9,7 @@ use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Location\Queries\AddressDirectory;
 use App\Domain\Order\Data\OrderDetailsRevision;
+use App\Domain\Order\Data\RecalculatedDelivery;
 use App\Domain\Order\Data\RevisableOrderState;
 use App\Domain\Order\Enums\OrderRevisionSection;
 use App\Domain\Order\Enums\OrderRevisionStatus;
@@ -21,6 +22,7 @@ use App\Domain\Order\Exceptions\OrderRevisionRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderRevision;
+use App\Domain\Order\Queries\DeliveryAfterChange;
 use App\Domain\Order\Queries\OrderRevisionEligibility;
 use App\Models\User;
 use App\Support\Concurrency\DistributedLock;
@@ -36,9 +38,9 @@ use Illuminate\Support\Facades\Gate;
  * and email, the delivery and billing addresses, the customer's note — through
  * one applied, append-only revision (D38).
  *
- * Nothing here changes what the order costs: the structured delivery area an
- * address is priced from (D37) and the country stay as they were, so the
- * delivery charge, the total and the payment are untouched. Only the fields an
+ * Nothing here changes what the order costs. An address that would change its
+ * delivery charge (D161) is refused: Edit order ({@see AmendOrder},
+ * {@see AmendWholesaleOrder}) shows the new total first. Only the fields an
  * order already has may be corrected; none is added, and no identity field
  * (customer id, guest flag, area id) is ever reachable.
  *
@@ -107,6 +109,7 @@ class ReviseOrderDetails
         protected OrderRevisionEligibility $eligibility,
         protected RecordAuditLog $audit,
         protected AddressDirectory $directory,
+        protected DeliveryAfterChange $deliveryAfter,
     ) {}
 
     /**
@@ -202,11 +205,15 @@ class ReviseOrderDetails
 
             $before = RevisableOrderState::current($locked);
 
-            $after = RevisableOrderState::with($before, array_filter([
+            $changes = array_filter([
                 'customer' => $this->corrected($before['customer'] ?? null, $request->customer, self::CUSTOMER_FIELDS),
                 'shipping_address' => $this->corrected($before['shipping_address'] ?? null, $request->shippingAddress, self::ADDRESS_FIELDS),
                 'billing_address' => $this->corrected($before['billing_address'] ?? null, $request->billingAddress, self::ADDRESS_FIELDS),
-            ], fn (?array $value) => $value !== null));
+            ], fn (?array $value) => $value !== null);
+            $delivery = $request->shippingAddress === [] || ! isset($changes['shipping_address'])
+                ? null
+                : $this->sameCharge($locked, $changes['shipping_address']);
+            $after = RevisableOrderState::with($before, [...$changes, ...($delivery?->columns() ?? [])]);
 
             $changed = RevisableOrderState::changedColumns($before, $after);
             $this->assertRequiredKept($after, $changed);
@@ -240,7 +247,10 @@ class ReviseOrderDetails
                 'internal_note' => $byAccount ? null : $this->clean($request->internalNote),
                 'before_snapshot' => ['order' => $before, 'customer_note' => $noteBefore, 'lines' => $this->lines($locked)],
                 'requested_snapshot' => $request->toSnapshot(),
-                'final_snapshot' => ['order' => $after, 'customer_note' => $noteAfter, 'lines' => $this->lines($locked)],
+                'final_snapshot' => [
+                    'order' => $after, 'customer_note' => $noteAfter, 'lines' => $this->lines($locked),
+                    ...($delivery === null ? [] : ['delivery_charge' => $delivery->breakdown]),
+                ],
                 'currency_code' => $total->currency->value,
                 'total_before' => $total,
                 'total_after' => $total,
@@ -288,6 +298,28 @@ class ReviseOrderDetails
 
             return $revision;
         });
+    }
+
+    /**
+     * How the order's delivery is priced at the corrected address, where that
+     * comes to the same; null where it is not priced by the address.
+     *
+     * @param  array<string, mixed>  $address
+     *
+     * @throws OrderRevisionRefused when it comes to something else
+     */
+    protected function sameCharge(Order $order, array $address): ?RecalculatedDelivery
+    {
+        $wholesale = $order->source === OrderSource::ErpWholesale;
+        $again = $wholesale
+            ? $this->deliveryAfter->for($order, $address)
+            : $this->deliveryAfter->forStorefrontAddress($order, $address);
+
+        if ($again === null || $again->amount->equals($order->delivery)) {
+            return $again;
+        }
+
+        throw OrderRevisionRefused::because($wholesale && $order->status === OrderStatus::PaymentPending ? 'delivery_unpaid' : 'delivery_changes');
     }
 
     /**

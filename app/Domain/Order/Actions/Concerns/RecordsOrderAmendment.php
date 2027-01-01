@@ -142,7 +142,9 @@ trait RecordsOrderAmendment
 
     /**
      * Each part changed needs its own permission. A change to what something
-     * costs is a financial correction: a confirmed password and two-factor.
+     * costs is a financial correction: a confirmed password and two-factor. A
+     * delivery charge that only followed the quantity or the address (D161) is
+     * the server's figure, not theirs, and asks for neither.
      *
      * @param  list<OrderRevisionSection>  $sections
      *
@@ -150,6 +152,10 @@ trait RecordsOrderAmendment
      */
     protected function authorize(User $actor, array $sections, OrderAmendment $request, bool $preview): void
     {
+        if ($request->delivery === null) {
+            $sections = array_values(array_filter($sections, fn (OrderRevisionSection $section) => $section !== OrderRevisionSection::Delivery));
+        }
+
         foreach ($sections as $section) {
             Gate::forUser($actor)->authorize(PermissionCatalogue::name(PermissionModule::Order, $section->permission() ?? PermissionAction::EditCustomer));
         }
@@ -209,6 +215,12 @@ trait RecordsOrderAmendment
             'unit_price' => $item->unit_price->toDecimal(),
             'line_total' => $item->line_total->toDecimal(),
         ])->all());
+    }
+
+    /** The delivery charge the order had before the change. */
+    protected function deliveryBefore(OrderRevision $revision): Money
+    {
+        return Money::fromDecimal((string) $revision->before_snapshot['order']['delivery'], Currency::from($revision->currency_code));
     }
 
     protected function amount(?string $value, Currency $currency, string $field): ?Money

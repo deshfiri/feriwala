@@ -15,6 +15,7 @@ use App\Domain\Inventory\StockEnforcement;
 use App\Domain\Inventory\StockReservations;
 use App\Domain\Order\Actions\Concerns\RecordsOrderAmendment;
 use App\Domain\Order\Data\OrderAmendment;
+use App\Domain\Order\Data\RecalculatedDelivery;
 use App\Domain\Order\Data\RevisableOrderState;
 use App\Domain\Order\Data\WholesaleChangeFunding;
 use App\Domain\Order\Data\WholesaleChangeLine;
@@ -34,6 +35,7 @@ use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderRevision;
 use App\Domain\Order\Models\OrderRevisionAdjustment;
+use App\Domain\Order\Queries\DeliveryAfterChange;
 use App\Domain\Order\Queries\OrderLineReservation;
 use App\Domain\Order\Queries\OrderRevisionEligibility;
 use App\Domain\Order\Queries\PriceWholesaleChange;
@@ -73,7 +75,8 @@ use Throwable;
  *
  *   - the order is locked, held to the revision the person saw, and checked:
  *     paid, not sent, and no courier holding what would change;
- *   - the server prices it ({@see PriceWholesaleChange});
+ *   - the server prices it ({@see PriceWholesaleChange}), its delivery charge
+ *     again too when its quantities or its address changed (D161);
  *   - every changed line is superseded, never edited: what it held goes back
  *     ({@see GiveBackOrderStock}), and the new line's stock is held and
  *     committed the way placing the order does — so a shortfall of any one
@@ -119,6 +122,7 @@ class AmendWholesaleOrder
         protected RecordAuditLog $audit,
         protected WholesaleCouponRevaluation $couponRevaluation,
         protected WholesalePlatformFee $platformFee,
+        protected DeliveryAfterChange $deliveryAfter,
     ) {}
 
     /**
@@ -341,14 +345,28 @@ class AmendWholesaleOrder
         $standing = $this->money->standing($locked, $paidOnline);
         $quote = null;
 
-        if ($request->changesMoney()) {
+        $before = RevisableOrderState::current($locked);
+        $detailChanges = $this->detailChanges($before, $request);
+        $address = $request->details->shippingAddress === [] ? null : ($detailChanges['shipping_address'] ?? null);
+
+        // Corrected alone, an address costs something only where its delivery does (D161).
+        $moved = $request->changesMoney() || $address === null ? null : $this->deliveryAfter->for($locked, $address);
+        $movesMoney = $moved !== null && ! $moved->amount->equals($locked->delivery);
+
+        if ($request->changesMoney() || $movesMoney) {
             $moneyBlocker = $this->moneyBlocker($locked);
 
             if ($moneyBlocker !== null) {
-                throw OrderRevisionRefused::because($moneyBlocker, 'lines');
+                throw $movesMoney
+                    ? OrderRevisionRefused::because($moneyBlocker === 'wholesale_unpaid' ? 'delivery_unpaid' : $moneyBlocker)
+                    : OrderRevisionRefused::because($moneyBlocker, 'lines');
             }
 
-            $quote = $this->pricer->handle($locked, $request, $byAccount);
+            if ($movesMoney && $byAccount && ! self::accountMayChange($locked)) {
+                throw OrderRevisionRefused::because('account_wholesale_closed');
+            }
+
+            $quote = $this->pricer->handle($locked, $request, $byAccount, $address);
 
             // An order that comes to nothing has no payment left to send, change or
             // cancel it by: giving everything back is what cancelling is for.
@@ -363,10 +381,19 @@ class AmendWholesaleOrder
             if ($agreed !== null && ! $agreed->equals($quote->total)) {
                 throw OrderRevisionRefused::because('change_repriced', 'lines');
             }
+
+            // Somebody who only corrected an address may not know it costs anything.
+            if ($agreed === null && $movesMoney && ! $preview) {
+                throw OrderRevisionRefused::because('change_unseen');
+            }
         }
 
-        $before = RevisableOrderState::current($locked);
-        $after = RevisableOrderState::with($before, [...$this->detailChanges($before, $request), ...$this->moneyChanges($locked, $quote)]);
+        $delivery = $quote->recalculated ?? $moved;
+        $after = RevisableOrderState::with($before, [
+            ...$detailChanges,
+            ...$this->moneyChanges($locked, $quote),
+            ...($delivery?->columns() ?? []),
+        ]);
         $changed = RevisableOrderState::changedColumns($before, $after);
         $this->details->assertRequiredKept($after, $changed);
 
@@ -386,7 +413,7 @@ class AmendWholesaleOrder
             $this->authorize($actor, $sections, $request, $preview);
         }
 
-        $revision = $this->record($actor, $locked, $request, $quote, $standing, $before, $after, $noteBefore, $noteAfter, $lineChanges, $sections, $preview, $byAccount, $paidOnline);
+        $revision = $this->record($actor, $locked, $request, $quote, $standing, $before, $after, $noteBefore, $noteAfter, $lineChanges, $sections, $preview, $byAccount, $paidOnline, $delivery);
 
         if ($quote !== null && $lineChanges !== []) {
             $this->replaceLines($locked, $revision, $quote, $actor);
@@ -463,7 +490,7 @@ class AmendWholesaleOrder
     protected function record(
         User $actor, Order $order, OrderAmendment $request, ?WholesaleChangeQuote $quote, WholesaleOrderMoney $standing,
         array $before, array $after, ?string $noteBefore, ?string $noteAfter, array $lineChanges, array $sections,
-        bool $preview, bool $byAccount, ?Payment $paidOnline,
+        bool $preview, bool $byAccount, ?Payment $paidOnline, ?RecalculatedDelivery $delivery,
     ): OrderRevision {
         $details = $request->details;
         $now = CarbonImmutable::now();
@@ -483,7 +510,10 @@ class AmendWholesaleOrder
             'internal_note' => $byAccount ? null : $this->details->clean($details->internalNote),
             'before_snapshot' => ['order' => $before, 'customer_note' => $noteBefore, 'lines' => $this->lineSnapshot($order)],
             'requested_snapshot' => $request->toSnapshot(),
-            'final_snapshot' => ['order' => $after, 'customer_note' => $noteAfter, 'lines' => []],
+            'final_snapshot' => [
+                'order' => $after, 'customer_note' => $noteAfter, 'lines' => [],
+                ...($delivery === null ? [] : ['delivery_charge' => $delivery->breakdown]),
+            ],
             'currency_code' => $order->currency_code,
             'total_before' => $order->total,
             'total_after' => $total,
@@ -865,6 +895,7 @@ class AmendWholesaleOrder
                 'subtotal' => $order->subtotal->jsonSerialize(),
                 'discount' => $order->discount->jsonSerialize(),
                 'delivery' => $order->delivery->jsonSerialize(),
+                'delivery_before' => $this->deliveryBefore($revision)->jsonSerialize(),
                 'extra_charge' => $extra->jsonSerialize(),
                 'tax' => $order->tax->jsonSerialize(),
                 'platform_fee' => $order->platformFeeLine(),

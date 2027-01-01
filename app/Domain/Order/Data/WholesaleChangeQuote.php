@@ -33,6 +33,8 @@ final readonly class WholesaleChangeQuote
         public Money $total,
         /** The order's coupon worked out again on the changed lines (D124); null when it was not. */
         public ?Money $couponDiscount = null,
+        /** The delivery charge worked out again (D161); null when it was typed, or stays as it is. */
+        public ?RecalculatedDelivery $recalculated = null,
     ) {}
 
     public function changesLines(): bool

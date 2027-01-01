@@ -151,7 +151,12 @@ type Preview =
               | 'total_before'
               | 'difference',
               Money
-          > & { extra_charge?: Money; platform_fee?: PlatformFeeLine | null };
+          > & {
+              extra_charge?: Money;
+              platform_fee?: PlatformFeeLine | null;
+              /** The delivery charge before, which follows the quantity and the address (D161). */
+              delivery_before?: Money;
+          };
           /** What a paid wholesale order's change takes or gives back (D71). */
           settlement?: ChangeSettlement;
           payment_consequence?: string;
@@ -589,7 +594,7 @@ export default function OrderEditorDialog({
     // for exactly what would be sent.
     const unseen =
         amend?.settles_at_once === true &&
-        (linesChanged || changes.pricing) &&
+        (linesChanged || changes.pricing || changes.address) &&
         (preview === null || previewedFor !== payload);
     const short = settlement !== null && settlement.shortfall !== null;
     // The business pays for such a change another way: that button takes Save's place.
@@ -1631,6 +1636,7 @@ function PreviewSummary({
 }) {
     const { t } = useTranslation();
     const profit = preview.profit;
+    const deliveryBefore = preview.totals.delivery_before;
 
     return (
         <>
@@ -1651,6 +1657,15 @@ function PreviewSummary({
                         />
                     </Fact>
                 )}
+                {deliveryBefore &&
+                    deliveryBefore.amount !==
+                        preview.totals.delivery.amount && (
+                        <Fact label={t('orders.amend.fields.delivery')} inline>
+                            <MoneyAmount amount={deliveryBefore} />
+                            {' → '}
+                            <MoneyAmount amount={preview.totals.delivery} />
+                        </Fact>
+                    )}
                 <Fact label={t('orders.amend.fields.difference')} inline>
                     <MoneyAmount amount={preview.totals.difference} />
                 </Fact>

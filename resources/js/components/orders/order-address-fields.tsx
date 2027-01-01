@@ -216,17 +216,11 @@ export default function OrderAddressFields({
                         {t('orders.amend.saved_place', { place: savedPlace })}
                     </p>
                 )}
-                <p
-                    className={
-                        picking
-                            ? 'text-warning text-xs'
-                            : 'text-muted-foreground text-xs'
-                    }
-                >
-                    {picking
-                        ? t('orders.amend.choose_area')
-                        : t('orders.amend.area_hint')}
-                </p>
+                {picking && (
+                    <p className="text-warning text-xs">
+                        {t('orders.amend.choose_area')}
+                    </p>
+                )}
             </fieldset>
 
             {text(
