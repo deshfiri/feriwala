@@ -12,28 +12,23 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $this->lock(['public_id', 'reference']);
+        DB::unprepared(<<<'SQL'
+            DROP TRIGGER IF EXISTS suppliers_locked_columns ON suppliers;
+
+            CREATE TRIGGER suppliers_locked_columns
+                BEFORE UPDATE OF public_id, reference ON suppliers
+                FOR EACH ROW EXECUTE FUNCTION feriwala_catalogue_columns_are_locked('public_id', 'reference');
+        SQL);
     }
 
     public function down(): void
     {
-        $this->lock(['public_id', 'reference', 'email']);
-    }
-
-    /**
-     * @param  list<string>  $columns
-     */
-    private function lock(array $columns): void
-    {
-        $of = implode(', ', $columns);
-        $arguments = "'".implode("', '", $columns)."'";
-
-        DB::unprepared(<<<SQL
+        DB::unprepared(<<<'SQL'
             DROP TRIGGER IF EXISTS suppliers_locked_columns ON suppliers;
 
             CREATE TRIGGER suppliers_locked_columns
-                BEFORE UPDATE OF {$of} ON suppliers
-                FOR EACH ROW EXECUTE FUNCTION feriwala_catalogue_columns_are_locked({$arguments});
+                BEFORE UPDATE OF public_id, reference, email ON suppliers
+                FOR EACH ROW EXECUTE FUNCTION feriwala_catalogue_columns_are_locked('public_id', 'reference', 'email');
         SQL);
     }
 };
