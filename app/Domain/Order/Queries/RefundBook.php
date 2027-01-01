@@ -19,7 +19,6 @@ use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderReturn;
 use App\Domain\Order\Models\OrderRevisionAdjustment;
 use App\Domain\Order\Models\OrderUndeliveredRefund;
-use App\Domain\Wallet\WalletPaymentMethod;
 use App\Models\User;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
@@ -154,8 +153,8 @@ class RefundBook
             'hand_note' => $refund->status === RefundStatus::Processed ? $refund->hand_note : null,
             // Ours, when a person gave no reference of their own: nothing to look up.
             'refund_reference' => $refund->gateway_refund_reference === 'by-hand-'.$refund->public_id ? null : $refund->gateway_refund_reference,
-            'sends_itself' => $this->process->canSend($payment, $refund->amount),
-            'to_wallet' => WalletPaymentMethod::is((string) $payment->gateway),
+            'sends_itself' => $this->process->canSend($refund, $payment),
+            'to_wallet' => $this->process->goesToWallet($refund, $payment),
             'in_flight' => $refund->isInFlight(),
             // Asked once and never answered: it may have gone through.
             'unanswered' => $refund->status === RefundStatus::Approved && $refund->submitted_at !== null && ! $refund->isInFlight(),
