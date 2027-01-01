@@ -8,13 +8,13 @@ use App\Domain\Location\Models\BdLocation;
 use App\Support\Money\Money;
 
 /**
- * The customer delivery charge for one order (D37, D46), and how it was
+ * The delivery charge for one order (D37, D46, D160), and how it was
  * reached: the zone its address is in, the rule that priced the zone, and what
  * the order's weight added.
  */
 readonly class DeliveryChargeResolution
 {
-    /** What the customer pays: the zone's charge and the weight's. */
+    /** What is paid: the zone's charge and the weight's. */
     public Money $amount;
 
     /** The zone. */
@@ -37,6 +37,22 @@ readonly class DeliveryChargeResolution
     public function isFree(): bool
     {
         return $this->amount->isZero();
+    }
+
+    /**
+     * What a heavy order adds, for a screen to say; null when it adds nothing.
+     *
+     * @return array{grams: int, included_grams: int, extra_kg: int, per_kg: array<string, mixed>, charge: array<string, mixed>}|null
+     */
+    public function weightSummary(): ?array
+    {
+        return $this->weight->extraKg === 0 ? null : [
+            'grams' => $this->weight->weightGrams,
+            'included_grams' => $this->weight->includedGrams,
+            'extra_kg' => $this->weight->extraKg,
+            'per_kg' => $this->weight->perKg->jsonSerialize(),
+            'charge' => $this->weight->amount->jsonSerialize(),
+        ];
     }
 
     /**

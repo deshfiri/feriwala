@@ -100,13 +100,7 @@ readonly class WebsiteOrderQuote
             'charge' => $charge?->amount->jsonSerialize(),
             'is_free' => $charge?->isFree() ?? false,
             'base' => $charge?->base->jsonSerialize(),
-            'weight' => $charge === null || $charge->weight->extraKg === 0 ? null : [
-                'grams' => $charge->weight->weightGrams,
-                'included_grams' => $charge->weight->includedGrams,
-                'extra_kg' => $charge->weight->extraKg,
-                'per_kg' => $charge->weight->perKg->jsonSerialize(),
-                'charge' => $charge->weight->amount->jsonSerialize(),
-            ],
+            'weight' => $charge?->weightSummary(),
         ];
     }
 

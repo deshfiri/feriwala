@@ -224,6 +224,10 @@ class PlaceWholesaleOrder
             throw OrderRefused::addressesMissing();
         }
 
+        if (! $quote->isDeliveryPriced()) {
+            throw OrderRefused::deliveryNotPriced((string) $quote->deliveryProblemMessage());
+        }
+
         $fingerprint = $quote->fingerprint();
 
         if (! hash_equals((string) $cart->confirmed_fingerprint, $fingerprint) || ! hash_equals($fingerprint, $fingerprintSeen)) {
@@ -393,6 +397,12 @@ class PlaceWholesaleOrder
             'subtotal' => $quote->cart->subtotal,
             'discount' => $quote->discount,
             'delivery' => $quote->delivery,
+            // How the delivery charge was arrived at, frozen as on a customer
+            // order (D160): a later change to a rate never reaches this one.
+            'delivery_area' => $quote->deliveryCharge?->area->value,
+            'delivery_district_id' => $quote->deliveryCharge?->district->id,
+            'delivery_fee_rule_id' => $quote->deliveryCharge?->rule->id,
+            'delivery_breakdown' => $quote->deliveryCharge?->breakdown(),
             // Kept apart from the goods' discount (D124): what a delivery coupon took off.
             'delivery_discount' => $quote->deliveryDiscount,
             'tax' => $quote->tax->addedTotal(),

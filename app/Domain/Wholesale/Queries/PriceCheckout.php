@@ -8,13 +8,13 @@ use App\Domain\Account\Models\UserAddress;
 use App\Domain\Billing\CouponFinder;
 use App\Domain\Billing\CouponValidator;
 use App\Domain\Billing\Data\CouponOutcome;
+use App\Domain\Billing\Data\DeliveryChargeResolution;
 use App\Domain\Billing\Data\WholesaleLine;
 use App\Domain\Billing\Data\WholesalePurchase;
 use App\Domain\Billing\Enums\FeeType;
-use App\Domain\Billing\FeeRuleResolver;
+use App\Domain\Billing\Exceptions\DeliveryChargeRefused;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Order\Enums\WholesaleDestination;
-use App\Domain\Package\Entitlements;
 use App\Domain\PlatformFee\Data\PlatformFeeCharge;
 use App\Domain\PlatformFee\Enums\PlatformFeeCategory;
 use App\Domain\PlatformFee\PlatformFeeRates;
@@ -41,7 +41,9 @@ use Carbon\CarbonImmutable;
  *   - **discount** — {@see CouponValidator}, checked again against the subtotal
  *     just priced, so a code that has since expired, run out or stopped
  *     qualifying simply stops taking anything off, and says why;
- *   - **delivery** — {@see FeeRuleResolver}, for the account's package;
+ *   - **delivery** — {@see WholesaleDeliveryCharge}, by the delivery address's zone
+ *     and the order's weight (D160). Where it cannot be worked out the checkout
+ *     says so and cannot be confirmed; it is never quietly nothing;
  *   - **tax** — {@see TaxEngine}, per line on what the line costs after its share
  *     of the discount, and on the delivery charge;
  *   - **Platform fee** — {@see PlatformFeeRates}, on the goods after their discount
@@ -55,9 +57,8 @@ class PriceCheckout
     public function __construct(
         protected PriceCart $pricing,
         protected CouponValidator $coupons,
-        protected FeeRuleResolver $fees,
+        protected WholesaleDeliveryCharge $deliveries,
         protected TaxEngine $tax,
-        protected Entitlements $entitlements,
         protected CouponFinder $finder,
         protected PlatformFeeRates $platformFees,
     ) {}
@@ -82,9 +83,9 @@ class PriceCheckout
         // charge (2026-12-14). Delivered unless the Partner chooses to store it,
         // as every purchase was before the choice existed.
         $destination = $cart === null ? null : WholesaleDestination::resolveFor($cart->destination, $account);
-        $delivery = $sold === [] || $destination === WholesaleDestination::Warehouse
-            ? Money::zero($currency)
-            : $this->fees->wholesaleDelivery($this->entitlements->activePackage($account)?->package, $currency, $at);
+        $shipping = $this->addressOf($cart, AddressType::Shipping);
+        [$deliveryCharge, $deliveryProblem] = $this->deliveryOf($sold, $destination, $shipping, $currency, $at);
+        $delivery = $deliveryCharge === null ? Money::zero($currency) : $deliveryCharge->amount;
 
         // The coupon typed, or with none the best that applies itself, unless
         // the partner removed it (D124). Worked out line by line.
@@ -138,13 +139,41 @@ class PriceCheckout
             tax: $tax,
             total: $goods->subtotal->minus($discount)->plus($delivery)->plus($tax->addedTotal())->plus($platformFee->amount),
             platformFee: $platformFee,
-            billingAddress: $cart === null ? null : UserAddress::query()->currentFor($cart->user_id, AddressType::Billing)->first(),
-            shippingAddress: $cart === null ? null : UserAddress::query()->currentFor($cart->user_id, AddressType::Shipping)->first(),
+            billingAddress: $this->addressOf($cart, AddressType::Billing),
+            shippingAddress: $shipping,
             lineCharges: $lineCharges,
             deliveryTax: $deliveryTax,
             destination: $destination,
             deliveryDiscount: $deliveryDiscount !== null && $deliveryDiscount->isPositive() ? $deliveryDiscount : null,
+            deliveryCharge: $deliveryCharge,
+            deliveryProblem: $deliveryProblem,
         );
+    }
+
+    /**
+     * What delivering the purchase costs, or why that cannot be said: its
+     * address is in no area Banij knows, or its zone has no rate. Neither when
+     * nothing is delivered, or no delivery address is given yet.
+     *
+     * @param  array<int, array{0: CartLineQuote, 1: Money}>  $sold
+     * @return array{0: DeliveryChargeResolution|null, 1: string|null} the charge, and a {@see DeliveryChargeRefused} reason
+     */
+    protected function deliveryOf(array $sold, ?WholesaleDestination $destination, ?UserAddress $shipping, Currency $currency, CarbonImmutable $at): array
+    {
+        if ($sold === [] || $shipping === null || $destination === WholesaleDestination::Warehouse) {
+            return [null, null];
+        }
+
+        try {
+            return [$this->deliveries->forAddress($shipping, array_column($sold, 0), $currency, $at), null];
+        } catch (DeliveryChargeRefused $refused) {
+            return [null, $refused->reason];
+        }
+    }
+
+    protected function addressOf(?Cart $cart, AddressType $type): ?UserAddress
+    {
+        return $cart === null ? null : UserAddress::query()->currentFor($cart->user_id, $type)->first();
     }
 
     /**
@@ -185,11 +214,9 @@ class PriceCheckout
             }
         }
 
-        $delivery = $sold === [] || WholesaleDestination::resolveFor($cart->destination, $account) === WholesaleDestination::Warehouse
-            ? Money::zero($currency)
-            : $this->fees->wholesaleDelivery($this->entitlements->activePackage($account)?->package, $currency, $at);
+        [$delivery] = $this->deliveryOf($sold, WholesaleDestination::resolveFor($cart->destination, $account), $this->addressOf($cart, AddressType::Shipping), $currency, $at);
 
-        return $this->coupons->validateForWholesale($code, $account, $this->purchase($sold, $delivery, $currency), $at);
+        return $this->coupons->validateForWholesale($code, $account, $this->purchase($sold, $delivery->amount ?? Money::zero($currency), $currency), $at);
     }
 
     /**

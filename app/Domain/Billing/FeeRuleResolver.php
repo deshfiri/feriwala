@@ -79,38 +79,6 @@ class FeeRuleResolver
     }
 
     /**
-     * The delivery charge on an ERP wholesale checkout (§14, P4-7).
-     *
-     * A rule for the account's package wins, then the global rule, then zero —
-     * there is no legacy setting to fall back on, and no amount is assumed. A rule
-     * priced in another currency is not converted: it charges nothing and says so,
-     * the way a tax rule naming a withdrawn code does.
-     */
-    public function wholesaleDelivery(?Package $package, Currency $currency, ?CarbonImmutable $at = null): Money
-    {
-        $at ??= CarbonImmutable::now();
-
-        $rule = ($package !== null ? $this->ruleFor(FeeType::WholesaleDelivery, $package->id, $at) : null)
-            ?? $this->ruleFor(FeeType::WholesaleDelivery, null, $at);
-
-        if ($rule === null) {
-            return Money::zero($currency);
-        }
-
-        if ($rule->amount->currency !== $currency) {
-            Log::warning('Wholesale delivery rule is priced in another currency.', [
-                'fee_rule' => $rule->id,
-                'rule_currency' => $rule->amount->currency->value,
-                'currency' => $currency->value,
-            ]);
-
-            return Money::zero($currency);
-        }
-
-        return $rule->amount;
-    }
-
-    /**
      * What one of the website charges costs for a package, on a date (§16.2, P5-10).
      *
      * The same outward walk as every other fee — the account's package first,
@@ -118,9 +86,8 @@ class FeeRuleResolver
      * includes hosting charges nothing for it, and a platform that has priced
      * nothing must under-charge visibly rather than invent a figure.
      *
-     * A rule priced in another currency charges nothing and says so, as the
-     * wholesale delivery rule does: converting would apply a rate nobody agreed
-     * to somebody's money (D4).
+     * A rule priced in another currency charges nothing and says so: converting
+     * would apply a rate nobody agreed to somebody's money (D4).
      */
     public function websiteCharge(FeeType $type, ?Package $package, Currency $currency, ?CarbonImmutable $at = null): Money
     {

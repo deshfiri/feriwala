@@ -27,7 +27,8 @@ use Illuminate\Database\DatabaseManager;
  *   - the cart is still ready: every line available, in stock and at a price
  *     already accepted;
  *   - where the purchase goes is chosen: kept at Banij Warehouse, or delivered;
- *   - a billing address is given, and a shipping address when it is delivered;
+ *   - a billing address is given, and a shipping address when it is delivered,
+ *     to a place its delivery charge can be worked out for (D160);
  *   - the payment method is a gateway that can take this payment now, and
  *     the billing address is complete enough for it (street, city, district,
  *     4-digit postcode);
@@ -83,6 +84,10 @@ class ConfirmCheckout
                 throw $quote->destination === WholesaleDestination::Warehouse
                     ? CheckoutRefused::billingAddressMissing()
                     : CheckoutRefused::addressesMissing();
+            }
+
+            if (! $quote->isDeliveryPriced()) {
+                throw CheckoutRefused::deliveryNotPriced((string) $quote->deliveryProblemMessage());
             }
 
             if ($partFromWallet) {

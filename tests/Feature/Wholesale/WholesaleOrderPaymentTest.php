@@ -5,9 +5,12 @@ use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Enums\AddressType;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Actions\ProcessRefund;
+use App\Domain\Billing\Actions\SetDeliveryWeightSettings;
 use App\Domain\Billing\Enums\AllocationType;
 use App\Domain\Billing\Enums\CouponScope;
+use App\Domain\Billing\Enums\DeliveryArea;
 use App\Domain\Billing\Enums\DiscountType;
+use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Enums\RedemptionStatus;
@@ -15,6 +18,7 @@ use App\Domain\Billing\Enums\RefundStatus;
 use App\Domain\Billing\Exceptions\RefundRefused;
 use App\Domain\Billing\Models\Coupon;
 use App\Domain\Billing\Models\CouponRedemption;
+use App\Domain\Billing\Models\FeeRule;
 use App\Domain\Billing\Models\Invoice;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Models\PaymentLog;
@@ -81,6 +85,7 @@ use App\Domain\Wholesale\Actions\SaveCheckoutAddress;
 use App\Domain\Wholesale\Exceptions\CheckoutRefused;
 use App\Domain\Wholesale\Models\Cart;
 use App\Domain\Wholesale\Queries\PriceCheckout;
+use App\Models\User;
 use App\Support\Concurrency\DistributedLock;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
@@ -233,6 +238,7 @@ function wholesaleOrderCart(BusinessAccount $account, array $lines): void
         'postcode' => '1216',
     ];
 
+    wholesaleTestDelivery();
     app(SaveCheckoutAddress::class)->handle($account->owner, AddressType::Billing, $address);
     app(SaveCheckoutAddress::class)->handle($account->owner, AddressType::Shipping, $address);
 
@@ -434,6 +440,44 @@ describe('placing the order (P4-9, P4-10)', function () {
             ->and($order->payment?->amount->toDecimal())->toBe('19500.00')
             ->and($order->payment?->allocations->pluck('type')->all())->toBe([AllocationType::WholesaleGoods, AllocationType::Discount])
             ->and(CouponRedemption::query()->where('payment_id', $order->payment_id)->sole()->status)->toBe(RedemptionStatus::Reserved);
+    });
+
+    it('charges delivery by zone and weight, and keeps what it was priced by (D160)', function () {
+        FeeRule::query()->update(['is_active' => false]);
+        wholesaleTestDelivery('60.00');
+        // Ten kettles at 1.2 kg: eleven kilograms over the first.
+        $this->kettle->forceFill(['shipping_weight_grams' => 1200])->save();
+        app(SetDeliveryWeightSettings::class)->handle(User::factory()->create(), 1000, 0, [
+            'inside_dhaka' => Money::fromDecimal('15.00'),
+            'sub_dhaka' => Money::fromDecimal('0.00'),
+            'outside_dhaka' => Money::fromDecimal('0.00'),
+        ]);
+        wholesaleOrderConfirm($this->karim);
+
+        $order = wholesaleOrderPlaced();
+        $rule = FeeRule::query()->where('fee_type', FeeType::CustomerDeliveryInsideDhaka->value)->where('is_active', true)->sole();
+
+        expect($order->delivery->toDecimal())->toBe('225.00')
+            ->and($order->total->toDecimal())->toBe('20225.00')
+            ->and($order->payment?->amount->toDecimal())->toBe('20225.00')
+            ->and($order->delivery_area)->toBe(DeliveryArea::InsideDhaka)
+            ->and($order->delivery_district_id)->not->toBeNull()
+            ->and($order->delivery_fee_rule_id)->toBe($rule->id)
+            ->and($order->delivery_breakdown)->not->toBeNull();
+
+        $this->get(route('wholesale.orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('order.totals.delivery.amount', '225.00')
+                ->where('order.totals.delivery_area', DeliveryArea::InsideDhaka->label()));
+    });
+
+    it('places nothing once the zone\'s charge is gone, even where delivery was free (D160)', function () {
+        FeeRule::query()->update(['is_active' => false]);
+
+        wholesaleOrderPlace()->assertSessionHasErrors(['addresses' => __('wholesale.refused.delivery_not_configured')]);
+
+        expect(Order::query()->count())->toBe(0)
+            ->and(Payment::query()->count())->toBe(0);
     });
 
     it('refuses a checkout nobody confirmed, keeping nothing', function () {
@@ -1633,6 +1677,8 @@ describe('store at Banij Warehouse or deliver to my address (D34, amended 2026-1
     });
 
     it('keeps a stored purchase at Banij Warehouse: no delivery charge or shipping address, the Partner\'s own stock, Stored', function () {
+        // With no charge for the zone either: nothing is delivered (D160).
+        FeeRule::query()->update(['is_active' => false]);
         wholesaleOrderStoreAtWarehouse();
         wholesaleOrderWalletFunded('0.00', '21000.00');
         wholesaleOrderPlaceFromWallet()->assertSessionHasNoErrors();
@@ -1644,6 +1690,7 @@ describe('store at Banij Warehouse or deliver to my address (D34, amended 2026-1
             ->and($order->status)->toBe(OrderStatus::Stored)
             ->and($order->stage)->toBe(OrderStage::Stored)
             ->and($order->delivery->toDecimal())->toBe('0.00')
+            ->and($order->delivery_area)->toBeNull()
             ->and($order->shipping_address)->toBeNull()
             ->and($order->billing_address)->not->toBeNull()
             ->and($row->available)->toBe(10)

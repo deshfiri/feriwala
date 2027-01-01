@@ -39,6 +39,8 @@ class CheckoutResource extends JsonResource
         $quote = $this->resource;
         $context = $this->context;
         $confirmation = $context['confirmation'];
+        $delivery = $quote->deliverySummary();
+        $weight = $delivery['delivery_weight'] === null ? null : $quote->deliveryCharge?->weight;
 
         return [
             /** Names this exact summary. Send it back to confirm and to place the order. */
@@ -82,8 +84,28 @@ class CheckoutResource extends JsonResource
                 'delivery' => $quote->coupon->deliveryDiscount !== null,
             ],
             'discount' => new MoneyResource($quote->discount),
-            /** What is paid for delivery, after any delivery coupon. */
+            /**
+             * What is paid for delivery, after any delivery coupon: by the delivery address's
+             * zone and the order's weight, like a customer order (D160). Zero while
+             * `delivery_priced` is false.
+             */
             'delivery' => new MoneyResource($quote->delivery),
+            /** False until there is a delivery address the charge can be worked out for. The order cannot be confirmed before that. */
+            'delivery_priced' => $delivery['delivery_priced'],
+            /** The delivery zone, to show beside the charge: "Inside Dhaka", "Sub-Dhaka" or "Outside Dhaka". `null` when nothing is delivered or it is not priced. */
+            'delivery_area' => $delivery['delivery_area'],
+            /** Delivery to this zone is free. */
+            'delivery_free' => $delivery['delivery_free'],
+            /** What a heavy order adds, already in `delivery`, or `null`. */
+            'delivery_weight' => $weight === null ? null : [
+                'grams' => $weight->weightGrams,
+                'included_grams' => $weight->includedGrams,
+                'extra_kg' => $weight->extraKg,
+                'per_kg' => new MoneyResource($weight->perKg),
+                'charge' => new MoneyResource($weight->amount),
+            ],
+            /** Why delivery to the address given cannot be priced, to show the person, or `null`. */
+            'delivery_problem' => $delivery['delivery_problem'],
             /** What a delivery coupon took off delivery, or `null`. */
             'delivery_discount' => MoneyResource::nullable($quote->deliveryDiscount),
             /** Each tax charge, as the server worked it out. */

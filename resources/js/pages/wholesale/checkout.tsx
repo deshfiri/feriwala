@@ -177,15 +177,46 @@ function WholesaleCheckoutPage({ checkout }: Props) {
                                     </SummaryRow>
                                 )}
                                 <SummaryRow
-                                    label={t('wholesale.checkout.delivery')}
+                                    label={`${t('wholesale.checkout.delivery')}${
+                                        checkout.delivery_area
+                                            ? ` (${checkout.delivery_area})`
+                                            : ''
+                                    }`}
                                 >
-                                    <MoneyAmount
-                                        amount={
-                                            checkout.delivery_charge ??
-                                            checkout.delivery
-                                        }
-                                    />
+                                    {!checkout.delivery_priced ? (
+                                        <span className="text-muted-foreground">
+                                            {t(
+                                                checkout.delivery_problem
+                                                    ? 'delivery_charges.not_set'
+                                                    : 'wholesale.checkout.delivery_needs_address',
+                                            )}
+                                        </span>
+                                    ) : checkout.delivery_free ? (
+                                        t('delivery_charges.free')
+                                    ) : (
+                                        <MoneyAmount
+                                            amount={
+                                                checkout.delivery_charge ??
+                                                checkout.delivery
+                                            }
+                                        />
+                                    )}
                                 </SummaryRow>
+                                {checkout.delivery_weight && (
+                                    <p className="text-muted-foreground text-end text-xs">
+                                        {t(
+                                            'store_orders.create.delivery_weight',
+                                            {
+                                                kg: String(
+                                                    checkout.delivery_weight
+                                                        .grams / 1000,
+                                                ),
+                                                amount: checkout.delivery_weight
+                                                    .charge.formatted,
+                                            },
+                                        )}
+                                    </p>
+                                )}
                                 {checkout.delivery_discount &&
                                     isPositive(checkout.delivery_discount) && (
                                         <SummaryRow
@@ -473,21 +504,27 @@ function PlaceOrderPanel({ checkout }: { checkout: CheckoutSummary }) {
                                         total,
                                     })}
                         </Button>
-                        {!checkout.ready_to_confirm && (
-                            <p className="text-muted-foreground text-center text-xs">
-                                {checkout.destination === null
-                                    ? t(
-                                          'wholesale.checkout.place.needs_destination',
-                                      )
-                                    : checkout.destination === 'warehouse'
-                                      ? t(
-                                            'wholesale.checkout.place.needs_billing',
-                                        )
-                                      : t(
-                                            'wholesale.checkout.place.needs_address',
-                                        )}
-                            </p>
+                        {checkout.delivery_problem && (
+                            <Notice tone="warning" role="alert" inset>
+                                {checkout.delivery_problem}
+                            </Notice>
                         )}
+                        {!checkout.ready_to_confirm &&
+                            !checkout.delivery_problem && (
+                                <p className="text-muted-foreground text-center text-xs">
+                                    {checkout.destination === null
+                                        ? t(
+                                              'wholesale.checkout.place.needs_destination',
+                                          )
+                                        : checkout.destination === 'warehouse'
+                                          ? t(
+                                                'wholesale.checkout.place.needs_billing',
+                                            )
+                                          : t(
+                                                'wholesale.checkout.place.needs_address',
+                                            )}
+                                </p>
+                            )}
                     </>
                 )}
             </Form>
@@ -621,12 +658,9 @@ function AddressPicker({ checkout }: { checkout: CheckoutSummary }) {
     const [adding, setAdding] = useState(false);
     const [justAdded, setJustAdded] = useState<string | null>(null);
     const known = useRef(new Set(book.map((entry) => entry.id)));
-    const [chosen, setChosen] = useState(
-        checkout.selected_address_id ??
-            book.find((entry) => entry.is_default)?.id ??
-            book[0]?.id ??
-            '',
-    );
+    // Only the one in use: delivery is priced for it, and one that only looked
+    // chosen could not be chosen.
+    const [chosen, setChosen] = useState(checkout.selected_address_id ?? '');
 
     const [applying, setApplying] = useState(false);
     const [error, setError] = useState<string | undefined>(undefined);

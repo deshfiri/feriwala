@@ -65,9 +65,8 @@ Route::post('delivery-settings/districts/zone', [DeliveryZoneController::class, 
     ->name('delivery-zones.districts.zone');
 
 /*
- * The customer delivery charge of each zone (D37, D46), the extra per
- * kilogram and the flat wholesale charge: shown on Delivery settings,
- * saved here under the billing permission Admin → Billing already uses
+ * The delivery charge of each zone (D37, D46) and the extra per kilogram:
+ * shown on Delivery settings, saved here under the billing permission Admin → Billing already uses
  * for the same rows. The old page sends people to Delivery settings.
  */
 Route::get('delivery-charges', [DeliveryChargeController::class, 'index'])

@@ -14,9 +14,10 @@ use Illuminate\Database\DatabaseManager;
 use InvalidArgumentException;
 
 /**
- * What Admin → Delivery settings does, on the existing `fee_rules`: the three
- * customer rates (Inside Dhaka, Sub-Dhaka and Outside Dhaka; D37, D46) and the
- * separate flat wholesale charge. Global only -- the same for every Partner and plan.
+ * What Admin → Delivery settings does, on the existing `fee_rules`: the rate of
+ * each zone (Inside Dhaka, Sub-Dhaka and Outside Dhaka; D37, D46), for customer
+ * orders and wholesale purchases alike (D160). Global only -- the same for every
+ * Partner and plan.
  *
  * **A rate is never edited in place.** Setting a new amount closes the rule in
  * force and opens the next at the same instant ({@see ManageFeeRules}), so
@@ -42,7 +43,6 @@ class ManageDeliveryCharges
             DeliveryArea::InsideDhaka->value => DeliveryArea::InsideDhaka->feeType(),
             DeliveryArea::SubDhaka->value => DeliveryArea::SubDhaka->feeType(),
             DeliveryArea::OutsideDhaka->value => DeliveryArea::OutsideDhaka->feeType(),
-            'wholesale' => FeeType::WholesaleDelivery,
         ];
     }
 
@@ -75,15 +75,15 @@ class ManageDeliveryCharges
                 note: $note,
             );
 
-            $this->announce($type);
+            $this->announce();
 
             return $rule;
         });
     }
 
     /**
-     * Switch a rate off from now. A customer area with no rate cannot check
-     * out until one is set again (fail closed, D37).
+     * Switch a rate off from now. Nobody can check out to a zone with no
+     * rate until one is set again (fail closed, D37, D160).
      *
      * @throws InvalidArgumentException
      */
@@ -96,15 +96,13 @@ class ManageDeliveryCharges
         }
 
         $this->feeRules->close($actor, $rule);
-        $this->announce($rule->fee_type);
+        $this->announce();
     }
 
-    /** Storefronts read their zones again; the wholesale charge is not theirs. */
-    protected function announce(FeeType $type): void
+    /** Storefronts read their zones again. */
+    protected function announce(): void
     {
-        if ($type !== FeeType::WholesaleDelivery) {
-            AnnounceDeliveryChanged::dispatch()->afterCommit();
-        }
+        AnnounceDeliveryChanged::dispatch()->afterCommit();
     }
 
     protected function assertManaged(FeeType $type): void

@@ -6,7 +6,6 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Account\Models\UserAddress;
 use App\Domain\Billing\Enums\CouponScope;
 use App\Domain\Billing\Enums\DiscountType;
-use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\Models\Coupon;
 use App\Domain\Billing\Models\FeeRule;
 use App\Domain\Catalog\Enums\PackageScope;
@@ -86,6 +85,7 @@ beforeEach(function () {
         ->post(route('wholesale.cart.items.store'), ['product' => $this->kettle->slug, 'quantity' => 10])
         ->assertSessionHasNoErrors();
 
+    wholesaleTestDelivery();
     app(SaveCheckoutAddress::class)->handle($this->karim->owner, AddressType::Billing, wholesaleConfirmAddress());
     app(SaveCheckoutAddress::class)->handle($this->karim->owner, AddressType::Shipping, wholesaleConfirmAddress());
 });
@@ -312,13 +312,10 @@ describe('a stale summary', function () {
 
         expect(wholesaleConfirmCart()->confirmed_at)->toBeNull();
     })->with([
-        'a delivery charge' => [fn () => FeeRule::create([
-            'fee_type' => FeeType::WholesaleDelivery,
-            'amount' => Money::fromDecimal('100.00', Currency::BDT),
-            'currency_code' => 'BDT',
-            'effective_from' => now()->subDay(),
-            'is_active' => true,
-        ])],
+        'a delivery charge' => [function () {
+            FeeRule::query()->update(['is_active' => false]);
+            wholesaleTestDelivery('100.00');
+        }],
         'a tax rule' => [function () {
             TaxRate::factory()->create();
             TaxRule::factory()->create();
@@ -386,6 +383,19 @@ describe('a stale summary', function () {
         UserAddress::query()->where('type', AddressType::Shipping->value)->delete();
 
         wholesaleConfirmPost()->assertSessionHasErrors(['addresses' => __('wholesale.refused.addresses_missing')]);
+
+        expect(wholesaleConfirmCart()->confirmed_at)->toBeNull();
+    });
+
+    it('will not confirm while delivery has no price: no charge for the zone, or no area known (D160)', function () {
+        FeeRule::query()->update(['is_active' => false]);
+
+        wholesaleConfirmPost()->assertSessionHasErrors(['addresses' => __('wholesale.refused.delivery_not_configured')]);
+
+        wholesaleTestDelivery();
+        app(SaveCheckoutAddress::class)->handle($this->karim->owner, AddressType::Shipping, wholesaleConfirmAddress(['area' => 'Nowhere', 'city' => 'Nowhere', 'district' => '']));
+
+        wholesaleConfirmPost()->assertSessionHasErrors(['addresses' => __('wholesale.refused.delivery_address_required')]);
 
         expect(wholesaleConfirmCart()->confirmed_at)->toBeNull();
     });

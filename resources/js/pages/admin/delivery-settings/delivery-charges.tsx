@@ -26,8 +26,7 @@ type Preview = {
 };
 
 export type DeliveryRate = {
-    key: ZoneCode | 'wholesale';
-    group: 'customer' | 'wholesale';
+    key: ZoneCode;
     rule: {
         id: string;
         amount: Money;
@@ -54,9 +53,9 @@ export type ChargesProps = {
 };
 
 /**
- * What delivery costs: one charge per zone, the extra per kilogram on a heavy
- * order, and the wholesale charge. Every figure — the example total included —
- * is the server's; nothing here adds money up.
+ * What delivery costs, for customer orders and wholesale purchases alike (D160):
+ * one charge per zone, and the extra per kilogram on a heavy order. Every figure
+ * — the example total included — is the server's; nothing here adds money up.
  */
 export default function DeliveryCharges({
     charges,
@@ -86,11 +85,6 @@ export default function DeliveryCharges({
             <EditCard
                 key={rate.key}
                 title={t(`delivery_charges.rates.${rate.key}.title`)}
-                info={
-                    rate.key === 'wholesale'
-                        ? t('delivery_charges.rates.wholesale.description')
-                        : undefined
-                }
                 canEdit={canManage}
                 badge={
                     rule === null ? (
@@ -112,11 +106,10 @@ export default function DeliveryCharges({
                             ? t('delivery_charges.free')
                             : rule?.amount.formatted,
                     },
-                    rate.key !== 'wholesale' &&
-                        areas !== null && {
-                            label: t('delivery_zones.areas.title'),
-                            value: areas[rate.key].toLocaleString(locale),
-                        },
+                    areas !== null && {
+                        label: t('delivery_zones.areas.title'),
+                        value: areas[rate.key].toLocaleString(locale),
+                    },
                     rule !== null && {
                         label: t('delivery_zones.charges.since'),
                         value: new Date(rule.since).toLocaleDateString(locale, {
@@ -202,10 +195,6 @@ export default function DeliveryCharges({
         );
     };
 
-    const customer = charges.rates.filter((rate) => rate.group === 'customer');
-    const wholesale = charges.rates.filter(
-        (rate) => rate.group === 'wholesale',
-    );
     const { weight } = charges;
 
     return (
@@ -217,7 +206,7 @@ export default function DeliveryCharges({
             )}
 
             <div className="grid grid-cols-1 items-start gap-4 sm:gap-6 lg:grid-cols-3">
-                {customer.map(card)}
+                {charges.rates.map(card)}
             </div>
 
             <EditCard
@@ -360,10 +349,6 @@ export default function DeliveryCharges({
                     )}
                 </EditForm>
             </EditCard>
-
-            <div className="grid grid-cols-1 items-start gap-4 sm:gap-6 lg:grid-cols-3">
-                {wholesale.map(card)}
-            </div>
         </div>
     );
 }

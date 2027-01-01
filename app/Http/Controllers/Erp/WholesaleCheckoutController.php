@@ -92,7 +92,7 @@ class WholesaleCheckoutController extends Controller
         $standing = array_column(array_filter($choices, fn (array $choice) => $choice['sufficient']), 'name');
         // Short, but with something to spend: the wallet pays that and a gateway the rest (D138).
         $walletPart = WalletPaymentMethod::partOf($account, $quote->total);
-        $book = $this->addressBook($account->id, $quote->billingAddress, $addresses, $useAddress);
+        $book = $this->addressBook($account->id, $quote->addressInUse(), $addresses, $useAddress);
 
         // Each line's photo, read in one query for the whole cart.
         (new EloquentCollection(array_map(fn (CartLineQuote $line) => $line->item->product, $quote->cart->lines)))
@@ -119,6 +119,8 @@ class WholesaleCheckoutController extends Controller
                 'given_coupons' => app(CouponFinder::class)->givenTo($account, CouponModule::Wholesale),
                 'discount' => $quote->discount->jsonSerialize(),
                 'delivery' => $quote->delivery->jsonSerialize(),
+                // By the address's zone and the order's weight (D160).
+                ...$quote->deliverySummary(),
                 'delivery_discount' => $quote->deliveryDiscount?->jsonSerialize(),
                 // Delivery before its coupon, to show the charge and the discount apart.
                 'delivery_charge' => ($quote->deliveryDiscount === null ? $quote->delivery : $quote->delivery->plus($quote->deliveryDiscount))->jsonSerialize(),

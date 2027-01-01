@@ -8,6 +8,7 @@ use App\Domain\Address\Enums\AddressOwnerType;
 use App\Domain\Address\Enums\AddressStatus;
 use App\Domain\Address\Models\SharedAddress;
 use App\Domain\Address\Queries\SharedAddressesForOwner;
+use App\Domain\Location\Actions\ImportAddressAreas;
 use App\Domain\Wholesale\Exceptions\CheckoutRefused;
 use App\Models\User;
 
@@ -62,6 +63,12 @@ class UseSavedAddressForCheckout
             'city' => $place('upazila') ?? $place('district'),
             'district' => $place('district'),
             'postcode' => $address->postcode,
+            // The area says which delivery zone it is in (D160).
+            ...($address->area === null ? [] : [
+                'area_id' => $address->area->area_key,
+                'division' => $place('division'),
+                'country_code' => ImportAddressAreas::COUNTRY_CODE,
+            ]),
         ];
     }
 

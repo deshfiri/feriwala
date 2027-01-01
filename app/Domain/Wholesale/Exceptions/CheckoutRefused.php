@@ -42,6 +42,12 @@ class CheckoutRefused extends RuntimeException
         return new self(__('wholesale.refused.addresses_missing'), 'addresses');
     }
 
+    /** What delivery to the address costs cannot be worked out (D160). */
+    public static function deliveryNotPriced(string $message): self
+    {
+        return new self($message, 'addresses');
+    }
+
     /**
      * Only a gateway that is switched on, configured and takes this currency is a
      * way to pay.

@@ -49,7 +49,6 @@ const charges: NonNullable<Props['charges']> = {
     rates: [
         {
             key: 'inside_dhaka',
-            group: 'customer',
             rule: {
                 id: '01A',
                 amount: money('80.00'),
@@ -64,10 +63,9 @@ const charges: NonNullable<Props['charges']> = {
                 total: money('1080.00'),
             },
         },
-        { key: 'sub_dhaka', group: 'customer', rule: null, preview: null },
+        { key: 'sub_dhaka', rule: null, preview: null },
         {
             key: 'outside_dhaka',
-            group: 'customer',
             rule: {
                 id: '01B',
                 amount: money('0.00'),
@@ -76,7 +74,6 @@ const charges: NonNullable<Props['charges']> = {
             },
             preview: null,
         },
-        { key: 'wholesale', group: 'wholesale', rule: null, preview: null },
     ],
     ready: false,
     weight: {

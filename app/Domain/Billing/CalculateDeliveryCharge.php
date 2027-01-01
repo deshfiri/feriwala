@@ -17,8 +17,7 @@ use Carbon\CarbonImmutable;
  * uses for `fee_rules`: the most specific active {@see DeliveryChargeRule}
  * covering the chargeable weight wins -- courier+area, then area, then
  * courier, then the fully general rule -- and where none covers it the base
- * charge is zero, never a guess (the same "unconfigured means zero" rule
- * {@see FeeRuleResolver::wholesaleDelivery()} already follows).
+ * charge is zero, never a guess.
  *
  * Every figure here is exact: weight arithmetic is plain integer grams
  * (PHP's own exact integer type, never a float), and every monetary and

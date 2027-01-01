@@ -52,6 +52,12 @@ class OrderRefused extends RuntimeException
         return new self(__('wholesale.refused.addresses_missing'), 'addresses');
     }
 
+    /** What delivery to the address costs cannot be worked out (D160). */
+    public static function deliveryNotPriced(string $message): self
+    {
+        return new self($message, 'addresses');
+    }
+
     public static function paymentMethodUnavailable(): self
     {
         return new self(__('wholesale.refused.payment_method_unavailable'), 'payment_method');

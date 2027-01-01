@@ -33,7 +33,7 @@ use Inertia\Response;
 use InvalidArgumentException;
 
 /**
- * Admin → Delivery settings: the customer charge of each delivery zone, which
+ * Admin → Delivery settings: the charge of each delivery zone, which
  * zone every district and area is in (D46), and the shipment-charge
  * configuration (beta-critical batch, Commit 2) -- the global knobs {@see
  * \App\Domain\Billing\CalculateDeliveryCharge} applies, and the dated
@@ -117,7 +117,7 @@ class DeliverySettingsController extends Controller
     }
 
     /**
-     * The charge of each zone, the wholesale one, and what a heavy order adds.
+     * The charge of each zone, and what a heavy order adds.
      *
      * @return array<string, mixed>
      */
@@ -127,7 +127,7 @@ class DeliverySettingsController extends Controller
 
         return [
             'rates' => $this->rates->all(),
-            // Customer checkout fails closed until every zone has a rate.
+            // Checkout, a customer's or wholesale, fails closed until every zone has a rate.
             'ready' => $this->deliveryCharges->missingRates() === [],
             'weight' => [
                 'included_kg' => $grams($this->weights->includedGrams()),

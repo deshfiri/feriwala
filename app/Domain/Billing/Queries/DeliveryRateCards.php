@@ -12,8 +12,8 @@ use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 
 /**
- * The delivery charges in force, as the admin screen shows them: each zone's
- * and the wholesale one, with an example order the server worked out.
+ * The delivery charges in force, as the admin screen shows them: each zone's,
+ * with an example order the server worked out.
  */
 class DeliveryRateCards
 {
@@ -49,14 +49,13 @@ class DeliveryRateCards
 
         return [
             'key' => $key,
-            'group' => $type === FeeType::WholesaleDelivery ? 'wholesale' : 'customer',
             'rule' => $rule === null ? null : [
                 'id' => $rule->public_id,
                 'amount' => $rule->amount->jsonSerialize(),
                 'is_free' => $rule->amount->isZero(),
                 'since' => $rule->effective_from->toIso8601String(),
             ],
-            'preview' => $rule === null ? null : $this->preview($type, $rule->amount, $now),
+            'preview' => $rule === null ? null : $this->preview($rule->amount, $now),
         ];
     }
 
@@ -66,11 +65,10 @@ class DeliveryRateCards
      *
      * @return array<string, mixed>
      */
-    protected function preview(FeeType $type, Money $delivery, CarbonImmutable $now): array
+    protected function preview(Money $delivery, CarbonImmutable $now): array
     {
         $subtotal = Money::fromDecimal(self::PREVIEW_SUBTOTAL, $delivery->currency);
-        $scope = $type === FeeType::WholesaleDelivery ? FeeType::WholesaleDelivery->value : OrderDeliveryCharges::taxScopeValue();
-        $deliveryTax = $this->tax->charge(amount: $delivery, at: $now, scope: TaxScope::Fee, scopeValue: $scope);
+        $deliveryTax = $this->tax->charge(amount: $delivery, at: $now, scope: TaxScope::Fee, scopeValue: OrderDeliveryCharges::taxScopeValue());
         $added = $deliveryTax->mode->isInclusive() ? Money::zero($delivery->currency) : $deliveryTax->tax;
 
         return [

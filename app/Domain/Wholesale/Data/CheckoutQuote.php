@@ -4,6 +4,8 @@ namespace App\Domain\Wholesale\Data;
 
 use App\Domain\Account\Models\UserAddress;
 use App\Domain\Billing\Data\CouponOutcome;
+use App\Domain\Billing\Data\DeliveryChargeResolution;
+use App\Domain\Billing\Exceptions\DeliveryChargeRefused;
 use App\Domain\Order\Enums\WholesaleDestination;
 use App\Domain\PlatformFee\Data\PlatformFeeCharge;
 use App\Domain\Tax\Data\TaxBreakdown;
@@ -41,7 +43,43 @@ readonly class CheckoutQuote
         public ?WholesaleDestination $destination = null,
         /** What a delivery coupon took off delivery; `delivery` is after it (D124). */
         public ?Money $deliveryDiscount = null,
+        /** How the delivery charge was reached, before any coupon (D160); null when nothing is delivered or it is not priced. */
+        public ?DeliveryChargeResolution $deliveryCharge = null,
+        /** Why delivery to the address given cannot be priced: a `DeliveryChargeRefused` reason. */
+        public ?string $deliveryProblem = null,
     ) {}
+
+    /**
+     * Whether the total holds what delivery costs. False until there is a
+     * delivery address its charge can be worked out for (D160).
+     */
+    public function isDeliveryPriced(): bool
+    {
+        return $this->destination === WholesaleDestination::Warehouse || $this->deliveryCharge !== null;
+    }
+
+    /**
+     * The delivery charge as a checkout says it: the zone, whether it is free
+     * there, what a heavy order adds, and why it cannot be priced.
+     *
+     * @return array{delivery_priced: bool, delivery_area: string|null, delivery_free: bool, delivery_weight: array<string, mixed>|null, delivery_problem: string|null}
+     */
+    public function deliverySummary(): array
+    {
+        return [
+            'delivery_priced' => $this->isDeliveryPriced(),
+            'delivery_area' => $this->deliveryCharge?->area->label(),
+            'delivery_free' => $this->deliveryCharge?->isFree() ?? false,
+            'delivery_weight' => $this->deliveryCharge?->weightSummary(),
+            'delivery_problem' => $this->deliveryProblemMessage(),
+        ];
+    }
+
+    /** Why delivery to the address given cannot be priced, in words; null when it can. */
+    public function deliveryProblemMessage(): ?string
+    {
+        return $this->deliveryProblem === null ? null : (string) __('wholesale.refused.'.$this->deliveryProblem);
+    }
 
     /** All the coupon takes off: the goods' discount and the delivery discount. */
     public function couponDiscount(): Money
@@ -100,6 +138,21 @@ readonly class CheckoutQuote
     }
 
     /**
+     * The address the checkout is set to: the one it is delivered to, which its
+     * delivery is priced for, or the billing one when nothing is delivered.
+     * None when its area could not be found: choosing the saved one again keeps
+     * it with its area.
+     */
+    public function addressInUse(): ?UserAddress
+    {
+        if ($this->destination === WholesaleDestination::Warehouse) {
+            return $this->billingAddress;
+        }
+
+        return $this->deliveryProblem === DeliveryChargeRefused::ADDRESS_UNRESOLVED ? null : $this->shippingAddress;
+    }
+
+    /**
      * The order has somewhere to be billed, and, when it is delivered, somewhere
      * to go. Kept at Banij Warehouse it needs no shipping address.
      */
@@ -111,10 +164,11 @@ readonly class CheckoutQuote
 
     /**
      * Whether this checkout can go on to confirmation: the cart passes its own
-     * checks and the order has somewhere to be billed and delivered.
+     * checks, the order has somewhere to be billed and delivered, and what
+     * delivering it costs is known.
      */
     public function isReadyToConfirm(): bool
     {
-        return $this->cart->isReadyForCheckout() && $this->destination !== null && $this->hasAddresses();
+        return $this->cart->isReadyForCheckout() && $this->destination !== null && $this->hasAddresses() && $this->isDeliveryPriced();
     }
 }

@@ -97,6 +97,11 @@ function checkout(overrides: Partial<CheckoutSummary> = {}): CheckoutSummary {
         coupon: null,
         discount: money('0.00'),
         delivery: money('0.00'),
+        delivery_priced: true,
+        delivery_area: null,
+        delivery_free: false,
+        delivery_weight: null,
+        delivery_problem: null,
         tax: [],
         tax_added: money('0.00'),
         total: money('20000.00'),
@@ -385,6 +390,88 @@ describe('wholesale checkout payment', () => {
     });
 });
 
+describe('the delivery charge (D160)', () => {
+    /** What stands on the summary line that starts with "Delivery". */
+    const deliveryLine = () =>
+        screen.getByText(/^wholesale\.checkout\.delivery( \(|$)/).parentElement
+            ?.textContent;
+
+    it('names the zone, and says what the weight added', () => {
+        render(
+            <WholesaleCheckout
+                checkout={checkout({
+                    delivery: money('220.00'),
+                    delivery_area: 'Outside Dhaka',
+                    delivery_weight: {
+                        grams: 5500,
+                        extra_kg: 5,
+                        charge: money('100.00'),
+                    },
+                })}
+            />,
+        );
+
+        expect(deliveryLine()).toBe(
+            'wholesale.checkout.delivery (Outside Dhaka)৳220.00',
+        );
+        expect(
+            screen.getByText('store_orders.create.delivery_weight'),
+        ).toBeInTheDocument();
+    });
+
+    it('says free delivery where the zone costs nothing', () => {
+        render(
+            <WholesaleCheckout
+                checkout={checkout({
+                    delivery_area: 'Inside Dhaka',
+                    delivery_free: true,
+                })}
+            />,
+        );
+
+        expect(deliveryLine()).toBe(
+            'wholesale.checkout.delivery (Inside Dhaka)delivery_charges.free',
+        );
+    });
+
+    it('never shows ৳0 before there is an address to price', () => {
+        render(
+            <WholesaleCheckout
+                checkout={checkout({
+                    delivery_priced: false,
+                    ready_to_confirm: false,
+                })}
+            />,
+        );
+
+        expect(deliveryLine()).toBe(
+            'wholesale.checkout.deliverywholesale.checkout.delivery_needs_address',
+        );
+    });
+
+    it('says why delivery has no price, instead of asking for an address already given', () => {
+        render(
+            <WholesaleCheckout
+                checkout={checkout({
+                    delivery_priced: false,
+                    delivery_problem: 'No charge for this area yet.',
+                    ready_to_confirm: false,
+                })}
+            />,
+        );
+
+        expect(deliveryLine()).toBe(
+            'wholesale.checkout.deliverydelivery_charges.not_set',
+        );
+        expect(screen.getByRole('alert')).toHaveTextContent(
+            'No charge for this area yet.',
+        );
+        expect(
+            screen.queryByText('wholesale.checkout.place.needs_address'),
+        ).not.toBeInTheDocument();
+    });
+});
+
 describe('wholesale checkout after the order changed', () => {
     it('lets an order whose earlier confirmation no longer stands be placed with the new summary', () => {
         render(
@@ -477,6 +564,24 @@ describe('wholesale checkout delivery address', () => {
             { address: '01SHOP' },
             expect.anything(),
         );
+    });
+
+    it('marks none as chosen while none is in use, so any of them can be picked', () => {
+        render(
+            <WholesaleCheckout
+                checkout={checkout({
+                    address_book: saved,
+                    selected_address_id: null,
+                    new_address: newAddress,
+                })}
+            />,
+        );
+
+        expect(
+            document.querySelectorAll(
+                '[data-test="checkout-address"] input:checked, input[data-test="checkout-address"]:checked',
+            ),
+        ).toHaveLength(0);
     });
 
     it('opens on adding a new address when none is saved', () => {

@@ -274,7 +274,7 @@ class WholesaleCheckoutController extends MobileController
         $standing = $wallet['sufficient'] ? [...$methods, WalletPaymentMethod::NAME] : $methods;
         // Short, with something to spend: the wallet pays that and a gateway the rest (D138).
         $walletPart = WalletPaymentMethod::partOf($account, $quote->total);
-        $book = $this->addressBook($account->id, $quote->billingAddress);
+        $book = $this->addressBook($account->id, $quote->addressInUse());
         $pending = app(PlaceWholesaleOrder::class)->awaitingPaymentFor($cart);
 
         return new CheckoutResource($quote, [

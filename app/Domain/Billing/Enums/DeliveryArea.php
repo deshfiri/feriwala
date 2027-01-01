@@ -5,7 +5,7 @@ namespace App\Domain\Billing\Enums;
 use App\Support\Status\HasTranslatedLabel;
 
 /**
- * The three customer delivery zones (D37, D46), frozen as `orders.delivery_area`.
+ * The three delivery zones (D37, D46, D160), frozen as `orders.delivery_area`.
  *
  * Which zone a place is in is staff's decision, kept in `address_districts` and
  * `address_areas` and changed under Admin → Delivery settings. Never decided by

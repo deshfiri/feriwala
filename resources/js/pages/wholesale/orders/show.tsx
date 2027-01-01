@@ -590,7 +590,13 @@ function Summary({ order }: Props) {
                         />
                     </Row>
                 )}
-                <Row label={t('orders.summary.delivery')}>
+                <Row
+                    label={
+                        totals.delivery_area
+                            ? `${t('orders.summary.delivery')} (${totals.delivery_area})`
+                            : t('orders.summary.delivery')
+                    }
+                >
                     <MoneyAmount amount={totals.delivery} />
                 </Row>
                 {totals.extra_charge && (

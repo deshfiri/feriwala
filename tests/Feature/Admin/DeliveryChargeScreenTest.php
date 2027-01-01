@@ -11,9 +11,9 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /*
- * Admin → Delivery settings, the charges: one customer rate per zone (D37, D46)
- * and the separate wholesale charge, on the existing fee rules,
- * changed only by closing a rule and opening the next.
+ * Admin → Delivery settings, the charges: one rate per zone (D37, D46), for
+ * customer orders and wholesale purchases alike (D160), on the existing fee
+ * rules, changed only by closing a rule and opening the next.
  */
 
 beforeEach(function () {
@@ -30,7 +30,7 @@ function deliveryChargeScreenRule(FeeType $type): ?FeeRule
         ->first();
 }
 
-it('shows a rate per zone and the wholesale rate, a server-worked preview, and whether checkout is ready', function () {
+it('shows a rate per zone and nothing else, a server-worked preview, and whether checkout is ready', function () {
     deliveryTestRate(FeeType::CustomerDeliveryInsideDhaka, '80.00');
 
     $this->actingAs($this->admin)
@@ -39,7 +39,6 @@ it('shows a rate per zone and the wholesale rate, a server-worked preview, and w
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/delivery-settings/index')
             ->where('charges.rates.0.key', 'inside_dhaka')
-            ->where('charges.rates.0.group', 'customer')
             ->where('charges.rates.0.rule.amount.amount', '80.00')
             ->where('charges.rates.0.preview.subtotal.amount', '1000.00')
             ->where('charges.rates.0.preview.total.amount', '1080.00')
@@ -47,9 +46,8 @@ it('shows a rate per zone and the wholesale rate, a server-worked preview, and w
             ->where('charges.rates.1.rule', null)
             ->where('charges.rates.2.key', 'outside_dhaka')
             ->where('charges.rates.2.rule', null)
-            ->where('charges.rates.3.key', 'wholesale')
-            ->where('charges.rates.3.group', 'wholesale')
-            // Two zones have no rate, so customers cannot check out.
+            ->has('charges.rates', 3)
+            // Two zones have no rate, so nobody can check out there.
             ->where('charges.ready', false)
             ->where('can.manage_charges', true));
 });
@@ -75,12 +73,10 @@ it('sets a rate and replaces it at the same instant, never editing a rule', func
         ->and(AuditLog::query()->where('action', 'billing.fee_rule_created')->count())->toBe(2);
 });
 
-it('keeps the rates apart: Outside Dhaka is the existing website delivery fee, wholesale its own', function () {
+it('keeps the rates apart: Outside Dhaka is the existing website delivery fee', function () {
     $this->actingAs($this->admin)->post(route('admin.delivery-charges.store'), ['rate' => 'outside_dhaka', 'amount' => '120']);
-    $this->actingAs($this->admin)->post(route('admin.delivery-charges.store'), ['rate' => 'wholesale', 'amount' => '200']);
 
     expect(deliveryChargeScreenRule(FeeType::WebsiteDelivery)?->amount->toDecimal())->toBe('120.00')
-        ->and(deliveryChargeScreenRule(FeeType::WholesaleDelivery)?->amount->toDecimal())->toBe('200.00')
         ->and(deliveryChargeScreenRule(FeeType::CustomerDeliveryInsideDhaka))->toBeNull();
 });
 
@@ -109,6 +105,8 @@ it('refuses a negative or over-precise amount, and anything that is not one of i
     $this->actingAs($this->admin)->post($route, ['rate' => 'inside_dhaka', 'amount' => '-1'])->assertSessionHasErrors('amount');
     $this->actingAs($this->admin)->post($route, ['rate' => 'inside_dhaka', 'amount' => '10.555'])->assertSessionHasErrors('amount');
     $this->actingAs($this->admin)->post($route, ['rate' => 'registration', 'amount' => '10'])->assertSessionHasErrors('rate');
+    // Wholesale has no charge of its own any more (D160).
+    $this->actingAs($this->admin)->post($route, ['rate' => 'wholesale', 'amount' => '10'])->assertSessionHasErrors('rate');
 
     $registration = FeeRule::create([
         'fee_type' => FeeType::Registration->value, 'currency_code' => 'BDT',

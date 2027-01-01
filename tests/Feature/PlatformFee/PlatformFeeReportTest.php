@@ -2,7 +2,6 @@
 
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\Models\BusinessAccount;
-use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Order\Actions\AmendOrder;
 use App\Domain\Order\Actions\CancelStoreOrder;
@@ -63,7 +62,7 @@ function feeReportLetExpire(Order $order): void
 function feeReportWholesaler(): BusinessAccount
 {
     platformFeeRate(PlatformFeeCategory::Wholesale, '3');
-    websiteTestFee(FeeType::WholesaleDelivery, 10000);
+    wholesaleTestDelivery('100.00');
     test()->category = Category::create(['name' => 'Clothing']);
     test()->panjabi = wholesaleFeeProduct('Cotton panjabi', '500.00');
     test()->account = websiteTestAccount(extra: [PackageFeature::WholesaleEnabled->value => '1']);

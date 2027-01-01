@@ -21,18 +21,17 @@ enum FeeType: string
     case Registration = 'registration';
 
     /**
-     * Charged on an ERP wholesale checkout for delivering the order (§14, P4-7).
-     *
-     * One amount per order, priced by rule like the registration fee: a rule for
-     * the account's package wins over the global one, and with neither the charge
-     * is zero. What a courier charges per shipment belongs to courier management
-     * (§21), not here.
+     * The flat charge an ERP wholesale checkout had for delivery (§14, P4-7)
+     * until it took the delivery zones' rates (D160). No rule of this type is
+     * read or made any more ({@see priced()}); the old ones stay on record. The
+     * value is still the tax scope wholesale delivery is taxed under.
      */
     case WholesaleDelivery = 'wholesale_delivery';
 
     /**
-     * The customer delivery charge for an address in the **Outside Dhaka** zone
-     * (D37, D46), on a storefront order or one a Partner enters by hand.
+     * The delivery charge for an address in the **Outside Dhaka** zone (D37, D46),
+     * on a storefront order, one a Partner enters by hand, or a wholesale
+     * purchase (D160).
      *
      * The value is the original website delivery fee's, kept so the rule a
      * deployment already priced stays in force for the area it now names.
@@ -41,10 +40,10 @@ enum FeeType: string
      */
     case WebsiteDelivery = 'website_delivery';
 
-    /** The customer delivery charge for an address in the Inside Dhaka zone (D37, D46). */
+    /** The delivery charge for an address in the Inside Dhaka zone (D37, D46). */
     case CustomerDeliveryInsideDhaka = 'customer_delivery_inside_dhaka';
 
-    /** The customer delivery charge for an address in the Sub-Dhaka zone (D46). */
+    /** The delivery charge for an address in the Sub-Dhaka zone (D46). */
     case CustomerDeliverySubDhaka = 'customer_delivery_sub_dhaka';
 
     /**
@@ -62,14 +61,29 @@ enum FeeType: string
     case WebsiteHosting = 'website_hosting';
     case WebsiteMaintenance = 'website_maintenance';
 
+    /**
+     * The fees a rule can price today.
+     *
+     * @return list<self>
+     */
+    public static function priced(): array
+    {
+        return array_values(array_filter(self::cases(), fn (self $type): bool => $type->isPriced()));
+    }
+
+    public function isPriced(): bool
+    {
+        return $this !== self::WholesaleDelivery;
+    }
+
     public function label(): string
     {
         return match ($this) {
             self::Registration => 'Registration fee',
             self::WholesaleDelivery => 'Wholesale delivery charge',
-            self::WebsiteDelivery => 'Customer delivery charge — Outside Dhaka',
-            self::CustomerDeliveryInsideDhaka => 'Customer delivery charge — Inside Dhaka',
-            self::CustomerDeliverySubDhaka => 'Customer delivery charge — Sub-Dhaka',
+            self::WebsiteDelivery => 'Delivery charge — Outside Dhaka',
+            self::CustomerDeliveryInsideDhaka => 'Delivery charge — Inside Dhaka',
+            self::CustomerDeliverySubDhaka => 'Delivery charge — Sub-Dhaka',
             self::WebsiteSetup => 'Website setup charge',
             self::WebsiteDomain => 'Domain charge',
             self::WebsiteHosting => 'Hosting charge',
