@@ -29,8 +29,8 @@ return [
         'discard_title' => 'Discard your changes?',
         'discard_description' => 'What you changed here has not been saved.',
         'discard' => 'Discard',
-        'email_locked' => 'The sign-in email cannot be changed.',
         'saved' => 'Details saved.',
+        'saved_link_sent' => 'Saved. A verification link was sent to the new email.',
         'edit' => 'Edit',
         'not_provided' => 'Not provided',
         'kyc' => [

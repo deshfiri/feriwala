@@ -6,7 +6,7 @@ use App\Domain\Account\Actions\SaveBusinessAddressByStaff;
 use App\Domain\Account\Actions\SaveBusinessSetup;
 use App\Domain\Account\Actions\SavePersonalDetails;
 use App\Domain\Account\Actions\UpdatePartnerDetailsByStaff;
-use App\Domain\Account\Actions\VerifyContactManually;
+use App\Domain\Account\ContactVerification\ChangedContact;
 use App\Domain\Account\Data\BusinessSetup;
 use App\Domain\Account\Data\PersonalDetails;
 use App\Domain\Account\Data\StaffEdit;
@@ -65,7 +65,6 @@ class AccountProfileController extends Controller
         SavePersonalDetails $savePersonal,
         SaveBusinessSetup $saveBusiness,
         UpdatePartnerDetailsByStaff $updateOwner,
-        VerifyContactManually $verify,
         CorrectKycIssuingCountry $issuingCountry,
         SaveBusinessAddressByStaff $saveAddress,
         PlaceBlock $places,
@@ -108,8 +107,6 @@ class AccountProfileController extends Controller
                 'email' => ['required', 'string', 'email', 'max:255'],
                 'mobile' => ['required', 'string', 'max:20'],
                 'mobile_country' => ['nullable', 'string', 'size:2'],
-                'verify_email' => ['sometimes', 'boolean'],
-                'verify_mobile' => ['sometimes', 'boolean'],
             ] : []),
             ...($has('identity') ? [
                 'issuing_country' => ['required', 'string', 'size:2'],
@@ -137,13 +134,6 @@ class AccountProfileController extends Controller
             ] : []),
         ], ['business_mobile.regex' => __('onboarding.refused.mobile_invalid')]);
 
-        // Vouching for a sign-in contact by hand is its own permission (D120).
-        foreach (['email', 'mobile'] as $channel) {
-            if ($onboarding && $has('contact') && $request->boolean('verify_'.$channel)) {
-                Gate::authorize('verifyContactChannel', [$account, $channel]);
-            }
-        }
-
         // The owner's home, in the Banij format, while editing their own details (D133).
         $home = $has('personal') ? $places->read($request->input('home_place'), 'home') : null;
 
@@ -156,9 +146,9 @@ class AccountProfileController extends Controller
         /** @var User $actor */
         $actor = $request->user();
         $staff = new StaffEdit($actor, $validated['reason']);
-        $was = ['email' => $owner->email, 'mobile' => $owner->mobile];
+        $emailWas = $owner->email;
 
-        DB::transaction(function () use ($request, $account, $onboarding, $has, $validated, $staff, $was, $savePersonal, $saveBusiness, $updateOwner, $verify, $issuingCountry, $saveAddress, $home, $kycValues, $kycOnBehalf, $typed, $enteredDetails): void {
+        DB::transaction(function () use ($account, $onboarding, $has, $validated, $staff, $savePersonal, $saveBusiness, $updateOwner, $issuingCountry, $saveAddress, $home, $kycValues, $kycOnBehalf, $typed, $enteredDetails): void {
             // While being set up, the application's own saves first, so the
             // fields Banij fixes are no longer asked of the partner (D117).
             if ($onboarding && $has('personal')) {
@@ -238,21 +228,6 @@ class AccountProfileController extends Controller
 
             $enteredDetails->handle($staff->by, $account, $typed['manual'], $typed['document'], $staff->reason);
 
-            // A sign-in contact Banij changed while setting up counts as
-            // verified, as in the application edit (D120); one still
-            // unverified is verified when Banij says so.
-            if ($onboarding && $has('contact')) {
-                $owner = $account->owner()->firstOrFail();
-
-                foreach (['email' => 'email_verified_at', 'mobile' => 'mobile_verified_at'] as $channel => $column) {
-                    $vouched = $owner->{$channel} !== $was[$channel] || $request->boolean('verify_'.$channel);
-
-                    if ($vouched && $owner->{$column} === null && Gate::allows('verifyContactChannel', [$account, $channel])) {
-                        $verify->handle($staff->by, $owner, $channel, $staff->reason);
-                    }
-                }
-            }
-
             if ($has('identity')) {
                 try {
                     $issuingCountry->handle($account->refresh(), strtoupper((string) $validated['issuing_country']), $staff->by, $staff->reason);
@@ -262,9 +237,17 @@ class AccountProfileController extends Controller
             }
         });
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('account.profile_edit.saved')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __($this->linkWasSent($account, $emailWas) ? 'account.profile_edit.saved_link_sent' : 'account.profile_edit.saved')]);
 
         return back();
+    }
+
+    /** A new sign-in email was sent its verification link (D163). */
+    protected function linkWasSent(BusinessAccount $account, string $emailWas): bool
+    {
+        $owner = $account->owner()->firstOrFail();
+
+        return ChangedContact::differs($emailWas, $owner->email) && ! $owner->hasVerifiedEmail();
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace App\Domain\Account;
 
 use App\Domain\Account\Actions\SkipMobileVerificationIfNotRequired;
+use App\Domain\Account\ContactVerification\ChangedContact;
 use App\Domain\Kyc\KycDeadlines;
 use App\Domain\Settings\SettingsRepository;
 use App\Models\User;
@@ -28,6 +29,7 @@ class MobileVerificationRequirement
 
     public function __construct(
         protected SettingsRepository $settings,
+        protected ChangedContact $changed,
     ) {}
 
     public function isRequired(): bool
@@ -44,14 +46,15 @@ class MobileVerificationRequirement
     }
 
     /**
-     * Whether setting up the business waits on this person's number (D152): the
-     * owner's, until the account is active. Staff of a business are not held.
+     * Whether the business waits on this person's number: the owner's, until the
+     * account is active (D152), and after that only a number Banij changed for
+     * them (D163). Staff of a business are not held.
      */
     public function holdsBack(User $user): bool
     {
         return $user->mobile_verified_at === null
             && $user->businessAccount?->owner_id === $user->id
-            && $user->businessAccount->status->isOnboarding()
-            && $this->isOpenFor($user);
+            && $this->isOpenFor($user)
+            && ($user->businessAccount->status->isOnboarding() || $this->changed->awaitsProof($user, 'mobile'));
     }
 }

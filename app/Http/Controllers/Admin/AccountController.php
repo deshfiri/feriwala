@@ -416,11 +416,6 @@ class AccountController extends Controller
             ])(
                 app(SubmittedKyc::class)->targetsForPartner($account),
             ),
-            'email_verified' => $form['personal']['email_verified'],
-            'mobile_verified' => $form['personal']['mobile_verified'],
-            // Vouching by hand is offered while the account is set up (D120).
-            'can_verify_email' => $onboarding && $form['personal']['can_verify_email'],
-            'can_verify_mobile' => $onboarding && $form['personal']['can_verify_mobile'],
             'countries' => $form['countries'],
             'issuing_countries' => $form['nationalities'],
             'genders' => Gender::options(),

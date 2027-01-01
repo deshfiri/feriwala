@@ -90,7 +90,7 @@ Route::prefix('vendor')
 
         // Each limit below names itself: without a name Laravel counts by the
         // person's number alone, and Vendor 7 would share theirs with user 7.
-        Route::middleware(['auth:supplier', 'supplier.password-fresh', 'panel.open:supplier'])->group(function () {
+        Route::middleware(['auth:supplier', 'supplier.password-fresh', 'panel.open:supplier', 'supplier.contacts-verified'])->group(function () {
             Route::post('logout', [AuthenticatedSupplierSessionController::class, 'destroy'])
                 ->name('logout');
 

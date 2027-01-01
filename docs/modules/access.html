@@ -88,7 +88,7 @@
         <thead><tr><th>Value</th><th>Label</th><th>Notes</th></tr></thead>
         <tbody>
         <tr><td><code>super_admin</code></td><td>Super Admin</td><td>Everything, implicitly. Clears the audit log; holds the whole catalogue.</td></tr>
-        <tr><td><code>admin</code></td><td>Admin</td><td>Broad oversight: accounts (manage, approve, reject, verify, suspend, reactivate, settings), packages, catalogue, orders, returns, websites, reports, <code>audit.view_audit_logs</code>, <code>payment.view</code> and <code>payment.settle_manually</code>, <code>supplier.view</code> and <code>supplier.delete</code>. Deliberately not money movement, KYC documents, backups or permissions.</td></tr>
+        <tr><td><code>admin</code></td><td>Admin</td><td>Broad oversight: accounts (manage, approve, reject, verify, suspend, reactivate, settings), packages, catalogue, orders, returns, websites, reports, <code>audit.view_audit_logs</code>, <code>payment.view</code> and <code>payment.settle_manually</code>, <code>supplier.view</code>, <code>supplier.delete</code> and editing a Supplier with its sign-in and contact verification (D163). Deliberately not money movement, KYC documents, backups or permissions.</td></tr>
         <tr><td><code>content_manager</code></td><td>Content Manager</td><td>CMS, SEO, content library</td></tr>
         <tr><td><code>kyc_manager</code></td><td>KYC Manager</td><td><code>kyc.*</code> except delete and create, <code>kyc_batch.*</code> in full, <code>account.view</code>, <code>account.export</code></td></tr>
         <tr><td><code>package_manager</code></td><td>Package Manager</td><td></td></tr>

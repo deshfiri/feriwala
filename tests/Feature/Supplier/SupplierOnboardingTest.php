@@ -450,7 +450,6 @@ describe('editing a Supplier', function () {
 
         $this->actingAs($this->manager)->put(route('admin.suppliers.details.update', $supplier), [
             ...onboardingPayload(),
-            'email' => 'changed@example.com',
             'mobile' => '01512345678',
             'identity_document_number' => '',
             'reason' => 'Supplier changed their number.',
@@ -459,7 +458,7 @@ describe('editing a Supplier', function () {
         $fresh = $supplier->fresh();
         expect($fresh->mobile)->toBe('+8801512345678')
             ->and($fresh->mobile_verified_at)->toBeNull()
-            // The sign-in email and the ID number on file are kept.
+            // The ID number on file is kept, and so is an email not changed.
             ->and($fresh->email)->toBe('acme@example.com')
             ->and($fresh->identity_document_number)->toBe('1990123456789')
             ->and(ContactVerificationEvent::query()->where('event', 'contact_changed')->exists())->toBeTrue();

@@ -399,38 +399,17 @@ it('offers every application field the partner is asked for sending back, named 
     expect($ts)->toContain('    '.ApplicationFields::GENERAL_REASONS.": [\n");
 });
 
-it('verifies a sign-in mobile or email Banij changes, or vouches for, with no code, recorded as verified by hand', function () {
+it('leaves a sign-in mobile Banij changed unverified, and one it did not change as it was', function () {
     $owner = $this->account->owner;
-    $owner->forceFill(['email_verified_at' => null])->save();
+    $owner->forceFill(['email_verified_at' => now(), 'mobile_verified_at' => now()])->save();
 
-    $this->actingAs($this->staff)
-        ->get(route('admin.activations.show', $this->account))
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('edit.personal.email_verified', false)
-            ->where('edit.personal.can_verify_email', true));
-
-    // Vouched for as it is.
-    $this->actingAs($this->staff)
-        ->put(route('admin.accounts.application.personal', $this->account), [
-            ...applicationEditSignIn($this->account),
-            'legal_name' => (string) $owner->name,
-            'country' => 'BD',
-            'nationality' => 'BD',
-            'verify_email' => true,
-            'reason' => 'Partner confirmed it on a call.',
-        ])
-        ->assertSessionHasNoErrors();
-
-    expect($owner->refresh()->email_verified_at)->not->toBeNull();
-    expect(AuditLog::query()->where('action', 'identity.email_verified_by_staff')->sole()->reason)->toBe('Partner confirmed it on a call.');
-
-    // Changed while unverified: verified with no code, the same way.
-    $owner->forceFill(['mobile_verified_at' => null])->save();
     $this->actingAs($this->staff)
         ->put(route('admin.accounts.application.personal', $this->account), [
             'email' => (string) $owner->email,
             'mobile_country' => 'BD',
-            'mobile' => '01712340000',
+            'mobile' => '01712340009',
+            // The tick the edit once had verifies nothing (D163).
+            'verify_mobile' => true,
             'legal_name' => (string) $owner->name,
             'country' => 'BD',
             'nationality' => 'BD',
@@ -438,9 +417,10 @@ it('verifies a sign-in mobile or email Banij changes, or vouches for, with no co
         ])
         ->assertSessionHasNoErrors();
 
-    expect($owner->refresh()->mobile)->toBe('+8801712340000')
-        ->and($owner->mobile_verified_at)->not->toBeNull();
-    expect(AuditLog::query()->where('action', 'identity.mobile_verified_by_staff')->sole()->reason)->toBe('New SIM.');
+    expect($owner->refresh()->mobile)->toBe('+8801712340009')
+        ->and($owner->mobile_verified_at)->toBeNull()
+        ->and($owner->email_verified_at)->not->toBeNull();
+    expect(AuditLog::query()->where('action', 'identity.mobile_verified_by_staff')->exists())->toBeFalse();
 });
 
 it('is not open to someone without the right to edit accounts, nor to the account\'s own people', function () {

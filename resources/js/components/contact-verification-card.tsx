@@ -19,8 +19,11 @@ import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import ReasonTextarea from '@/components/forms/reason-textarea';
 import PagedList from '@/components/paged-list';
+import PhoneText from '@/components/phone-text';
 
 export type ContactChannelState = {
+    /** The address or number itself; null when there is none. */
+    contact?: string | null;
     verified: boolean;
     verified_at: string | null;
     by_staff: boolean;
@@ -149,9 +152,24 @@ export default function ContactVerificationCard({
                             key={key}
                             className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0"
                         >
-                            <span className="flex-1 font-medium">
-                                {t(`managed_accounts.fields.${key}`)}
-                            </span>
+                            <div className="min-w-48 flex-1 space-y-0.5">
+                                <p className="text-muted-foreground text-xs">
+                                    {t(`managed_accounts.fields.${key}`)}
+                                </p>
+                                <p className="font-medium break-all">
+                                    {key === 'mobile' ? (
+                                        <PhoneText
+                                            number={state.contact ?? null}
+                                            fallback={t(
+                                                'account.profile_edit.not_provided',
+                                            )}
+                                        />
+                                    ) : (
+                                        (state.contact ??
+                                        t('account.profile_edit.not_provided'))
+                                    )}
+                                </p>
+                            </div>
 
                             <StatusPill
                                 tone={

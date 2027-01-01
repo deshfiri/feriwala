@@ -32,7 +32,6 @@ export default function SupplierProfileFields({
     options,
     values = {},
     errors,
-    editing = false,
     draft = false,
     places = null,
     onTargetingChange,
@@ -40,8 +39,6 @@ export default function SupplierProfileFields({
     options: SupplierFormOptions;
     values?: SupplierProfileValues;
     errors: Errors;
-    /** Editing an account: the sign-in email cannot change. */
-    editing?: boolean;
     /** A draft may be saved with anything missing. */
     draft?: boolean;
     /** The Banij addresses to open on, by column (D128). */
@@ -76,12 +73,7 @@ export default function SupplierProfileFields({
                 <FormField
                     label={t('supplier.onboarding.fields.email')}
                     error={errors.email}
-                    description={
-                        editing
-                            ? t('supplier.onboarding.fields.email_locked')
-                            : undefined
-                    }
-                    required={required && !editing}
+                    required={required}
                 >
                     {(field) => (
                         <Input
@@ -90,8 +82,7 @@ export default function SupplierProfileFields({
                             name="email"
                             autoComplete="off"
                             defaultValue={values.email ?? ''}
-                            disabled={editing}
-                            required={required && !editing}
+                            required={required}
                             placeholder="email@example.com"
                         />
                     )}

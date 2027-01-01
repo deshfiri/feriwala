@@ -160,7 +160,7 @@ describe('a Supplier', function () {
     it('is refused without supplier.verify and to Supplier sessions', function () {
         $supplier = Supplier::factory()->verificationPending()->create();
 
-        $this->actingAs(testPlatformStaff(PlatformRole::Admin))->post(route('admin.suppliers.verify-contact', $supplier), ['channel' => 'email', 'reason' => 'x'])->assertForbidden();
+        $this->actingAs(testPlatformStaff(PlatformRole::FinanceManager))->post(route('admin.suppliers.verify-contact', $supplier), ['channel' => 'email', 'reason' => 'x'])->assertForbidden();
 
         expect($supplier->fresh()->email_verified_at)->toBeNull();
     });

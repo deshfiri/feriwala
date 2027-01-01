@@ -108,7 +108,7 @@ return [
 
     'verification' => [
         'title' => 'Verify your contact details',
-        'description' => 'Verify both before you submit KYC.',
+        'description' => 'Verify both to continue.',
         'email' => 'Email address',
         'mobile' => 'Mobile number',
         'verified' => 'Verified',
@@ -1081,7 +1081,6 @@ return [
         'fields' => [
             'full_name' => 'Full name',
             'email' => 'Email address',
-            'email_locked' => 'The sign-in email cannot be changed.',
             'mobile' => 'Mobile number',
             'alternative_mobile' => 'Alternative mobile number',
             'identity_document_type' => 'ID document',
